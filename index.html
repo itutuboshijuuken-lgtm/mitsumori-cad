@@ -18047,7 +18047,7 @@ if (typeof module !== "undefined" && module.exports) module.exports = {polyOf, a
       });
       pieceMap[idx] = recs;
     });
-    if (!changed) return;
+    if (!changed) return false;
     pushUndo();
     /* remap sashes hosted on partitions (delPart pattern, extended for splits) */
     (S.sashes || []).forEach(function(sa){
@@ -18064,7 +18064,9 @@ if (typeof module !== "undefined" && module.exports) module.exports = {polyOf, a
     S.parts2D = out;
     try{ sel = null; }catch(e){}
     save(); drawPlan();
+    return true;
   }
+  HB.__eraParts128 = applyErase;   /* CAD-774：新しい図面の消しゴム（なぞった所の間仕切りだけ消す）が使う */
   var slot = document.getElementById("slotM");
   if (slot){
     slot.addEventListener("pointerdown", function(e){
@@ -32178,7 +32180,7 @@ window.__len309txt = function(){ return null; };
     ["#flBranch [data-zm='age']", C("age")], ["#enclBranch [data-zm='age']", C("age")],
     ["#flBranch [data-zf='carpet']", C("carpet")], ["#enclBranch [data-zf='carpet']", C("carpet")],
     ["#mbox [data-zk='hall']", C("rouka")], ["#mbox [data-zk='closet']", C("shuno")],
-    ["#h720Menu", C("menu")], ["#k2Gai", C("gaikei")],
+    ["#h720Menu", C("menu")], ["#k2Gai", C("gaikei")], ["#k2Wall", C("gaikei")],
     ["#kakuUndo", C("undo")], ["#kakuRedo", C("redo")], ["#k2Part", C("majikiri")], ["#k2Door", C("oku")], ["#k2Del", C("kesu")],
     ["#k2Add", C("kakitasu")], ["#k2Era", C("era")], ["#kakuRedraw", C("redraw")], ["#h720Mitsu", C("genka")], ["#zPrintBtn", C("pdf")],   /* CAD-771：新しい図面の道具の列・下の列に、今ある絵を付ける */
     ["#mbox [data-k2p]", function(el){ var v = el.getAttribute("data-k2p") || "", k = v.split(":")[1] || "";   /* CAD-771：［置く］の選ぶ画面の品物にも絵（名前が違う物だけ置き換え。絵が無い物は字のまま） */
@@ -49578,28 +49580,23 @@ body #st2 #zRow button:is(#zUndoBtn,#zRedoBtn):disabled{opacity:.6}
   function attach(){
     var root = document.getElementById("zumenRoot"), row = document.getElementById("kakuRow");
     if (!root || !row || !root.contains(row)) return null;
-    if (A && A.root === root && row.contains(A.b.gai) && row.contains(A.b.door) && root.contains(A.row2) && root.contains(A.row3) && A.mid.contains(A.ov)) return A;
+    if (A && A.root === root && row.contains(A.b.wall) && row.contains(A.b.door) && row.contains(A.b.era) && root.contains(A.row2) && A.mid.contains(A.ov)) return A;
     detach();
     var svg = root.querySelector('svg[aria-label="平面図"]'), mid = svg ? svg.parentNode : null; if (!mid) return null;
-    var b = { add: btn("k2Add", "描き足す", function(){ pick("add"); }), del: btn("k2Del", "消す", function(){ pick("del"); }), era: btn("k2Era", "消しゴム", function(){ pick("era"); }),
-              gai: btn("k2Gai", "外形", function(){ open3 = !open3; if (!open3 && (tool === "add" || tool === "era")) off(true); refresh(); }), part: btn("k2Part", "間仕切り", function(){ pick("part"); }), door: btn("k2Door", "置く", function(){ choosePut(); }),
+    var b = { wall: btn("k2Wall", "壁を描く", function(){ pick("wall"); }), door: btn("k2Door", "置く", function(){ choosePut(); }), era: btn("k2Era", "消しゴム", function(){ pick("era"); }),
               stop: btn("k2Stop", "やめる", function(){ off(); }), ok: btn("k2Ok", "OK", ok) };
     b.ok.style.cssText += ";background:#1d7a46;border-color:#1d7a46;color:#fff;flex:1"; b.stop.style.flex = "1";
-    var at = document.getElementById("kakuRedraw"); [b.gai, b.part, b.door, b.del].forEach(function(x){ row.insertBefore(x, at && at.parentNode === row ? at : null); });
-    var row3 = el("div", "display:none;gap:6px;padding:0 8px 6px;background:var(--panel,#fff)"); row3.id = "k2Row3";
-    row3.appendChild(b.add); row3.appendChild(b.era); if (at && at.parentNode === row) row3.appendChild(at);
-    row.parentNode.insertBefore(row3, row.nextSibling);
-    [b.add, b.era].concat(at ? [at] : []).forEach(function(x){ x.style.flex = "1 1 0"; x.style.minWidth = "0"; x.style.padding = "0 6px"; x.style.fontSize = "13px"; });
-    /* 道具が7つになったので、幅390の画面でも横に押し出されないよう、列を少し詰める（どの道具も画面の外に出さない） */
+    /* CAD-774：［外形］［間仕切り］→［壁を描く］1つ、［消す］［消しゴム］→［消しゴム］1つ（なぞる＝その所だけ・タップ＝丸ごと）。描き直すは道具の列のまま */
+    var at = document.getElementById("kakuRedraw"); [b.wall, b.door, b.era].forEach(function(x){ row.insertBefore(x, at && at.parentNode === row ? at : null); });
     row.style.gap = "6px"; Array.prototype.forEach.call(row.querySelectorAll("button"), function(x){ x.style.padding = "0 6px"; x.style.fontSize = "13px"; x.style.flex = "1 1 auto"; x.style.minWidth = "0"; });
     var row2 = el("div", "display:none;gap:8px;padding:0 8px 6px;background:var(--panel,#fff)"); row2.id = "k2Row";
-    row2.appendChild(b.stop); row2.appendChild(b.ok); row.parentNode.insertBefore(row2, row3.nextSibling);
+    row2.appendChild(b.stop); row2.appendChild(b.ok); row.parentNode.insertBefore(row2, row.nextSibling);
     var ov = document.createElementNS(NS, "svg"); ov.id = "k2Ov"; ov.setAttribute("preserveAspectRatio", "xMidYMid meet");
     ov.style.cssText = "position:absolute;left:0;top:0;width:100%;height:100%;display:block;pointer-events:none;z-index:1";
     var msg = el("div", "position:absolute;left:10px;right:10px;top:10px;padding:8px 12px;border-radius:12px;background:rgba(24,32,42,.88);color:#fff;font-size:13px;font-weight:700;line-height:1.45;text-align:center;pointer-events:none;display:none;z-index:3");
     msg.id = "k2Msg";
     mid.appendChild(ov); mid.appendChild(msg);
-    A = { root: root, row: row, row2: row2, row3: row3, redraw: at || null, mid: mid, ov: ov, msg: msg, b: b };
+    A = { root: root, row: row, row2: row2, mid: mid, ov: ov, msg: msg, b: b };
     mid.addEventListener("pointerdown", onDown, true); mid.addEventListener("pointermove", onMove, true);
     mid.addEventListener("pointerup", onUp, true); mid.addEventListener("pointercancel", onUp, true);
     obsVb = new MutationObserver(syncVb); obsVb.observe(svg, { attributes: true, attributeFilter: ["viewBox"] }); syncVb();
@@ -49610,26 +49607,25 @@ body #st2 #zRow button:is(#zUndoBtn,#zRedoBtn):disabled{opacity:.6}
     tool = ""; ink = null; prev = null; tapK = null; downs = Object.create(null);
     try { A.mid.removeEventListener("pointerdown", onDown, true); A.mid.removeEventListener("pointermove", onMove, true); A.mid.removeEventListener("pointerup", onUp, true); A.mid.removeEventListener("pointercancel", onUp, true); } catch(e){}
     if (obsVb){ obsVb.disconnect(); obsVb = null; }
-    try { if (A.redraw && A.row3.contains(A.redraw) && A.row.parentNode){ A.redraw.style.flex = "1 1 auto"; A.row.appendChild(A.redraw); } } catch(e){}   /* 描き直すは、元の列へ返す */
-    try { [A.b.gai, A.b.part, A.b.door, A.b.del, A.row2, A.row3, A.ov, A.msg].forEach(function(x){ x.remove(); }); } catch(e){}
+    hiOff();
+    try { [A.b.wall, A.b.door, A.b.era, A.row2, A.ov, A.msg].forEach(function(x){ x.remove(); }); } catch(e){}
     document.body.classList.remove("k2z");
     A = null;
   }
   function syncVb(){ var s = plan(); if (A && s){ var v = s.getAttribute("viewBox"); if (v) A.ov.setAttribute("viewBox", v); } }
-  function say(t, keep){ if (!A) return; clearTimeout(tmMsg); A.msg.textContent = t || ""; A.msg.style.display = t ? "block" : "none"; if (t && !keep) tmMsg = setTimeout(function(){ if (A && !(tool === "add" && prev)) A.msg.style.display = "none"; }, 2600); }
+  function say(t, keep){ if (!A) return; clearTimeout(tmMsg); A.msg.textContent = t || ""; A.msg.style.display = t ? "block" : "none"; if (t && !keep) tmMsg = setTimeout(function(){ if (A && !(tool === "wall" && prev)) A.msg.style.display = "none"; }, 2600); }
+  function sayLong(t){ say(t, true); tmMsg = setTimeout(function(){ if (A && A.msg.textContent === t && !(tool === "wall" && prev)) A.msg.style.display = "none"; }, 5000); }   /* 道具を選んだ時の一言は、読めるよう少し長く出す */
   function show(e, on){ e.style.display = on ? "" : "none"; }
   function refresh(){
     if (!A) return;
     var ok = usable();
     if (tool && !ok) off(true);
-    [A.b.gai, A.b.part, A.b.door, A.b.del].forEach(function(x){ show(x, ok); });
+    [A.b.wall, A.b.door, A.b.era].forEach(function(x){ show(x, ok); });
     document.body.classList.toggle("k2z", zopen());
-    if (tool === "add" || tool === "era") open3 = true;
-    A.row3.style.display = (ok && open3) ? "flex" : "none";
-    var map = { add: A.b.add, del: A.b.del, era: A.b.era, part: A.b.part, gai: A.b.gai, put: A.b.door };
-    Object.keys(map).forEach(function(k){ var x = map[k], on = k === "gai" ? (ok && open3) : tool === k; x.setAttribute("aria-pressed", on ? "true" : "false"); x.style.background = on ? "#E6EFFA" : "var(--panel,#fff)"; x.style.borderColor = on ? "var(--ai,#2563B0)" : "var(--line,#DCE3EB)"; x.style.color = on ? "var(--ai,#2563B0)" : "var(--ink,#18202A)"; });
+    var map = { wall: A.b.wall, era: A.b.era, put: A.b.door };
+    Object.keys(map).forEach(function(k){ var x = map[k], on = tool === k; x.setAttribute("aria-pressed", on ? "true" : "false"); x.style.background = on ? "var(--ai,#2563B0)" : "var(--panel,#fff)"; x.style.borderColor = on ? "var(--ai,#2563B0)" : "var(--line,#DCE3EB)"; x.style.color = on ? "#fff" : "var(--ink,#18202A)"; x.style.boxShadow = on ? "0 0 0 3px rgba(37,99,176,.28)" : "none"; });   /* CAD-774：選んでいる道具は塗りつぶして光らせる（今どれを持っているか一目で分かる） */
     A.row2.style.display = tool ? "flex" : "none";
-    show(A.b.ok, tool === "add"); A.b.ok.disabled = !prev; A.b.ok.style.opacity = prev ? "" : ".4";
+    show(A.b.ok, tool === "wall" && !!prev); A.b.ok.disabled = !prev; A.b.ok.style.opacity = prev ? "" : ".4";
     if (prev && prevRev !== rev()) dropPrev();   /* 外形が変わったら（戻す・進めるなど）、予告は捨てる */
   }
 
@@ -49637,11 +49633,10 @@ body #st2 #zRow button:is(#zUndoBtn,#zRedoBtn):disabled{opacity:.6}
   function pick(k){
     if (!A || !usable()) return false;
     if (tool === k){ off(); return true; }
-    if (k === "add"){ var pp = null; try { pp = kt().polyOf(S.edges); } catch(e){} if (!pp || pp.gap > 1){ say("図面が閉じていません"); return false; } }
     off(true); tool = k; refresh();
-    if (k === "add" || k === "era") roomy();
+    if (k === "wall" || k === "era") roomy();
     if (k === "put"){ say((spec ? spec.label : "ドア窓") + "：置きたい壁をタップしてください（続けて置けます。置いた物はつかんで動かせる・ドアはタップで向きが変わる）"); return true; }
-    say(k === "add" ? "描き足す：外に描くと増える・中に描くと切り取る（コの字は3辺でOK）" : k === "del" ? "消す：消したい物（間仕切り・ドア・窓など）をタップ。外壁の線をタップすると、その辺の壁が開放になります（もう一度で戻ります）" : k === "part" ? "間仕切り：壁を入れたい所を、指でなぞってください（曲がり角もそのまま描けます。続けて何本でも）" : "消しゴム：消したい所を、外形にそってなぞってください");
+    sayLong(k === "wall" ? "壁を描く：家の中をなぞる＝間仕切り／外へはみ出して描く＝外形が広がる（OKで決定）" : "消しゴム：なぞる＝その所だけ消える／タップ＝丸ごと消える（外壁の線をタップ＝その辺が開放）");
     return true;
   }
   /* なぞる道具を持ったら、家のまわりに描ける余白を出す（今の描き足すと同じ：家の大きさの3割＋600mm）。今より狭くはしない */
@@ -49658,7 +49653,7 @@ body #st2 #zRow button:is(#zUndoBtn,#zRedoBtn):disabled{opacity:.6}
   function fresh(nid){ return !!nid && Date.now() - (recent[nid] || 0) < 3000; }
   function off(quiet){ tool = ""; ink = null; tapK = null; drag = null; tapP = null; endHold(); pdrag = null; dropPrev(); if (A){ clearOv(); if (!quiet) say(""); } refresh(); return true; }
   function clearOv(){ if (A) while (A.ov.firstChild) A.ov.removeChild(A.ov.firstChild); }
-  function dropPrev(){ prev = null; prevRev = -1; if (A){ clearOv(); if (tool === "add") say(""); A.b.ok.disabled = true; A.b.ok.style.opacity = ".4"; } }
+  function dropPrev(){ prev = null; prevRev = -1; if (A){ clearOv(); hiEl = null; if (tool === "wall") say(""); A.b.ok.disabled = true; A.b.ok.style.opacity = ".4"; } }
   function S2(tag, at, parent){ var e = document.createElementNS(NS, tag); Object.keys(at).forEach(function(k){ e.setAttribute(k, at[k]); }); (parent || A.ov).appendChild(e); return e; }
 
   /* ===== 3. 指の扱い（図面の外枠で、図面より先に受ける） ===== */
@@ -49668,15 +49663,15 @@ body #st2 #zRow button:is(#zUndoBtn,#zRedoBtn):disabled{opacity:.6}
   function onDown(e){
     var n = Object.keys(downs).length; downs[e.pointerId] = 1;
     if (!tool || !onPlanTarget(e.target)) return;
-    if (tool === "del"){ tapK = n === 0 ? { id: e.pointerId, x: e.clientX, y: e.clientY, t: Date.now(), sel: selNow() } : null; return; }
     if (tool === "put"){ putDown(e, n); return; }
-    if (ink){ cancelInk(); return; }          /* 2本目の指：描きかけをやめて、拡大・移動に渡す */
+    if (ink){ cancelInk(); tapK = null; hiOff(); return; }          /* 2本目の指：描きかけをやめて、拡大・移動に渡す */
     if (n > 0) return;                         /* もう別の指が図面を動かしている */
     var p = toPlan(e); if (!p) return;
     e.preventDefault(); e.stopPropagation();
     try { A.mid.setPointerCapture(e.pointerId); } catch(x){}
-    if (tool === "add") dropPrev();
-    if (tool === "part"){
+    if (tool === "wall") dropPrev();
+    if (tool === "era"){ tapK = { id: e.pointerId, x: e.clientX, y: e.clientY, t: Date.now(), sel: selNow() }; hiOn(p); }   /* CAD-774：消しゴムはタップでも使う。指を置いた時点で、丸ごと消える物を赤く出す */
+    if (tool === "wall"){
       var qi = partNear(p);
       if (qi >= 0 && fresh(S.parts2D[qi].nid)){ startPdrag(qi, p, e.pointerId); return; }   /* 描いた直後・動かした直後の間仕切りは、すぐつかむ */
       if (qi >= 0){ var pid0 = e.pointerId; endHold(); hold = { part: qi, id: pid0, x: e.clientX, y: e.clientY, p: p }; holdTm = setTimeout(function(){ if (!hold || hold.part == null || !ink || ink.id !== pid0) return; var h = hold; hold = null; cancelInk(); startPdrag(h.part, h.p, pid0); try { if (navigator.vibrate) navigator.vibrate(15); } catch(x){} say("つかみました。指を動かすと動きます（壁に直角の向きだけ）"); }, 450); }
@@ -49688,7 +49683,7 @@ body #st2 #zRow button:is(#zUndoBtn,#zRedoBtn):disabled{opacity:.6}
   function onMove(e){
     if (pdrag && e.pointerId === pdrag.id){ e.preventDefault(); e.stopPropagation(); movePdrag(e); return; }
     if (hold && hold.part != null && e.pointerId === hold.id && Math.hypot(e.clientX - hold.x, e.clientY - hold.y) > 8) endHold();   /* すぐ動かした＝新しい間仕切りを描く */
-    if (tapK && e.pointerId === tapK.id && Math.hypot(e.clientX - tapK.x, e.clientY - tapK.y) > 8) tapK = null;
+    if (tapK && e.pointerId === tapK.id && Math.hypot(e.clientX - tapK.x, e.clientY - tapK.y) > 8){ tapK = null; hiOff(); }
     if (tool === "put"){ putMove(e); return; }
     if (!ink || e.pointerId !== ink.id) return;
     e.preventDefault(); e.stopPropagation();
@@ -49700,13 +49695,13 @@ body #st2 #zRow button:is(#zUndoBtn,#zRedoBtn):disabled{opacity:.6}
     delete downs[e.pointerId];
     if (pdrag && e.pointerId === pdrag.id){ e.stopPropagation(); endPdrag(e.type === "pointerup"); return; }
     if (hold && hold.part != null && e.pointerId === hold.id) endHold();
-    if (tapK && e.pointerId === tapK.id){ var k = tapK; tapK = null; if (e.type === "pointerup" && Date.now() - k.t < 500) tapEdge(e, k.sel); return; }
+    if (tapK && e.pointerId === tapK.id){ var k = tapK; tapK = null; hiOff(); if (e.type === "pointerup" && Date.now() - k.t < 500){ e.stopPropagation(); cancelInk(); tapEdge(e, k.sel); return; } }
     if (tool === "put"){ putUp(e); return; }
     if (!ink || e.pointerId !== ink.id) return;
     e.stopPropagation();
     var P = ink.pts; try { ink.el.remove(); } catch(x){} ink = null;
     if (e.type !== "pointerup") return;
-    if (tool === "add") finishAdd(P); else if (tool === "era") finishEra(P); else if (tool === "part") finishPart(P);
+    if (tool === "wall") finishWall(P); else if (tool === "era") finishEra2(P);
   }
   function putInk(){ if (ink) ink.el.setAttribute("points", ink.pts.map(function(p){ return p[0].toFixed(1) + "," + p[1].toFixed(1); }).join(" ")); }
   function cancelInk(){ if (!ink) return; try { ink.el.remove(); } catch(x){} ink = null; }
@@ -49765,6 +49760,44 @@ body #st2 #zRow button:is(#zUndoBtn,#zRedoBtn):disabled{opacity:.6}
     refresh();
     say(fmtN(w) + "×" + fmtN(h) + " を消しました。違ったら戻すで戻せます" + (res && res.dropped ? "（消えた壁の窓・ドア " + res.dropped + "個は外しました）" : ""));
     return { ok: true, w: w, h: h, dropped: (res && res.dropped) || 0 };
+  }
+
+  /* ===== 5b. CAD-774：壁を描く（中＝間仕切り／外へはみ出す＝外形を広げる）と、消しゴム（なぞる＝その所だけ／タップ＝丸ごと） ===== */
+  function inPoly(p, P){ var c = false, i, j; for (i = 0, j = P.length - 1; i < P.length; j = i++){ if ((P[i][1] > p[1]) !== (P[j][1] > p[1]) && p[0] < (P[j][0] - P[i][0]) * (p[1] - P[i][1]) / (P[j][1] - P[i][1]) + P[i][0]) c = !c; } return c; }
+  function edgeDist(p, P){ var n = P.length, b = Infinity, i; for (i = 0; i < n; i++) b = Math.min(b, segD(p[0], p[1], P[i], P[(i + 1) % n])); return b; }
+  function finishWall(P){
+    if (!appOk()) return { ok: false, why: "no-app" };
+    if (!P || P.length < 2) return { ok: false, why: "short" };
+    var poly = pts(), tol = Math.max(150, 14 * pxmm()), out = 0, dmin = Infinity, i, d;
+    for (i = 0; i < P.length; i++){ d = edgeDist(P[i], poly); if (d < dmin) dmin = d; if (!inPoly(P[i], poly) && d > tol) out++; }
+    if (out / P.length < 0.2) return finishPart(P);   /* ほとんど家の中＝間仕切り（壁の線の少し外から描き始めても間仕切り） */
+    if (out === P.length && dmin > tol * 2){ say("外形から離れた所には描けません。外形の線から、外へはみ出すように描いてください"); return { ok: false, why: "apart" }; }
+    var pp = null; try { pp = kt().polyOf(S.edges); } catch(e){} if (!pp || pp.gap > 1){ say("図面が閉じていません"); return { ok: false, why: "open" }; }
+    return finishAdd(P);   /* 外へはみ出した＝外形を広げる（今の描き足すと同じ計算。予告を見て OK） */
+  }
+  function finishEra2(P){
+    if (!appOk()) return { ok: false, why: "no-app" };
+    if (!P || P.length < 6){ say("消したい所を、指でなぞってください（タップなら丸ごと消えます）"); return { ok: false, why: "short" }; }
+    var poly = pts(), parts = S.parts2D || [], dO = [], dP = [], f = null;
+    try { f = HB.__eraParts128; } catch(e){}
+    P.forEach(function(q){ dO.push(edgeDist(q, poly)); var b = Infinity; parts.forEach(function(s){ b = Math.min(b, segD(q[0], q[1], [s.x1, s.y1], [s.x2, s.y2])); }); dP.push(b); });
+    function med(a){ var s2 = a.slice().sort(function(x, y){ return x - y; }); return s2[s2.length >> 1]; }
+    if (typeof f === "function" && parts.length && med(dP) < med(dO) && med(dP) < 400){   /* なぞったのが間仕切りの上＝その所の間仕切りだけ消す */
+      var r = false; try { r = f(P); } catch(e){ warn("消しゴム（間仕切り）", e); }
+      if (r){ try { var z = zumen(); if (z) z.open(); } catch(e2){} refresh(); say("なぞった所の間仕切りを消しました（戻すで戻せます）"); return { ok: true, part: true }; }
+    }
+    return finishEra(P);   /* 外形をなぞった＝その所を外形から消す（今の消しゴムと同じ計算） */
+  }
+  var hiEl = null;
+  function hiOff(){ if (hiEl){ try { hiEl.remove(); } catch(x){} hiEl = null; } }
+  function hiOn(p){
+    hiOff(); if (!A || !p) return;
+    var pk = null; try { pk = thingAt(p); } catch(x){}
+    var g = document.createElementNS(NS, "g"), st = { stroke: "#C62828", "stroke-width": 10, "stroke-opacity": ".55", "stroke-linecap": "round", fill: "none", "vector-effect": "non-scaling-stroke" };
+    if (pk && (pk.t === "p" || pk.t === "r")){ var q = (pk.t === "p" ? S.parts2D : S.tare)[pk.i]; if (q) S2("line", Object.assign({ x1: q.x1, y1: q.y1, x2: q.x2, y2: q.y2 }, st), g); }
+    else if (pk){ S2("circle", { cx: p[0], cy: p[1], r: 320, fill: "rgba(198,40,40,.15)", stroke: "#C62828", "stroke-width": 2, "vector-effect": "non-scaling-stroke" }, g); }
+    else { var i = edgeAt(p); if (i < 0) return; var P0 = pts(), a = P0[i], b = P0[(i + 1) % P0.length]; S2("line", Object.assign({ x1: a[0], y1: a[1], x2: b[0], y2: b[1] }, st), g); }
+    A.ov.appendChild(g); hiEl = g;
   }
 
   /* ===== 5c0. 置く：何を置くか（大きいボタン。選んだら閉じる） ===== */
@@ -50332,8 +50365,8 @@ body #st2 #zRow button:is(#zUndoBtn,#zRedoBtn):disabled{opacity:.6}
     state: function(){ return { attached: !!A, usable: usable(), tool: tool, preview: prev ? { mode: prev.mode, w: prev.w, h: prev.h } : null, noWall: (typeof S !== "undefined" && S) ? S.noWall : null }; },
     pick: pick, off: function(){ return off(); }, ok: ok,
     /* 検査用：図面の座標（mm）で、なぞった線・タップを渡す */
-    trace: function(P){ if (!A || !tool || tool === "del" || !Array.isArray(P)) return { ok: false }; return tool === "add" ? finishAdd(P) : tool === "part" ? finishPart(P) : finishEra(P); },
-    tapEdge: function(i){ if (!A || tool !== "del") return { ok: false }; return toggle(i); },
+    trace: function(P){ if (!A || !tool || tool === "put" || !Array.isArray(P)) return { ok: false }; return tool === "wall" ? finishWall(P) : finishEra2(P); },
+    tapEdge: function(i){ if (!A || tool !== "era") return { ok: false }; return toggle(i); },
     puts: function(){ return PUTS; }, movePartBy: function(q, d){ if (!q || !(Math.abs(d) >= 1)) return { ok: false }; pdrag = { q: q, horiz: Math.abs(q.y1 - q.y2) < 1, d: d }; return endPdrag(true); },   /* CAD-703：内側の寸法の数字から（吸い付けない・T字も一緒） */ fxAt: function(x, y){ if (!A) return -1; var pk = thingAt([x, y], "fx"); return pk ? pk.i : -1; },   /* CAD-699：触って候補（KOHO）が同じ一覧・同じ名前を使う */
     choose: chooseSpec, put: choosePut, specPut: function(put, k, label){ spec = { put: put, k: k, label: label || k }; tool = "put"; refresh(); pick2put(); return spec; },
     spec: function(o){ if (o && typeof o === "object"){ spec = o; tool = "put"; refresh(); pick2put(); } return spec; },
@@ -50341,7 +50374,7 @@ body #st2 #zRow button:is(#zUndoBtn,#zRedoBtn):disabled{opacity:.6}
     clashMsg: clashMsg, fxWhyAt: fxWhyAt,
     placeAt: function(x, y){ if (!A || tool !== "put" || !spec) return { ok: false }; var p = [x, y]; return !spec.put ? place(p) : spec.put === "lt" ? placeLt(p) : spec.put === "fx" ? placeFx(p) : placeTk(p); },
     moveSash: function(i, wallId, pos, host){ return moveTo(i, { wall: wallId, pos: pos, host: host }); }, flip: function(i){ return flipAt(i); },
-    tapAt: function(x, y){ if (!A || tool !== "del") return { ok: false }; var pk = thingAt([x, y]); return pk ? delThing(pk) : { ok: false, why: "nothing" }; }
+    tapAt: function(x, y){ if (!A || tool !== "era") return { ok: false }; var pk = thingAt([x, y]); return pk ? delThing(pk) : { ok: false, why: "nothing" }; }
   };
 })();
 </script>
@@ -53903,6 +53936,12 @@ body.k2z #modal .mbox button{
 body.k2z #modal .mbox button[aria-pressed="true"]{
   border-color:#AA844E !important;
   box-shadow:inset 0 -3px 0 #AA844E, 0 1px 2px rgba(60,40,20,.35) !important;
+}
+/* CAD-774：道具の列で今持っている道具は、真鍮色に塗って一目で分かるように（翔伍の実機指摘「今どれを選んでいるか分かりにくい」） */
+#zumenRoot #kakuRow button[aria-pressed="true"]{
+  background-color:#E9CF94 !important;
+  border:2px solid #8A6A3A !important;
+  box-shadow:inset 0 -4px 0 #8A6A3A, 0 0 0 2px rgba(233,207,148,.55) !important;
 }
 #zumenRoot #k2Ok{
   background-color:#3D2C1C !important;
