@@ -47281,9 +47281,11 @@ body #st2 #zRow button:is(#zUndoBtn,#zRedoBtn):disabled{opacity:.6}
     bView.onclick = function(){ sheetShow(false); setView(VIEW === "top" ? "eye" : "top", -1); };
     bHome.onclick = function(){ sheetShow(false); goHome(); };
     bSet.onclick = function(){ sheetShow(sheet.style.display === "none"); };
-    mid.appendChild(cvs); mid.appendChild(msg); mid.appendChild(map); mid.appendChild(joyL); mid.appendChild(joyR); mid.appendChild(sheet); bot.appendChild(row);
+    var lens = el("div", "position:absolute;left:8px;top:8px;display:flex;gap:6px;padding:4px;border-radius:999px;background:rgba(20,20,20,.35);z-index:2");   /* CAD-817：iPhone のカメラと同じ［.5］［1×］ */
+    [["0.5", ".5"], ["1", "1×"]].forEach(function(q){ var b = el("button", "width:38px;height:38px;border-radius:50%;border:0;background:rgba(20,20,20,.55);color:#fff;font:800 13px/1 system-ui,sans-serif;padding:0;touch-action:manipulation", q[1]); b.type = "button"; b.dataset.l = q[0]; b.setAttribute("aria-label", q[0] === "1" ? "ふつうの見え方" : "広角"); b.addEventListener("pointerdown", function(e){ e.stopPropagation(); }); b.onclick = function(e){ e.stopPropagation(); setLens(q[0]); }; lens.appendChild(b); });
+    mid.appendChild(cvs); mid.appendChild(msg); mid.appendChild(map); mid.appendChild(joyL); mid.appendChild(joyR); mid.appendChild(lens); mid.appendChild(sheet); bot.appendChild(row);
     box.appendChild(top); box.appendChild(mid); box.appendChild(bot); document.body.appendChild(box);
-    V = { box: box, top: top, mid: mid, bot: bot, row: row, bSet: bSet, cvs: cvs, msg: msg, map: map, joyL: joyL, joyR: joyR, sheet: sheet, bPlan: bPlan, bView: bView, bHome: bHome, open: false, chip: Object.create(null), chipSig: null, chipCur: null, mapK: null };
+    V = { lens: lens, box: box, top: top, mid: mid, bot: bot, row: row, bSet: bSet, cvs: cvs, msg: msg, map: map, joyL: joyL, joyR: joyR, sheet: sheet, bPlan: bPlan, bView: bView, bHome: bHome, open: false, chip: Object.create(null), chipSig: null, chipCur: null, mapK: null };
     bind(cvs); bindMap(map); JL = bindJoy(joyL); JR = bindJoy(joyR);
     try { if (window.ResizeObserver) new window.ResizeObserver(function(){ if (V && V.open && R && (V.mid.clientWidth !== RSW || V.mid.clientHeight !== RSH)){ resize(); renderNow(); } }).observe(mid); } catch(e){}   /* 下に帯が入って絵の場所が縮んだ時など */
     cvs.addEventListener("webglcontextrestored", function(){ try { if (R){ R.shadowMap.needsUpdate = true; ask(); } } catch(e){} });   /* 描く仕組みが戻った時は、描き直す */
@@ -47429,7 +47431,13 @@ body #st2 #zRow button:is(#zUndoBtn,#zRedoBtn):disabled{opacity:.6}
     if (MODEL && TV) topFit();
     mapDraw();
   }
-  function autoFov(){ var a = cam ? cam.aspect : 1; return clamp(2 * Math.atan(Math.tan(31 * Math.PI / 180) / a) * 180 / Math.PI, 55, 96); }   /* 横に約62°見える広さ */
+  /* CAD-817（翔伍 11/30「3Dの中に入ると実際より狭く感じる」）：縦長のスマホでは横の視野が狭く（約54°）、左右の壁が同時に見えないので狭く感じていた。
+     iPhone のカメラと同じ［.5］［1×］。.5（広角）＝横に約80°（標準）、1×＝今まで（横に約62°、縦長では約54°）。選んだ方を覚えておく */
+  var LENS = "0.5"; try { LENS = localStorage.getItem("lens817") === "1" ? "1" : "0.5"; } catch(e){}
+  function fovMax(){ return LENS === "1" ? 108 : 124; }
+  function autoFov(){ var a = cam ? cam.aspect : 1, wide = LENS !== "1"; return clamp(2 * Math.atan(Math.tan((wide ? 40 : 31) * Math.PI / 180) / a) * 180 / Math.PI, 55, wide ? 122 : 96); }
+  function lensSync(){ if (!V || !V.lens) return; V.lens.style.display = VIEW === "top" ? "none" : "flex"; [].forEach.call(V.lens.children, function(b){ var on = b.dataset.l === LENS; b.style.color = on ? "#FFD60A" : "#fff"; b.style.transform = on ? "scale(1.12)" : ""; }); }
+  function setLens(l){ LENS = l; try { localStorage.setItem("lens817", l); } catch(e){} fovUser = false; if (fp){ FOVT = fovFor(roomById(fpRoom)); } lensSync(); ask(); say(l === "1" ? "1×：ふつうの見え方" : ".5：広角（部屋の広さが実物に近く見えます）"); }
   /* カメラの置き方：目線（fp）／上から（TV）。切り替えの途中は、2つの間をなめらかにつなぐ */
   function topFit(){
     var b = MODEL.box, cx = (b.x0 + b.x1) / 2 * K, cz = (b.y0 + b.y1) / 2 * K, rad = Math.hypot(b.x1 - b.x0, b.y1 - b.y0) / 2 * K * .8 + .4, fv = 46, half = Math.atan(Math.tan(fv * Math.PI / 360) * Math.min(1, cam.aspect || 1)), dist = rad / Math.sin(half);
@@ -47501,13 +47509,13 @@ body #st2 #zRow button:is(#zUndoBtn,#zRedoBtn):disabled{opacity:.6}
         if (NPTR === 1 && noDrag()) return;   /* 棒で歩く時：絵をなぞっても向きを変えない（向きは右の丸。置きたい所を触る時に、絵が動かないように） */
         if (TW) TW.free = true;
         if (NPTR === 1){ var k = fp.fov / 60 * .0045; fp.yaw -= dx * k; fp.p = clamp(fp.p + dy * k, -1.2, 1.2); }
-        else if (NPTR === 2){ var d3 = dist(); if (pinch > 0 && d3 > 0){ fp.fov = clamp(fp.fov * pinch / d3, 45, 108); fovUser = true; FOVT = fp.fov; } pinch = d3; }
+        else if (NPTR === 2){ var d3 = dist(); if (pinch > 0 && d3 > 0){ fp.fov = clamp(fp.fov * pinch / d3, 45, fovMax()); fovUser = true; FOVT = fp.fov; } pinch = d3; }
         if (!TW) mapDraw();
       }
       ask();
     });
     cvs.addEventListener("pointerup", up); cvs.addEventListener("pointercancel", up); cvs.addEventListener("pointerup", sqUp); cvs.addEventListener("pointercancel", sqUp);
-    cvs.addEventListener("wheel", function(e){ if (!fp || POSE) return; var f = e.deltaY > 0 ? 1.06 : .94; if (VIEW === "top" && TV) TV.dist = clamp(TV.dist * f, TV.fit * .3, TV.fit * 1.4); else { fp.fov = clamp(fp.fov * f, 45, 108); fovUser = true; FOVT = fp.fov; } ask(); e.preventDefault(); }, { passive: false });
+    cvs.addEventListener("wheel", function(e){ if (!fp || POSE) return; var f = e.deltaY > 0 ? 1.06 : .94; if (VIEW === "top" && TV) TV.dist = clamp(TV.dist * f, TV.fit * .3, TV.fit * 1.4); else { fp.fov = clamp(fp.fov * f, 45, fovMax()); fovUser = true; FOVT = fp.fov; } ask(); e.preventDefault(); }, { passive: false });
   }
   function bindJoy(pad){   /* スティック：指は倒し具合を決めるだけ。動かすのは loop 一本（今のアプリと同じ手ごたえ） */
     var st = { x: 0, y: 0, id: null, cx: 0, cy: 0 }, knob = pad.firstChild, RJ = 34;
@@ -47892,10 +47900,10 @@ body #st2 #zRow button:is(#zUndoBtn,#zRedoBtn):disabled{opacity:.6}
     if (!fp || !MODEL) return;
     TW = null; ringHide(); fp.x = x * K; fp.z = y * K; if (typeof yaw === "number") fp.yaw = yaw; fp.p = -.08;
     if (!fovUser){ FOVT = fovFor(roomAt(MODEL, x, y)); fp.fov = FOVT; }
-    if (VIEW !== "eye"){ VIEW = "eye"; ceilShow(true); labels(); }
+    if (VIEW !== "eye"){ VIEW = "eye"; ceilShow(true); labels(); lensSync(); }
     arrive(node);
   }
-  function jumpRoom(id){ if (!MODEL || POSE) return; TW = null; ringHide(); stand(id); if (!fp) return; if (VIEW !== "eye"){ VIEW = "eye"; ceilShow(true); labels(); } arrive(-1); }
+  function jumpRoom(id){ if (!MODEL || POSE) return; TW = null; ringHide(); stand(id); if (!fp) return; if (VIEW !== "eye"){ VIEW = "eye"; ceilShow(true); labels(); lensSync(); } arrive(-1); }
   function goHome(){
     if (!MODEL || POSE) return;
     var e = MODEL.entry;
@@ -47907,6 +47915,7 @@ body #st2 #zRow button:is(#zUndoBtn,#zRedoBtn):disabled{opacity:.6}
     if (v === VIEW){ if (v === "eye" && typeof node === "number" && node >= 0) walkTo(node); return VIEW; }
     place(); var from = { p: [cam.position.x, cam.position.y, cam.position.z], q: pose().q, fov: cam.fov };
     TW = null; ringHide(); sheetShow(false);
+    setTimeout(lensSync, 0);
     if (v === "top"){ topFit(); posSave(true); VIEW = "top"; ceilShow(false); POSE = { a: from, t: 0, dur: .75, done: null }; if (!topHint){ topHint = true; say("部屋をタップすると、そこへ降ります。なぞると回せます。", 4200); } }
     else {
       var nd = (typeof node === "number" && node >= 0) ? NODES[node] : null;
@@ -48059,7 +48068,7 @@ body #st2 #zRow button:is(#zUndoBtn,#zRedoBtn):disabled{opacity:.6}
     var P = r.poly, cx = 0, cy = 0, i, j, pts = [], xs = P.map(function(q){ return q[0]; }), ys = P.map(function(q){ return q[1]; });
     var x0 = Math.min.apply(null, xs), x1 = Math.max.apply(null, xs), y0 = Math.min.apply(null, ys), y1 = Math.max.apply(null, ys), small = Math.min(x1 - x0, y1 - y0) < 1900;
     for (i = 0; i < P.length; i++){ cx += P[i][0]; cy += P[i][1]; } cx /= P.length; cy /= P.length;
-    for (i = 0; i < P.length; i++){ var dx = cx - P[i][0], dy = cy - P[i][1], L = Math.hypot(dx, dy) || 1, k = Math.min(.45, 700 / L); pts.push([P[i][0] + dx * k, P[i][1] + dy * k]); }   /* 角の少し内側 */
+    for (i = 0; i < P.length; i++){ var dx = cx - P[i][0], dy = cy - P[i][1], L = Math.hypot(dx, dy) || 1, k = Math.min(.45, 520 / L); pts.push([P[i][0] + dx * k, P[i][1] + dy * k]); }   /* 角の少し内側（CAD-817：700→520。隅から対角線に見る方が奥行きが長く見える） */
     for (i = 1; i < 7; i++) for (j = 1; j < 7; j++) pts.push([x0 + (x1 - x0) * i / 7, y0 + (y1 - y0) * j / 7]);                                                  /* 部屋の中の点 */
     pts.push([cx, cy]);
     var cands = pts.filter(function(q){ return inRoom(q[0], q[1], r); }).map(function(q){ return [q[0], q[1], clearOf(q[0], q[1], r)]; });
@@ -48854,7 +48863,8 @@ body #st2 #zRow button:is(#zUndoBtn,#zRedoBtn):disabled{opacity:.6}
       if (!v.open) return { ok: false, why: "closed" };
       if (!ok){ say("この端末では立体を出せませんでした。とじて、今までの画面を使ってください。"); return { ok: false, why: "no-three" }; }
       try {
-        setup(); VIEW = "eye"; POSE = null; TW = null; resize();
+        setup(); VIEW = "eye"; POSE = null; TW = null; resize(); lensSync();
+        try { if (innerHeight > innerWidth && !sessionStorage.getItem("land817")){ sessionStorage.setItem("land817", "1"); setTimeout(function(){ say("スマホを横にすると、もっと広く見えます"); }, 2500); } } catch(eL){}
         var r = sync();
         if (!r.ok){ say(WHY[r.why] || "家のデータを読めませんでした。"); return r; }
         if (r.empty){ fp = null; chips(); labels(); mapDraw(); say("まだ外枠がありません。①描く で外枠をなぞってください。"); R.render(scene, cam); return r; }
