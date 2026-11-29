@@ -43472,6 +43472,7 @@ body:not(.nbtutRun):not(.fsDraw) #stM:has(#enclBar:not([hidden])) #slotM{positio
      var resEl = sh.querySelector(".omRes");
      if (resEl) resEl.textContent = res;
      var go = sh.querySelector("[data-omgo618]"); if (go) go.textContent = "もう一度入れる";
+     var cx = sh.querySelector("[data-omx618]"); if (cx) cx.textContent = "閉じて図面を見る";   /* CAD-813 */
      return;
    }
  });
@@ -43825,9 +43826,11 @@ body:not(.nbtutRun):not(.fsDraw) #stM:has(#enclBar:not([hidden])) #slotM{positio
      var nSw = 0;
      var allDoors = (S.sashes || []).filter(function(o){ return o.drawn && o.host && o.host.t === "p" && /室内ドア|引違|片引き|ふすま|クローゼット/.test(o.cat + o.name) === false ? false : (o.drawn && o.host && o.host.t === "p"); });
      allDoors = (S.sashes || []).filter(function(o){ return o.drawn && o.host && o.host.t === "p"; });
+     (S.sashes || []).forEach(function(o){ if (o.drawn && o.host && o.host.t === "e" && /室内ドア|片開き|引違|片引|引き戸|玄関|勝手口|親子/.test(String(o.cat) + String(o.name)) && !/クローゼット|折れ戸/.test(String(o.cat) + String(o.name))) allDoors.push(o); });   /* CAD-813：外まわりの壁のドアの脇にも（内装リフォームで部屋だけ描くと、入口が外まわりの壁になりスイッチが付かなかった） */
      allDoors.forEach(function(o){
-       var wi = 100 + o.host.i;
+       var wi = o.host.t === "e" ? o.host.i : 100 + o.host.i;
        var has = (S.fx || []).some(function(f){ return f.k === "switch" && f.w === wi && Math.abs(f.u - (o.pos - 250)) < 500; });
+       if (o.host.t === "e" && (S.fx || []).some(function(f){ return f.k === "switch" && f.w === wi && Math.abs(f.u - o.pos) < 900; })) return;
        if (has) return;
        if (driveFx("switch", wi, Math.max(150, o.pos - 250), 1200)) nSw++;
      });
@@ -50254,12 +50257,13 @@ body #st2 #zRow button:is(#zUndoBtn,#zRedoBtn):disabled{opacity:.6}
     var mb = document.getElementById("mbox"), md = document.getElementById("modal"); if (!mb || !md) return false;
     off(true);
     var B = "min-height:52px;border:1.5px solid var(--line,#DCE3EB);border-radius:10px;background:#fff;font:inherit;font-size:15px;font-weight:800;color:var(--ink,#18202A)";
-    var h = '<div style="display:flex;align-items:center;gap:8px"><h3 style="flex:1;margin:0">置く</h3><button class="btn sub" id="k2PutNoTop" type="button" style="flex:none;width:52px;min-width:52px">×</button></div><button type="button" data-k2p="sash" style="' + B + ';width:100%;margin:10px 0">ドア・窓</button>';
+    var h = '<div style="display:flex;align-items:center;gap:8px"><h3 style="flex:1;margin:0">置く</h3><button class="btn sub" id="k2PutNoTop" type="button" style="flex:none;width:52px;min-width:52px">×</button></div><button type="button" data-omakase618="1" id="k2Omakase813" style="width:100%;min-height:58px;margin:8px 0 4px;border:2px solid #B8923F;border-radius:12px;background:#FFFAF0;font:inherit;color:#382E24;text-align:left;padding:8px 14px;line-height:1.35"><span style="font-size:16px;font-weight:900">おまかせで置く</span><br><span style="font-size:12px;font-weight:700;color:#6B5B45">ドア・窓・設備・照明・電気を、部屋から予想してまとめて置きます</span></button><button type="button" data-k2p="sash" style="' + B + ';width:100%;margin:10px 0">ドア・窓</button>';
     PUTS.forEach(function(gp){ h += '<div class="sub2" style="margin:8px 2px 4px">' + gp[0] + '</div><div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px">' + gp[1].map(function(it){ return '<button type="button" data-k2p="' + it[0] + ':' + it[1] + '" style="' + B + '">' + it[2] + "</button>"; }).join("") + "</div>"; });
     h += '<div class="row" style="margin-top:10px"><button class="btn sub" id="k2PutNo" type="button">×</button></div>';
     mb.innerHTML = h; md.hidden = false;
     document.getElementById("k2PutNo").onclick = function(){ md.hidden = true; };
     document.getElementById("k2PutNoTop").onclick = function(){ md.hidden = true; };
+    document.getElementById("k2Omakase813").onclick = function(){ md.hidden = true; };   /* CAD-813：おまかせ（CAD-618）を置くの一番上に。押すと開く仕組みは CAD-618 のまま（data-omakase618） */
     Array.prototype.forEach.call(mb.querySelectorAll("[data-k2p]"), function(b){
       b.onclick = function(){
         var v = b.dataset.k2p; if (v === "sash"){ chooseSpec(); return; }
