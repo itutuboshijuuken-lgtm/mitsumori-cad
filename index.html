@@ -48935,6 +48935,11 @@ body #st2 #zRow button:is(#zUndoBtn,#zRedoBtn):disabled{opacity:.6}
 
   window.RITTAI = {
     v: VER, stage: STAGE,
+    /* CAD-791（Fable 11/29 の渡し方のまま）：平面図が立体と同じ床の絵を使うための口。立体の動きは変えない。mm＝絵1枚が実物で何mm四方か */
+    floorTex: function(fk){ var k = FLOORS[fk] || FLOORS.floorFin, d = k[0] && TEXDEF[k[0]]; if (!d) return null;
+      var c = document.createElement("canvas"); c.width = c.height = d[0];
+      d[2](c.getContext("2d"), d[0], rng(d[3] || (d[0] * 31 + k[0].length * 977 + k[0].charCodeAt(0) * 13)));
+      return { canvas: c, mm: d[1] * 1000, name: k[0] }; },
     ready: function(){ return !!mado(); },
     open: open, close: close, isOpen: function(){ return !!(V && V.open); },
     sync: function(){ var r = sync(); if (r.ok && V && V.open){ if (!r.empty) afterSync(); renderNow(); } return r; },
@@ -49318,6 +49323,21 @@ body #st2 #zRow button:is(#zUndoBtn,#zRedoBtn):disabled{opacity:.6}
     try { if (window.SHITAE786) window.SHITAE786.fill(svg); } catch(eT){ warn("下絵", eT); }   /* CAD-786：下絵の写真（白い紙のすぐ上・壁や部屋の下） */
     var gSel = S("g", {}, svg), gFl789 = S("g", {}, svg), gSym = S("g", {}, svg), g = S("g", {}, svg), dC = "", dW = { "new": "", ex: "", low: "", hang: "" }, dD = "", dGh = "", by = { thin: {}, bold: {}, dash: {} };
     V.gSel = gSel;
+    /* CAD-791：画面では立体と同じ床の絵を敷く（印刷では消して、線の柄だけにする） */
+    try { var FP4 = window.FLPAT789, flT = FP4 && FP4.tex && ((L.floors && L.floors.length) || (L.flDef && L.flDef.length));
+      if (flT){
+        var gT = S("g", { "data-fl789": "tex", opacity: .88 }, svg); svg.insertBefore(gT, gFl789);
+        var dT = S("defs", {}, gT), pats = {}, pid = function(k, v){ var key = k + (v ? "v" : "h"); if (pats[key] !== undefined) return pats[key]; var t = FP4.tex(k); if (!t){ pats[key] = null; return null; } var id = "fl791" + key, pt = S("pattern", { id: id, patternUnits: "userSpaceOnUse", width: t.mm, height: t.mm }, dT); if (v) pt.setAttribute("patternTransform", "rotate(90)"); var im = S("image", { width: t.mm, height: t.mm, preserveAspectRatio: "none" }, pt); im.setAttribute("href", t.url); pats[key] = "url(#" + id + ")"; return pats[key]; };
+        var BX = L.box || {}, houseH = ((BX.x1 - BX.x0) || 1) >= ((BX.y1 - BX.y0) || 0), dHeri = "";
+        (L.floors || []).forEach(function(q){
+          if (q.k === "tatami"){ var M = FP4.mats(q.x0, q.y0, q.x1, q.y1); if (M){ M.forEach(function(m){ var f = pid("tatami", (m[3] - m[1]) > (m[2] - m[0])); if (f) S("rect", { x: m[0], y: m[1], width: m[2] - m[0], height: m[3] - m[1], fill: f }, gT); dHeri += "M" + m[0].toFixed(1) + " " + m[1].toFixed(1) + "H" + m[2].toFixed(1) + "V" + m[3].toFixed(1) + "H" + m[0].toFixed(1) + "Z"; }); return; } }
+          var f2 = pid(q.k, (q.y1 - q.y0) > (q.x1 - q.x0)); if (f2) S("rect", { x: q.x0, y: q.y0, width: q.x1 - q.x0, height: q.y1 - q.y0, fill: f2 }, gT);   /* 部屋の床＝板は部屋の長手（Fable：床見切りあり＝部屋の長手） */
+        });
+        (L.flDef || []).forEach(function(q){ var f3 = pid(q.k, !houseH); if (!f3) return; var ring = function(R){ return "M" + R.map(function(p){ return p[0].toFixed(1) + " " + p[1].toFixed(1); }).join("L") + "Z"; }; S("path", { d: [q.poly].concat(q.holes || []).map(ring).join(""), "fill-rule": "evenodd", fill: f3 }, gT); });   /* 決めていない部屋＝家の長手（床見切りなし） */
+        if (dHeri) line(gT, dHeri, "#4E4436", .9);   /* 畳の縁 */
+        gFl789.setAttribute("data-fl789", "line"); gFl789.style.display = "none";
+      }
+    } catch(eT4){ warn("床の絵", eT4); }
     try { var FP2 = window.FLPAT789; if (FP2 && L.floors && L.floors.length){ var dF = ""; L.floors.forEach(function(q){ FP2.segs(q.k, q.x0, q.y0, q.x1, q.y1, 1).forEach(function(sg){ dF += "M" + sg[0].toFixed(1) + " " + sg[1].toFixed(1) + "L" + sg[2].toFixed(1) + " " + sg[3].toFixed(1); }); }); if (dF) line(gFl789, dF, FP2.color, .5); }
       if (FP2 && L.flDef && L.flDef.length){ var defs = S("defs", {}, gFl789); L.flDef.forEach(function(q, n){ var id = "fl789c" + n, cp = S("clipPath", { id: id }, defs), ring = function(R){ return "M" + R.map(function(p){ return p[0].toFixed(1) + " " + p[1].toFixed(1); }).join("L") + "Z"; };
         S("path", { d: [q.poly].concat(q.holes).map(ring).join(""), "clip-rule": "evenodd" }, cp);
@@ -49364,7 +49384,8 @@ body #st2 #zRow button:is(#zUndoBtn,#zRedoBtn):disabled{opacity:.6}
     L.bubbles.forEach(function(b){ pen(S("circle", { cx: b.x, cy: b.y, r: b.r, fill: "#fff", stroke: INK }, g), .7); });
     var T2 = L.title; pen(S("rect", { x: T2.x, y: T2.y, width: T2.w, height: T2.h, fill: "#fff", stroke: INK }, g), .8); line(g, "M" + (T2.x + T2.w1) + " " + T2.y + "v" + T2.h, INK, .8);
     arr(L.legend).forEach(function(q){ pen(S("rect", { x: q.x, y: q.y - 90 * L.f, width: 420 * L.f, height: 180 * L.f, fill: q.k === "new" ? NEWF : q.k === "rm" ? "none" : "#fff", stroke: q.k === "rm" ? RED : INK }, g), q.k === "rm" ? 1 : 1.1, q.k === "rm" ? [6, 4] : null); });
-    try { var FP3 = window.FLPAT789; if (FP3 && L.flLeg && L.flLeg.length){ var dL = ""; L.flLeg.forEach(function(q){ pen(S("rect", { x: q.x, y: q.y, width: q.w, height: q.h, fill: "#fff", stroke: INK }, g), .8); FP3.segs(q.k, q.x, q.y, q.x + q.w, q.y + q.h, q.k === "tatami" ? .2 : .3).forEach(function(sg){ dL += "M" + sg[0].toFixed(1) + " " + sg[1].toFixed(1) + "L" + sg[2].toFixed(1) + " " + sg[3].toFixed(1); }); }); if (dL) line(g, dL, FP3.color, .5); } } catch(eF3){ warn("床の凡例", eF3); }   /* CAD-789：床の柄の凡例 */
+    try { var FP3 = window.FLPAT789; if (FP3 && L.flLeg && L.flLeg.length){ var dL = "", gLT = null; L.flLeg.forEach(function(q, n){ pen(S("rect", { x: q.x, y: q.y, width: q.w, height: q.h, fill: "#fff", stroke: INK }, g), .8);
+        var tq = FP3.tex ? FP3.tex(q.k) : null; if (tq){ if (!gLT){ gLT = S("g", { "data-fl789": "tex" }, g); } var pidL = "fl791L" + n, pl = S("pattern", { id: pidL, patternUnits: "userSpaceOnUse", width: tq.mm * .35, height: tq.mm * .35, x: q.x, y: q.y }, gLT), iml = S("image", { width: tq.mm * .35, height: tq.mm * .35, preserveAspectRatio: "none" }, pl); iml.setAttribute("href", tq.url); pen(S("rect", { x: q.x, y: q.y, width: q.w, height: q.h, fill: "url(#" + pidL + ")", stroke: INK }, gLT), .8); }   /* CAD-791：凡例も画面は絵 */ FP3.segs(q.k, q.x, q.y, q.x + q.w, q.y + q.h, q.k === "tatami" ? .2 : .3).forEach(function(sg){ dL += "M" + sg[0].toFixed(1) + " " + sg[1].toFixed(1) + "L" + sg[2].toFixed(1) + " " + sg[3].toFixed(1); }); }); if (dL){ var lnL = line(g, dL, FP3.color, .5); if (gLT){ lnL.setAttribute("data-fl789", "line"); lnL.style.display = "none"; g.appendChild(gLT); } } } } catch(eF3){ warn("床の凡例", eF3); }   /* CAD-789：床の柄の凡例 */
     L.labels.forEach(function(q){
       var at = { x: q.cx, y: q.cy + q.size * .36, "font-size": q.size, "text-anchor": "middle", fill: q.k === "area" ? SUB : INK, "font-weight": q.k === "room" || q.k === "title" ? 600 : 400 }, halo = q.k === "dim" || q.k === "room" || q.k === "area";
       if (halo){ at.stroke = "#fff"; at["stroke-width"] = (q.size * (q.k === "dim" ? .18 : .42)).toFixed(1);   /* CAD-698：部屋名・広さは白抜きを太く（通り芯の一点鎖線が字の間に見えないように） */ at["stroke-linejoin"] = "round"; at["paint-order"] = "stroke"; }   /* 文字のまわりを白く抜く（下の線が字にかからない） */
@@ -52385,6 +52406,7 @@ body #st2 #zRow button:is(#zUndoBtn,#zRedoBtn):disabled{opacity:.6}
     var kNow = (vb.length === 4 && r.width > 0 && r.height > 0) ? Math.max(vb[2] / r.width, vb[3] / r.height) : 20;
     var svg = src.cloneNode(true);
     svg.querySelectorAll("[data-sh786]").forEach(function(n){ n.remove(); });   /* CAD-786：下絵の写真は印刷に出さない */
+    svg.querySelectorAll('[data-fl789="tex"]').forEach(function(n){ n.remove(); }); svg.querySelectorAll('[data-fl789="line"]').forEach(function(n){ n.style.display = ""; });   /* CAD-791：印刷は床の絵を消して線の柄に */
     svg.removeAttribute("style"); svg.setAttribute("xmlns", NS);
     svg.setAttribute("viewBox", [ext[0], ext[1], ext[2] - ext[0], ext[3] - ext[1]].join(" "));
     svg.setAttribute("width", ((ext[2] - ext[0]) / pp.scale).toFixed(2) + "mm"); svg.setAttribute("height", ((ext[3] - ext[1]) / pp.scale).toFixed(2) + "mm");
@@ -55695,16 +55717,30 @@ body.k2z #modal .mbox button[aria-pressed="true"]{
     else if (k === "flMuku30") strips(181.8, 1818);
     else if (k === "floorFin") grid(450, 450);
     else if (k === "flCF") diag(200, 1);
-    else if (k === "tatami"){ if (horiz) grid(1820, 910); else grid(910, 1820); }
+    else if (k === "tatami"){ var M = s >= .5 ? mats(x0, y0, x1, y1) : null; if (M) M.forEach(function(m){ out.push([m[0], m[1], m[2], m[1]], [m[2], m[1], m[2], m[3]], [m[2], m[3], m[0], m[3]], [m[0], m[3], m[0], m[1]]); }); else if (horiz) grid(1820, 910); else grid(910, 1820); }   /* 畳割りは立体と同じ（RITTAI.mats） */
     else if (k === "flDoma"){ diag(260, 1); diag(260, -1); }
     return out;
   }
-  /* 選ぶ画面の見本（小さな絵）。1820×1213mm ぐらいの範囲を、w×h の点で */
+  /* CAD-791：立体と同じ床の絵（Fable の TEXDEF。RITTAI.floorTex）。画面の平面図と選ぶ画面の見本に使う。大きい絵は512点に縮めて1回だけ作る */
+  var TX = {};
+  function tex(k){
+    if (TX[k] !== undefined) return TX[k]; var r = null;
+    try { var t = (window.RITTAI && RITTAI.floorTex) ? RITTAI.floorTex(k) : null; if (t && t.canvas){ var n = Math.min(512, t.canvas.width), c = document.createElement("canvas"); c.width = c.height = n; c.getContext("2d").drawImage(t.canvas, 0, 0, n, n); r = { url: c.toDataURL("image/jpeg", .86), mm: t.mm, name: t.name }; } } catch(e){ r = null; }
+    TX[k] = r; return r;
+  }
+  /* 畳割り：半畳（910）のます目に、立体と同じ並べ方（RITTAI.mats）。畳1枚ずつの四角（mm） */
+  function mats(x0, y0, x1, y1){
+    var W = x1 - x0, H = y1 - y0, nx = Math.max(1, Math.round(W / 910)), ny = Math.max(1, Math.round(H / 910)), cw = W / nx, ch = H / ny, M = null;
+    try { M = (window.RITTAI && RITTAI.mats) ? RITTAI.mats(nx, ny) : null; } catch(e){ M = null; }
+    return (M && M.length) ? M.map(function(m){ return [x0 + m[0] * cw, y0 + m[1] * ch, x0 + m[2] * cw, y0 + m[3] * ch]; }) : null;
+  }
+  /* 選ぶ画面の見本（小さな絵）。立体の絵があればそれ、無ければ線の柄 */
   function svg(k, w, h){
     if (!NAMES[k]) return "";
+    var t = tex(k); if (t) return '<span aria-hidden="true" style="flex:0 0 auto;display:inline-block;width:' + w + "px;height:" + h + "px;border:1px solid #AB9479;border-radius:3px;background:url(" + t.url + ") center/" + (k === "tatami" ? "60px" : "120px") + ' repeat"></span>';
     var s = w / (k === "tatami" ? 2730 : 1820), d = segs(k, 0, 0, w, h, s).map(function(q){ return "M" + q[0].toFixed(1) + " " + q[1].toFixed(1) + "L" + q[2].toFixed(1) + " " + q[3].toFixed(1); }).join("");
     return '<svg width="' + w + '" height="' + h + '" viewBox="0 0 ' + w + " " + h + '" style="flex:0 0 auto;background:#fff;border:1px solid #AB9479;border-radius:3px" aria-hidden="true"><path d="' + d + '" stroke="#8C8070" stroke-width="1" fill="none"/></svg>';
   }
-  window.FLPAT789 = { v: 1, names: NAMES, has: function(k){ return !!NAMES[k]; }, segs: segs, svg: svg, color: "#A0968A" };
+  window.FLPAT789 = { v: 2, names: NAMES, has: function(k){ return !!NAMES[k]; }, segs: segs, svg: svg, tex: tex, mats: mats, color: "#A0968A" };
 })();
 </script>
