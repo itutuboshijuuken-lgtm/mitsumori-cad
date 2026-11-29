@@ -49295,6 +49295,7 @@ body #st2 #zRow button:is(#zUndoBtn,#zRedoBtn):disabled{opacity:.6}
     if (L.empty){ say("まだ外枠がありません。①描く で外枠をなぞってください。"); return; }
     say("");
     var e = L.ext; S("rect", { x: e[0] - 30000, y: e[1] - 30000, width: e[2] - e[0] + 60000, height: e[3] - e[1] + 60000, fill: "#fff" }, svg);
+    try { if (window.SHITAE786) window.SHITAE786.fill(svg); } catch(eT){ warn("下絵", eT); }   /* CAD-786：下絵の写真（白い紙のすぐ上・壁や部屋の下） */
     var gSel = S("g", {}, svg), gSym = S("g", {}, svg), g = S("g", {}, svg), dC = "", dW = { "new": "", ex: "", low: "", hang: "" }, dD = "", dGh = "", by = { thin: {}, bold: {}, dash: {} };
     V.gSel = gSel;
     try { if (window.ZSYM) window.ZSYM.fill(gSym, L); } catch(eS){ warn("記号", eS); }   /* CAD-669：設備・電気の記号の段（壁と文字の下、選んだ部屋の色の上） */
@@ -49449,6 +49450,7 @@ body #st2 #zRow button:is(#zUndoBtn,#zRedoBtn):disabled{opacity:.6}
     select: function(id){ sel = id || null; if (V && V.open) mark(); return sel; },
     selected: function(){ return sel; },
     home: function(){ home(); return vb ? vb.slice() : null; },
+    redraw: function(){ if (V && V.open){ try { draw(); } catch(e){ warn("描き直し", e); } } },   /* CAD-786：今の見え方のまま描き直す（下絵の見え方を変えた時） */
     view: function(v, quick){ if (Array.isArray(v) && v.length === 4){ vb = v.slice(); view(!quick); } return vb ? vb.slice() : null; }   /* CAD-777：quick＝指で拡大中（線の太さは変わった時だけ直す） */
   };
 })();
@@ -52347,6 +52349,7 @@ body #st2 #zRow button:is(#zUndoBtn,#zRedoBtn):disabled{opacity:.6}
     var vb = (src.getAttribute("viewBox") || "").split(/[\s,]+/).map(Number), r = src.getBoundingClientRect();
     var kNow = (vb.length === 4 && r.width > 0 && r.height > 0) ? Math.max(vb[2] / r.width, vb[3] / r.height) : 20;
     var svg = src.cloneNode(true);
+    svg.querySelectorAll("[data-sh786]").forEach(function(n){ n.remove(); });   /* CAD-786：下絵の写真は印刷に出さない */
     svg.removeAttribute("style"); svg.setAttribute("xmlns", NS);
     svg.setAttribute("viewBox", [ext[0], ext[1], ext[2] - ext[0], ext[3] - ext[1]].join(" "));
     svg.setAttribute("width", ((ext[2] - ext[0]) / pp.scale).toFixed(2) + "mm"); svg.setAttribute("height", ((ext[3] - ext[1]) / pp.scale).toFixed(2) + "mm");
@@ -54836,3 +54839,345 @@ body.k2z #modal .mbox button[aria-pressed="true"]{
 /* CAD-773: ①〜⑦の札を消す（翔伍の指示・2026-11-28。画面とコードは残してあるので戻せる） */
 .steps{display:none !important;}
 </style>
+
+<script>
+/* ---------- CAD-786：下絵（新しい画面）2026-11-29 Claude ----------
+   翔伍「下絵の機能はどこいったの？前は写真とりこんでも使いものにならなかった」。一番困ったのは「写真が見えない・薄い」。
+   ・新しい図面の上の帯に［下絵］。写真を入れると、線をくっきり（線だけを赤茶色に・紙の白は透明）にして図面の下に敷く。
+     見え方（くっきり／写真のまま＝明るさを引き伸ばす）と濃さ（薄い・普通・濃い）を選べる。
+   ・寸法で大きさを合わせる：写真の中の寸法線のはしを2か所タップ→数字。指の上に拡大鏡が出るので小さい字でも合わせられる。
+   ・外形が無い時：なぞる画面（#kakuLayer）に写真を出す。寸法を合わせてあれば、なぞった外形を写真の寸法の大きさにする。
+     なぞった後は、写真を外形にぴったり重なる位置・大きさで図面に敷く（壁を描く・置く も写真の上でできる）。
+   ・外形がある時：図面（mm）の上に敷く。［指で位置を合わせる］＝1本指で動かす・2本指で大きさ。
+   ・写真は見積データ（S）に入れない。端末に保存（古い画面と同じ trace437:案件ID。長辺1600・JPEG）。印刷には出さない。 */
+(function(){
+  "use strict";
+  if (window.SHITAE786) return;
+  var NS = "http://www.w3.org/2000/svg", LINE = [181, 83, 46], OPS = [.35, .65, 1];
+  var TR = null, TRpid = null, IMG = null, CACHE = { k: "", url: "", busy: "" }, md = null;
+  var BB = "min-height:44px;padding:0 14px;border-radius:4px;border:1px solid #AB9479;background:#FFFAF0;color:#382E24;font:inherit;font-size:15px;font-weight:700;box-shadow:0 1px 2px rgba(60,40,20,.35)";
+
+  function on(){ try { return !!(window.WALK2 && WALK2.isOn()); } catch(e){ return false; } }
+  function pid(){ try { return PJ.cur || "x"; } catch(e){ return "x"; } }
+  function msg(t){ try { toast(t); } catch(e){} }
+  function root(){ return document.getElementById("zumenRoot"); }
+  function zsvg(){ var r = root(); return r ? r.querySelector('svg[aria-label="平面図"]') : null; }
+  function paper(){ var s = zsvg(); return s ? s.parentNode : null; }
+  function hasOutline(){ try { return !!(S.edges && S.edges.length >= 3); } catch(e){ return false; } }
+  function op(){ return OPS[TR && TR.dk != null ? TR.dk : 2]; }
+  function redraw(){ try { if (window.ZUMEN && ZUMEN.redraw) ZUMEN.redraw(); } catch(e){} kSync(true); }
+
+  /* ===== 保存・読み込み ===== */
+  function load(){
+    var p = pid(); if (TRpid === p) return TR;
+    TRpid = p; IMG = null; CACHE = { k: "", url: "", busy: "" };
+    try { TR = JSON.parse(localStorage.getItem("trace437:" + p) || "null"); } catch(e){ TR = null; }
+    if (TR && TR.src) natLoad(); else TR = null;
+    return TR;
+  }
+  function store(){
+    try { if (TR) localStorage.setItem("trace437:" + pid(), JSON.stringify(TR)); else localStorage.removeItem("trace437:" + pid()); return true; }
+    catch(e){ msg("写真が大きすぎて端末に保存できません（この画面の間だけ使えます）"); return false; }
+  }
+  function natLoad(){
+    var im = new Image();
+    im.onload = function(){ IMG = im; if (TR){ TR.nw = im.naturalWidth; TR.nh = im.naturalHeight; } CACHE.k = ""; view(); };
+    im.src = TR.src;
+  }
+
+  /* ===== 見え方（絵を作る） =====
+     くっきり：近くの明るさの平均より13%以上暗い所だけを線として赤茶色に塗り、ほかは透明（影や紙のむらに強い）。
+     写真のまま：暗い2%・明るい2%で明るさを引き伸ばす（白っぽい写真でも線が見える） */
+  function view(){
+    if (!TR || !IMG) return "";
+    var k = TR.src.length + ":" + TR.src.slice(-40) + ":" + (TR.vm || "c");
+    if (CACHE.k === k) return CACHE.url;
+    if (CACHE.busy === k) return "";
+    CACHE.busy = k;
+    var w = IMG.naturalWidth, h = IMG.naturalHeight, c = document.createElement("canvas"); c.width = w; c.height = h;
+    var g = c.getContext("2d"); g.drawImage(IMG, 0, 0);
+    var d = g.getImageData(0, 0, w, h), px = d.data, n = w * h, Y = new Float32Array(n), i, x, y;
+    for (i = 0; i < n; i++) Y[i] = px[i * 4] * .299 + px[i * 4 + 1] * .587 + px[i * 4 + 2] * .114;
+    var png = (TR.vm || "c") === "c";
+    if (png){
+      var W1 = w + 1, I = new Float64Array(W1 * (h + 1)), s = Math.max(6, Math.round(Math.max(w, h) / 40)), T = .11;
+      for (y = 0; y < h; y++){ var row = 0; for (x = 0; x < w; x++){ row += Y[y * w + x]; I[(y + 1) * W1 + x + 1] = I[y * W1 + x + 1] + row; } }
+      for (y = 0; y < h; y++){
+        var y0 = Math.max(0, y - s), y1 = Math.min(h, y + s + 1);
+        for (x = 0; x < w; x++){
+          var x0 = Math.max(0, x - s), x1 = Math.min(w, x + s + 1), m = (I[y1 * W1 + x1] - I[y0 * W1 + x1] - I[y1 * W1 + x0] + I[y0 * W1 + x0]) / ((y1 - y0) * (x1 - x0));
+          var v = Y[y * w + x], j = (y * w + x) * 4, lim = m * (1 - T);
+          if (v < lim && m - v > 9){ px[j] = LINE[0]; px[j + 1] = LINE[1]; px[j + 2] = LINE[2]; px[j + 3] = Math.min(255, 160 + (lim - v) * 4); } else px[j + 3] = 0;
+        }
+      }
+    } else {
+      var hist = new Uint32Array(256), lo = 0, hi = 255, acc = 0;
+      for (i = 0; i < n; i++) hist[Y[i] | 0]++;
+      for (i = 0; i < 256; i++){ acc += hist[i]; if (acc > n * .02){ lo = i; break; } }
+      acc = 0; for (i = 255; i >= 0; i--){ acc += hist[i]; if (acc > n * .02){ hi = i; break; } }
+      var sc = 255 / Math.max(30, hi - lo);
+      for (i = 0; i < n * 4; i++){ if ((i & 3) !== 3) px[i] = Math.max(0, Math.min(255, (px[i] - lo) * sc)); }
+    }
+    g.putImageData(d, 0, 0);
+    c.toBlob(function(b){
+      if (CACHE.busy !== k) return;
+      try { if (CACHE.url) URL.revokeObjectURL(CACHE.url); } catch(e){}
+      CACHE = { k: k, url: b ? URL.createObjectURL(b) : c.toDataURL(), busy: "" };
+      redraw(); sheetThumb();
+    }, png ? "image/png" : "image/jpeg", .85);
+    return "";
+  }
+
+  /* ===== 図面（mm）に敷く：ZUMEN の描く所から呼ばれる（白い紙のすぐ上・壁や部屋の下） ===== */
+  function fill(svg){
+    if (!on() || !load() || TR.hide || !TR.nw || !(TR.w > 0)) return;
+    var url = view(); if (!url) return;
+    var im = document.createElementNS(NS, "image");
+    im.setAttribute("href", url); im.setAttribute("x", TR.x); im.setAttribute("y", TR.y);
+    im.setAttribute("width", TR.w); im.setAttribute("height", TR.w * TR.nh / TR.nw);
+    im.setAttribute("preserveAspectRatio", "none"); im.setAttribute("opacity", op());
+    im.setAttribute("pointer-events", "none"); im.setAttribute("data-sh786", "1");
+    svg.appendChild(im);
+  }
+  function liveImg(){ var s = zsvg(); var im = s && s.querySelector("[data-sh786]"); if (!im) return; im.setAttribute("x", TR.x); im.setAttribute("y", TR.y); im.setAttribute("width", TR.w); im.setAttribute("height", TR.w * TR.nh / TR.nw); }
+
+  /* ===== なぞる画面（#kakuLayer）に出す ===== */
+  function kLayer(){ var l = document.getElementById("kakuLayer"); return (l && l.style.display === "block") ? l : null; }
+  function kGeo(){   /* なぞる画面の中での写真の四角（画面の点）。外形が無い時は画面いっぱいに収める。ある時は図面の上と同じ所 */
+    var l = kLayer(); if (!l || !TR || !TR.nw || TR.hide) return null;
+    var r = l.getBoundingClientRect(); if (!(r.width > 0)) return null;
+    if (!hasOutline()){ var s = Math.min((r.width - 24) / TR.nw, (r.height - 24) / TR.nh), w = TR.nw * s, h = TR.nh * s; return { l: l, r: r, left: (r.width - w) / 2, top: (r.height - h) / 2, w: w, h: h }; }
+    var sv = zsvg(), m = sv && sv.getScreenCTM(); if (!m || !(TR.w > 0)) return null;
+    var p0 = sv.createSVGPoint(), p1 = sv.createSVGPoint(); p0.x = TR.x; p0.y = TR.y; p1.x = TR.x + TR.w; p1.y = TR.y + TR.w * TR.nh / TR.nw;
+    p0 = p0.matrixTransform(m); p1 = p1.matrixTransform(m);
+    return { l: l, r: r, left: p0.x - r.left, top: p0.y - r.top, w: p1.x - p0.x, h: p1.y - p0.y };
+  }
+  var kKey = "";
+  function hint(l){   /* 写真を出している間は、なぞる画面の真ん中の案内（「指で外形を…」）を隠す（写真の字と重なるため） */
+    var L = document.getElementById("kakuLayer"); if (!L) return;
+    Array.prototype.forEach.call(L.children, function(c){ if (c.id === "sh786K" || c.tagName === "svg" || !/指で外形/.test(c.textContent || "")) return; var want = l ? "hidden" : ""; if (c.style.visibility !== want) c.style.visibility = want; });
+  }
+  function kSync(force){
+    var g = null; try { if (on() && load()) g = kGeo(); } catch(e){}
+    var im = document.getElementById("sh786K"), url = g ? view() : "";
+    hint(g && url ? g.l : null);
+    if (!g || !url){ if (im) im.style.display = "none"; kKey = ""; return; }
+    if (!im || im.parentNode !== g.l){ if (im) im.remove(); im = document.createElement("img"); im.id = "sh786K"; im.alt = ""; im.style.cssText = "position:absolute;z-index:-1;pointer-events:none;max-width:none"; g.l.insertBefore(im, g.l.firstChild); kKey = ""; }
+    var key = [url, g.left, g.top, g.w, op()].map(String).join("|"); if (key === kKey && !force) return; kKey = key;
+    if (im.getAttribute("src") !== url) im.src = url;
+    im.style.left = g.left.toFixed(1) + "px"; im.style.top = g.top.toFixed(1) + "px"; im.style.width = g.w.toFixed(1) + "px"; im.style.height = g.h.toFixed(1) + "px";
+    im.style.opacity = op(); im.style.display = "block";
+  }
+
+  /* ===== なぞった後：写真を外形に重ねる（寸法を合わせてあれば外形もその大きさに） ===== */
+  function scaleEdges(f){
+    var keep = JSON.stringify(S.edges), sg = function(v){ return (v < 0 ? -1 : 1) * gLen(Math.abs(v) * f); };
+    S.edges.forEach(function(e){ if (!e.set) return; if (e.d === "A"){ e.dx = sg(+e.dx || 0); e.dy = sg(+e.dy || 0); e.v = Math.round(Math.hypot(e.dx, e.dy)); } else e.v = gLen(e.v * f); });
+    try { solve(); } catch(x){}
+    var gx = 0, gy = 0; S.edges.forEach(function(e){ if (e.d === "R") gx += e.v; else if (e.d === "L") gx -= e.v; else if (e.d === "D") gy += e.v; else if (e.d === "U") gy -= e.v; else if (e.d === "A"){ gx += +e.dx || 0; gy += +e.dy || 0; } });
+    var ok = Math.hypot(gx, gy) <= 1;
+    if (!ok){ S.edges = JSON.parse(keep); return false; }
+    return true;
+  }
+  function afterTrace(st, g){
+    var k = g.r.width / 360, P = [];
+    st.forEach(function(s){ s.forEach(function(p){ P.push([(p[0] * k - g.left) * TR.nw / g.w, (p[1] * k - g.top) * TR.nh / g.h]); }); });
+    if (P.length < 4) return;
+    var xs = P.map(function(p){ return p[0]; }), ys = P.map(function(p){ return p[1]; }), sb = { x0: Math.min.apply(null, xs), y0: Math.min.apply(null, ys) };
+    sb.w = Math.max.apply(null, xs) - sb.x0; sb.h = Math.max.apply(null, ys) - sb.y0;
+    if (!(sb.w > 5 && sb.h > 5)) return;
+    var O = bbox(), sc, scaled = false;
+    if (TR.cal && TR.mmpp > 0){
+      var f = (sb.w + sb.h) * TR.mmpp / (O.w + O.h);
+      if (f > .2 && f < 20 && Math.abs(f - 1) > .015){ scaled = scaleEdges(f); if (scaled){ try { save(); } catch(x){} O = bbox(); } }
+      sc = TR.mmpp;
+    } else sc = (O.w + O.h) / (sb.w + sb.h);
+    TR.x = O.x0 - sb.x0 * sc; TR.y = O.y0 - sb.y0 * sc; TR.w = TR.nw * sc; store();
+    if (scaled) setTimeout(function(){ msg("写真の寸法に合わせて外形の大きさを直しました（寸法は数字で直せます）"); }, 600);
+  }
+  var fix0 = window.fixInk;
+  if (typeof fix0 === "function") window.fixInk = function(){
+    var g = null, st = null, before = "";
+    try { if (on() && load() && document.getElementById("sh786K") && document.getElementById("sh786K").style.display === "block"){ g = kGeo(); if (g && Array.isArray(strokes) && strokes.length) st = strokes.map(function(s){ return s.map(function(p){ return [p[0], p[1]]; }); }); before = JSON.stringify(S.edges || []); } } catch(e){ g = null; }
+    var r = fix0.apply(this, arguments);
+    try { if (g && st && JSON.stringify(S.edges || []) !== before) afterTrace(st, g); } catch(e){ try { console.warn("[下絵] 重ねる", e); } catch(x){} }
+    return r;
+  };
+
+  /* ===== 下の帯（寸法で合わせる・位置を合わせる の間だけ。下の道具の列の上に重ねる＝図面は隠さない） ===== */
+  var bar = null;
+  function barShow(text, btns){
+    barHide();
+    bar = document.createElement("div"); bar.id = "sh786Bar";
+    bar.style.cssText = "position:fixed;left:8px;right:8px;bottom:calc(env(safe-area-inset-bottom,0px) + 8px);z-index:2147483000;background:#43301d;border-radius:6px;padding:10px;box-shadow:0 2px 8px rgba(0,0,0,.35);color:#FFF6E0;font-size:15px;font-weight:700;line-height:1.45";
+    var t = document.createElement("div"); t.id = "sh786BarT"; t.textContent = text; bar.appendChild(t);
+    var row = document.createElement("div"); row.style.cssText = "display:flex;gap:8px;margin-top:8px;justify-content:flex-end";
+    btns.forEach(function(b){ var e = document.createElement("button"); e.type = "button"; e.textContent = b[0]; e.style.cssText = BB; e.onclick = b[1]; row.appendChild(e); });
+    bar.appendChild(row); document.body.appendChild(bar);
+  }
+  function barText(t){ var e = document.getElementById("sh786BarT"); if (e) e.textContent = t; }
+  function barHide(){ if (bar){ bar.remove(); bar = null; } }
+
+  /* ===== 指を受ける幕（図面の紙の上だけ） ===== */
+  var cap = null, ov = null, loupe = null;
+  function capOn(){
+    capOff(); var pp = paper(); if (!pp) return null;
+    if (getComputedStyle(pp).position === "static") pp.style.position = "relative";
+    cap = document.createElement("div"); cap.id = "sh786Cap"; cap.style.cssText = "position:absolute;left:0;top:0;right:0;bottom:0;z-index:7;touch-action:none;background:rgba(255,255,255,0)";
+    ov = document.createElementNS(NS, "svg"); ov.style.cssText = "position:absolute;left:0;top:0;width:100%;height:100%;pointer-events:none;overflow:visible"; cap.appendChild(ov);
+    pp.appendChild(cap); return cap;
+  }
+  function capOff(){ if (cap){ cap.remove(); cap = null; ov = null; } loupeOff(); }
+  function photoAt(cx, cy){   /* 画面の点 → 写真の点（写真の画素） */
+    var g = kGeo();
+    if (g) return [(cx - g.r.left - g.left) * TR.nw / g.w, (cy - g.r.top - g.top) * TR.nh / g.h];
+    var sv = zsvg(), m = sv && sv.getScreenCTM(); if (!m || !(TR.w > 0)) return null;
+    var p = sv.createSVGPoint(); p.x = cx; p.y = cy; p = p.matrixTransform(m.inverse());
+    return [(p.x - TR.x) * TR.nw / TR.w, (p.y - TR.y) * TR.nw / TR.w];
+  }
+  function dispK(){ var g = kGeo(); if (g) return g.w / TR.nw; var sv = zsvg(), m = sv && sv.getScreenCTM(); return m ? Math.hypot(m.a, m.b) * TR.w / TR.nw : 1; }
+  function loupeAt(cx, cy, p){
+    var url = view(); if (!url || !p) return;
+    if (!loupe){ loupe = document.createElement("div"); loupe.id = "sh786Lp"; loupe.style.cssText = "position:fixed;width:132px;height:132px;border-radius:50%;border:3px solid #AA844E;box-shadow:0 2px 10px rgba(0,0,0,.4);background-color:#fff;background-repeat:no-repeat;z-index:2147483001;pointer-events:none;overflow:hidden";
+      var cr = document.createElement("div"); cr.style.cssText = "position:absolute;left:0;top:0;right:0;bottom:0;background:linear-gradient(#2563B0,#2563B0) center/1.5px 100% no-repeat,linear-gradient(#2563B0,#2563B0) center/100% 1.5px no-repeat;opacity:.8"; loupe.appendChild(cr); document.body.appendChild(loupe); }
+    var z = Math.max(dispK() * 4, 1.8);
+    loupe.style.backgroundImage = "url(" + url + ")"; loupe.style.backgroundSize = (TR.nw * z).toFixed(1) + "px " + (TR.nh * z).toFixed(1) + "px";
+    loupe.style.backgroundPosition = (66 - p[0] * z).toFixed(1) + "px " + (66 - p[1] * z).toFixed(1) + "px";
+    loupe.style.left = Math.max(4, Math.min(window.innerWidth - 136, cx - 66)) + "px"; loupe.style.top = Math.max(4, cy - 190) + "px";
+  }
+  function loupeOff(){ if (loupe){ loupe.remove(); loupe = null; } }
+  function dot(cx, cy, n){
+    if (!ov) return; var r = cap.getBoundingClientRect(), x = cx - r.left, y = cy - r.top;
+    var c = document.createElementNS(NS, "circle"); c.setAttribute("cx", x); c.setAttribute("cy", y); c.setAttribute("r", 7); c.setAttribute("fill", "none"); c.setAttribute("stroke", "#2563B0"); c.setAttribute("stroke-width", 2.5); ov.appendChild(c);
+    var c2 = document.createElementNS(NS, "circle"); c2.setAttribute("cx", x); c2.setAttribute("cy", y); c2.setAttribute("r", 1.8); c2.setAttribute("fill", "#2563B0"); ov.appendChild(c2);
+    var t = document.createElementNS(NS, "text"); t.setAttribute("x", x + 10); t.setAttribute("y", y - 9); t.setAttribute("font-size", 14); t.setAttribute("font-weight", 800); t.setAttribute("fill", "#2563B0"); t.textContent = n; ov.appendChild(t);
+    return [x, y];
+  }
+
+  /* ===== 寸法で大きさを合わせる ===== */
+  function calib(then){
+    if (!TR || !TR.nw){ msg("先に写真を入れてください"); return; }
+    if (!capOn()){ msg("図面の画面で使ってください"); return; }
+    md = "cal"; var P = [], S0 = [], cur = null, padWait = 0;
+    var T1 = "写真の中の寸法線の、はしを2か所タップ（1か所目）。指をずらすと拡大鏡で細かく合わせられます";
+    barShow(T1, [[then === "after" ? "あとで" : "やめる", function(){ endMode(); }]]);
+    function reset(){ P = []; S0 = []; while (ov && ov.firstChild) ov.removeChild(ov.firstChild); barText(T1); }
+    cap.addEventListener("pointerdown", function(e){ if (P.length >= 2 || cur) return; e.preventDefault(); cur = { id: e.pointerId }; try { cap.setPointerCapture(e.pointerId); } catch(x){} loupeAt(e.clientX, e.clientY, photoAt(e.clientX, e.clientY)); });
+    cap.addEventListener("pointermove", function(e){ if (!cur || e.pointerId !== cur.id) return; loupeAt(e.clientX, e.clientY, photoAt(e.clientX, e.clientY)); });
+    var up = function(e){
+      if (!cur || e.pointerId !== cur.id) return; cur = null; loupeOff();
+      if (e.type !== "pointerup") return;
+      var p = photoAt(e.clientX, e.clientY); if (!p) return;
+      P.push(p); S0.push(dot(e.clientX, e.clientY, String(P.length)));
+      if (P.length === 1){ barText("もう1つのはしをタップ（2か所目）"); return; }
+      var ln = document.createElementNS(NS, "line"); ln.setAttribute("x1", S0[0][0]); ln.setAttribute("y1", S0[0][1]); ln.setAttribute("x2", S0[1][0]); ln.setAttribute("y2", S0[1][1]); ln.setAttribute("stroke", "#2563B0"); ln.setAttribute("stroke-width", 2); ln.setAttribute("stroke-dasharray", "6 4"); ov.appendChild(ln);
+      var dist = Math.hypot(P[1][0] - P[0][0], P[1][1] - P[0][1]);
+      if (dist < 8){ msg("2か所が近すぎます。寸法線の両はしをタップしてください"); reset(); return; }
+      barText("2か所の間の長さを入れてください");
+      var got = false;
+      try { openPad({ title: "2か所の間の長さ", sub: "写真に書いてある寸法（例：5460）", unit: "mm", value: "", done: function(v){ got = true; if (!(v > 0)){ reset(); return; } setCal(P[0], dist, v, then); } }); } catch(x){ reset(); return; }
+      clearInterval(padWait); padWait = setInterval(function(){ var pd = document.getElementById("pad"); if (!pd || pd.hidden){ clearInterval(padWait); if (!got && md === "cal") reset(); } }, 300);
+    };
+    cap.addEventListener("pointerup", up); cap.addEventListener("pointercancel", up);
+  }
+  function setCal(p1, dist, v, then){
+    var mmpp = v / dist, out = hasOutline() && TR.w > 0;
+    if (out){ var k0 = TR.w / TR.nw, m1x = TR.x + p1[0] * k0, m1y = TR.y + p1[1] * k0; TR.w = TR.nw * mmpp; TR.x = m1x - p1[0] * mmpp; TR.y = m1y - p1[1] * mmpp; }
+    TR.cal = 1; TR.mmpp = mmpp; store(); endMode(); redraw();
+    if (out){ msg("写真の大きさを合わせました。次に、指で写真を外形に重ねてください"); setTimeout(move, 50); }
+    else msg("寸法を覚えました。このまま写真の外形をなぞってください（なぞった形が写真の寸法になります）");
+  }
+
+  /* ===== 指で位置を合わせる（1本指＝動かす・2本指＝大きさ） ===== */
+  function move(){
+    if (!TR || !TR.nw || !hasOutline()){ msg("外形を描いてから使えます"); return; }
+    if (!capOn()){ msg("図面の画面で使ってください"); return; }
+    md = "mv"; var F = {}, g0 = null, w0 = TR.w;
+    barShow("1本指で写真を動かす・2本指で大きさ。外形に重なったら［OK］", [["元に戻す", function(){ TR.x = g0s.x; TR.y = g0s.y; TR.w = g0s.w; liveImg(); }], ["OK", function(){ if (TR.cal && Math.abs(TR.w - w0) > .5) TR.mmpp = TR.w / TR.nw; store(); endMode(); redraw(); msg("下絵の位置を決めました"); }]]);
+    var g0s = { x: TR.x, y: TR.y, w: TR.w };
+    function mmAt(cx, cy){ var sv = zsvg(), m = sv && sv.getScreenCTM(); if (!m) return null; var p = sv.createSVGPoint(); p.x = cx; p.y = cy; p = p.matrixTransform(m.inverse()); return [p.x, p.y]; }
+    function begin(){ var ids = Object.keys(F); if (!ids.length){ g0 = null; return; } var a = F[ids[0]], b = ids[1] ? F[ids[1]] : null, c = b ? [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2] : a; g0 = { c: mmAt(c[0], c[1]), d: b ? Math.hypot(a[0] - b[0], a[1] - b[1]) : 0, x: TR.x, y: TR.y, w: TR.w }; }
+    cap.addEventListener("pointerdown", function(e){ e.preventDefault(); try { cap.setPointerCapture(e.pointerId); } catch(x){} F[e.pointerId] = [e.clientX, e.clientY]; begin(); });
+    cap.addEventListener("pointermove", function(e){
+      if (!F[e.pointerId] || !g0 || !g0.c) return; F[e.pointerId] = [e.clientX, e.clientY];
+      var ids = Object.keys(F), a = F[ids[0]], b = ids[1] ? F[ids[1]] : null, c = b ? [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2] : a, q = mmAt(c[0], c[1]); if (!q) return;
+      var s = (b && g0.d > 10) ? Math.max(.2, Math.min(5, Math.hypot(a[0] - b[0], a[1] - b[1]) / g0.d)) : 1;
+      TR.w = g0.w * s; TR.x = q[0] - (g0.c[0] - g0.x) * s; TR.y = q[1] - (g0.c[1] - g0.y) * s; liveImg();
+    });
+    var up = function(e){ if (!F[e.pointerId]) return; delete F[e.pointerId]; begin(); };
+    cap.addEventListener("pointerup", up); cap.addEventListener("pointercancel", up);
+  }
+  function endMode(){ md = null; capOff(); barHide(); }
+
+  /* ===== 写真を入れる ===== */
+  function pick(){
+    var inp = document.createElement("input"); inp.type = "file"; inp.accept = "image/*";
+    inp.onchange = function(){
+      var f = inp.files && inp.files[0]; if (!f) return; var rd = new FileReader();
+      rd.onload = function(){ var im = new Image(); im.onload = function(){ take(im); }; im.onerror = function(){ msg("写真を読めませんでした"); }; im.src = rd.result; };
+      rd.readAsDataURL(f);
+    };
+    inp.click();
+  }
+  function take(im){
+    var enc = function(L, q){ var k = Math.min(1, L / Math.max(im.width, im.height)), c = document.createElement("canvas"); c.width = Math.round(im.width * k); c.height = Math.round(im.height * k); c.getContext("2d").drawImage(im, 0, 0, c.width, c.height); return { src: c.toDataURL("image/jpeg", q), nw: c.width, nh: c.height }; };
+    var e = enc(1600, .72), old = TR;
+    TR = { src: e.src, nw: e.nw, nh: e.nh, ar: e.nh / e.nw, x: 0, y: 0, w: e.nw * 5, op: .85, vm: "c", dk: 2, cal: 0 };
+    if (hasOutline()){ var O = bbox(), s = Math.min(O.w / e.nw, O.h / e.nh); TR.w = e.nw * s; TR.x = O.x0 + (O.w - TR.w) / 2; TR.y = O.y0 + (O.h - TR.w * e.nh / e.nw) / 2; }
+    if (!store()){ var e2 = enc(1200, .6); TR.src = e2.src; TR.nw = e2.nw; TR.nh = e2.nh; TR.ar = e2.nh / e2.nw; TR.w = TR.w * e.nw / e2.nw; store(); }
+    TRpid = pid(); IMG = null; CACHE = { k: "", url: "", busy: "" }; natLoad();
+    closeSheet();
+    var wait = setInterval(function(){ if (CACHE.url || !TR){ clearInterval(wait); redraw(); calib("after"); } }, 120);
+    setTimeout(function(){ clearInterval(wait); }, 8000);
+  }
+
+  /* ===== 下絵の画面（上の［下絵］から） ===== */
+  function closeSheet(){ var m = document.getElementById("modal"); if (m && document.getElementById("sh786Sheet")) m.hidden = true; }
+  function sheetThumb(){ var t = document.getElementById("sh786Th"); if (t && CACHE.url){ t.src = CACHE.url; t.style.opacity = op(); } }
+  function sheet(){
+    endMode(); load();
+    var mb = document.getElementById("mbox"), mo = document.getElementById("modal"); if (!mb || !mo) return;
+    var B = function(id, t, pr){ return '<button type="button" id="' + id + '"' + (pr != null ? ' aria-pressed="' + (pr ? "true" : "false") + '"' : "") + ' style="flex:1 1 0;min-height:46px;font-size:15px">' + t + "</button>"; };
+    var h = '<div id="sh786Sheet"><h3 style="margin:0 0 6px">下絵（図面の写真）</h3>';
+    if (!TR){
+      h += '<p class="hint" style="margin:0 0 10px;line-height:1.6">紙の図面の写真を、図面の下に敷いてなぞれます。<br>真上から、紙いっぱいに撮るときれいに出ます。</p>';
+      h += '<div style="display:flex;gap:8px">' + B("sh786Pick", "📷 写真を入れる") + "</div>";
+    } else {
+      h += '<div style="background:#fff;border:1px solid #D8CBB2;border-radius:4px;padding:4px;text-align:center;margin-bottom:8px"><img id="sh786Th" alt="" style="max-width:100%;max-height:150px;opacity:' + op() + '"></div>';
+      h += '<div style="font-size:13px;font-weight:700;color:#6B5B45;margin:2px 0 4px">見え方</div><div style="display:flex;gap:8px">' + B("sh786Vc", "くっきり（線だけ）", (TR.vm || "c") === "c") + B("sh786Vp", "写真のまま", TR.vm === "p") + "</div>";
+      h += '<div style="font-size:13px;font-weight:700;color:#6B5B45;margin:8px 0 4px">濃さ</div><div style="display:flex;gap:8px">' + B("sh786D0", "薄い", TR.dk === 0) + B("sh786D1", "普通", TR.dk === 1) + B("sh786D2", "濃い", TR.dk == null || TR.dk === 2) + "</div>";
+      h += '<div style="display:flex;gap:8px;margin-top:12px">' + B("sh786Cal", TR.cal ? "寸法で合わせ直す" : "寸法で大きさを合わせる") + (hasOutline() ? B("sh786Mv", "指で位置を合わせる") : "") + "</div>";
+      h += '<div style="display:flex;gap:8px;margin-top:8px">' + B("sh786Hide", TR.hide ? "下絵を出す" : "下絵を隠す") + B("sh786Pick", "写真を変える") + B("sh786Del", "下絵を消す") + "</div>";
+      if (TR.cal) h += '<p class="hint" style="margin:8px 0 0">寸法を合わせてあります（写真の1画素＝' + (Math.round(TR.mmpp * 10) / 10) + 'mm）</p>';
+    }
+    h += '<button type="button" id="sh786X" style="width:100%;margin-top:12px;min-height:44px">閉じる</button></div>';
+    mb.innerHTML = h; mo.hidden = false; sheetThumb(); if (TR && !CACHE.url) view();
+    var $$ = function(id){ return document.getElementById(id); }, set = function(k, v){ TR[k] = v; store(); kKey = ""; redraw(); sheet(); };
+    $$("sh786X").onclick = closeSheet;
+    if ($$("sh786Pick")) $$("sh786Pick").onclick = pick;
+    if (!TR) return;
+    $$("sh786Vc").onclick = function(){ set("vm", "c"); };
+    $$("sh786Vp").onclick = function(){ TR.vm = "p"; if (TR.dk == null || TR.dk === 2) TR.dk = 1; set("vm", "p"); };
+    [0, 1, 2].forEach(function(i){ $$("sh786D" + i).onclick = function(){ set("dk", i); }; });
+    $$("sh786Cal").onclick = function(){ closeSheet(); calib(); };
+    if ($$("sh786Mv")) $$("sh786Mv").onclick = function(){ closeSheet(); move(); };
+    $$("sh786Hide").onclick = function(){ set("hide", !TR.hide); };
+    $$("sh786Del").onclick = function(){ var b = $$("sh786Del"); if (b.dataset.k !== "1"){ b.dataset.k = "1"; b.textContent = "本当に消す"; return; } TR = null; store(); CACHE = { k: "", url: "", busy: "" }; IMG = null; closeSheet(); redraw(); msg("下絵を消しました"); };
+  }
+
+  /* ===== 上の帯の［下絵］ ===== */
+  function ensureBtn(){
+    var r = root(), b = document.getElementById("sh786Btn");
+    if (!on() || !r || r.style.display === "none"){ if (b) b.remove(); return; }
+    var top = r.firstElementChild, g = document.getElementById("fl709"); if (!top || !g || g.parentNode !== top) return;
+    if (!b || b.parentNode !== top){ if (b) b.remove(); b = document.createElement("button"); b.type = "button"; b.id = "sh786Btn"; b.textContent = "下絵"; b.style.cssText = "margin-left:auto;height:44px;min-width:56px;padding:0 10px;font-size:15px;flex:0 0 auto"; b.onclick = sheet; top.insertBefore(b, g); }
+    if (g.style.marginLeft !== "6px") g.style.marginLeft = "6px";
+    var has = !!(load() && !TR.hide); if (b.getAttribute("aria-pressed") !== String(has)) b.setAttribute("aria-pressed", String(has));
+  }
+  setInterval(function(){ try { ensureBtn(); if (!md) kSync(false); } catch(e){} }, 400);
+  window.addEventListener("resize", function(){ kKey = ""; });
+
+  window.SHITAE786 = { v: 1, fill: fill, sheet: sheet, calib: calib, move: move, state: function(){ load(); return TR ? { x: TR.x, y: TR.y, w: TR.w, nw: TR.nw, nh: TR.nh, cal: TR.cal || 0, mmpp: TR.mmpp || 0, vm: TR.vm || "c", dk: TR.dk, hide: !!TR.hide, ready: !!CACHE.url } : null; },
+    _take: take, _setCal: setCal, _end: endMode };
+})();
+</script>
