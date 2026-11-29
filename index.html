@@ -51166,11 +51166,16 @@ body #st2 #zRow button:is(#zUndoBtn,#zRedoBtn):disabled{opacity:.6}
       setTimeout(function(){ if (roomCid != null && roomObj(roomCid)) openRoom(roomCid); }, 80);
     } });
   }
-  function closeRoom(){ roomCid = null; if (roomBar && roomBar.parentNode) roomBar.parentNode.removeChild(roomBar); }
+  function closeRoom(){ roomCid = null; dotOff779(); if (roomBar && roomBar.parentNode) roomBar.parentNode.removeChild(roomBar); }
 
   /* ===== 3b. リフォームの間仕切り：既存・新設・撤去（今の setPState） ===== */
   var partSel = -1, partObj = null, partBar = null;   /* 選んだ間仕切りは、物そのもので覚える（戻す・足す・消すで番号がずれても取り違えない） */
-  function partIdx(){ var i = partObj ? (S.parts2D || []).indexOf(partObj) : -1; partSel = i; return i; }
+  function partIdx(){ rebind779(); var i = partObj ? (S.parts2D || []).indexOf(partObj) : -1; partSel = i; return i; }
+  /* CAD-779：選んでいる間仕切り・垂れ壁・窓ドアを、中身が同じ物に付け直す。
+     2階建てなどで、見積の計算などが階の記録を写し直すと、物が「同じ中身の別の物」に入れ替わる。
+     前は「物が無くなった」と見て、間仕切りの帯が1秒ほどで消えていた（翔伍の実機指摘 11/29）。名札（nid）→中身が同じ、の順で探す */
+  function same779(L, o){ if (!o || !Array.isArray(L)) return null; if (L.indexOf(o) >= 0) return o; var k, q; if (o.nid){ for (k = 0; k < L.length; k++){ q = L[k]; if (q && q.nid === o.nid) return q; } } var sg = JSON.stringify(o); for (k = 0; k < L.length; k++){ q = L[k]; if (q && JSON.stringify(q) === sg) return q; } return null; }
+  function rebind779(){ try { if (partObj){ var a = same779(S.parts2D, partObj); if (a) partObj = a; } if (typeof tareObj !== "undefined" && tareObj){ var b = same779(S.tare, tareObj); if (b) tareObj = b; } if (sashObj){ var c = same779(S.sashes, sashObj); if (c) sashObj = c; } } catch(e){} }
   function isRf(){ try { return S.mode === "rf"; } catch(e){ return false; } }
   /* ===== CAD-699：触って候補（平面図の側）。候補の表は window.KOHO（立体と同じ物を使う） ===== */
   var lastP = null, wallObj = null;
@@ -51197,8 +51202,12 @@ body #st2 #zRow button:is(#zUndoBtn,#zRedoBtn):disabled{opacity:.6}
   }
   function closeAllBars(){ closePart(); closeRoom(); }
   /* 候補の帯の1段目（ここに置く：候補3つ＋その他）を bar に足す */
-  function kohoRow(bar, where, p, rm, wk){
+  /* CAD-779：触った点（物が付く所・付く面）を、ごく小さい緑の点で出す。帯を閉じたら消える（翔伍の実機指摘：どっちの面のどこに置かれるか分からない） */
+  function dot779(p){ setTimeout(function(){ try { if (!A || !p) return; var o = A.ov.querySelector("#k779dot"); if (o) o.remove(); var s = plan(), m = s && s.getScreenCTM(), k = (m && m.a) ? 1 / Math.abs(m.a) : 1; var c = document.createElementNS(NS, "circle"); c.id = "k779dot"; c.setAttribute("cx", p[0]); c.setAttribute("cy", p[1]); c.setAttribute("r", (2.6 * k).toFixed(2)); c.setAttribute("fill", "#16A34A"); c.setAttribute("stroke", "#fff"); c.setAttribute("stroke-width", "1"); c.setAttribute("vector-effect", "non-scaling-stroke"); A.ov.appendChild(c); } catch(e){} }, 0); }
+  function dotOff779(){ try { var o = A && A.ov.querySelector("#k779dot"); if (o) o.remove(); } catch(e){} }
+  function kohoRow(bar, where, p, rm, wk, dotP){
     if (!window.KOHO || !p) return;
+    dot779(dotP || p);
     var nm = rm ? roomNm(rm) : "", top = window.KOHO.cands({ where: where, room: nm, mode: isRf() ? "rf" : "zo" });
     var row = document.createElement("div"); row.style.cssText = "display:flex;gap:6px;align-items:center;width:100%";
     var B = "flex:1 1 0;min-width:0;min-height:44px;padding:0 4px;border-radius:10px;border:1px solid var(--ai,#2563B0);background:#F3F7FC;font:inherit;font-size:13px;font-weight:800;color:var(--ai,#2563B0);overflow:hidden;text-overflow:ellipsis;white-space:nowrap";
@@ -51223,7 +51232,8 @@ body #st2 #zRow button:is(#zUndoBtn,#zRedoBtn):disabled{opacity:.6}
     partBar.innerHTML = '<div style="flex:1 1 auto;font-size:12px;font-weight:700;color:var(--sub,#5B6673)">外壁　' + Math.round(L).toLocaleString("ja-JP") + "mm</div>";
     kohoBtn(partBar, "寸法", B.replace("flex:1 1 0", "flex:0 0 auto") + ";padding:0 14px", function(){ var j = wallObj ? wallObj.i : -1; closePart(); if (j >= 0){ tapT = Date.now(); open(j); } });
     var x = kohoBtn(partBar, "×", B + ";flex:0 0 44px", closePart); x.setAttribute("aria-label", "閉じる");
-    kohoRow(partBar, "wall", q, roomAtPt([q[0] + (q[0] - p[0]) * 4, q[1] + (q[1] - p[1]) * 4]), "ext");   /* 部屋の名前は、壁から少し奥（約200mm）の点で見る */
+    var t779 = Math.max(0, Math.min(1, ((p[0] - a[0]) * (b[0] - a[0]) + (p[1] - a[1]) * (b[1] - a[1])) / (L * L))), s779 = ((q[0] - p[0]) * nx + (q[1] - p[1]) * ny) >= 0 ? 1 : -1;
+    kohoRow(partBar, "wall", q, roomAtPt([q[0] + (q[0] - p[0]) * 4, q[1] + (q[1] - p[1]) * 4]), "ext", [a[0] + (b[0] - a[0]) * t779 + nx * s779 * 100, a[1] + (b[1] - a[1]) * t779 + ny * s779 * 100]);   /* 緑の点は、壁の内側の面のすぐ外 */   /* 部屋の名前は、壁から少し奥（約200mm）の点で見る */
     try { while (A.ov.firstChild) A.ov.removeChild(A.ov.firstChild); var l = document.createElementNS(NS, "line"); l.setAttribute("class", "k3sel"); l.setAttribute("x1", a[0]); l.setAttribute("y1", a[1]); l.setAttribute("x2", b[0]); l.setAttribute("y2", b[1]); l = box737(l); A.ov.appendChild(l); } catch(e){}
     return { ok: true, i: i };
   }
@@ -51306,7 +51316,7 @@ body #st2 #zRow button:is(#zUndoBtn,#zRedoBtn):disabled{opacity:.6}
     if (typeof partFormSheet292 === "function"){ var fb = document.createElement("button"); fb.type = "button"; fb.textContent = "形"; fb.style.cssText = B; fb.onclick = function(){ var j = partIdx(); if (j >= 0) partFormSheet292(j); }; partBar.appendChild(fb); }
     var x = document.createElement("button"); x.type = "button"; x.textContent = "×"; x.setAttribute("aria-label", "閉じる"); x.style.cssText = B + ";flex:0 0 44px"; x.onclick = closePart; partBar.appendChild(x);
     /* CAD-699：触った側の面に置く候補（タップした点を間仕切りから40mm、触った側へ） */
-    if (lastP && pState(q) !== "remove"){ var Lq = Math.hypot(q.x2 - q.x1, q.y2 - q.y1) || 1, nx = -(q.y2 - q.y1) / Lq, ny = (q.x2 - q.x1) / Lq, sd = ((lastP[0] - q.x1) * nx + (lastP[1] - q.y1) * ny) >= 0 ? 1 : -1, tq = ((lastP[0] - q.x1) * (q.x2 - q.x1) + (lastP[1] - q.y1) * (q.y2 - q.y1)) / (Lq * Lq), t2 = Math.max(.05, Math.min(.95, tq)); var pp = [q.x1 + (q.x2 - q.x1) * t2 + nx * sd * 40, q.y1 + (q.y2 - q.y1) * t2 + ny * sd * 40]; kohoRow(partBar, "wall", pp, roomAtPt([pp[0] + nx * sd * 160, pp[1] + ny * sd * 160]), "part"); }
+    if (lastP && pState(q) !== "remove"){ var Lq = Math.hypot(q.x2 - q.x1, q.y2 - q.y1) || 1, nx = -(q.y2 - q.y1) / Lq, ny = (q.x2 - q.x1) / Lq, sd = ((lastP[0] - q.x1) * nx + (lastP[1] - q.y1) * ny) >= 0 ? 1 : -1, tq = ((lastP[0] - q.x1) * (q.x2 - q.x1) + (lastP[1] - q.y1) * (q.y2 - q.y1)) / (Lq * Lq), t2 = Math.max(.05, Math.min(.95, tq)); var pp = [q.x1 + (q.x2 - q.x1) * t2 + nx * sd * 40, q.y1 + (q.y2 - q.y1) * t2 + ny * sd * 40]; kohoRow(partBar, "wall", pp, roomAtPt([pp[0] + nx * sd * 160, pp[1] + ny * sd * 160]), "part", [q.x1 + (q.x2 - q.x1) * t2 + nx * sd * 95, q.y1 + (q.y2 - q.y1) * t2 + ny * sd * 95]); }   /* 緑の点は、触った側の面のすぐ外 */
     markPart();
     return { ok: true, i: i, state: cur };
   }
@@ -51326,7 +51336,7 @@ body #st2 #zRow button:is(#zUndoBtn,#zRedoBtn):disabled{opacity:.6}
     l = box737(l);
     A.ov.appendChild(l);
   }
-  function closePart(){ partSel = -1; partObj = null; tareObj = null; wallObj = null; if (partBar && partBar.parentNode) partBar.parentNode.removeChild(partBar); if (A && !editing) while (A.ov.firstChild) A.ov.removeChild(A.ov.firstChild); }
+  function closePart(){ partSel = -1; partObj = null; tareObj = null; wallObj = null; dotOff779(); if (partBar && partBar.parentNode) partBar.parentNode.removeChild(partBar); if (A && !editing) while (A.ov.firstChild) A.ov.removeChild(A.ov.firstChild); }
   /* 指を離した直後、同じ場所に「クリック」が届く。開いたばかりのパッドのボタン（×など）に当たって閉じないよう、それだけ捨てる */
   var tapT = 0;
   document.addEventListener("click", function(e){
@@ -51440,6 +51450,7 @@ body #st2 #zRow button:is(#zUndoBtn,#zRedoBtn):disabled{opacity:.6}
   /* ===== 5. 見張り ===== */
   function sync(){
     if (!sw()){ detach(); wasOpen = false; return; }
+    rebind779();
     var o = zopen();
     if (!o){ if (editing){ try { if (typeof closePad === "function") closePad(); } catch(e){} endEdit(true); } closePart(); wasOpen = false; return; }
     if (partObj && (busy() || partIdx() < 0)) closePart();
