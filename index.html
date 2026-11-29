@@ -49645,15 +49645,48 @@ body #st2 #zRow button:is(#zUndoBtn,#zRedoBtn):disabled{opacity:.6}
     out.push(prj(runs[runs.length - 1], s[s.length - 1]));
     return out;
   }
-  function backUp(c, p){   /* 指が、今描いた線の終わりの方を逆にたどっている時は、その分の点を消す。消したら true */
-    var n = c.length; if (n < 6) return false;
-    var e = c[n - 1], j = n - 2, acc = 0; while (j > 0 && acc < 22){ acc += Math.hypot(c[j + 1][0] - c[j][0], c[j + 1][1] - c[j][1]); j--; }
-    var tx = e[0] - c[j][0], ty = e[1] - c[j][1], tl = Math.hypot(tx, ty), mx = p[0] - e[0], my = p[1] - e[1], ml = Math.hypot(mx, my);
-    if (tl < 8 || ml < 1.5 || (tx * mx + ty * my) / (tl * ml) > -.6) return false;
-    var best = -1, bd = 1e9, k, d;
-    for (k = n - 1; k >= 0; k--){ d = Math.hypot(c[k][0] - p[0], c[k][1] - p[1]); if (d < bd){ bd = d; best = k; } else if (d > bd + 40) break; }
-    if (best < 1 || bd > 12) return false;
-    c.length = best + 1; return true;
+  /* CAD-796（翔伍「ありえない形になる。戻るの修正の精度高めて。無理な構造はそもそもかけないように」）：
+     ① 戻る：指が線から少しずれていても、線をなぞり返していれば、指の所（線の上に落とした点）まで正確に消す。一度戻り始めたら少し広めに追う
+     ② 尖った折り返し：直した線で、今の辺が1つ前の辺のほぼ真逆（143°超）なら、それも「戻る」として前の辺を指の所まで消す（尖った形は作らない）
+     ③ 交差：直した線が自分の線と交わる点は足さない（線はそこで止まる）。閉じる時（描き始めの近く）だけは交わってよい
+     消したり止めたりした時は true（呼ぶ側はその点を足さない） */
+  var tipEl796 = null, tipT796 = 0;
+  function tip796(t){ var now = Date.now(); if (now - tipT796 < 1500) return; tipT796 = now;
+    if (!tipEl796){ tipEl796 = document.createElement("div"); tipEl796.style.cssText = "position:fixed;left:50%;top:calc(env(safe-area-inset-top,0px) + 96px);transform:translateX(-50%);z-index:2147483500;padding:10px 16px;border-radius:12px;background:rgba(180,35,24,.94);color:#fff;font-size:14px;font-weight:800;pointer-events:none;white-space:nowrap;box-shadow:0 4px 14px rgba(0,0,0,.2)"; document.body.appendChild(tipEl796); }
+    tipEl796.textContent = t; tipEl796.style.display = ""; clearTimeout(tipEl796._t); tipEl796._t = setTimeout(function(){ tipEl796.style.display = "none"; }, 1400); }
+  function cross796(a, b, c, d){ var r = [b[0] - a[0], b[1] - a[1]], q = [d[0] - c[0], d[1] - c[1]], den = r[0] * q[1] - r[1] * q[0]; if (Math.abs(den) < 1e-9) return null;
+    var t = ((c[0] - a[0]) * q[1] - (c[1] - a[1]) * q[0]) / den, u = ((c[0] - a[0]) * r[1] - (c[1] - a[1]) * r[0]) / den; return (t > 1e-6 && t < 1 - 1e-6 && u > 1e-6 && u < 1 - 1e-6) ? [a[0] + r[0] * t, a[1] + r[1] * t] : null; }
+  function bad796(P){ var m = P.length, n = 0, i, j, sz = 0; if (m < 3) return 0;
+    P.forEach(function(v){ sz = Math.max(sz, Math.abs(v[0] - P[0][0]), Math.abs(v[1] - P[0][1])); });
+    for (i = 0; i < m - 1; i++) for (j = i + 2; j < m - 1; j++){ var X = cross796(P[i], P[i + 1], P[j], P[j + 1]); if (!X) continue; if (i === 0 && j === m - 2 && Math.hypot(X[0] - P[0][0], X[1] - P[0][1]) < Math.max(24, sz * .12)) continue; n++; }
+    for (i = 1; i < m - 1; i++){ var ax = P[i][0] - P[i - 1][0], ay = P[i][1] - P[i - 1][1], bx = P[i + 1][0] - P[i][0], by = P[i + 1][1] - P[i][1], la = Math.hypot(ax, ay), lb = Math.hypot(bx, by); if (la > 8 && lb > 8 && (ax * bx + ay * by) / (la * lb) < -.8) n++; }
+    return n; }
+  function backUp(c, p){
+    var n = c.length; if (n < 3) return false;
+    var fp = c._fp || c[n - 1], mx = p[0] - fp[0], my = p[1] - fp[1], ml = Math.hypot(mx, my);
+    if (ml < 1.2) return !!c._bk; c._fp = p;
+    /* ① 線の上のいちばん近い所（終わりから探す） */
+    var best = null, bd = 1e9, acc = 0, k;
+    for (k = n - 1; k > 0; k--){ var a = c[k - 1], b = c[k], dx = b[0] - a[0], dy = b[1] - a[1], L = Math.hypot(dx, dy); if (L < 1e-6) continue;
+      var t = Math.max(0, Math.min(1, ((p[0] - a[0]) * dx + (p[1] - a[1]) * dy) / (L * L))), q = [a[0] + dx * t, a[1] + dy * t], d = Math.hypot(p[0] - q[0], p[1] - q[1]);
+      if (d < bd){ bd = d; best = { k: k, q: q, u: [dx / L, dy / L], behind: acc + L * (1 - t) }; }
+      acc += L; if (acc > 300 && d > bd + 60) break; }
+    var TOL = c._bk ? 22 : 15;
+    if (best && bd <= TOL && best.behind >= 3 && (mx * best.u[0] + my * best.u[1]) / ml < (c._bk ? -.2 : -.5)){ c.length = best.k; c.push(best.q); c._bk = true; return true; }
+    c._bk = false;
+    var P = straight(c.concat([p])), m = P.length;
+    /* ② 尖った折り返し */
+    if (m >= 3){ var A0 = P[m - 2], A1 = P[m - 1], B0 = P[m - 3], ax = A1[0] - A0[0], ay = A1[1] - A0[1], bx = A0[0] - B0[0], by = A0[1] - B0[1], la = Math.hypot(ax, ay), lb = Math.hypot(bx, by);
+      if (la >= 6 && lb >= 6 && (ax * bx + ay * by) / (la * lb) < -.8){
+        var tt = Math.max(0, Math.min(1, ((A1[0] - B0[0]) * bx + (A1[1] - B0[1]) * by) / (lb * lb))), q2 = [B0[0] + bx * tt, B0[1] + by * tt];
+        var turn = n - 1, td = 1e9; for (k = n - 1; k >= 0; k--){ var dd = Math.hypot(c[k][0] - A0[0], c[k][1] - A0[1]); if (dd < td){ td = dd; turn = k; } else if (dd > td + 60) break; }
+        var cut = turn, cd = 1e9; for (k = turn; k >= 0; k--){ var d2 = Math.hypot(c[k][0] - q2[0], c[k][1] - q2[1]); if (d2 < cd){ cd = d2; cut = k; } else if (d2 > cd + 60) break; }
+        if (cut >= 1){ c.length = cut + 1; c.push(q2); c._bk = true; return true; } } }
+    /* ③ 交差・尖り：点を足すと、直した線の交差か尖った折り返しが増える時は足さない（線はそこで止まる）。閉じる所（描き始めの近く）の交差は数えない */
+    var nb = bad796(P), ob = nb ? bad796(straight(c)) : 0;
+    if (nb > ob){ c._blk = true; tip796("線を交差させては描けません（戻ってください）"); return true; }
+    c._blk = false;
+    return false;
   }
 
   function ink(){ if (!A) return; while (A.ink.firstChild) A.ink.removeChild(A.ink.firstChild); mine.forEach(function(s){ put(line(), s); }); }
@@ -49740,7 +49773,7 @@ body #st2 #zRow button:is(#zUndoBtn,#zRedoBtn):disabled{opacity:.6}
   window.addEventListener("mado-change", function(){ if (!A) return; clearTimeout(tmRef); tmRef = setTimeout(function(){ if (A && zopen()) refresh(); }, 30); });
   if (sw()){ watchOn(); onState(); }
 
-  window.NAZORU794 = { straight: straight, backUp: backUp };   /* CAD-794：なぞりながら直線にする・描き戻しを、床の一部分・土間・立体の囲みでも同じに使うための共通の口 */
+  window.NAZORU794 = { straight: straight, backUp: backUp, v: 796 };   /* CAD-794：なぞりながら直線にする・描き戻しを、床の一部分・土間・立体の囲みでも同じに使うための共通の口 */
   window.KAKU = {
     v: VER, stage: "描く1",
     state: function(){ var r = rd(), st = stacks(), good = !!(r && r.ok); return { attached: !!A, tracing: tracing, strokes: mine.length, points: mine.reduce(function(n, s){ return n + s.length; }, 0), empty: good && !!r.empty, floor: good && !r.empty ? (r.fi || 0) : 0, undo: st[0], redo: st[1], app: appOk() }; },
