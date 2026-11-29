@@ -7489,6 +7489,11 @@ const C = calc0(); if (extra){ Object.assign(C, extra.fields); C.rows = extra.ro
       }
     }
   }
+  /* CAD-790：見積の画面で左にスワイプ→［外す］にした行（S.est790off。鍵＝見出し|品名）。金額を0にして見積書には出さない（hide）。見積の画面では「外し中」として残し、戻せる。
+     諸経費（％）の計算より前に外すので、諸経費も合計もずれない */
+  try { const OFF = (S.est790off && typeof S.est790off === "object") ? S.est790off : {}; let src = "", any = false; const seen = {};
+    C.rows.forEach(r => { if (r.grp != null && r.grp !== ""){ src = String(r.grp).replace(/^■\s*/, "").replace(/　(小計|原価).*$/, "").trim(); return; } if (!r.name) return; let k = src + "|" + r.name; seen[k] = (seen[k] || 0) + 1; if (seen[k] > 1) k += "#" + seen[k]; r.k790 = k; if (OFF[k]){ r.off790 = 1; r.cost790 = +r.cost || 0; r.cost = 0; r.hide = true; any = true; } });
+    if (any) C.genka = C.rows.reduce((a, r) => a + (r.grp ? 0 : (r.cost || 0)), 0); } catch(e){ console.error("外した行", e); }
   try { if (typeof kozo478 === "function" && kozo478(C)) C.genka = C.rows.reduce((a, r) => a + (r.grp ? 0 : (r.cost || 0)), 0); } catch(e){ console.error("kozo478", e); }
   const sk = S.shokei.mode === "pct" ? C.genka * S.shokei.v / 100 : S.shokei.v;
   if (sk > 0){ C.rows.push({grp: "諸経費"}); C.rows.push({name: "諸経費（現場管理費・交通費・駐車場など）", spec: S.shokei.mode === "pct" ? `工事費の${fmt(S.shokei.v, 1)}%` : "1式", qty: "", cost: sk, fix: {kind: "shokei"}}); }
@@ -53454,7 +53459,8 @@ body #st2 #zRow button:is(#zUndoBtn,#zRedoBtn):disabled{opacity:.6}
     var b1 = document.createElement("button"); b1.type = "button"; b1.textContent = "◀ 図面"; b1.style.cssText = B; b1.onclick = close;
     var sp = document.createElement("span"); sp.style.flex = "1";
     var b2 = document.createElement("button"); b2.type = "button"; b2.textContent = "見積書・細かい設定"; b2.style.cssText = B; b2.onclick = function(){ close(); try { HUB720.oldMitsu(); } catch(e){} };
-    bot.appendChild(b1); bot.appendChild(sp); bot.appendChild(b2);
+    var b3 = document.createElement("button"); b3.type = "button"; b3.innerHTML = '<span aria-hidden="true" style="font-size:16px">&#x2B06;&#xFE0E;</span> 共有'; b3.style.cssText = B; b3.onclick = share790;   /* CAD-790：iPhone の共有 */
+    bot.appendChild(b1); bot.appendChild(sp); bot.appendChild(b3); bot.appendChild(b2);
     box.appendChild(top); box.appendChild(mid); box.appendChild(bot); document.body.appendChild(box);
     V = { box: box, mid: mid }; return V;
   }
@@ -53463,14 +53469,14 @@ body #st2 #zRow button:is(#zUndoBtn,#zRedoBtn):disabled{opacity:.6}
     var out = [], notes = [], src = "", seen = {};
     (C.rows || []).forEach(function(r, i){
       if (r.grp != null && r.grp !== ""){ src = String(r.grp).replace(/^■\s*/, "").replace(/　(小計|原価).*$/, "").trim(); return; }
-      if (r.hide || !r.name) return;
+      if ((r.hide && !r.off790) || !r.name) return;
       if (src === "ご注意"){ notes.push(r); return; }
       var trade = /の工事$/.test(src), nm = String(r.name), gi = Object.prototype.hasOwnProperty.call(GSRC, src) ? GSRC[src] : -1;
       if (gi < 0){ for (var k = 0; k < RULES.length; k++){ var R = RULES[k]; if (R[1].test(nm) && !(R[2] && R[2].test(nm))){ gi = R[0]; break; } } }
       if (gi < 0) gi = 21;
       var place = (!src || trade || GEN[src]) ? "" : src, key = place + "|" + nm;
       if (seen[key]){ seen[key]++; key += "#" + seen[key]; } else seen[key] = 1;
-      out.push({ r: r, i: i, cat: gi, place: place, key: key, name: nm, c: (+r.cost || 0) * (+r.mk || 1) });
+      out.push({ r: r, i: i, cat: gi, place: place, key: key, name: nm, c: (+r.cost || 0) * (+r.mk || 1), off: !!r.off790, k790: r.k790 || "", c0: r.off790 ? (+r.cost790 || 0) / (1 - ((+S.margin || 0) / 100)) : 0 });
     });
     return { rows: out, notes: notes };
   }
@@ -53556,10 +53562,10 @@ body #st2 #zRow button:is(#zUndoBtn,#zRedoBtn):disabled{opacity:.6}
   }
   function hit(x){ if (!q) return true; return ((CATS[x.cat] || "") + " " + x.name + " " + (x.r.spec || "") + " " + x.place).indexOf(q) >= 0; }
   function rowHtml(x, j, showCat){
-    var badge = x.gone ? '<span class="e7dn">なくなった</span>' : x.nw ? '<span class="e7up">新</span>' : x.d >= 1 ? '<span class="e7up">＋' + fm(x.d) + "</span>" : x.d <= -1 ? '<span class="e7dn">−' + fm(-x.d) + "</span>" : "";
+    var badge = x.off ? '<span class="e7dn" style="color:#9A3412">外し中</span>' : x.gone ? '<span class="e7dn">なくなった</span>' : x.nw ? '<span class="e7up">新</span>' : x.d >= 1 ? '<span class="e7up">＋' + fm(x.d) + "</span>" : x.d <= -1 ? '<span class="e7dn">−' + fm(-x.d) + "</span>" : "";
     var tags = (x.place ? '<span class="e7tag">' + esc(x.place) + "</span>" : "") + (showCat && CATS[x.cat] ? '<span class="e7tag">' + esc(CATS[x.cat]) + "</span>" : "") + (mode === "new" && x.t ? '<span class="e7tag">' + esc(when(x.t)) + "</span>" : "");
     var zero = !x.gone && !Math.round(x.c);
-    return '<div class="e7r' + (zero ? " e7zero" : "") + (x.gone ? " e7gone" : "") + '" data-j="' + j + '"><div class="e7a"><span class="e7n">' + (x.kari ? '<span style="color:#B45309">● </span>' : "") + hl(x.name, q) + "</span>" + badge + "<b>" + (zero || x.gone ? "" : fm(x.c)) + "</b></div>"
+    return '<div class="e7r' + (zero ? " e7zero" : "") + (x.gone ? " e7gone" : "") + '" data-j="' + j + '"><div class="e7a"><span class="e7n">' + (x.kari ? '<span style="color:#B45309">● </span>' : "") + hl(x.name, q) + "</span>" + badge + "<b>" + (x.off ? '<s style="color:#9C8F7C;font-weight:600">' + fm(x.c0) + "</s>" : zero || x.gone ? "" : fm(x.c)) + "</b></div>"
       + ((tags || x.r.spec) ? '<div class="e7b">' + tags + hl(x.r.spec || "", q) + "</div>" : "") + "</div>";
   }
   function detail(x){
@@ -53588,7 +53594,7 @@ body #st2 #zRow button:is(#zUndoBtn,#zRedoBtn):disabled{opacity:.6}
       CATS.forEach(function(nm, ci){
         var rs = R.filter(function(x){ return x.cat === ci; }); if (!rs.length) return;
         var sub = V.R.filter(function(x){ return x.cat === ci; }).reduce(function(s, x){ return s + x.c; }, 0);
-        h += '<div class="e7h"><span>' + esc(nm) + "</span><b>" + fm(sub) + "</b></div>" + rs.map(function(x){ return rowHtml(x, idx(x), false); }).join("");
+        h += '<div class="e7h" data-c="' + ci + '"><span>' + esc(nm) + "</span><b>" + fm(sub) + "</b></div>" + rs.map(function(x){ return rowHtml(x, idx(x), false); }).join("");
       });
       var gs = R.filter(function(x){ return x.gone; });
       if (gs.length) h += '<div class="e7h"><span>なくなった行</span><b></b></div>' + gs.map(function(x){ return rowHtml(x, idx(x), false); }).join("");
@@ -53597,8 +53603,96 @@ body #st2 #zRow button:is(#zUndoBtn,#zRedoBtn):disabled{opacity:.6}
     var sm = document.getElementById("e7sum");
     if (sm){ var part = fil !== "all" || q; if (part){ var s = R.reduce(function(t, x){ return t + (x.gone ? 0 : x.c); }, 0); sm.textContent = "絞った分の合計（税抜）：" + fm(s) + "円・" + R.length + "行"; } sm.style.display = part ? "" : "none"; }
     var c = document.getElementById("e7c"); if (c) V.mid.style.setProperty("--e7top", c.offsetHeight + "px");
-    [].forEach.call(el.querySelectorAll(".e7r"), function(rw){ rw.onclick = function(){ var d = rw.querySelector(".e7d"); if (d){ d.remove(); return; } var x = all[+rw.dataset.j]; if (x) rw.insertAdjacentHTML("beforeend", detail(x)); }; });
+    [].forEach.call(el.querySelectorAll(".e7r"), function(rw){ rw.onclick = function(){ if (rw.dataset.sw790 === "1"){ swClose(rw); return; } var d = rw.querySelector(".e7d"); if (d){ d.remove(); return; } var x = all[+rw.dataset.j]; if (x) rw.insertAdjacentHTML("beforeend", detail(x)); }; var x0 = all[+rw.dataset.j]; if (x0 && x0.k790 && !x0.gone) swipe(rw, x0); });
+    V.mid.style.overflowX = "hidden";   /* スワイプの［外す］が横にはみ出しても横に動かない（並びの箱には付けない＝見出しの止まり方が変わるため） */
+    idx790(mode !== "new" && fil === "all" && !q);
   }
+  /* ===== CAD-790：iPhone のメールと同じ、行を左にスワイプ→［外す］（外した行は［戻す］）。大きくスワイプしたら、そのまま外す ===== */
+  function swClose(rw){ rw.style.transition = "transform .18s ease-out"; rw.style.transform = ""; rw.dataset.sw790 = ""; setTimeout(function(){ var b = rw.querySelector(".e7sw"); if (b && rw.dataset.sw790 !== "1") b.remove(); }, 200); }
+  function swAct(x){
+    var o = S.est790off = (S.est790off && typeof S.est790off === "object") ? S.est790off : {};
+    if (x.off) delete o[x.k790]; else o[x.k790] = 1;
+    try { save(); } catch(e){}
+    var y = V.mid.scrollTop; draw(); V.mid.scrollTop = y;
+    try { toast(x.off ? "「" + x.name + "」を見積に戻しました" : "「" + x.name + "」を見積から外しました（もう一度スワイプで戻せます）"); } catch(e){}
+  }
+  function swipe(rw, x){
+    var t0 = null;
+    rw.style.position = "relative";
+    rw.addEventListener("touchstart", function(e){ if (e.touches.length !== 1) return; var t = e.touches[0]; t0 = { x: t.clientX, y: t.clientY, go: false, dx: 0, open: rw.dataset.sw790 === "1" }; }, { passive: true });
+    rw.addEventListener("touchmove", function(e){
+      if (!t0) return; var t = e.touches[0], dx = t.clientX - t0.x, dy = t.clientY - t0.y;
+      if (!t0.go){
+        if (Math.abs(dx) > 10 && Math.abs(dx) > Math.abs(dy) * 1.3){
+          t0.go = true; rw.style.transition = "none";
+          if (!rw.querySelector(".e7sw")){ var b = document.createElement("button"); b.type = "button"; b.className = "e7sw"; b.textContent = x.off ? "戻す" : "外す"; b.style.cssText = "position:absolute;top:0;bottom:0;left:100%;width:96px;border:0;color:#fff;font:inherit;font-size:15px;font-weight:800;background:" + (x.off ? "#2F80ED" : "#D93025"); b.onclick = function(ev){ ev.stopPropagation(); swAct(x); }; rw.appendChild(b); }
+        } else if (Math.abs(dy) > 10){ t0 = null; return; } else return;
+      }
+      e.preventDefault(); var base = t0.open ? -96 : 0; t0.dx = Math.min(0, Math.max(-rw.offsetWidth * .8, base + dx)); rw.style.transform = "translateX(" + t0.dx + "px)";
+    }, { passive: false });
+    rw.addEventListener("touchend", function(){
+      if (!t0) return; var s = t0; t0 = null; if (!s.go) return;
+      rw.style.transition = "transform .18s ease-out";
+      if (s.dx < -rw.offsetWidth * .55){ rw.style.transform = "translateX(-100%)"; setTimeout(function(){ swAct(x); }, 180); return; }
+      if (s.dx < -50){ rw.style.transform = "translateX(-96px)"; rw.dataset.sw790 = "1"; } else swClose(rw);
+    });
+  }
+  /* ===== CAD-790：連絡先アプリと同じ、右端の目次（工事の頭の字）。なぞるとその工事へ飛ぶ ===== */
+  var SH790 = { "解体・撤去・処分": "解体", "構造材・金物": "構造", "合板・ボード": "合板", "屋根・板金・雨樋": "屋根", "サッシ・窓": "窓", "玄関・外部ドア": "玄関", "室内建具": "建具", "造作・階段": "造作", "内装仕上げ": "内装", "キッチン": "台所", "浴室・洗面": "浴室", "給排水・給湯": "給排", "空調・換気": "空調" };
+  function idx790(show){
+    var bx = V && V.box, ix = document.getElementById("e7idx"); if (!bx) return;
+    if (!show){ if (ix) ix.remove(); V.mid.style.paddingRight = ""; return; }
+    var hs = [].slice.call(V.mid.querySelectorAll(".e7h[data-c]")); if (hs.length < 4){ if (ix) ix.remove(); V.mid.style.paddingRight = ""; return; }
+    V.mid.style.paddingRight = "30px";   /* 目次の分、金額が隠れないように */
+    if (!ix){
+      ix = document.createElement("div"); ix.id = "e7idx"; bx.appendChild(ix);
+      ix.style.cssText = "position:absolute;right:1px;z-index:5;display:flex;flex-direction:column;justify-content:center;align-items:center;padding:4px 0;touch-action:none;user-select:none;-webkit-user-select:none";
+      var go = function(cy){
+        var r = ix.getBoundingClientRect(), its = ix.children; if (!its.length) return;
+        var k = Math.max(0, Math.min(its.length - 1, Math.floor((cy - r.top) / (r.height / its.length)))), c = its[k].dataset.c, h = V.mid.querySelector('.e7h[data-c="' + c + '"]'); if (!h) return;
+        var top = parseFloat(getComputedStyle(V.mid).getPropertyValue("--e7top")) || 120;
+        V.mid.scrollTop = h.offsetTop - top - 4; [].forEach.call(its, function(e2, i){ e2.style.color = i === k ? "#3D2C1C" : ""; });
+      };
+      ix.addEventListener("touchstart", function(e){ e.preventDefault(); go(e.touches[0].clientY); }, { passive: false });
+      ix.addEventListener("touchmove", function(e){ e.preventDefault(); go(e.touches[0].clientY); }, { passive: false });
+      ix.addEventListener("pointerdown", function(e){ if (e.pointerType === "mouse") go(e.clientY); });
+    }
+    var c = document.getElementById("e7c"), mr = V.mid.getBoundingClientRect(), br = bx.getBoundingClientRect(), topY = (c ? c.getBoundingClientRect().bottom : mr.top) - br.top + 6;
+    ix.style.top = Math.max(mr.top - br.top + 6, topY) + "px"; ix.style.bottom = (br.bottom - mr.bottom + 6) + "px";
+    ix.innerHTML = hs.map(function(h){ var nm = CATS[+h.dataset.c] || ""; return '<div data-c="' + h.dataset.c + '" style="flex:0 1 auto;font-size:10.5px;font-weight:800;color:#8A6A3A;line-height:1.25;padding:1px 4px">' + esc(SH790[nm] || nm.replace(/工事$/, "").slice(0, 2)) + "</div>"; }).join("");
+  }
+  /* ===== CAD-790：共有（iPhone の共有の画面）。見積書のPDF（宛名を入れる画面へ）／金額のまとめを文字で（LINE にそのまま） ===== */
+  function share790(){
+    var old = document.getElementById("e7share"); if (old){ old.remove(); return; }
+    var cv = document.createElement("div"); cv.id = "e7share"; cv.style.cssText = "position:fixed;inset:0;z-index:2147483120;background:rgba(0,0,0,.25);display:flex;flex-direction:column;justify-content:flex-end;padding:10px 10px calc(env(safe-area-inset-bottom,0px) + 10px)";
+    var B2 = "display:block;width:100%;min-height:52px;border:0;background:rgba(250,248,244,.97);font:inherit;font-size:17px;font-weight:700;color:#2F80ED";
+    cv.innerHTML = '<div style="border-radius:13px;overflow:hidden;margin-bottom:8px"><div style="padding:10px;text-align:center;font-size:13px;color:#7A6E5E;background:rgba(250,248,244,.97);border-bottom:1px solid rgba(0,0,0,.08)">見積を送る</div><button type="button" data-a="pdf" style="' + B2 + ';border-bottom:1px solid rgba(0,0,0,.08)">見積書（PDF）を作って送る</button><button type="button" data-a="txt" style="' + B2 + '">金額のまとめを文字で送る</button></div><button type="button" data-a="x" style="' + B2 + ';border-radius:13px;font-weight:800">やめる</button>';
+    document.body.appendChild(cv);
+    cv.onclick = function(e){
+      var a = e.target && e.target.dataset ? e.target.dataset.a : null; if (e.target === cv || a === "x"){ cv.remove(); return; } if (!a) return; cv.remove();
+      if (a === "pdf"){ try { pdfSheet(); } catch(x){ try { toast("見積書の画面を開けませんでした"); } catch(y){} } return; }
+      var t = sumText790();
+      if (navigator.share) navigator.share({ text: t }).catch(function(){});
+      else { try { navigator.clipboard.writeText(t); toast("金額のまとめを写しました（LINE などに貼り付けてください）"); } catch(x){} }
+    };
+  }
+  function sumText790(){
+    var C = V && V.C, R = V && V.R; if (!C || !R) return "";
+    var by = {}; R.forEach(function(x){ if (!x.gone && !x.off) by[x.cat] = (by[x.cat] || 0) + x.c; });
+    var nm = ""; try { nm = S.genba || ""; } catch(e){}
+    var L = [(nm ? nm + "　" : "") + "お見積り（概算）"]; CATS.forEach(function(c, i){ if (by[i] >= 1) L.push("・" + c + "　" + fm(by[i]) + "円"); });
+    var tax = Math.round(C.mitsu * 0.1); L.push("合計（税抜）" + fm(C.mitsu) + "円"); L.push("消費税 " + fm(tax) + "円"); L.push("合計（税込）" + fm(C.mitsu + tax) + "円");
+    return L.join("\n");
+  }
+  /* ===== CAD-790：iPhone の文字の大きさ（設定→画面表示と明るさ→テキストサイズ）に合わせて、見積と下から出る画面の字を大きくする ===== */
+  (function(){
+    function dt(){ var p = document.createElement("span"); p.style.cssText = "position:absolute;visibility:hidden;font:-apple-system-body"; p.textContent = "あ"; document.body.appendChild(p); var fs = parseFloat(getComputedStyle(p).fontSize) || 17; p.remove(); var k = fs / 17; k = (k > 1.05 && /iPhone|iPad|Mac/.test(navigator.userAgent || "")) ? Math.min(1.45, k) : 1; document.documentElement.style.setProperty("--dt790", String(k)); return k; }
+    var st = document.createElement("style"); st.textContent = "#est721 .e7n,#est721 .e7a b{font-size:calc(14px * var(--dt790,1))}#est721 .e7b{font-size:calc(12px * var(--dt790,1))}#est721 .e7d{font-size:calc(12.5px * var(--dt790,1))}#est721 .e7h{font-size:calc(13.5px * var(--dt790,1))}#est721 .e7chip{font-size:calc(13.5px * var(--dt790,1))}body.k2z #mbox h3{font-size:calc(18px * var(--dt790,1))}body.k2z #mbox p,body.k2z #mbox .hint{font-size:calc(14px * var(--dt790,1))}";
+    document.head.appendChild(st);
+    try { dt(); } catch(e){}
+    document.addEventListener("visibilitychange", function(){ if (!document.hidden) try { dt(); } catch(e){} });
+  })();
+
   function open(){ var v = frame(); v.box.style.display = "flex"; v.open = true; fil = "all"; q = ""; var c = document.getElementById("e7c"); if (c) c.innerHTML = ""; draw(); v.mid.scrollTop = 0; }
   function close(){ if (!V) return; keep(); V.box.style.display = "none"; V.open = false; }
   window.EST721 = { v: 2, open: open, close: close, isOpen: function(){ return !!(V && V.open); },
