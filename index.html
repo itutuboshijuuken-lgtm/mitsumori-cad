@@ -52174,10 +52174,35 @@ body #st2 #zRow button:is(#zUndoBtn,#zRedoBtn):disabled{opacity:.6}
     if (lg){ arm810Set(lg.getAttribute("data-legfk")); return; }   /* 凡例を押した＝持ち替え（同じ床ならやめる） */
     var p = toPlan(c[0], c[1]), r = p ? roomAtPt(p) : null;
     if (r && r.cid != null){
-      roomCid = r.cid; var res = null; try { res = setFloor(fk); } catch(e){}
-      if (res && res.ok) say(roomNm(r) + "を" + nm + "にしました（戻すで戻せます）"); else say("この部屋には置けませんでした");
+      var ok812 = false; try { ok812 = wholeRoom812(r, fk); } catch(e){ warn("部屋ぜんぶ", e); }
+      if (ok812) say(roomNm(r) + "を" + nm + "にしました（戻すで戻せます）"); else say("この部屋には置けませんでした");
     } else say("部屋の中をトンと押してください（なぞると、その所だけになります）");
     startRect744(fk, nm, true);
+  }
+  /* CAD-812（翔伍 11/30「タップしても床が変わらない」）：部屋より広い1枚の床（囲みで置いた物など）は、古い部屋タップの「勝手に変えない」決まりに守られて変わらなかった。
+     凡例で持った床のトンは「その部屋ぜんぶ」とはっきり選んでいるので、部屋の範囲（部屋のマス目を四角にまとめ、壁に寄せた物）を直接その床で置き直す。
+     部屋の外にはみ出していた床は外の分だけ残る（置く仕組み pushFloor が重なりを引く）。土間・浴室など別に払う所は引く。戻すは1回 */
+  function wholeRoom812(r, fk){
+    var R = roomsCalc(); if (!R || !r.cells || !r.cells.length || !HB || typeof HB.__pushFloor !== "function") return false;
+    var rowMap = {}, cellRects = [], openR = {};
+    r.cells.forEach(function(k){ var a = k % R.NX, b = (k - a) / R.NX; (rowMap[b] = rowMap[b] || []).push(a); });
+    Object.keys(rowMap).sort(function(x, y){ return x - y; }).forEach(function(bj){
+      var j = +bj, arr = rowMap[bj].sort(function(x, y){ return x - y; }), runs = [], s0 = arr[0], p0 = arr[0], ii, seen = {};
+      for (ii = 1; ii < arr.length; ii++){ if (arr[ii] === p0 + 1) p0 = arr[ii]; else { runs.push([s0, p0]); s0 = arr[ii]; p0 = arr[ii]; } } runs.push([s0, p0]);
+      runs.forEach(function(rn){ var key = rn[0] + "|" + rn[1]; seen[key] = 1; if (openR[key] && openR[key].j1 === j - 1) openR[key].j1 = j; else { if (openR[key]) cellRects.push(openR[key]); openR[key] = { i0: rn[0], i1: rn[1], j0: j, j1: j }; } });
+      Object.keys(openR).forEach(function(key){ if (!seen[key]){ cellRects.push(openR[key]); delete openR[key]; } });
+    });
+    Object.keys(openR).forEach(function(key){ cellRects.push(openR[key]); });
+    var xs = [], ys = []; (S.parts2D || []).forEach(function(q){ if (q && q.state !== "remove" && q.st !== "remove"){ xs.push(q.x1, q.x2); ys.push(q.y1, q.y2); } }); try { pts().forEach(function(q){ xs.push(q[0]); ys.push(q[1]); }); } catch(e){}
+    var sn = function(v, arr){ var best = v, bd = 250; arr.forEach(function(a){ var d = Math.abs(a - v); if (d < bd){ bd = d; best = a; } }); return best; };
+    var sub = function(a, b){ var ix0 = Math.max(a.x0, b.x0), ix1 = Math.min(a.x1, b.x1), iy0 = Math.max(a.y0, b.y0), iy1 = Math.min(a.y1, b.y1); if (ix0 >= ix1 || iy0 >= iy1) return [a]; var o = []; if (iy0 > a.y0) o.push({ x0: a.x0, y0: a.y0, x1: a.x1, y1: iy0 }); if (iy1 < a.y1) o.push({ x0: a.x0, y0: iy1, x1: a.x1, y1: a.y1 }); if (ix0 > a.x0) o.push({ x0: a.x0, y0: iy0, x1: ix0, y1: iy1 }); if (ix1 < a.x1) o.push({ x0: ix1, y0: iy0, x1: a.x1, y1: iy1 }); return o.filter(function(q){ return q.x1 - q.x0 > 1 && q.y1 - q.y0 > 1; }); };
+    var rects = cellRects.map(function(c){ return { x0: sn(R.b.x0 + c.i0 * R.st, xs), y0: sn(R.b.y0 + c.j0 * R.st, ys), x1: sn(R.b.x0 + (c.i1 + 1) * R.st, xs), y1: sn(R.b.y0 + (c.j1 + 1) * R.st, ys) }; });
+    (S.zones || []).forEach(function(z){ try { if (typeof zoneCutQ198 === "function" && zoneCutQ198(z)) rects = rects.flatMap(function(q){ return sub(q, z); }); } catch(e){} });
+    rects = rects.filter(function(q){ return q.x1 - q.x0 >= 100 && q.y1 - q.y0 >= 100; }); if (!rects.length) return false;
+    pushUndo(); var n0 = (S.tatami || []).length;
+    rects.forEach(function(q){ HB.__pushFloor(q, fk); var last = (S.tatami || [])[S.tatami.length - 1]; if (last){ last.rm = 1; delete last.part; } });
+    try { if (typeof fixAssign === "function") fixAssign(); } catch(e){}
+    redraw744(); return true;
   }
   function other810(){
     var md = document.getElementById("modal"), mb = document.getElementById("mbox"); if (!md || !mb) return;
@@ -52222,11 +52247,20 @@ body #st2 #zRow button:is(#zUndoBtn,#zRedoBtn):disabled{opacity:.6}
   function inPlan744(e){ var s = plan(); return !!(s && e.target && (s === e.target || s.contains(e.target))); }
   /* CAD-795（斜めの4回目・翔伍「床の仕上げもなぞるに」）：指で四角に囲む → なぞって囲む。外形と同じく、描きながら直線になり、戻ると消える（NAZORU794）。
      四角は今まで通り［数字で直して OK］へ。角の斜め・R は読み取って「R400 にしますか？」と聞く（記録は今の角の形 cut781）。L字などは四角に分けて置く */
+  /* CAD-812（翔伍「壁寄りには当たり判定をつけて、壁を越さない様にしたら楽に描ける」）：なぞり始めた部屋の壁の面（内側）を越えない。越えようとすると壁の面で止まる＝壁に沿わせると定規を当てたように描ける。吸い付きはしない（わざと壁から離して描ける） */
+  function roomPoly812(cx, cy){ try { var q = toPlan(cx, cy), md = MADO.read(); if (!q || !md) return null; var best = null; (md.rooms || []).forEach(function(r){ if (r.poly && r.poly.length > 2 && inPoly812(r.poly, q[0], q[1]) && (!best || r.area < best.area)) best = r; }); return best ? best.poly : null; } catch(e){ return null; } }
+  function inPoly812(P, x, y){ var c = false; for (var i = 0, j = P.length - 1; i < P.length; j = i++){ if ((P[i][1] > y) !== (P[j][1] > y) && x < (P[j][0] - P[i][0]) * (y - P[i][1]) / (P[j][1] - P[i][1]) + P[i][0]) c = !c; } return c; }
+  function clamp812(cx, cy){
+    var P = rect744 && rect744.poly; if (!P) return [cx, cy]; var q = toPlan(cx, cy); if (!q || inPoly812(P, q[0], q[1])) return [cx, cy];
+    var best = null, bd = 1e18, i, n = P.length;
+    for (i = 0; i < n; i++){ var a = P[i], b = P[(i + 1) % n], dx = b[0] - a[0], dy = b[1] - a[1], L2 = dx * dx + dy * dy; if (!L2) continue; var t = Math.max(0, Math.min(1, ((q[0] - a[0]) * dx + (q[1] - a[1]) * dy) / L2)), x = a[0] + dx * t, y = a[1] + dy * t, d = (x - q[0]) * (x - q[0]) + (y - q[1]) * (y - q[1]); if (d < bd){ bd = d; best = [x, y]; } }
+    if (!best) return [cx, cy]; var s = plan(), m = s && s.getScreenCTM(); if (!m) return [cx, cy]; var pt = s.createSVGPoint(); pt.x = best[0]; pt.y = best[1]; pt = pt.matrixTransform(m); return [pt.x, pt.y];
+  }
   function rDown744(e){ if (rect744 && rect744.id != null && e.pointerId !== rect744.id){ try { if (rect744.el) rect744.el.remove(); } catch(x){} rect744.id = null; rect744.sp = null; rect744.el = null; return; }   /* CAD-810：2本目の指＝描きかけを消す（拡大・移動の時に変な線を残さない） */
-    if (!rect744 || !inPlan744(e) || rect744.id != null) return; e.stopPropagation(); e.preventDefault(); rect744.id = e.pointerId; rect744.sp = [[e.clientX, e.clientY]];
+    if (!rect744 || !inPlan744(e) || rect744.id != null) return; e.stopPropagation(); e.preventDefault(); rect744.id = e.pointerId; rect744.poly = roomPoly812(e.clientX, e.clientY); rect744.sp = [[e.clientX, e.clientY]];
     var g = document.createElementNS(NS, "g"), mk = function(w, op, dash){ var pl = document.createElementNS(NS, "polyline"); pl.setAttribute("fill", "none"); pl.setAttribute("stroke", "#2563B0"); pl.setAttribute("stroke-width", w); pl.setAttribute("stroke-opacity", op); pl.setAttribute("stroke-linejoin", "round"); pl.setAttribute("stroke-linecap", "round"); pl.setAttribute("vector-effect", "non-scaling-stroke"); if (dash) pl.setAttribute("stroke-dasharray", dash); g.appendChild(pl); return pl; };
     g._raw = mk("2", ".3"); g._st = mk("2.6", "1"); A.ov.appendChild(g); rect744.el = g; }
-  function rMove744(e){ if (!rect744 || rect744.id !== e.pointerId) return; e.stopPropagation(); e.preventDefault(); var sp = rect744.sp, p = [e.clientX, e.clientY], NZ = window.NAZORU794;
+  function rMove744(e){ if (!rect744 || rect744.id !== e.pointerId) return; e.stopPropagation(); e.preventDefault(); var sp = rect744.sp, p = clamp812(e.clientX, e.clientY), NZ = window.NAZORU794;
     if (!(NZ && NZ.backUp(sp, p))){ var l = sp[sp.length - 1]; if (Math.hypot(p[0] - l[0], p[1] - l[1]) > 2) sp.push(p); }
     var mm = function(a){ return a.map(function(c){ var q = toPlan(c[0], c[1]); return q ? q[0].toFixed(0) + "," + q[1].toFixed(0) : ""; }).join(" "); };
     rect744.el._raw.setAttribute("points", mm(sp)); rect744.el._st.setAttribute("points", mm(NZ ? NZ.straight(sp) : sp)); }
@@ -52344,7 +52378,7 @@ body #st2 #zRow button:is(#zUndoBtn,#zRedoBtn):disabled{opacity:.6}
   }
   window.KAKU3 = {
     adj: ADJ753,   /* CAD-753 */
-    fin: { wall: function(p, opt){ return finWall(p, null, opt); }, floor3d: function(p, nm){ return finFloor3d(p, nm); }, stopRect: function(){ stopRect744(); }, startRect: function(fk, nm){ startRect744(fk || "flCF", nm || "CF"); }, arm: function(fk){ return arm810Set(fk || null); }, armed: function(){ return arm810 ? arm810.fk : null; }, tracing: function(){ return !!rect744; } },   /* CAD-744。CAD-795：なぞって囲む（startRect） */
+    fin: { wall: function(p, opt){ return finWall(p, null, opt); }, floor3d: function(p, nm){ return finFloor3d(p, nm); }, stopRect: function(){ stopRect744(); }, startRect: function(fk, nm){ startRect744(fk || "flCF", nm || "CF"); }, arm: function(fk){ return arm810Set(fk || null); }, armed: function(){ return arm810 ? arm810.fk : null; }, tracing: function(){ return !!rect744; }, stroke: function(){ return rect744 && rect744.sp ? rect744.sp : null; } },   /* CAD-744。CAD-795：なぞって囲む（startRect） */
     v: VER, stage: "描く3",
     state: function(){ return { attached: !!A, usable: usable(), editing: editing, pad: padOpen(), edge: (typeof HB !== "undefined" && HB) ? HB.__edgeSel : null, unknown: unk() }; },
     open: open, edgeAt: function(x, y){ return A ? edgeAt([x, y]) : -1; }, dimEdgeAt: function(x, y){ return A ? dimEdgeAt([x, y]) : -1; },
@@ -56118,6 +56152,8 @@ body.k2z #modal .mbox button[aria-pressed="true"]{
   function msg(t){ try { toast(t); } catch(e){} }
   function busy(){
     try { var st = window.KAKU2 && KAKU2.state(); if (st && st.tool) return true; } catch(e){}
+    try { if (window.KAKU3 && KAKU3.fin && ((KAKU3.fin.tracing && KAKU3.fin.tracing()) || (KAKU3.fin.armed && KAKU3.fin.armed()))) return true; } catch(e){}   /* CAD-812：床を持っている・なぞっている間は、長押しのメニューを出さない */
+    if (document.getElementById("k3RectBar")) return true;
     var l = document.getElementById("kakuLayer"); if (l && l.style.display === "block") return true;
     if (document.getElementById("sh786Cap") || document.getElementById("sh787Ed") || document.getElementById("iph788Menu")) return true;
     var pd = document.getElementById("pad"); if (pd && !pd.hidden) return true;
@@ -56546,9 +56582,10 @@ body.sub801 #st6.fsRoom,body.sub801 #st6[style*="fixed"]{bottom:calc(env(safe-ar
     if (srcRect) inner.style.transform = "translate(" + (R - (x - srcRect.left) * Z) + "px," + (R - (y - srcRect.top) * Z) + "px) scale(" + Z + ")";
   }
   function line(){
-    pend = false; if (!pts || !shown) return; var f = pts[pts.length - 1], NZ = window.NAZORU794;
+    pend = false; if (!pts || !shown) return; var f = cur, NZ = window.NAZORU794, src = pts;
+    try { if (box.dataset.mode === "floor" && KAKU3.fin.stroke){ var sk = KAKU3.fin.stroke(); if (sk && sk.length) src = sk; } } catch(x){}   /* CAD-812：床は道具の線（壁で止まった線）をそのまま映す */
     var map = function(a){ return a.map(function(p){ return (R + (p[0] - f[0]) * Z).toFixed(1) + "," + (R + (p[1] - f[1]) * Z).toFixed(1); }).join(" "); };
-    raw.setAttribute("points", map(pts)); st.setAttribute("points", map(NZ ? NZ.straight(pts) : pts)); place(cur[0], cur[1]);
+    raw.setAttribute("points", map(src)); st.setAttribute("points", map(NZ ? NZ.straight(src) : src)); place(cur[0], cur[1]);
   }
   function down(e){
     if (e.isPrimary) ids = {}; ids[e.pointerId] = 1; if (Object.keys(ids).length > 1){ hide(); return; }   /* 2本目の指＝拡大・移動なので出さない */
