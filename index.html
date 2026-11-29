@@ -49605,8 +49605,28 @@ body #st2 #zRow button:is(#zUndoBtn,#zRedoBtn):disabled{opacity:.6}
   function show(e, on){ e.style.display = on ? "" : "none"; }
   function able(e, on){ e.disabled = !on; e.style.opacity = on ? "" : ".4"; }
   var autoT720 = false;
+  /* CAD-797（翔伍「坪数・平米数・何畳いるね。小さくていいから上の欄に。押すたびに変わるでもいい」）：
+     上の題（見積即答CAD（1階））の横に、今の階の広さを小さく出す。押すたびに 坪 → ㎡ → 畳。基本は坪。選んだ物は覚えておく */
+  var AU797 = ["tsubo", "m2", "jo"];
+  function area797(){
+    if (!A || !A.top) return;
+    var el = A.top.querySelector("[data-area797]");
+    if (!el){ el = document.createElement("button"); el.type = "button"; el.setAttribute("data-area797", "1");
+      el.style.cssText = "margin-left:8px;padding:2px 9px;min-height:26px;border-radius:999px;border:1px solid var(--line,#DCE3EB);background:var(--panel,#fff);color:var(--ink,#18202A);font:inherit;font-size:13px;font-weight:800;vertical-align:middle;white-space:nowrap";
+      el.addEventListener("pointerdown", function(e){ e.stopPropagation(); });
+      el.addEventListener("click", function(e){ e.stopPropagation(); e.preventDefault(); var m = AU797.indexOf(el._m); try { localStorage.setItem("area797", AU797[(m + 1) % 3]); } catch(_){} el._k = ""; area797(); });
+      A.top.appendChild(el); }
+    var a = 0, bad = false; try { bad = (typeof unknown === "function" && unknown() > 0); a = (typeof areaMM === "function") ? Math.abs(areaMM()) / 1e6 : 0; } catch(e){ bad = true; }
+    var r = rd(); if (!r || !r.ok || r.empty || bad || !(a > 0.5)){ el.style.display = "none"; return; }
+    var m = "tsubo"; try { m = localStorage.getItem("area797") || "tsubo"; } catch(_){} if (AU797.indexOf(m) < 0) m = "tsubo"; el._m = m;
+    var t = m === "m2" ? a.toFixed(2) + "㎡" : m === "jo" ? (a / 1.62).toFixed(1) + "畳" : (a * 0.3025).toFixed(1) + "坪";
+    if (el._k !== t){ el._k = t; el.textContent = t; el.setAttribute("aria-label", "広さ " + t + "（押すと 坪・㎡・畳 が変わります）"); }
+    el.style.display = "";
+  }
+  setInterval(function(){ try { area797(); } catch(e){} }, 1000);
   function refresh(){
     if (!A) return;
+    try { area797(); } catch(e){}
     var r = rd(), good = !!(r && r.ok), empty = good && !!r.empty, f1 = true, ok = appOk(), st = stacks();
     if (empty && ok && !tracing && zopen()){ tracing = true; mine = []; ink(); autoT720 = true; }   /* 外形が無い時は、開いたらすぐなぞる状態 */
     else if (tracing && autoT720 && !empty && !mine.length){ autoT720 = false; leave(); }   /* CAD-720：自動でなぞる状態にした後に家を読み込んだら（保存した家を開いた等）、なぞる状態をやめる */
