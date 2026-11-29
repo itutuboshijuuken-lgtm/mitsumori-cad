@@ -49614,8 +49614,40 @@ body #st2 #zRow button:is(#zUndoBtn,#zRedoBtn):disabled{opacity:.6}
   /* ===== 2. なぞる ===== */
   function unit(){ var w = A ? A.layer.offsetWidth : 0; return w > 0 ? 360 / w : 1; }   /* 今の白い紙（幅360）と同じ物差し。CAD-787：拡大していても、拡大前の幅で測る */
   function at(e){ var r = A.layer.getBoundingClientRect(), w = A.layer.offsetWidth, k = (w > 0 && r.width > 0) ? r.width / w : 1; return [(e.clientX - r.left) / k, (e.clientY - r.top) / k]; }   /* CAD-787：下絵を2本指で拡大している時も、なぞる画面の元の点で記録（線が写真と一緒に動く） */
-  function line(){ var pl = document.createElementNS(NS, "polyline"); pl.setAttribute("fill", "none"); pl.setAttribute("stroke", ACC); pl.setAttribute("stroke-width", "2.5"); pl.setAttribute("stroke-linecap", "round"); pl.setAttribute("stroke-linejoin", "round"); A.ink.appendChild(pl); return pl; }
-  function put(pl, s){ pl.setAttribute("points", s.map(function(p){ return p[0].toFixed(1) + "," + p[1].toFixed(1); }).join(" ")); }
+  /* CAD-794 翔伍「書き終わって一気に直すのではなく、書いていきながら直る方が分かりやすい」「戻ってるなと分かる動きの時は戻る」：
+     なぞった線はうすく残し、その上に、今までの所を縦・横・斜めの直線に直した線を重ねて出す（指についてくる）。
+     指が今描いた線の上を逆にたどった時は、その分の線を消す（描き戻し）。記録に渡す点は今まで通り元の点 */
+  function line(){ var g = document.createElementNS(NS, "g"), mk = function(w, op){ var pl = document.createElementNS(NS, "polyline"); pl.setAttribute("fill", "none"); pl.setAttribute("stroke", ACC); pl.setAttribute("stroke-width", w); pl.setAttribute("stroke-opacity", op); pl.setAttribute("stroke-linecap", "round"); pl.setAttribute("stroke-linejoin", "round"); g.appendChild(pl); return pl; }; g._raw = mk("2", ".28"); g._st = mk("2.8", "1"); A.ink.appendChild(g); return g; }
+  function ptsStr(s){ return s.map(function(p){ return p[0].toFixed(1) + "," + p[1].toFixed(1); }).join(" "); }
+  function put(g, s){ if (!g._raw){ g.setAttribute("points", ptsStr(s)); return; } g._raw.setAttribute("points", ptsStr(s)); g._st.setAttribute("points", ptsStr(straight(s))); }
+  function straight(s){   /* 描きかけの線を縦・横・斜め（20°・70°で分ける。外形の読み取りと同じ）の直線に。最後の辺は指の所まで */
+    if (!s || s.length < 4 || typeof rdp !== "function") return s || [];
+    var xs = s.map(function(p){ return p[0]; }), ys = s.map(function(p){ return p[1]; }), diag = Math.hypot(Math.max.apply(null, xs) - Math.min.apply(null, xs), Math.max.apply(null, ys) - Math.min.apply(null, ys)); if (diag < 24) return s;
+    var P = rdp(s, Math.max(5, diag * .035)), runs = [], i;
+    var ORI = function(dx, dy){ var a = Math.abs(Math.atan2(dy, dx) * 180 / Math.PI), t = Math.min(a, 180 - a); return t < 20 ? "H" : t > 70 ? "V" : "D"; };
+    for (i = 0; i < P.length - 1; i++){ var p = P[i], q = P[i + 1], dx = q[0] - p[0], dy = q[1] - p[1], len = Math.hypot(dx, dy); if (len < 6) continue; var o = ORI(dx, dy), ang = Math.atan2(dy, dx), r = runs[runs.length - 1];
+      if (r && r.o === o && (o !== "D" || Math.abs(Math.atan2(Math.sin(ang - r.ang), Math.cos(ang - r.ang))) < Math.PI / 12)){ r.pts.push(q); } else runs.push({ o: o, ang: ang, pts: [p, q] }); }
+    if (!runs.length) return s;
+    runs.forEach(function(r){ var m = r.pts.length, cx = 0, cy = 0; r.pts.forEach(function(p){ cx += p[0]; cy += p[1]; }); cx /= m; cy /= m; var a = r.pts[0], b = r.pts[m - 1], L2 = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1;
+      r.P = [cx, cy]; r.u = r.o === "H" ? [1, 0] : r.o === "V" ? [0, 1] : [(b[0] - a[0]) / L2, (b[1] - a[1]) / L2]; });
+    var prj = function(r, p){ var t = (p[0] - r.P[0]) * r.u[0] + (p[1] - r.P[1]) * r.u[1]; return [r.P[0] + r.u[0] * t, r.P[1] + r.u[1] * t]; };
+    var X = function(a, b){ var den = a.u[0] * b.u[1] - a.u[1] * b.u[0]; if (Math.abs(den) < 1e-6) return null; var t = ((b.P[0] - a.P[0]) * b.u[1] - (b.P[1] - a.P[1]) * b.u[0]) / den; return [a.P[0] + a.u[0] * t, a.P[1] + a.u[1] * t]; };
+    var out = [prj(runs[0], s[0])];
+    for (i = 0; i < runs.length - 1; i++){ var c = X(runs[i], runs[i + 1]); out.push(c || prj(runs[i], runs[i].pts[runs[i].pts.length - 1])); }
+    out.push(prj(runs[runs.length - 1], s[s.length - 1]));
+    return out;
+  }
+  function backUp(c, p){   /* 指が、今描いた線の終わりの方を逆にたどっている時は、その分の点を消す。消したら true */
+    var n = c.length; if (n < 6) return false;
+    var e = c[n - 1], j = n - 2, acc = 0; while (j > 0 && acc < 22){ acc += Math.hypot(c[j + 1][0] - c[j][0], c[j + 1][1] - c[j][1]); j--; }
+    var tx = e[0] - c[j][0], ty = e[1] - c[j][1], tl = Math.hypot(tx, ty), mx = p[0] - e[0], my = p[1] - e[1], ml = Math.hypot(mx, my);
+    if (tl < 8 || ml < 1.5 || (tx * mx + ty * my) / (tl * ml) > -.6) return false;
+    var best = -1, bd = 1e9, k, d;
+    for (k = n - 1; k >= 0; k--){ d = Math.hypot(c[k][0] - p[0], c[k][1] - p[1]); if (d < bd){ bd = d; best = k; } else if (d > bd + 40) break; }
+    if (best < 1 || bd > 12) return false;
+    c.length = best + 1; return true;
+  }
+
   function ink(){ if (!A) return; while (A.ink.firstChild) A.ink.removeChild(A.ink.firstChild); mine.forEach(function(s){ put(line(), s); }); }
   function queue(){ if (pend) return; pend = true; requestAnimationFrame(function(){ pend = false; if (cur && curEl) put(curEl, cur); }); }
   function bind(layer){
@@ -49628,7 +49660,7 @@ body #st2 #zRow button:is(#zUndoBtn,#zRedoBtn):disabled{opacity:.6}
     layer.addEventListener("pointermove", function(e){
       if (!cur || e.pointerId !== pid) return;
       var evs = e.getCoalescedEvents ? e.getCoalescedEvents() : null, k = unit(), i, p, l; if (!evs || !evs.length) evs = [e];
-      for (i = 0; i < evs.length; i++){ p = at(evs[i]); l = cur[cur.length - 1]; if (Math.hypot(p[0] - l[0], p[1] - l[1]) * k > 2) cur.push(p); }
+      for (i = 0; i < evs.length; i++){ p = at(evs[i]); if (backUp(cur, p)) continue; l = cur[cur.length - 1]; if (Math.hypot(p[0] - l[0], p[1] - l[1]) * k > 2) cur.push(p); }
       queue();
     });
     var up = function(e){ if (!cur || e.pointerId !== pid) return; endStroke(); };
