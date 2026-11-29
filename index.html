@@ -2170,41 +2170,54 @@ function rdp(pts, eps){
   return [a, b];
 }
 function recognize(){
+  /* CAD-783：はっきり斜め（縦横から20°以上傾いた所）は斜めの辺のまま残す。少しの傾きは今まで通り縦横に直す */
   const all = strokes.flat(); if (all.length < 8) return null;
   const xs = all.map(p => p[0]), ys = all.map(p => p[1]);
   const bb = {x0: Math.min(...xs), x1: Math.max(...xs), y0: Math.min(...ys), y1: Math.max(...ys)};
   const diag = Math.hypot(bb.x1 - bb.x0, bb.y1 - bb.y0); if (diag < 40) return null;
   const pts = rdp(all.concat([all[0]]), Math.max(10, diag * 0.05));
+  const ORI = (dx, dy) => { const a = Math.abs(Math.atan2(dy, dx) * 180 / Math.PI), t = Math.min(a, 180 - a); return t < 20 ? "H" : t > 70 ? "V" : "D"; };
+  const AD = (a, b) => { let d = Math.abs(a - b) % (2 * Math.PI); if (d > Math.PI) d = 2 * Math.PI - d; return d; };
+  const same = (r, o, ang) => r && r.o === o && (o !== "D" || AD(r.ang, ang) < Math.PI / 12);
   let runs = [];
   for (let i = 0; i < pts.length - 1; i++){
     const [p, q] = [pts[i], pts[i + 1]], dx = q[0] - p[0], dy = q[1] - p[1];
     if (Math.hypot(dx, dy) < diag * 0.04) continue;
-    const o = Math.abs(dx) >= Math.abs(dy) ? "H" : "V";
-    const last = runs[runs.length - 1];
-    if (last && last.o === o){ last.pts.push(p, q); last.len += Math.hypot(dx, dy); }
-    else runs.push({o, pts: [p, q], len: Math.hypot(dx, dy)});
+    const o = ORI(dx, dy), ang = Math.atan2(dy, dx), last = runs[runs.length - 1];
+    if (same(last, o, ang)){ last.pts.push(p, q); last.len += Math.hypot(dx, dy); }
+    else runs.push({o, ang, pts: [p, q], len: Math.hypot(dx, dy)});
   }
-  if (runs.length > 1 && runs[0].o === runs[runs.length - 1].o){ const l = runs.pop(); runs[0].pts = l.pts.concat(runs[0].pts); runs[0].len += l.len; }
-  // 短すぎる段差を消す
+  if (runs.length > 1 && same(runs[0], runs[runs.length - 1].o, runs[runs.length - 1].ang)){ const l = runs.pop(); runs[0].pts = l.pts.concat(runs[0].pts); runs[0].len += l.len; }
+  /* 角を丸くなぞった時にできる短い斜め（角の丸み）は、斜めの辺にしない。消して、前後をつなぎ直す */
+  runs = runs.filter(r => !(r.o === "D" && r.len < diag * 0.12));
+  for (let k = runs.length - 1; k > 0; k--){ if (same(runs[k - 1], runs[k].o, runs[k].ang)){ runs[k - 1].pts = runs[k - 1].pts.concat(runs[k].pts); runs[k - 1].len += runs[k].len; runs.splice(k, 1); } }
+  if (runs.length > 1 && same(runs[0], runs[runs.length - 1].o, runs[runs.length - 1].ang)){ const l = runs.pop(); runs[0].pts = l.pts.concat(runs[0].pts); runs[0].len += l.len; }
+  // 短すぎる段差を消す（前後が同じ向きの時だけ）
   let changed = true;
   while (changed && runs.length > 4){
     changed = false;
-    const mi = runs.reduce((m, r, i) => r.len < runs[m].len ? i : m, 0);
-    if (runs[mi].len < diag * 0.08){
-      const n = runs.length, pi = (mi - 1 + n) % n, ni = (mi + 1) % n;
+    const n = runs.length, mi = runs.reduce((m, r, i) => r.len < runs[m].len ? i : m, 0), pi = (mi - 1 + n) % n, ni = (mi + 1) % n;
+    if (runs[mi].len < diag * 0.08 && same(runs[pi], runs[ni].o, runs[ni].ang)){
       runs[pi].pts = runs[pi].pts.concat(runs[ni].pts); runs[pi].len += runs[ni].len;
       runs = runs.filter((_, i) => i !== mi && i !== ni); changed = true;
     }
   }
-  if (runs.length < 4 || runs.length % 2) return rectFrom(bb);
-  runs.forEach(r => { r.c = r.o === "H" ? r.pts.reduce((s, p) => s + p[1], 0) / r.pts.length : r.pts.reduce((s, p) => s + p[0], 0) / r.pts.length; });
+  const hasD = runs.some(r => r.o === "D");
+  if (runs.length < (hasD ? 3 : 4) || (!hasD && runs.length % 2)) return rectFrom(bb);
+  runs.forEach(r => {
+    const m = r.pts.length, cx = r.pts.reduce((s, p) => s + p[0], 0) / m, cy = r.pts.reduce((s, p) => s + p[1], 0) / m;
+    if (r.o === "H"){ r.P = [cx, cy]; r.u = [1, 0]; }
+    else if (r.o === "V"){ r.P = [cx, cy]; r.u = [0, 1]; }
+    else { const a = r.pts[0], b = r.pts[m - 1], L = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1; r.P = [cx, cy]; r.u = [(b[0] - a[0]) / L, (b[1] - a[1]) / L]; }
+  });
+  const X = (a, b) => { const den = a.u[0] * b.u[1] - a.u[1] * b.u[0]; if (Math.abs(den) < 1e-6) return null; const t = ((b.P[0] - a.P[0]) * b.u[1] - (b.P[1] - a.P[1]) * b.u[0]) / den; return [a.P[0] + a.u[0] * t, a.P[1] + a.u[1] * t]; };
   const n = runs.length, corners = [];
-  for (let i = 0; i < n; i++){ const a = runs[i], b = runs[(i + 1) % n]; corners.push(a.o === "H" ? [b.c, a.c] : [a.c, b.c]); }
+  for (let i = 0; i < n; i++){ const c = X(runs[i], runs[(i + 1) % n]); if (!c) return rectFrom(bb); corners.push(c); }
   const edges = [];
   for (let i = 0; i < n; i++){
-    const p = corners[(i - 1 + n) % n], q = corners[i], r = runs[i];
-    const d = r.o === "H" ? (q[0] > p[0] ? "R" : "L") : (q[1] > p[1] ? "D" : "U");
-    const len = r.o === "H" ? Math.abs(q[0] - p[0]) : Math.abs(q[1] - p[1]);
+    const p = corners[(i - 1 + n) % n], q = corners[i], r = runs[i], dx = q[0] - p[0], dy = q[1] - p[1];
+    if (r.o === "D"){ const L = Math.hypot(dx, dy); if (L < 1) return rectFrom(bb); edges.push({d: "A", pdx: dx, pdy: dy, px: L}); continue; }
+    const d = r.o === "H" ? (dx > 0 ? "R" : "L") : (dy > 0 ? "D" : "U"), len = r.o === "H" ? Math.abs(dx) : Math.abs(dy);
     if (len < 1) return rectFrom(bb);
     edges.push({d, px: len});
   }
@@ -2215,8 +2228,8 @@ function resetPV(){ PV.z = 1; PV.cx = null; PV.cy = null; }
 function fixInk(){ resetPV();
   const e = recognize(); if (!e){ toast("もう少し大きく描いてください"); return; }
   if (S.edges) pushUndo();   /* CAD-259：既存の輪郭を描き直す時は、戻すで戻れるように記録 */
-  const mx = Math.max(...e.map(x => x.px));
-  S.edges = e.map(x => ({d: x.d, v: Math.max(455, gLen(x.px / mx * 5460)), set: false}));
+  const mx = Math.max(...e.map(x => x.px)), sg783 = v => (v < 0 ? -1 : 1) * gLen(Math.abs(v));
+  S.edges = e.map(x => x.d === "A" ? (() => { const dx = sg783(x.pdx / mx * 5460), dy = sg783(x.pdy / mx * 5460); return {d: "A", dx: dx, dy: dy, v: Math.round(Math.hypot(dx, dy)), set: true}; })() : ({d: x.d, v: Math.max(455, gLen(x.px / mx * 5460)), set: false}));   /* CAD-783：斜めの辺は横・縦のずれで持つ（決まった辺） */
   if (!HB.__nbtut){ [["R","L"],["D","U"]].forEach(ax => { const ii = S.edges.map((q, j) => j).filter(j => ax.includes(S.edges[j].d)); ii.slice(0, -1).forEach(j => { S.edges[j].set = true; }); }); } /* CAD-82: 本番はなぞった長さをそのまま寸法にする（各軸の最後の辺だけ閉じ合わせ用に残す） */
   S.house = -1; solve(); save(); clearInk(); try { HB.__presetSig400 = ""; } catch(e){} toast("直線に整えました"); HB.__sy = HB.__sy || {}; HB.__sy[2] = 0; go(2);
 }
@@ -3794,7 +3807,7 @@ const NT_VEC = {R: [1, 0], L: [-1, 0], D: [0, 1], U: [0, -1]};
 const NT_D = v => v[0] > 0 ? "R" : v[0] < 0 ? "L" : v[1] > 0 ? "D" : "U";
 const NT_START = {R: "左", L: "右", D: "上", U: "下"}, NT_END = {R: "右", L: "左", D: "下", U: "上"};
 function notchGeo(i){
-  const p = pts(), e = S.edges[i], P = p[i], dv = NT_VEC[e.d];
+  const p = pts(), e = S.edges[i], P = p[i], dv = NT_VEC[e.d] || (e.d === "A" && e.v > 0 ? [(+e.dx || 0) / e.v, (+e.dy || 0) / e.v] : [1, 0]);   /* CAD-783 */
   const mid = [P[0] + dv[0] * e.v / 2, P[1] + dv[1] * e.v / 2];
   let n = [-dv[1], dv[0]];
   if (!inside([mid[0] + n[0] * 20, mid[1] + n[1] * 20], p)) n = [dv[1], -dv[0]];
@@ -6096,7 +6109,7 @@ function solve(){
     const idx = S.edges.map((e, i) => i).filter(i => S.edges[i].d === pos || S.edges[i].d === neg);
     idx.forEach(i => S.edges[i].auto = false);
     const unset = idx.filter(i => !S.edges[i].set);
-    let sum = 0;
+    let sum = S.edges.reduce((t, e) => t + (e.d === "A" ? (pos === "R" ? +e.dx || 0 : +e.dy || 0) : 0), 0);   /* CAD-783：斜めの辺は、横・縦それぞれに決まった分 */
     if (!unset.length){ idx.forEach(i => sum += (S.edges[i].d === pos ? 1 : -1) * S.edges[i].v); if (Math.abs(sum) > 0.5) dimErr.push(`${nm}の辺の合計が ${fmt(Math.abs(sum))}mm 合いません`); return; }
     const a = unset[unset.length - 1];
     if (!(S.edges[a].b0 > 0)) S.edges[a].b0 = S.edges[a].v;   /* CAD-317: なぞり寸法の土台を控える（上書き前に一度だけ） */
@@ -6108,13 +6121,13 @@ function solve(){
     S.edges[a].v = need; S.edges[a].auto = unset.length === 1;
   });
 }
-function pts(){ let x = S.po ? +S.po[0] || 0 : 0, y = S.po ? +S.po[1] || 0 : 0; const p = [[x, y]];   /* CAD-477：S.po＝この階の外形の始点（2階の外形を1階とずらして持つ時だけ。無ければ0,0） */ S.edges.forEach(e => { if (e.d === "R") x += e.v; if (e.d === "L") x -= e.v; if (e.d === "D") y += e.v; if (e.d === "U") y -= e.v; p.push([x, y]); }); p.pop(); return p; }
+function pts(){ let x = S.po ? +S.po[0] || 0 : 0, y = S.po ? +S.po[1] || 0 : 0; const p = [[x, y]];   /* CAD-477：S.po＝この階の外形の始点（2階の外形を1階とずらして持つ時だけ。無ければ0,0） */ S.edges.forEach(e => { if (e.d === "R") x += e.v; if (e.d === "L") x -= e.v; if (e.d === "D") y += e.v; if (e.d === "U") y -= e.v; if (e.d === "A"){ x += +e.dx || 0; y += +e.dy || 0; } p.push([x, y]); }); p.pop(); return p; }
 function bbox(){ const p = pts(), xs = p.map(q => q[0]), ys = p.map(q => q[1]); return {x0: Math.min(...xs), x1: Math.max(...xs), y0: Math.min(...ys), y1: Math.max(...ys), w: Math.max(...xs) - Math.min(...xs), h: Math.max(...ys) - Math.min(...ys)}; }
 function areaMM(){ const p = pts(); let a = 0; p.forEach((q, i) => { const r = p[(i + 1) % p.length]; a += q[0] * r[1] - r[0] * q[1]; }); return Math.abs(a) / 2; }
 const isRect = () => S.edges && S.edges.length === 4;
 function inside(p, poly){ let c = false; for (let i = 0, j = poly.length - 1; i < poly.length; j = i++){ const [xi, yi] = poly[i], [xj, yj] = poly[j]; if ((yi > p[1]) !== (yj > p[1]) && p[0] < (xj - xi) * (p[1] - yi) / (yj - yi) + xi) c = !c; } return c; }
 const unknown = () => { if (!S.edges) return 0; let n = 0; [["R","L"],["D","U"]].forEach(ax => { const u = S.edges.filter(e => ax.includes(e.d) && !e.set).length; n += Math.max(0, u - 1); }); return n; };
-const DIRNAME = {R:"→", L:"←", D:"↓", U:"↑"};
+const DIRNAME = {R:"→", L:"←", D:"↓", U:"↑", A:"斜め"};
 function houseSide(){
   if (S.house < 0 || !S.edges[S.house]) return "";
   const p = pts(), b = bbox(), e = S.edges[S.house], a = p[S.house];
@@ -6347,6 +6360,20 @@ function drawPlan(){
   try { if (HB.__overlay120) HB.__overlay120(); } catch(e){}   /* 旧 blk59（dp0）後段：開放辺・袖壁の線の重ね描き（実体 overlay120 は blk59 で登録） */
   if (HB.__dpPost176) HB.__dpPost176();   /* 旧 blk76（_dp176）後段：選んでいる部屋の輪郭（ピンクの点線。実体は blk76 で登録、try は実体側） */
 }
+/* CAD-783：斜めの壁を「横に○、縦に○ずれる」で入れる（大工の測り方）。向き（＋−）は今のまま */
+function editDiag783(i){
+  const e = S.edges[i]; if (!e || e.d !== "A") return;
+  const sx = (+e.dx || 0) < 0 ? -1 : 1, sy = (+e.dy || 0) < 0 ? -1 : 1;
+  openPad({ title: `${i + 1}　斜めの壁：横のずれ`, sub: "芯々。斜めの壁の両端の、横の差", unit: "mm", value: Math.round(Math.abs(+e.dx || 0)), done: vx => {
+    if (vx === null || !(vx > 0)) return;
+    setTimeout(() => openPad({ title: `${i + 1}　斜めの壁：縦のずれ`, sub: "芯々。斜めの壁の両端の、縦の差", unit: "mm", value: Math.round(Math.abs(+e.dy || 0)), done: vy => {
+      if (vy === null || !(vy > 0)) return;
+      pushUndo(); e.dx = sx * vx; e.dy = sy * vy; e.v = Math.round(Math.hypot(vx, vy)); e.set = true; e.usr = true; solve(); save(); drawPlan();
+      try { if (window.ZUMEN && ZUMEN.isOpen && ZUMEN.isOpen()) ZUMEN.open(); } catch(x){}
+      toast(`斜めの壁を 横${fmt(vx)}・縦${fmt(vy)}（長さ ${fmt(e.v)}）にしました`);
+    } }), 40);
+  } });
+}
 function editEdge(i){
   const e = S.edges[i];
   HB.__edgeSel = i; drawPlan();
@@ -6368,11 +6395,12 @@ function editEdge(i){
     title: `${i + 1}　${wallLabel(i).split(" ")[0]}（${DIRNAME[e.d]}）の長さ`, sub: e.set ? "芯々の寸法を入れてください" : e.auto ? "今は自動で出ています。入れるとこの辺が優先になります。" : `芯々の寸法を入れてください。なぞった長さは、約${fmt(e.v)}mmです`,
     value: e.set ? (e.v || "") : "",
     nav316: {prev: ((i - 1 + S.edges.length) % S.edges.length) + 1, next: ((i + 1) % S.edges.length) + 1, prevI: (i - 1 + S.edges.length) % S.edges.length, nextI: (i + 1) % S.edges.length},   /* CAD-316: 前へ・次へ（行き先の番号） */
-    extra: RF() ? [] : [{label: i === S.house ? "母屋側をやめる" : "この辺を母屋側にする", on: i === S.house, fn: () => { pushUndo(); S.house = i === S.house ? -1 : i; save(); drawPlan(); closePad(); }   /* CAD-259 */}],
+    extra: e.d === "A" ? [{label: "横・縦のずれで入れる", fn: () => { closePad(); setTimeout(() => editDiag783(i), 40); }}] : RF() ? [] : [{label: i === S.house ? "母屋側をやめる" : "この辺を母屋側にする", on: i === S.house, fn: () => { pushUndo(); S.house = i === S.house ? -1 : i; save(); drawPlan(); closePad(); }   /* CAD-259 */}],
     done: v => {
       if (v === null){ if (HB.__nbtut) e.set = false; }
       else {
         pushUndo();   /* CAD-259：寸法を変える前に記録（描く／寸法でも戻せるように） */
+        if (e.d === "A" && e.v > 0){ const k783 = v / e.v; e.dx = Math.round((+e.dx || 0) * k783 * 10) / 10; e.dy = Math.round((+e.dy || 0) * k783 * 10) / 10; }   /* CAD-783：斜めの壁は向きをそのままに長さだけ */
         e.v = v; e.set = true; e.usr = true;
         /* CAD-317: ここでは帳尻合わせをしない。入れた辺だけを決め、閉合の差は
            solve() が未決定の辺にだけ負わせる。旧仕様は同じ向きの未決定の辺の長さを
@@ -6695,7 +6723,7 @@ const MEMBERS = [
 ];
 const GBW = ["石膏ボード 9.5", "石膏ボード 12.5", "石膏ボード 15", "強化石膏ボード 12.5", "シージングボード 9.5", "シージングボード 12.5", "ラワン合板 5.5", "ラワン合板 9", "ラワン合板 12"];
 const GBC = ["石膏ボード 9.5", "石膏ボード 12.5", "強化石膏ボード 12.5", "強化石膏ボード 15", "ケイカル板 6"];
-const edgeName = i => { const e = S.edges[i]; return `辺${i + 1}（${{R:"上側",L:"下側",D:"右側",U:"左側"}[e.d] || ""}・${fmt(e.v)}）`; };
+const edgeName = i => { const e = S.edges[i]; return `辺${i + 1}（${{R:"上側",L:"下側",D:"右側",U:"左側",A:"斜め"}[e.d] || ""}・${fmt(e.v)}）`; };
 function wallLabel(i){
   if (i == null || i < 0 || !S.edges || !S.edges[i]) return "間仕切りの壁";
   const e = S.edges[i];
@@ -16370,6 +16398,7 @@ function polyOf(edges){
   edges.forEach(e => {
     if (e.d === "R") x += e.v; if (e.d === "L") x -= e.v;
     if (e.d === "D") y += e.v; if (e.d === "U") y -= e.v;
+    if (e.d === "A"){ x += +e.dx || 0; y += +e.dy || 0; }   /* CAD-783：斜めの辺（横 dx・縦 dy） */
     p.push([rnd(x), rnd(y)]);
   });
   const end = p.pop(); return {pts: p, gap: Math.hypot(end[0] - x0p, end[1] - y0p)};
@@ -16507,6 +16536,7 @@ function remap97(oldEdges, res){
   const newE = res.edges;
   const onLine = oi => {
     const e0 = oldEdges[oi], A = P[oi], dv = V[e0.d], out = [];
+    if (!dv) return out;   /* CAD-783：斜めの辺は付け替えの対象にしない */
     newE.forEach((ne, k) => {
       if (ne.d !== e0.d) return;
       const a = C[k];
@@ -25973,7 +26003,7 @@ function build(S,T,opt){const doors546=[];/* CAD-546：近づくと開く扉の�
  /* 基礎 */
  /* CAD-477：外形が四角でなくても（L字・玄関の欠き込みなど）立体にする。外形を四角の集まりに分けて、基礎・床・外壁を作る。2階は2階の外形で */
  const OX477=B307?B307.x0:0,OY477=B307?B307.y0:0;
- const polyE477=(E2,po)=>{let x=po?+po[0]||0:0,y=po?+po[1]||0:0;const q=[[x,y]];(E2||[]).forEach(e=>{if(e.d==="R")x+=e.v;if(e.d==="L")x-=e.v;if(e.d==="D")y+=e.v;if(e.d==="U")y-=e.v;q.push([x,y])});q.pop();return q};
+ const polyE477=(E2,po)=>{let x=po?+po[0]||0:0,y=po?+po[1]||0:0;const q=[[x,y]];(E2||[]).forEach(e=>{if(e.d==="R")x+=e.v;if(e.d==="L")x-=e.v;if(e.d==="D")y+=e.v;if(e.d==="U")y-=e.v;if(e.d==="A"){x+=+e.dx||0;y+=+e.dy||0}q.push([x,y])});q.pop();return q};
  const inPoly477=(P,x,y)=>{let c=false;for(let i=0,j=P.length-1;i<P.length;j=i++){const a=P[i],d=P[j];if(((a[1]>y)!==(d[1]>y))&&(x<(d[0]-a[0])*(y-a[1])/(d[1]-a[1])+a[0]))c=!c}return c};
  const rects477=P=>{const X2=[...new Set(P.map(q=>q[0]))].sort((a,c)=>a-c),Y2=[...new Set(P.map(q=>q[1]))].sort((a,c)=>a-c),out=[];for(let j=0;j<Y2.length-1;j++){let st=-1;for(let i=0;i<=X2.length-1;i++){const ins=i<X2.length-1&&inPoly477(P,(X2[i]+X2[i+1])/2,(Y2[j]+Y2[j+1])/2);if(ins&&st<0)st=i;if(!ins&&st>=0){out.push([X2[st],Y2[j],X2[i],Y2[j+1]]);st=-1}}}return out.map(r=>[mm(r[0]-OX477),mm(r[1]-OY477),mm(r[2]-OX477),mm(r[3]-OY477)])};
  const fi477=S.fi||0,sn477=k=>(S.fl&&S.fl[k]&&S.fl[k].snap)||null;
@@ -39250,7 +39280,7 @@ try { HB.__habaki478 = habakiUke478; HB.__habakiFloor478 = habakiFloor478; } cat
 /* CAD-477（Opus）：この階の外周を、四角を足す（はね出し）・引っ込める で変える。1階と2階で別の外周にできる。
    上・右・下・左のどの辺に、出幅いくつ、端から何mm、長さ何mm、を選ぶ。図で先に見せて「この形にする」で決める。 */
 (function(){
-  function polyOfSnap(sn){ if (!sn || !sn.edges) return null; var x = sn.po ? +sn.po[0] || 0 : 0, y = sn.po ? +sn.po[1] || 0 : 0, q = [[x, y]]; sn.edges.forEach(function(e){ if (e.d === "R") x += e.v; if (e.d === "L") x -= e.v; if (e.d === "D") y += e.v; if (e.d === "U") y -= e.v; q.push([x, y]); }); q.pop(); return q; }
+  function polyOfSnap(sn){ if (!sn || !sn.edges) return null; var x = sn.po ? +sn.po[0] || 0 : 0, y = sn.po ? +sn.po[1] || 0 : 0, q = [[x, y]]; sn.edges.forEach(function(e){ if (e.d === "R") x += e.v; if (e.d === "L") x -= e.v; if (e.d === "D") y += e.v; if (e.d === "U") y -= e.v; if (e.d === "A"){ x += +e.dx || 0; y += +e.dy || 0; } q.push([x, y]); }); q.pop(); return q; }
   HB.__polySnap477 = polyOfSnap;
   function otherPoly(){ try { if (!Array.isArray(S.fl) || S.fl.length < 2) return null; var k = S.fi === 0 ? 1 : 0; return polyOfSnap(S.fl[k].snap); } catch(e){ return null; } }
   var st = null;
@@ -44780,7 +44810,7 @@ body #st2 #zRow button:is(#zUndoBtn,#zRedoBtn):disabled{opacity:.6}
   function ptsNow(s){                     /* 外周の点。アプリの pts() と同じ出し方 */
     try { if (typeof pts === "function" && st() === s) return pts().map(function(p){ return [p[0], p[1]]; }); } catch(e){}
     var x = s.po ? +s.po[0] || 0 : 0, y = s.po ? +s.po[1] || 0 : 0, p = [[x, y]];
-    s.edges.forEach(function(e){ if (e.d === "R") x += e.v; if (e.d === "L") x -= e.v; if (e.d === "D") y += e.v; if (e.d === "U") y -= e.v; p.push([x, y]); });
+    s.edges.forEach(function(e){ if (e.d === "R") x += e.v; if (e.d === "L") x -= e.v; if (e.d === "D") y += e.v; if (e.d === "U") y -= e.v; if (e.d === "A"){ x += +e.dx || 0; y += +e.dy || 0; } p.push([x, y]); });
     p.pop(); return p;
   }
   function boxOf(P){ var x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity; P.forEach(function(p){ if (p[0] < x0) x0 = p[0]; if (p[0] > x1) x1 = p[0]; if (p[1] < y0) y0 = p[1]; if (p[1] > y1) y1 = p[1]; }); return { x0: x0, y0: y0, x1: x1, y1: y1 }; }
@@ -49256,6 +49286,20 @@ body #st2 #zRow button:is(#zUndoBtn,#zRedoBtn):disabled{opacity:.6}
     Object.keys(by.bold).forEach(function(c){ line(g, by.bold[c], c, 1.6); });
     Object.keys(by.dash).forEach(function(c){ line(g, by.dash[c], c, 1, c === RED ? [6, 4] : [4, 3]); });
     L.ops.forEach(function(o){ o.dots.forEach(function(p){ pen(S("circle", { cx: p[0].toFixed(1), cy: p[1].toFixed(1), r: 30, fill: "#fff", stroke: o.st === "ex" ? SUB : INK }, g), .8); }); });
+    /* CAD-783：斜めの外壁の長さ（芯々）。壁の外側に、壁と平行な寸法線と、壁の向きにそろえた数字 */
+    try { (function(){
+      var O = window.OUT783 ? window.OUT783.get() : null; if (!O) return; var E = O.E, P = O.P; if (!E.some(function(e){ return e && e.d === "A"; }) || P.length !== E.length) return;
+      var dl = null; L.labels.forEach(function(q){ if (!dl && q.k === "dim") dl = q; }); var sz = dl ? dl.size : 150 * (L.f || 1), off = 420 * (L.f || 1);
+      E.forEach(function(e, i){
+        if (!e || e.d !== "A") return; var a = P[i], b = P[(i + 1) % P.length], dx = b[0] - a[0], dy = b[1] - a[1], Ln = Math.hypot(dx, dy); if (!(Ln > 1)) return;
+        var nx = -dy / Ln, ny = dx / Ln, mx = (a[0] + b[0]) / 2, my = (a[1] + b[1]) / 2; if (window.OUT783.inPoly([mx + nx * 60, my + ny * 60], P)){ nx = -nx; ny = -ny; }
+        var A1 = [a[0] + nx * off, a[1] + ny * off], B1 = [b[0] + nx * off, b[1] + ny * off];
+        L.dims.push([A1[0], A1[1], B1[0], B1[1]], [a[0] + nx * 120, a[1] + ny * 120, a[0] + nx * (off + 80), a[1] + ny * (off + 80)], [b[0] + nx * 120, b[1] + ny * 120, b[0] + nx * (off + 80), b[1] + ny * (off + 80)]);
+        L.ticks.push([A1[0], A1[1]], [B1[0], B1[1]]);
+        var ang = Math.atan2(dy, dx) * 180 / Math.PI; if (ang > 90) ang -= 180; if (ang < -90) ang += 180;
+        L.labels.push({ k: "dim", text: Math.round(Ln).toLocaleString("ja-JP"), cx: mx + nx * (off + sz * .75), cy: my + ny * (off + sz * .75), size: sz, ang: ang });
+      });
+    })(); } catch(eA){ warn("斜めの寸法", eA); }
     L.dims.forEach(function(q){ dD += "M" + q[0].toFixed(1) + " " + q[1].toFixed(1) + "L" + q[2].toFixed(1) + " " + q[3].toFixed(1); });
     line(g, dD, INK, .6);
     L.ticks.forEach(function(t){ S("circle", { cx: t[0], cy: t[1], r: 28 * L.f, fill: INK }, g); });
@@ -49268,6 +49312,7 @@ body #st2 #zRow button:is(#zUndoBtn,#zRedoBtn):disabled{opacity:.6}
       var t = S("text", at, g);
       if (halo) t.style.paintOrder = "stroke";
       if (q.rot) t.setAttribute("transform", "rotate(-90 " + q.cx + " " + q.cy + ")");
+      else if (q.ang) t.setAttribute("transform", "rotate(" + q.ang.toFixed(1) + " " + q.cx + " " + q.cy + ")");   /* CAD-783：斜めの壁の寸法は壁の向きに */
       t.textContent = q.text;
     });
     V.gMe = S("g", {}, svg);
@@ -49930,6 +49975,7 @@ body #st2 #zRow button:is(#zUndoBtn,#zRedoBtn):disabled{opacity:.6}
     if (out / P.length < 0.2) return finishPart(P);   /* ほとんど家の中＝間仕切り（壁の線の少し外から描き始めても間仕切り） */
     if (out === P.length && dmin > tol * 2){ say("外形から離れた所には描けません。外形の線から、外へはみ出すように描いてください"); return { ok: false, why: "apart" }; }
     var pp = null; try { pp = kt().polyOf(S.edges); } catch(e){} if (!pp || pp.gap > 1){ say("図面が閉じていません"); return { ok: false, why: "open" }; }
+    if ((S.edges || []).some(function(e){ return e && e.d === "A"; })){ say("斜めの壁がある外形は、まだ外へ描き足せません。［描き直す］で外形ごとなぞり直してください"); return { ok: false, why: "diag" }; }   /* CAD-783：次の段で対応 */
     return finishAdd(P);   /* 外へはみ出した＝外形を広げる（今の描き足すと同じ計算。予告を見て OK） */
   }
   function finishEra2(P){
@@ -49943,6 +49989,7 @@ body #st2 #zRow button:is(#zUndoBtn,#zRedoBtn):disabled{opacity:.6}
       var r = false; try { r = f(P); } catch(e){ warn("消しゴム（間仕切り）", e); }
       if (r){ try { var z = zumen(); if (z) z.open(); } catch(e2){} refresh(); say("なぞった所の間仕切りを消しました（戻すで戻せます）"); return { ok: true, part: true }; }
     }
+    if ((S.edges || []).some(function(e){ return e && e.d === "A"; })){ say("斜めの壁がある外形は、まだ消しゴムで形を変えられません。［描き直す］で外形ごとなぞり直してください"); return { ok: false, why: "diag" }; }   /* CAD-783：次の段で対応 */
     return finishEra(P);   /* 外形をなぞった＝その所を外形から消す（今の消しゴムと同じ計算） */
   }
   var hiEl = null;
@@ -51615,6 +51662,7 @@ body #st2 #zRow button:is(#zUndoBtn,#zRedoBtn):disabled{opacity:.6}
       [["R", "L", "横"], ["D", "U", "縦"]].forEach(function(ax){
         var idx = []; S.edges.forEach(function(e, i){ if (e.d === ax[0] || e.d === ax[1]) idx.push(i); });
         var sum = 0; idx.forEach(function(i){ sum += (S.edges[i].d === ax[0] ? 1 : -1) * S.edges[i].v; });
+        S.edges.forEach(function(e){ if (e.d === "A") sum += ax[0] === "R" ? (+e.dx || 0) : (+e.dy || 0); });   /* CAD-783：斜めの壁の横・縦の分も入れて合わせる */
         if (Math.abs(sum) <= .5) return;
         var mine = chg.filter(function(i){ return idx.indexOf(i) >= 0; }); if (!mine.length) return;
         if (idx.length === 2){
@@ -53243,6 +53291,9 @@ body #st2 #zRow button:is(#zUndoBtn,#zRedoBtn):disabled{opacity:.6}
     ["tl", "tr", "br", "bl"].forEach(function(k){ var q = cv(c[k]); if (!q) return; var a = Math.min(q.v, mx), len = q.t === "r" ? Math.PI * a / 2 : Math.SQRT2 * a; out.push({ k: k, t: q.t, v: a, len: len, diff: len - 2 * a }); }); return out; }
   function area(o){ var P = poly(o); if (!P) return 0; var s = 0; for (var i = 0; i < P.length; i++){ var a = P[i], b = P[(i + 1) % P.length]; s += a[0] * b[1] - b[0] * a[1]; } return Math.abs(s) / 2 / 1e6; }
   window.KCUT781 = { v: 2, poly: poly, area: area, cv: cv, info: info };
+  /* CAD-783：外形の辺と点を、S を別の名前で使っている所（新しい図面など）からも読めるように */
+  function inPoly(p, P){ var c = false, i, j; for (i = 0, j = P.length - 1; i < P.length; j = i++){ if ((P[i][1] > p[1]) !== (P[j][1] > p[1]) && p[0] < (P[j][0] - P[i][0]) * (p[1] - P[i][1]) / (P[j][1] - P[i][1]) + P[i][0]) c = !c; } return c; }
+  window.OUT783 = { get: function(){ try { if (typeof S === "undefined" || !S || !S.edges || !S.edges.length) return null; return { E: S.edges.slice(), P: pts() }; } catch(e){ return null; } }, inPoly: inPoly };
 })();
 </script>
 <script>
