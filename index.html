@@ -1187,6 +1187,7 @@ function save(){
   schedCloud();
   /* --- 後段：旧 blk66（別名 _save138）--- */
   if (HB.__markSeen138) HB.__markSeen138();
+  try { if (HB.__est776Tick) HB.__est776Tick(); } catch(e){}   /* CAD-778：見積の行ごとの「変わった時刻」（新しく足した順・前回からの変化） */
 }
 let step = S.mode === "pt" ? 4 : S.edges ? 2 : 1;
 
@@ -52984,88 +52985,251 @@ body #st2 #zRow button:is(#zUndoBtn,#zRedoBtn):disabled{opacity:.6}
 })();
 </script>
 <script>
-/* ---------- CAD-721：新しい画面の見積（2026-11-27 Claude/Opus）----------
-   ・図面の［見積］で開く1枚の画面。いちばん上に見積金額（税込）、下に税抜・原価・利益。
-   ・前に開いた時から金額が変わっていたら「＋○円」と、変わった行（いちばん大きい物から5つ）を出す＝何を足すといくら上がるか分かる。
-   ・工事の見出しごとに金額の合計。押すと中の行（数量・単価の根拠）が開く。単価が「仮」の行は印。
-   ・見積書（PDF）・利益率などの細かい設定は［見積書・細かい設定］（前の画面の見積）で。計算は calc() をそのまま使う。保存キーは増やさない。 */
+/* ---------- CAD-778：新しい画面の見積を作り替え（2026-11-29 Claude/Opus。CAD-721 の置き換え）----------
+   翔伍の実機の困りごと（11/28〜29）：「トイレいくら？」「基礎工事いくら？」「ここのサッシいくらだっけ？」「なんのトイレがつく見積り？」が探しにくい。
+   ・開いたら全部の行が並ぶ（たたまない）。工事は工程の順（仮設→解体→基礎→構造材→…→諸経費）に細かく分け、見出しに小計。見出しは上に残る。
+   ・上の工事ボタンで、その工事だけ。検索（品名・中身・場所・工事名）。「変わった所」ボタン。
+   ・並び：［工事順］［新しく足した順］。新しく足した順＝最後に増えた・変わった行が上（保存のたびに、行ごとの「変わった時刻」を S.est776 に記録）。
+   ・前に見積を見た時から、合計と行ごとの増減（＋／−／新／なくなった）。前に見た時の控えも S.est776（現場の保存と同じ所。保存キーは増やさない）。
+   ・計算は calc() をそのまま使う。行の工事分けは表示だけなので、合計は変わらず、二重に数えることもない。
+   ・次の段：図面の物⇔見積の行のつなぎ（図面で場所を見る・物をタップで金額）、品名・品番（定価データ）、お客さんに見せる。 */
 (function(){
   "use strict";
   if (window.EST721) return;
-  var V = null, last = null, openG = {};
+  var CATS = ["仮設工事", "解体・撤去・処分", "基礎工事", "構造材・金物", "合板・ボード", "大工手間", "屋根・板金・雨樋", "外壁", "断熱", "サッシ・窓", "玄関・外部ドア", "室内建具", "造作・階段", "内装仕上げ", "キッチン", "浴室・洗面", "トイレ", "給排水・給湯", "電気", "空調・換気", "外構", "清掃・そのほか", "諸経費・申請"];
+  /* 元の見出しで決まる物（木材・合板などは、元の見出しのまま） */
+  var GSRC = { "木材": 3, "合板・ボード・金物": 4, "断熱材": 8, "足場工事": 0, "諸経費": 22, "交通費・移動": 22, "近隣挨拶": 22 };
+  /* 場所の札にしない見出し（工事の種類の見出し） */
+  var GEN = { "工事": 1, "そのほかの工事": 1, "木材": 1, "合板・ボード・金物": 1, "断熱材": 1, "諸経費": 1, "交通費・移動": 1, "足場工事": 1, "近隣挨拶": 1 };
+  /* 品名で決める物。上から順に当てて、最初に当たった工事に入れる（[工事, 当たる言葉, 当たっても外す言葉]） */
+  var RULES = [
+    [22, /諸経費|確認申請|設計料|検査|交通費|移動の手間|近隣挨拶|申請/],
+    [0, /仮設|足場|支柱|踏み板|壁つなぎ|養生|^手すり（1\.8m）/],
+    [1, /解体|撤去|処分|はつり|壁を消す/],
+    [2, /基礎|生コン|人通口|アンカー|差し筋/],
+    [6, /屋根|瓦|小屋裏換気|軒天|雨樋|竪樋|軒樋|庇|板金/],
+    [7, /外壁|サイディング|透湿|胴縁|水切り|コーキング|モルタル/],
+    [8, /断熱/],
+    [10, /玄関|勝手口|親子ドア|オーバースライダー/],
+    [11, /ドア|引き戸|引戸|引違い戸|折れ戸|片開き|片引き|建具|襖|障子|ランマ|クローゼット/, /窓|サッシ/],
+    [9, /サッシ|窓|ガラス|シャッター|網戸|雨戸/],
+    [16, /トイレ|便器|便座/],
+    [14, /キッチン|コンロ|レンジフード|食洗/],
+    [15, /ユニットバス|浴室|浴槽|洗面|洗濯/],
+    [17, /給水|排水|給湯|配管|水栓|エコキュート/],
+    [18, /コンセント|スイッチ|照明|分電盤|電気|火災警報|ダウンライト|シーリング|配線|ブレーカー|^DL|^CL|LAN|テレビ|インターホン/],
+    [19, /エアコン|換気/],
+    [20, /外構|フェンス|柵|カーポート|駐車|門柱|門扉|ブロック|土間コン/],
+    [12, /階段|造作|収納|棚|カウンター|巾木受け|垂れ壁|ニッチ|框|戸袋/],
+    [13, /クロス|壁紙|^床 |フローリング|フロアタイル|クッションフロア|ＣＦ|畳|幅木|巾木|見切り|塗装|パテ/],
+    [4, /合板|ボード|鋼製束|釘|ビス/],
+    [5, /大工手間|手間|人工/],
+    [3, /プレカット|刻み|金物|短冊|火打|米松|檜|杉|ヒノキ|スギ|梁|桁|柱|土台|大引|垂木|母屋|束/],
+    [21, /清掃|美装/]
+  ];
+  var V = null, mode = "koji", fil = "all", q = "", noteOpen = false;
   function fm(n){ return Math.round(n || 0).toLocaleString("ja-JP"); }
   function esc(t){ return String(t == null ? "" : t).replace(/[&<>"]/g, function(c){ return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]; }); }
+  function hl(t, k){ var s = esc(t); if (!k) return s; var e = esc(k); return s.split(e).join("<mark>" + e + "</mark>"); }
+  function pad(n){ return (n < 10 ? "0" : "") + n; }
+  function when(t){ if (!t) return ""; var d = new Date(t), n = new Date(); return (d.toDateString() === n.toDateString() ? "今日 " : (d.getMonth() + 1) + "/" + d.getDate() + " ") + d.getHours() + ":" + pad(d.getMinutes()); }
+  function css(){
+    if (document.getElementById("e7css")) return;
+    var st = document.createElement("style"); st.id = "e7css";
+    st.textContent = "#est721{--e7ink:#382E24;--e7sub:#6B5B45;--e7line:#D8CBB2;--e7card:#FFFAF0}"
+      + "#est721 .e7card{background:var(--e7card);border:1px solid var(--e7line);border-radius:10px}"
+      + "#est721 .e7c{position:sticky;top:0;z-index:3;background:#F3EBDD;padding:8px 0 6px}"
+      + "#est721 .e7s{display:flex;align-items:center;gap:6px;background:var(--e7card);border:1px solid #AB9479;border-radius:8px;padding:0 10px}"
+      + "#est721 .e7s input{flex:1;min-width:0;border:0;background:transparent;height:40px;font:inherit;font-size:16px;color:var(--e7ink);outline:none}"
+      + "#est721 .e7bar{display:flex;gap:6px;overflow-x:auto;padding:8px 0 2px;-webkit-overflow-scrolling:touch;scrollbar-width:none}"
+      + "#est721 .e7bar::-webkit-scrollbar{display:none}"
+      + "#est721 .e7chip{flex:0 0 auto;min-height:34px;padding:0 12px;border-radius:17px;border:1px solid #AB9479;background:var(--e7card);font:inherit;font-size:13.5px;font-weight:700;color:var(--e7ink);white-space:nowrap}"
+      + "#est721 .e7chip.on{background:#E9CF94;border:2px solid #8A6A3A;padding:0 11px}"
+      + "#est721 .e7chip.chg{color:#B45309;border-color:#E3A86A}"
+      + "#est721 .e7seg{display:flex;gap:0;margin-top:6px;border:1px solid #AB9479;border-radius:8px;overflow:hidden}"
+      + "#est721 .e7seg button{flex:1;min-height:34px;border:0;background:var(--e7card);font:inherit;font-size:13px;font-weight:700;color:var(--e7ink)}"
+      + "#est721 .e7seg button.on{background:#E9CF94;color:#3D2C1C}"
+      + "#est721 .e7list{margin-top:4px}"
+      + "#est721 .e7h{position:sticky;top:var(--e7top,120px);z-index:2;display:flex;gap:8px;align-items:baseline;padding:7px 12px;background:#E6D9BE;border-radius:6px;margin-top:8px;font-weight:800;font-size:14px}"
+      + "#est721 .e7h b{margin-left:auto}"
+      + "#est721 .e7r{padding:8px 12px;border-bottom:1px solid #EFE6D3;background:var(--e7card)}"
+      + "#est721 .e7a{display:flex;gap:8px;align-items:baseline}"
+      + "#est721 .e7n{flex:1;min-width:0;font-size:14px;font-weight:700}"
+      + "#est721 .e7a b{white-space:nowrap;font-size:14px}"
+      + "#est721 .e7b{font-size:12px;color:var(--e7sub);margin-top:2px;word-break:break-all}"
+      + "#est721 .e7tag{display:inline-block;font-size:11px;font-weight:700;background:#EFE6D3;border-radius:4px;padding:0 6px;margin-right:4px;color:var(--e7sub)}"
+      + "#est721 .e7up{font-size:11.5px;font-weight:800;color:#B45309;white-space:nowrap}"
+      + "#est721 .e7dn{font-size:11.5px;font-weight:800;color:#047857;white-space:nowrap}"
+      + "#est721 .e7d{margin-top:6px;padding:8px;border-radius:6px;background:#F7EEDD;font-size:12.5px;line-height:1.6}"
+      + "#est721 .e7zero .e7n,#est721 .e7zero b{color:var(--e7sub);font-weight:600}"
+      + "#est721 .e7gone .e7n{text-decoration:line-through;color:var(--e7sub)}"
+      + "#est721 mark{background:#F3DFAF;color:inherit;border-radius:2px;padding:0 1px}";
+    document.head.appendChild(st);
+  }
   function frame(){
     if (V) return V;
+    css();
     var box = document.createElement("div"); box.id = "est721";
-    box.style.cssText = "position:fixed;inset:0;z-index:2147483050;display:none;flex-direction:column;background:var(--bg,#F7F9FC);color:var(--ink,#18202A);font-size:14px;line-height:1.45";
-    var top = document.createElement("div"); top.style.cssText = "padding:calc(env(safe-area-inset-top,0px) + 8px) 12px 8px;background:#fff;border-bottom:1px solid var(--line,#DCE3EB);font-size:12px;color:var(--sub,#5B6673);font-weight:700";
+    box.style.cssText = "position:fixed;inset:0;z-index:2147483050;display:none;flex-direction:column;background:#F3EBDD;color:#382E24;font-size:14px;line-height:1.45";
+    var top = document.createElement("div"); top.style.cssText = "padding:calc(env(safe-area-inset-top,0px) + 8px) 12px 8px;background:#3D2C1C;color:#F7EEDD;font-size:13px;font-weight:700;letter-spacing:.05em";
     top.textContent = "見積即答CAD　見積";
-    var mid = document.createElement("div"); mid.style.cssText = "flex:1;min-height:0;overflow:auto;-webkit-overflow-scrolling:touch;padding:10px 12px 16px";
-    var bot = document.createElement("div"); bot.style.cssText = "display:flex;gap:8px;align-items:center;padding:6px 8px calc(env(safe-area-inset-bottom,0px) + 6px);background:#fff;border-top:1px solid var(--line,#DCE3EB)";
-    var B = "flex:0 0 auto;min-height:44px;padding:0 14px;border-radius:10px;border:1px solid var(--line,#DCE3EB);background:#fff;font:inherit;font-size:14px;font-weight:800;color:var(--ink,#18202A)";
+    var mid = document.createElement("div"); mid.style.cssText = "flex:1;min-height:0;overflow:auto;-webkit-overflow-scrolling:touch;padding:10px 10px 16px";
+    var bot = document.createElement("div"); bot.style.cssText = "display:flex;gap:8px;align-items:center;padding:6px 8px calc(env(safe-area-inset-bottom,0px) + 6px);background:#43301d;border-top:1px solid #2a1d12";
+    var B = "flex:0 0 auto;min-height:44px;padding:0 14px;border-radius:6px;border:1px solid #AB9479;background:#FFFAF0;font:inherit;font-size:14px;font-weight:800;color:#382E24";
     var b1 = document.createElement("button"); b1.type = "button"; b1.textContent = "◀ 図面"; b1.style.cssText = B; b1.onclick = close;
     var sp = document.createElement("span"); sp.style.flex = "1";
-    var b2 = document.createElement("button"); b2.type = "button"; b2.textContent = "見積書・細かい設定"; b2.style.cssText = B + ";border-color:var(--ai,#2563B0);color:var(--ai,#2563B0)"; b2.onclick = function(){ close(); try { HUB720.oldMitsu(); } catch(e){} };
+    var b2 = document.createElement("button"); b2.type = "button"; b2.textContent = "見積書・細かい設定"; b2.style.cssText = B; b2.onclick = function(){ close(); try { HUB720.oldMitsu(); } catch(e){} };
     bot.appendChild(b1); bot.appendChild(sp); bot.appendChild(b2);
     box.appendChild(top); box.appendChild(mid); box.appendChild(bot); document.body.appendChild(box);
     V = { box: box, mid: mid }; return V;
   }
-  function groups(C){
-    var G = [], cur = null;
-    (C.rows || []).forEach(function(r){
-      if (r.grp != null && r.grp !== ""){ var nm = String(r.grp).replace(/^■\s*/, "").replace(/　小計.*$/, ""); cur = { name: nm, rows: [], sum: 0 }; G.push(cur); return; }
-      if (r.hide) return;
-      if (!cur){ cur = { name: "工事", rows: [], sum: 0 }; G.push(cur); }
-      var c = (+r.cost || 0) * (+r.mk || 1); cur.rows.push({ r: r, c: c }); cur.sum += c;
+  /* calc() の行 → 表示の行（工事・場所・金額・覚えるための名前） */
+  function rowsOf(C){
+    var out = [], notes = [], src = "", seen = {};
+    (C.rows || []).forEach(function(r, i){
+      if (r.grp != null && r.grp !== ""){ src = String(r.grp).replace(/^■\s*/, "").replace(/　(小計|原価).*$/, "").trim(); return; }
+      if (r.hide || !r.name) return;
+      if (src === "ご注意"){ notes.push(r); return; }
+      var trade = /の工事$/.test(src), nm = String(r.name), gi = Object.prototype.hasOwnProperty.call(GSRC, src) ? GSRC[src] : -1;
+      if (gi < 0){ for (var k = 0; k < RULES.length; k++){ var R = RULES[k]; if (R[1].test(nm) && !(R[2] && R[2].test(nm))){ gi = R[0]; break; } } }
+      if (gi < 0) gi = 21;
+      var place = (!src || trade || GEN[src]) ? "" : src, key = place + "|" + nm;
+      if (seen[key]){ seen[key]++; key += "#" + seen[key]; } else seen[key] = 1;
+      out.push({ r: r, i: i, cat: gi, place: place, key: key, name: nm, c: (+r.cost || 0) * (+r.mk || 1) });
     });
-    return G.filter(function(g){ return g.rows.length; });
+    return { rows: out, notes: notes };
   }
-  function snap(C){ var m = {}; (C.rows || []).forEach(function(r){ if (r.grp || r.hide || !r.name) return; var k = r.name; m[k] = (m[k] || 0) + (+r.cost || 0) * (+r.mk || 1); }); return { total: C.mitsu, rows: m }; }
-  function diffHtml(now){
-    if (!last) return "";
-    var d = now.total - last.total; if (Math.abs(d) < 1) return "";
-    var ch = [], keys = {}; Object.keys(now.rows).concat(Object.keys(last.rows)).forEach(function(k){ keys[k] = 1; });
-    Object.keys(keys).forEach(function(k){ var a = last.rows[k] || 0, b = now.rows[k] || 0; if (Math.abs(b - a) >= 1) ch.push([k, b - a]); });
-    ch.sort(function(x, y){ return Math.abs(y[1]) - Math.abs(x[1]); });
-    var up = d > 0, col = up ? "#B45309" : "#047857";
-    return '<div style="margin:10px 0 0;padding:10px 12px;border-radius:12px;background:' + (up ? "#FFF7ED" : "#ECFDF5") + ';border:1px solid ' + (up ? "#FED7AA" : "#A7F3D0") + '">'
-      + '<div style="font-size:14px;font-weight:800;color:' + col + '">前に見た時から ' + (up ? "＋" : "−") + fm(Math.abs(d * 1.1)) + '円（税込）<span style="font-size:11px;font-weight:700;color:var(--sub,#5B6673);margin-left:4px">下の行は税抜</span></div>'
-      + ch.slice(0, 5).map(function(c){ return '<div style="display:flex;gap:8px;font-size:12.5px;margin-top:3px"><span style="flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">' + esc(c[0]) + '</span><b style="color:' + (c[1] > 0 ? "#B45309" : "#047857") + '">' + (c[1] > 0 ? "＋" : "−") + fm(Math.abs(c[1])) + "</b></div>"; }).join("")
-      + (ch.length > 5 ? '<div style="font-size:11.5px;color:var(--sub,#5B6673);margin-top:3px">ほか ' + (ch.length - 5) + "行</div>" : "") + "</div>";
+  /* 行ごとの「変わった時刻」と、前に見た時の控え（S.est776。現場の保存と同じ所に入る） */
+  function st(){ if (!S.est776 || typeof S.est776 !== "object") S.est776 = {}; var o = S.est776; if (!o.t) o.t = {}; if (!o.a) o.a = {}; return o; }
+  function persist(){ try { LSs("zochiku-p-" + PJ.cur, S); } catch(e){} }
+  function stamp(rows){
+    var first = !S.est776 || !S.est776.a, o = st(), now = Date.now(), seen = {}, ch = false;
+    rows.forEach(function(x){ seen[x.key] = 1; var a = Math.round(x.c); if (!Object.prototype.hasOwnProperty.call(o.a, x.key)){ o.a[x.key] = a; o.t[x.key] = first ? 0 : now; ch = true; } else if (o.a[x.key] !== a){ o.a[x.key] = a; o.t[x.key] = now; ch = true; } });
+    Object.keys(o.a).forEach(function(k){ if (!seen[k]){ delete o.a[k]; delete o.t[k]; ch = true; } });
+    return ch;
   }
+  var tm = 0, busy = false;
+  function tick(){   /* 保存のたびに呼ばれる（1.2秒まとめて）。見積の行の増減を見て、変わった時刻を付ける */
+    if (busy) return; clearTimeout(tm);
+    tm = setTimeout(function(){ busy = true; try { if (typeof S === "undefined" || !S || !S.edges || !S.edges.length) return; var C = calc(); if (!C || !C.rows) return; if (stamp(rowsOf(C).rows)) persist(); } catch(e){} finally { busy = false; } }, 1200);
+  }
+  try { HB.__est776Tick = tick; } catch(e){}
+  function lastSnap(){ var o = S.est776; return (o && o.last && o.last.rows) ? o.last : null; }
+  function keep(){ if (!V || !V.C || !V.R) return; var o = st(), m = {}; V.R.forEach(function(x){ m[x.key] = Math.round(x.c); }); o.last = { t: Date.now(), total: Math.round(V.C.mitsu), rows: m }; persist(); }
   function draw(){
     var v = frame(), C = null;
     try { C = calc(); } catch(e){ v.mid.innerHTML = '<div style="padding:30px 10px;text-align:center;font-weight:700">見積を出せませんでした。外形と寸法を確かめてください。</div>'; return; }
-    if (!C || !C.rows || !(C.genka > 0)){ v.mid.innerHTML = '<div style="padding:30px 10px;text-align:center;font-weight:700">まだ見積がありません。図面で外形を描いてください。</div>'; return; }
-    var tax = Math.round(C.mitsu * 0.1), now = snap(C), G = groups(C), miss = (C.rows || []).filter(function(r){ return !r.grp && (r.miss || (r.avg && !r.note)); }).length;
-    var h = '<div style="padding:14px 14px 12px;border-radius:14px;background:#fff;border:1px solid var(--line,#DCE3EB)">'
-      + '<div style="font-size:12px;font-weight:800;color:var(--sub,#5B6673)">見積金額（税込）</div>'
+    if (!C || !C.rows || !(C.genka > 0)){ v.mid.innerHTML = '<div style="padding:30px 10px;text-align:center;font-weight:700">まだ見積がありません。図面で外形を描いてください。</div>'; V.C = null; return; }
+    var RR = rowsOf(C), R = RR.rows, L = lastSnap(), tax = Math.round(C.mitsu * 0.1);
+    if (stamp(R)) persist();
+    var o = st();
+    R.forEach(function(x){ x.t = o.t[x.key] || 0; x.d = L ? Math.round(x.c) - (L.rows[x.key] || 0) : 0; x.nw = !!(L && !Object.prototype.hasOwnProperty.call(L.rows, x.key) && Math.round(x.c)); x.kari = !!(x.r.miss || (x.r.avg && !x.r.note)); });
+    var now = {}; R.forEach(function(x){ now[x.key] = 1; });
+    var gone = L ? Object.keys(L.rows).filter(function(k){ return !now[k] && L.rows[k]; }).map(function(k){ var p = k.indexOf("|"), nm = k.slice(p + 1).replace(/#\d+$/, ""); return { gone: true, key: k, name: nm, place: k.slice(0, p), c: 0, d: -L.rows[k], cat: -1, r: {} }; }) : [];
+    V.C = C; V.R = R; V.L = L; V.gone = gone; V.notes = RR.notes;
+    var miss = R.filter(function(x){ return x.kari; }).length;
+    var h = '<div class="e7card" style="padding:12px 14px;background:#3D2C1C;border-color:#2a1d12;color:#F7EEDD">'
+      + '<div style="font-size:12px;font-weight:700;opacity:.85">見積金額（税込）</div>'
       + '<div style="font-size:30px;font-weight:800;letter-spacing:.01em;margin-top:2px">' + fm(C.mitsu + tax) + '<small style="font-size:15px;margin-left:2px">円</small></div>'
       + '<div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:6px;margin-top:8px">'
-      + [["税抜", C.mitsu], ["原価", C.genkaReal || C.genka], ["利益", C.mitsu - (C.genkaReal || C.genka)]].map(function(x){ return '<div style="padding:6px 8px;border-radius:10px;background:var(--bg,#F3F6F9)"><div style="font-size:11px;color:var(--sub,#5B6673);font-weight:700">' + x[0] + '</div><div style="font-size:15px;font-weight:800">' + fm(x[1]) + "</div></div>"; }).join("")
-      + "</div>" + (miss ? '<div style="margin-top:8px;font-size:12px;color:#B45309;font-weight:700">● 「仮」の単価（全国の目安）が ' + miss + " 行あります</div>" : "") + "</div>";
-    h += diffHtml(now);
-    h += '<div style="margin:14px 2px 6px;font-size:13px;font-weight:800;color:var(--sub,#5B6673)">工事の内訳（見積・税抜）</div>';
-    h += G.map(function(g, gi){
-      var on = !!openG[g.name];
-      return '<div style="margin-bottom:8px;border-radius:12px;background:#fff;border:1px solid var(--line,#DCE3EB);overflow:hidden">'
-        + '<button type="button" data-g721="' + gi + '" style="display:flex;width:100%;align-items:center;gap:8px;min-height:50px;padding:8px 12px;border:0;background:#fff;font:inherit;text-align:left;color:var(--ink,#18202A)">'
-        + '<span style="flex:1;min-width:0;font-size:15px;font-weight:800">' + esc(g.name) + '<span style="font-size:11.5px;font-weight:700;color:var(--sub,#5B6673);margin-left:6px">' + g.rows.length + '行</span></span>'
-        + '<b style="font-size:15px">' + (g.sum ? fm(g.sum) : "") + '</b><span style="color:var(--sub,#5B6673);font-size:12px">' + (on ? "▲" : "▼") + "</span></button>"
-        + (on ? '<div style="border-top:1px solid var(--line,#DCE3EB)">' + g.rows.map(function(x){ var r = x.r, kari = r.miss || (r.avg && !r.note);
-            return '<div style="display:flex;gap:8px;padding:8px 12px;border-top:1px solid #EEF2F6"><div style="flex:1;min-width:0"><div style="font-size:13.5px;font-weight:700">' + (kari ? '<span style="color:#B45309">● </span>' : "") + esc(r.name) + (r.qty ? '<span style="font-weight:700;color:var(--sub,#5B6673);margin-left:6px">' + esc(r.qty) + "</span>" : "") + "</div>"
-              + (r.spec ? '<div style="font-size:11.5px;color:var(--sub,#5B6673);margin-top:2px;word-break:break-all">' + esc(r.spec) + "</div>" : "") + '</div><b style="font-size:13.5px;white-space:nowrap">' + (x.c ? fm(x.c) : "") + "</b></div>"; }).join("") + "</div>" : "")
-        + "</div>";
-    }).join("");
-    h += '<p style="font-size:11.5px;color:var(--sub,#5B6673);margin:10px 2px 0">● は単価が「仮」（全国の目安）の行です。自分の単価は［見積書・細かい設定］の単価表で入れられます。</p>';
+      + [["税抜", C.mitsu], ["原価", C.genkaReal || C.genka], ["利益", C.mitsu - (C.genkaReal || C.genka)]].map(function(x){ return '<div style="padding:5px 8px;border-radius:6px;background:rgba(255,250,240,.12)"><div style="font-size:11px;opacity:.85">' + x[0] + '</div><div style="font-size:14px;font-weight:800">' + fm(x[1]) + "</div></div>"; }).join("")
+      + "</div>" + (miss ? '<div style="margin-top:8px;font-size:12px;color:#F3C77A;font-weight:700">● 「仮」の単価（全国の目安）が ' + miss + " 行あります</div>" : "") + "</div>";
+    if (L){
+      var dt = Math.round(C.mitsu) - L.total, nch = R.filter(function(x){ return Math.abs(x.d) >= 1; }).length + gone.length;
+      if (Math.abs(dt) >= 1 || nch){
+        var up = dt > 0, col = up ? "#B45309" : "#047857";
+        h += '<div class="e7card" style="margin-top:8px;padding:10px 12px;display:flex;gap:10px;align-items:center;background:' + (up ? "#FFF4E5" : "#EAF6EF") + '">'
+          + '<div style="flex:1;min-width:0"><div style="font-size:12px;color:#6B5B45;font-weight:700">前に見た時（' + esc(when(L.t)) + '）から</div>'
+          + '<div style="font-size:17px;font-weight:800;color:' + col + '">' + (dt >= 0 ? "＋" : "−") + fm(Math.abs(dt * 1.1)) + '円<small style="font-size:11px;color:#6B5B45;margin-left:4px">税込・' + nch + "行</small></div></div>"
+          + '<button type="button" data-e7chg="1" class="e7chip chg">変わった所を見る</button></div>';
+      } else h += '<div style="margin:8px 4px 0;font-size:12px;color:#6B5B45;font-weight:700">前に見た時（' + esc(when(L.t)) + '）から変わっていません</div>';
+    }
+    if (RR.notes.length){
+      h += '<div class="e7card" style="margin-top:8px;padding:8px 12px"><button type="button" data-e7note="1" style="border:0;background:none;padding:0;font:inherit;font-weight:800;color:#6B5B45;width:100%;text-align:left">ご注意（' + RR.notes.length + '）' + (noteOpen ? "▲" : "▼") + "</button>"
+        + (noteOpen ? RR.notes.map(function(r){ return '<div style="font-size:12.5px;margin-top:6px"><b>' + esc(r.name) + '</b><div style="color:#6B5B45">' + esc(r.spec || "") + "</div></div>"; }).join("") : "") + "</div>";
+    }
+    h += '<div class="e7c" id="e7c"></div><div class="e7list" id="e7list"></div>'
+      + '<p style="font-size:11.5px;color:#6B5B45;margin:10px 2px 0">● は単価が「仮」（全国の目安）の行です。自分の単価は［見積書・細かい設定］の単価表で入れられます。</p>';
     v.mid.innerHTML = h;
-    v.mid.querySelectorAll("[data-g721]").forEach(function(b){ b.onclick = function(){ var g = G[+b.dataset.g721]; if (!g) return; openG[g.name] = !openG[g.name]; var y = v.mid.scrollTop; draw(); v.mid.scrollTop = y; }; });
-    V.now = now;
+    var b = v.mid.querySelector("[data-e7chg]"); if (b) b.onclick = function(){ fil = "chg"; ctl(); list(); };
+    var n = v.mid.querySelector("[data-e7note]"); if (n) n.onclick = function(){ noteOpen = !noteOpen; var y = v.mid.scrollTop; draw(); v.mid.scrollTop = y; };
+    if (fil === "chg" && !L) fil = "all";
+    ctl(); list();
   }
-  function open(){ var v = frame(); v.box.style.display = "flex"; v.open = true; draw(); v.mid.scrollTop = 0; }
-  function close(){ if (!V) return; if (V.now) last = V.now; V.box.style.display = "none"; V.open = false; }
-  window.EST721 = { v: 1, open: open, close: close, isOpen: function(){ return !!(V && V.open); }, _groups: function(){ try { return groups(calc()).map(function(g){ return [g.name, g.rows.length, Math.round(g.sum)]; }); } catch(e){ return null; } } };
+  /* 検索・工事ボタン・並び（打つたびに計算し直さない） */
+  function ctl(){
+    var c = document.getElementById("e7c"); if (!c || !V.R) return;
+    var used = {}; V.R.forEach(function(x){ used[x.cat] = 1; });
+    var nch = V.L ? V.R.filter(function(x){ return Math.abs(x.d) >= 1; }).length + V.gone.length : 0;
+    var chips = '<button type="button" class="e7chip' + (fil === "all" ? " on" : "") + '" data-f="all">すべて</button>'
+      + (nch ? '<button type="button" class="e7chip chg' + (fil === "chg" ? " on" : "") + '" data-f="chg">変わった所 ' + nch + "</button>" : "")
+      + CATS.map(function(nm, i){ return used[i] ? '<button type="button" class="e7chip' + (fil === String(i) ? " on" : "") + '" data-f="' + i + '">' + esc(nm) + "</button>" : ""; }).join("");
+    if (!c.firstChild){
+      c.innerHTML = '<div class="e7s"><span aria-hidden="true" style="color:#6B5B45">&#128269;</span><input type="text" id="e7q" autocomplete="off" placeholder="トイレ、基礎、サッシ、品番…" aria-label="見積の中を探す" enterkeyhint="search"><button type="button" id="e7x" aria-label="検索を消す" style="border:0;background:none;font-size:18px;color:#6B5B45;display:none">×</button></div>'
+        + '<div class="e7bar" id="e7bar"></div>'
+        + '<div class="e7seg"><button type="button" data-m="koji">工事順</button><button type="button" data-m="new">新しく足した順</button></div>'
+        + '<div id="e7sum" style="font-size:12px;font-weight:700;color:#6B5B45;margin-top:6px;display:none"></div>';
+      var qi = document.getElementById("e7q"), x = document.getElementById("e7x");
+      qi.value = q; x.style.display = q ? "" : "none";
+      qi.oninput = function(){ q = qi.value.trim(); x.style.display = q ? "" : "none"; list(); };
+      x.onclick = function(){ qi.value = ""; q = ""; x.style.display = "none"; list(); };
+      [].forEach.call(c.querySelectorAll("[data-m]"), function(bt){ bt.onclick = function(){ mode = bt.dataset.m; ctl(); list(); }; });
+    }
+    var bar = document.getElementById("e7bar"), sl = bar.scrollLeft; bar.innerHTML = chips; bar.scrollLeft = sl;
+    [].forEach.call(bar.querySelectorAll("[data-f]"), function(bt){ bt.onclick = function(){ fil = bt.dataset.f; ctl(); list(); }; });
+    [].forEach.call(c.querySelectorAll("[data-m]"), function(bt){ bt.classList.toggle("on", bt.dataset.m === mode); });
+  }
+  function hit(x){ if (!q) return true; return ((CATS[x.cat] || "") + " " + x.name + " " + (x.r.spec || "") + " " + x.place).indexOf(q) >= 0; }
+  function rowHtml(x, j, showCat){
+    var badge = x.gone ? '<span class="e7dn">なくなった</span>' : x.nw ? '<span class="e7up">新</span>' : x.d >= 1 ? '<span class="e7up">＋' + fm(x.d) + "</span>" : x.d <= -1 ? '<span class="e7dn">−' + fm(-x.d) + "</span>" : "";
+    var tags = (x.place ? '<span class="e7tag">' + esc(x.place) + "</span>" : "") + (showCat && CATS[x.cat] ? '<span class="e7tag">' + esc(CATS[x.cat]) + "</span>" : "") + (mode === "new" && x.t ? '<span class="e7tag">' + esc(when(x.t)) + "</span>" : "");
+    var zero = !x.gone && !Math.round(x.c);
+    return '<div class="e7r' + (zero ? " e7zero" : "") + (x.gone ? " e7gone" : "") + '" data-j="' + j + '"><div class="e7a"><span class="e7n">' + (x.kari ? '<span style="color:#B45309">● </span>' : "") + hl(x.name, q) + "</span>" + badge + "<b>" + (zero || x.gone ? "" : fm(x.c)) + "</b></div>"
+      + ((tags || x.r.spec) ? '<div class="e7b">' + tags + hl(x.r.spec || "", q) + "</div>" : "") + "</div>";
+  }
+  function detail(x){
+    var r = x.r || {}, L = V.L, a = [];
+    if (x.gone){ a.push("前に見た時はあった行です（" + fm(-x.d) + "円）。今の見積にはありません。"); }
+    else {
+      if (r.qty) a.push("数量：" + esc(r.qty) + (r.unit ? " " + esc(r.unit) : ""));
+      if (r.spec) a.push("中身：" + esc(r.spec));
+      a.push("見積の金額（税抜）：" + fm(x.c) + "円" + (x.kari ? "（単価は「仮」）" : ""));
+      if (L) a.push("前に見た時：" + (Object.prototype.hasOwnProperty.call(L.rows, x.key) ? fm(L.rows[x.key]) + "円" : "なかった行"));
+      if (x.t) a.push("最後に増えた・変わった時：" + esc(when(x.t)));
+      if (r.note) a.push(esc(r.note));
+    }
+    return '<div class="e7d">' + a.join("<br>") + "</div>";
+  }
+  function list(){
+    var el = document.getElementById("e7list"); if (!el || !V.R) return;
+    var R = V.R.filter(function(x){ return (fil === "all" || (fil === "chg" ? Math.abs(x.d) >= 1 : String(x.cat) === fil)) && hit(x); });
+    if (fil === "chg") R = R.concat(V.gone.filter(hit));
+    var h = "", all = V.R.concat(V.gone), idx = function(x){ return all.indexOf(x); };
+    if (!R.length){ h = '<div class="e7card" style="padding:20px;text-align:center;font-weight:700;margin-top:8px">' + (q ? "「" + esc(q) + "」は見積にありません" : "この中に行はありません") + "</div>"; }
+    else if (mode === "new"){
+      R = R.slice().sort(function(a, b){ return (b.t || 0) - (a.t || 0) || (a.i || 0) - (b.i || 0); });
+      h = '<div class="e7card" style="overflow:hidden;margin-top:8px">' + R.map(function(x){ return rowHtml(x, idx(x), true); }).join("") + "</div>";
+    } else {
+      CATS.forEach(function(nm, ci){
+        var rs = R.filter(function(x){ return x.cat === ci; }); if (!rs.length) return;
+        var sub = V.R.filter(function(x){ return x.cat === ci; }).reduce(function(s, x){ return s + x.c; }, 0);
+        h += '<div class="e7h"><span>' + esc(nm) + "</span><b>" + fm(sub) + "</b></div>" + rs.map(function(x){ return rowHtml(x, idx(x), false); }).join("");
+      });
+      var gs = R.filter(function(x){ return x.gone; });
+      if (gs.length) h += '<div class="e7h"><span>なくなった行</span><b></b></div>' + gs.map(function(x){ return rowHtml(x, idx(x), false); }).join("");
+    }
+    el.innerHTML = h;
+    var sm = document.getElementById("e7sum");
+    if (sm){ var part = fil !== "all" || q; if (part){ var s = R.reduce(function(t, x){ return t + (x.gone ? 0 : x.c); }, 0); sm.textContent = "絞った分の合計（税抜）：" + fm(s) + "円・" + R.length + "行"; } sm.style.display = part ? "" : "none"; }
+    var c = document.getElementById("e7c"); if (c) V.mid.style.setProperty("--e7top", c.offsetHeight + "px");
+    [].forEach.call(el.querySelectorAll(".e7r"), function(rw){ rw.onclick = function(){ var d = rw.querySelector(".e7d"); if (d){ d.remove(); return; } var x = all[+rw.dataset.j]; if (x) rw.insertAdjacentHTML("beforeend", detail(x)); }; });
+  }
+  function open(){ var v = frame(); v.box.style.display = "flex"; v.open = true; fil = "all"; q = ""; var c = document.getElementById("e7c"); if (c) c.innerHTML = ""; draw(); v.mid.scrollTop = 0; }
+  function close(){ if (!V) return; keep(); V.box.style.display = "none"; V.open = false; }
+  window.EST721 = { v: 2, open: open, close: close, isOpen: function(){ return !!(V && V.open); },
+    _groups: function(){ try { var R = rowsOf(calc()).rows, g = {}; R.forEach(function(x){ var n = CATS[x.cat]; g[n] = g[n] || [n, 0, 0]; g[n][1]++; g[n][2] += Math.round(x.c); }); return CATS.map(function(n){ return g[n]; }).filter(Boolean); } catch(e){ return null; } },
+    _rows: function(){ try { return rowsOf(calc()).rows.map(function(x){ return [CATS[x.cat], x.name, Math.round(x.c), x.place]; }); } catch(e){ return null; } },
+    _tick: tick, _cats: CATS };
 })();
 </script>
 <script>
