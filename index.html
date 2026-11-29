@@ -49590,6 +49590,8 @@ body #st2 #zRow button:is(#zUndoBtn,#zRedoBtn):disabled{opacity:.6}
     var hint = el("div", "position:absolute;left:12px;right:12px;top:34%;text-align:center;pointer-events:none;color:#8A96A3");
     hint.appendChild(el("div", "font-size:16px;font-weight:700", "指で外形をなぞってください"));
     hint.appendChild(el("div", "font-size:12px;margin-top:6px", "だいたいの形で大丈夫です。まっすぐに直します"));
+    var tsb = el("button", "pointer-events:auto;margin-top:18px;min-height:44px;padding:0 18px;border-radius:4px;border:1px solid #AB9479;background:#FFFAF0;color:#382E24;font:inherit;font-size:14px;font-weight:700;box-shadow:0 1px 2px rgba(60,40,20,.3)", "坪数から四角で始める");   /* CAD-800 */
+    tsb.type = "button"; tsb.addEventListener("pointerdown", function(e){ e.stopPropagation(); }, true); tsb.onclick = function(e){ e.stopPropagation(); if (window.tsuboStart800) tsuboStart800(); }; hint.appendChild(tsb);
     layer.appendChild(ink); layer.appendChild(hint);
     var msg = el("div", "position:absolute;left:50%;bottom:10px;transform:translateX(-50%);max-width:88%;padding:8px 14px;border-radius:999px;background:rgba(24,32,42,.88);color:#fff;font-size:13px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;pointer-events:none;display:none;z-index:3");
     msg.id = "kakuMsg";
@@ -53676,6 +53678,20 @@ body #st2 #zRow button:is(#zUndoBtn,#zRedoBtn):disabled{opacity:.6}
   setInterval(function(){ try { bar(); tools798(); if (back && back.style.display !== "none" && (zo() || !on())) showBack(false); } catch(e){} }, 700);
   window.addEventListener("load", function(){ setTimeout(boot, 300); });   /* CAD-776：900→300（幕で隠すので、待ち時間だけ短く） */
   if (document.readyState === "complete") setTimeout(boot, 300);
+  /* CAD-800（翔伍 11/30「坪数を入れて四角から始める」も新しい図面に）：外形が無い時の［坪数から始める］。古い①描くの tsuboOpts と同じおすすめの縦横（910モジュール）から選ぶ */
+  window.tsuboStart800 = function(){
+    var pick = function(t){
+      var ops = []; try { ops = tsuboOpts(t) || []; } catch(e){}
+      var md = document.getElementById("modal"), mb = document.getElementById("mbox"); if (!md || !mb) return;
+      var T = "display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;min-height:86px;padding:6px;font:inherit";
+      mb.innerHTML = "<h3>" + t + "坪：形を選んでください</h3>" + (ops.length ? '<div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">' + ops.slice(0, 6).map(function(o, i){ var sc = 40 / Math.max(o.a, o.b); return '<button type="button" data-ts800="' + i + '" style="' + T + '"><svg viewBox="0 0 46 46" width="46" height="46"><rect x="' + (23 - o.b * sc / 2) + '" y="' + (23 - o.a * sc / 2) + '" width="' + (o.b * sc) + '" height="' + (o.a * sc) + '" fill="#EFE6D3" stroke="#5A3F2B" stroke-width="2"/></svg><b>' + ken(o.a) + " × " + ken(o.b) + "</b><small>" + fmt(o.a * 910) + " × " + fmt(o.b * 910) + "</small></button>"; }).join("") + "</div>" : '<p class="hint">この坪数では、910モジュールのちょうどいい形が見つかりません。</p>') + '<div class="row" style="margin-top:12px"><button type="button" class="btn" id="ts800x" style="width:100%;min-height:46px">やめる</button></div>';
+      md.hidden = false; document.getElementById("ts800x").onclick = function(){ md.hidden = true; };
+      mb.querySelectorAll("[data-ts800]").forEach(function(bt){ bt.onclick = function(){ var o = ops[+bt.dataset.ts800], W = o.b * 910, D = o.a * 910; md.hidden = true;
+        try { if (S.edges) pushUndo(); S.edges = [{d:"R", v:W, set:true}, {d:"D", v:D, set:true}, {d:"L", v:W, set:false}, {d:"U", v:D, set:false}]; S.tsuboWant = t; S.house = -1; solve(); save(); } catch(e){ return; }
+        try { if (window.KAKU) KAKU.cancel(); } catch(e){} try { ZUMEN.redraw(); ZUMEN.home(); } catch(e){} try { toast(ken(o.a) + "×" + ken(o.b) + "で作りました（形は描き直す・消しゴムで変えられます）"); } catch(e){} }; });
+    };
+    try { openPad({ title: "広さ（坪）", unit: "坪", value: S.tsuboWant || "", done: function(v){ if (v > 0) setTimeout(function(){ pick(v); }, 60); } }); } catch(e){}
+  };
   window.turnNorth799 = function(){ try { S.north = (northDeg() + 90) % 360; save(); } catch(e){ return; } try { ZUMEN.redraw(); } catch(e){} var w = ["北", "東", "南", "西"][Math.round(northDeg() / 90) % 4]; try { toast("北を回しました（図面の上＝" + w + "）"); } catch(e){} };   /* CAD-799：新しい図面の北の印を押した時 */
   window.HUB720 = { v: 1, menu: menu, toOld: toOld, oldMitsu: function(){ toOld.raw = true; toOld(5); }, openPlan: openPlan, boot: boot };
 })();
