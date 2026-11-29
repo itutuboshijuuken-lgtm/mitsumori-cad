@@ -1538,6 +1538,7 @@ const WORK = [
   ["pWashitsuWaku", "和室 追加ドア枠", "円/セット", 0, 8660],
   ["pWashitsuDoor", "和室 追加ドア", "円/セット", 0, 14400],
   ["pKamachi", "永大 リフォーム框", "円/本", 0, 7350],
+  ["diagCorner", "斜めの外壁の角の納まり（土台・桁・垂木・外壁役物の斜め加工）（仮）", "円/か所", 0, 12000],   /* CAD-784 */
   ["kamachiCut", "上り框 斜め加工（隅切り・留め）（仮）", "円/か所", 0, 8000],
   ["kamachiR", "上り框 R加工（R框・特注）（仮）", "円/か所", 0, 30000],   /* CAD-782 */
   ["mikiriCut", "見切り 斜め加工（留め）（仮）", "円/か所", 0, 2500],
@@ -8000,11 +8001,13 @@ function calc00(){
     GCAT.forEach(([k, nm, key]) => { const g = gomi[k]; if (g.m3 > 0) work(key, nm, g.m3, "立米", `約${fmt(g.m3, 2)}立米・約${fmt(Math.round(g.kg))}kg × ${fmt(workP(key).p)}円/立米`); });
   }
   function bisouRow(a){
-    kcut781();
+    kcut781(); kdiag784();
     if (S.bisou === false || !(a > 0)) return;
     const w = workP("bisou"), m = workP("bisouMin"), c = Math.max(w.p * a, m.p);
     rows.push({name: "完了清掃（美装）", spec: `${fmt(a, 1)}㎡ × ${fmt(w.p)}円${w.p * a < m.p ? `（最低${fmt(m.p)}円）` : ""}`, qty: "", cost: c, avg: w.avg, fix: {kind: "work", key: "bisou"}, q: 1});
   }
+  /* CAD-784：外形に斜めの辺がある新築・増築は、直角でない角の数だけ納まりの手間（土台・桁・垂木の斜め加工と、外壁の角の役物） */
+  function kdiag784(){ if (S.mode === "rf" || !S.edges) return; const E = S.edges, n = E.length; let k = 0; for (let i = 0; i < n; i++){ if (E[i].d === "A" || E[(i - 1 + n) % n].d === "A") k++; } if (k) work("diagCorner", "大工手間 斜めの角の納まり（土台・桁・外壁の斜め加工）", k, "か所", `直角でない角 ${k}か所 × ${fmt(workP("diagCorner").p)}円（土台・桁・垂木を角度に合わせて加工、外壁の角の役物）`); }
   /* CAD-781：土間の角を斜め（隅切り）にした数＝上り框の斜め加工の数 */
   function kcut781(){   /* CAD-782：土間＝上り框、ほかの床の一部分＝見切り。角ごとに 斜め／R */
     const cv = x => (window.KCUT781 ? KCUT781.cv(x) : (+x > 0 ? {t: "c", v: +x} : null)), n = {kc: 0, kr: 0, mc: 0, mr: 0};
@@ -8603,6 +8606,7 @@ if (cut198 > 0){ const fo198 = Math.min(clOld, cut198); clOld -= fo198; clNew = 
     for (let i = 0; i < S.edges.length; i++){ const e = S.edges[i], a = P[i], c = P[(i + 1) % P.length];
       if (!R.spanY && (e.d === "R" || e.d === "L")){ const my = (a[1] + c[1]) / 2; if (my > B.y0 + 1 && my < B.y1 - 1) hafu.push(e.v * n); }
       else if (R.spanY && (e.d === "D" || e.d === "U")){ const mx = (a[0] + c[0]) / 2; if (mx > B.x0 + 1 && mx < B.x1 - 1) hafu.push(e.v * n); }
+      else if (e.d === "A") hafu.push(e.v * n);   /* CAD-784：斜めの辺は屋根の端も斜めになるので、本当の長さで破風板を見込む（足りないより余る方） */
     }
   }
   const eaveLen = yose ? 2 * (W + D + 4 * S.noki) : kata ? (D + kerA + kerB) * ((nokiA > 0) + (nokiB > 0)) : (D + kerA + kerB) * ((nokiA > 0) + (nokiB > 0));
@@ -8789,6 +8793,7 @@ if (cut198 > 0){ const fo198 = Math.min(clOld, cut198); clOld -= fo198; clNew = 
         const onB = Math.abs(mx - B.x0) < 1 || Math.abs(mx - B.x1) < 1 || Math.abs(my - B.y0) < 1 || Math.abs(my - B.y1) < 1;
         if (onB || e.v < 400) continue;
         if (e.d === "R" || e.d === "L"){ const x0 = Math.min(a[0], c[0]); for (let s = 455; s < e.v - 1; s += 455){ const gx = x0 + s; const mp2 = ms.find(m => Math.abs(m.x - gx) < 30); if (mp2 && mp2.L > 0) kPost.push(Math.round(mp2.L)); else { const h = riseAt(gx); if (h >= 50) kStud.push(Math.round(h)); } } }
+        else if (e.d === "A"){ for (let s = 455; s < e.v - 1; s += 455){ const h = riseAt(a[0] + (c[0] - a[0]) * s / e.v); if (h >= 50) kStud.push(Math.round(h)); } }   /* CAD-784：斜めの辺は、辺に沿って455ごとに、その場所の屋根の高さで */
         else { const gx = a[0], h = riseAt(gx); if (h >= 50){ for (let s = 455; s < e.v - 1; s += 455){ if (s % 910 === 0 && h - S.moya > 0) kPost.push(Math.round(h - S.moya)); else kStud.push(Math.round(h)); } } }
       } }
     if (kStud.length) lum("mabashira", "小屋 間柱", kta, ktb, kStud, `${kta}×${ktb}・${kStud.length}本・妻面は455の位置（長さは屋根の高さ）${kata ? "・棟側は910ピッチ" : ""}・入隅まわり含む`, false);
