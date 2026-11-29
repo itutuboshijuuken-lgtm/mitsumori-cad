@@ -1508,6 +1508,8 @@ const WORK = [
   ["bTearF", "ベランダ防水 既存撤去・下地調整", "円/㎡", 0, 2500],
   ["bDrain", "ベランダ ドレン改修", "円/か所", 0, 15000],
   ["deckHard", "ウッドデッキ ハードウッド（材工）", "円/㎡", 0, 35000],
+  ["deckCutN", "ウッドデッキ 斜めカット（手間＋端材のロス）（仮）", "円/m", 0, 4000],   /* CAD-782 */
+  ["deckCutR", "ウッドデッキ Rカット（手間＋端材のロス）（仮）", "円/m", 0, 9000],
   ["deckJinko", "ウッドデッキ 人工木（材工）", "円/㎡", 0, 25000],
   ["deckHinoki", "ウッドデッキ ヒノキ・杉（材工）", "円/㎡", 0, 18000],
   ["deckRail", "ウッドデッキ 手すり", "円/m", 0, 12000],
@@ -1536,7 +1538,10 @@ const WORK = [
   ["pWashitsuWaku", "和室 追加ドア枠", "円/セット", 0, 8660],
   ["pWashitsuDoor", "和室 追加ドア", "円/セット", 0, 14400],
   ["pKamachi", "永大 リフォーム框", "円/本", 0, 7350],
-  ["kamachiCut", "上り框 斜め加工（隅切り・留め）（仮）", "円/か所", 0, 8000],   /* CAD-781：土間の角を斜めにした框の加工（翔伍の単価が決まるまで仮） */
+  ["kamachiCut", "上り框 斜め加工（隅切り・留め）（仮）", "円/か所", 0, 8000],
+  ["kamachiR", "上り框 R加工（R框・特注）（仮）", "円/か所", 0, 30000],   /* CAD-782 */
+  ["mikiriCut", "見切り 斜め加工（留め）（仮）", "円/か所", 0, 2500],
+  ["mikiriR", "見切り R加工（曲げ・R見切り）（仮）", "円/か所", 0, 12000],   /* CAD-781：土間の角を斜めにした框の加工（翔伍の単価が決まるまで仮） */
   ["pCork", "メンテコーク（運賃込み）", "円/本", 0, 3800],
   ["pRawan", "ラワンベニヤ", "円/枚", 0, 1530],
   ["pSiding16", "モエンエクセラード16（455×3030）", "円/枚", 0, 2600],
@@ -7067,7 +7072,7 @@ const EXT = {
   parts: {n: "建材を選んで追加（点検口・枠・巾木など）", f: [["q", "数量", "", 1]], d: {key: "pTenkenF"}},
   uchimado: {n: "内窓（インプラス等）", f: [["s", "小", "か所", 0], ["m", "中（腰窓）", "か所", 2], ["l", "大（掃き出し）", "か所", 0]], d: {}},
   bousui: {n: "ベランダ防水", f: [["a", "床の面積", "㎡", 6], ["r", "立ち上がりの長さ", "m", 8]], d: {type: "top", drain: false}},
-  deck: {n: "ウッドデッキ", f: [["a", "面積", "㎡", 10], ["rail", "手すり", "m", 0], ["step", "階段", "か所", 1]], d: {type: "hard"}},
+  deck: {n: "ウッドデッキ", f: [["a", "面積", "㎡", 10], ["rail", "手すり", "m", 0], ["step", "階段", "か所", 1], ["naname", "斜めに切る辺", "m", 0], ["rr", "Rの辺", "m", 0]], d: {type: "hard"}},   /* CAD-782：斜め・R の辺の長さ */
   fence: {n: "フェンス・柵", f: [["len", "長さ", "m", 10], ["h", "高さ", "m", 1.2]], d: {type: "hinoki"}},
   clean: {n: "ハウスクリーニング", f: [["a", "床・部屋", "㎡", 0], ["kit", "キッチン", "か所", 0], ["bath", "浴室", "か所", 0], ["toi", "トイレ", "か所", 0], ["sen", "洗面所", "か所", 0], ["ac", "エアコン", "台", 0], ["win", "窓・サッシ", "か所", 0]], d: {}},
   repair: {n: "リペア・小さな補修", f: [["fl", "フローリング補修", "か所", 0], ["tg", "建具の調整", "か所", 0], ["cr", "クロス部分補修", "か所", 0], ["am", "網戸の張り替え", "枚", 0], ["sh", "障子・襖", "枚", 0], ["na", "床鳴り補修", "か所", 0], ["te", "戸車の交換", "か所", 0], ["ck", "水まわりコーキング", "か所", 0]], d: {}},
@@ -7973,7 +7978,12 @@ function calc00(){
     rows.push({name: "完了清掃（美装）", spec: `${fmt(a, 1)}㎡ × ${fmt(w.p)}円${w.p * a < m.p ? `（最低${fmt(m.p)}円）` : ""}`, qty: "", cost: c, avg: w.avg, fix: {kind: "work", key: "bisou"}, q: 1});
   }
   /* CAD-781：土間の角を斜め（隅切り）にした数＝上り框の斜め加工の数 */
-  function kcut781(){ let n = 0; (S.tatami || []).forEach(o => { if (o && o.fk === "flDoma" && o.cut781 && typeof o.cut781 === "object") Object.keys(o.cut781).forEach(k => { if (+o.cut781[k] > 0) n++; }); }); if (n) work("kamachiCut", "上り框 斜め加工（土間の角を隅切り）", n, "か所", `${n}か所 × ${fmt(workP("kamachiCut").p)}円（框を斜めに留めて納める加工）`); }
+  function kcut781(){   /* CAD-782：土間＝上り框、ほかの床の一部分＝見切り。角ごとに 斜め／R */
+    const cv = x => (window.KCUT781 ? KCUT781.cv(x) : (+x > 0 ? {t: "c", v: +x} : null)), n = {kc: 0, kr: 0, mc: 0, mr: 0};
+    (S.tatami || []).forEach(o => { if (!o || !o.cut781 || typeof o.cut781 !== "object") return; const dm = o.fk === "flDoma"; Object.keys(o.cut781).forEach(k => { const c = cv(o.cut781[k]); if (!c) return; n[(dm ? "k" : "m") + (c.t === "r" ? "r" : "c")]++; }); });
+    const R = [["kc", "kamachiCut", "上り框 斜め加工（土間の角を隅切り）", "框を斜めに留めて納める加工"], ["kr", "kamachiR", "上り框 R加工（土間の角をR）", "R框（特注）・加工"], ["mc", "mikiriCut", "見切り 斜め加工（床の一部分の角）", "見切りを斜めに留める"], ["mr", "mikiriR", "見切り R加工（床の一部分の角）", "見切りをRに曲げる・R見切り"]];
+    R.forEach(([q, key, nm, why]) => { if (n[q]) work(key, nm, n[q], "か所", `${n[q]}か所 × ${fmt(workP(key).p)}円（${why}）`); });
+  }
   function partInfo(ch){
     const P2 = S.parts2D || []; let len = 0, newLen = 0;
     let remLen = 0;
@@ -8154,6 +8164,8 @@ function calc00(){
         work(key, "ウッドデッキ（材工）", e.a, "㎡"); rows[rows.length - 1].fix.key = key; rows[rows.length - 1].q = e.a;
         rows.push({name: "", spec: "", qty: "", cost: 0, fix: {kind: "work", key: "deckW"}, q: e.a, hide: true});
         if (e.rail > 0) work("deckRail", "デッキ 手すり", e.rail, "m"); if (e.step > 0) work("deckStep", "デッキ 階段", e.step, "か所");
+        if (e.naname > 0) work("deckCutN", "デッキ 斜めカット（手間・端材）", e.naname, "m", `斜めに切る辺 ${fmt(e.naname, 1)}m × ${fmt(workP("deckCutN").p)}円/m（1枚ずつ斜めに切る手間と、切り落としの端材）`);   /* CAD-782 */
+        if (e.rr > 0) work("deckCutR", "デッキ Rカット（手間・端材）", e.rr, "m", `Rの辺 ${fmt(e.rr, 1)}m × ${fmt(workP("deckCutR").p)}円/m（型を取ってRに切る手間と、端材）`);
       }
       else if (e.k === "fence"){
         const key = e.type === "alu" ? "fenceAlu" : "fenceHinoki", r = e.h / 1.2, w = workP(key);
@@ -51133,7 +51145,7 @@ body #st2 #zRow button:is(#zUndoBtn,#zRedoBtn):disabled{opacity:.6}
     var mk = function(t, fn){ var b = document.createElement("button"); b.type = "button"; b.textContent = t; b.style.cssText = B; b.onclick = fn; roomBar.appendChild(b); return b; };
     mk("名前", function(){ var rr = roomObj(roomCid); if (rr && typeof roomNameSheet === "function") roomNameSheet(rr); });
     mk("仕上げ", function(){ finRoom(); });
-    if (domaRecs(r).length) mk("框の角", function(){ cornerSheet781(r); });   /* CAD-781：土間の角を斜め（隅切り）に */   /* CAD-744：床ぜんぶ（今の［床］／リフォームは部屋の仕上げ）と床の一部分を1つの［仕上げ］に */
+    if (partRecs782(r).length) mk("角の形", function(){ cornerSheet781(r); });   /* CAD-782：土間・床の一部分の角を 斜め／R に（781 の［框の角］を広げた） */   /* CAD-744：床ぜんぶ（今の［床］／リフォームは部屋の仕上げ）と床の一部分を1つの［仕上げ］に */
     /* CAD-698：部屋の横幅・奥行を数字で（今の CAD-139 の仕組み）。動かせる間仕切りがある向きだけ出す */
     var dz = roomDims(r), seen = {};
     dz.forEach(function(en){ if (seen[en.dim]) return; seen[en.dim] = 1; var b = mk("", function(){ dimPad(en); }); b.innerHTML = '<span style="display:block;font-size:11px;font-weight:700;line-height:1.1">' + (en.dim === "w" ? "横幅" : "奥行") + '</span><span style="display:block;font-size:13px;line-height:1.2">' + Math.round(en.cur).toLocaleString("ja-JP") + "</span>"; b.style.padding = "0 8px"; });
@@ -51311,31 +51323,39 @@ body #st2 #zRow button:is(#zUndoBtn,#zRedoBtn):disabled{opacity:.6}
     var T = onWall781([x0, y0], [x1, y0]), R = onWall781([x1, y0], [x1, y1]), B = onWall781([x0, y1], [x1, y1]), L = onWall781([x0, y0], [x0, y1]);
     var out = []; if (!T && !L) out.push("tl"); if (!T && !R) out.push("tr"); if (!B && !R) out.push("br"); if (!B && !L) out.push("bl"); return out;
   }
+  function partRecs782(r){ var p = r && r.p; if (!p) return []; return (S.tatami || []).filter(function(o){ if (!o || !(o.part || o.fk === "flDoma")) return false; var c = roomAt((o.x0 + o.x1) / 2, (o.y0 + o.y1) / 2); return c && c.cid === r.cid; }); }
+  var PN782 = { flCF: "CF", floorFin: "フロアタイル", flComp: "フローリング", flOki: "置き床", flDoma: "土間", flMuku: "無垢板", flMuku30: "無垢板30", flAge: "小上がり", flSheet: "フローリング" };
+  function cvTxt782(x){ var q = window.KCUT781 ? KCUT781.cv(x) : null; return !q ? "直角" : (q.t === "r" ? "R" + q.v.toLocaleString("ja-JP") : "斜め " + q.v.toLocaleString("ja-JP")); }
   function cornerSheet781(r){
-    var L = domaRecs(r); if (!L.length) return;
-    var h = "<h3>框の角（土間の角を斜めに）</h3><p style='font-size:12.5px;color:var(--sub,#5B6673);margin:4px 0 8px'>床の側に出ている角だけ斜めにできます。押すと、切る寸法を数字で入れます（0で直角に戻す）。</p>", any = false;
+    var L = partRecs782(r); if (!L.length) return;
+    var h = "<h3>角の形（斜め・R）</h3><p style='font-size:12.5px;color:var(--sub,#5B6673);margin:4px 0 8px'>床の側に出ている角だけ変えられます。土間は上り框、ほかの床は見切りの加工が見積に入ります。</p>", any = false;
     L.forEach(function(o, li){
-      var fc = freeCorners781(o), w = Math.round(Math.abs(o.x1 - o.x0)), d = Math.round(Math.abs(o.y1 - o.y0));
-      h += "<div style='margin:8px 0 4px;font-size:13px;font-weight:800'>土間" + (L.length > 1 ? " " + (li + 1) : "") + "（" + w.toLocaleString("ja-JP") + "×" + d.toLocaleString("ja-JP") + "）</div>";
+      var fc = freeCorners781(o), w = Math.round(Math.abs(o.x1 - o.x0)), d = Math.round(Math.abs(o.y1 - o.y0)), nm = o.fk ? (PN782[o.fk] || "床") : "畳";
+      h += "<div style='margin:8px 0 4px;font-size:13px;font-weight:800'>" + nm + "（" + w.toLocaleString("ja-JP") + "×" + d.toLocaleString("ja-JP") + "）</div>";
       if (!fc.length){ h += "<div style='font-size:12.5px;color:var(--sub,#5B6673)'>壁から離れた角がありません</div>"; return; }
       any = true;
-      h += "<div style='display:grid;grid-template-columns:repeat(2,1fr);gap:6px'>" + fc.map(function(k){ var v = o.cut781 && +o.cut781[k] > 0 ? +o.cut781[k] : 0; return "<button type='button' class='btn sub' data-c781='" + li + "," + k + "' style='min-height:52px'>" + CN781[k] + "の角<br><small>" + (v ? "斜め " + v.toLocaleString("ja-JP") : "直角") + "</small></button>"; }).join("") + "</div>";
+      h += "<div style='display:grid;grid-template-columns:repeat(2,1fr);gap:6px'>" + fc.map(function(k){ return "<button type='button' class='btn sub' data-c781='" + li + "," + k + "' style='min-height:52px'>" + CN781[k] + "の角<br><small>" + cvTxt782(o.cut781 && o.cut781[k]) + "</small></button>"; }).join("") + "</div>";
     });
     h += "<div class='row' style='margin-top:12px'><button type='button' class='btn' id='c781Ok' style='width:100%;min-height:46px'>閉じる</button></div>";
     $("mbox").innerHTML = h; $("modal").hidden = false;
     $("c781Ok").onclick = function(){ $("modal").hidden = true; };
     $("mbox").querySelectorAll("[data-c781]").forEach(function(b){ b.onclick = function(){
-      var q = b.dataset.c781.split(","), o = L[+q[0]], k = q[1]; $("modal").hidden = true; if (!o || typeof openPad !== "function") return;
-      var cur = o.cut781 && +o.cut781[k] > 0 ? +o.cut781[k] : 450, mx = Math.floor(Math.min(Math.abs(o.x1 - o.x0), Math.abs(o.y1 - o.y0)) * 0.9);
-      openPad({ title: CN781[k] + "の角を斜めに", sub: "切る寸法（角から、それぞれの辺に沿って）。0で直角に戻す", unit: "mm", value: cur, done: function(v){
-        if (v == null || !(v >= 0)) return; v = Math.round(v);
-        if (v > mx){ say("土間が小さいので " + mx.toLocaleString("ja-JP") + "mm までです"); return; }
-        try { pushUndo(); if (!o.cut781 || typeof o.cut781 !== "object") o.cut781 = {}; if (v > 0) o.cut781[k] = v; else { delete o.cut781[k]; if (!Object.keys(o.cut781).length) delete o.cut781; } save(); if (typeof drawPlan === "function") drawPlan(); var z = zumen(); if (z) z.open(); }
-        catch(e){ warn("框の角", e); return; }
-        say(v > 0 ? CN781[k] + "の角を斜め " + v.toLocaleString("ja-JP") + "mm にしました（見積に「上り框 斜め加工」1か所。戻すで戻せます）" : CN781[k] + "の角を直角に戻しました");
-      } });
+      var q = b.dataset.c781.split(","), o = L[+q[0]], k = q[1]; if (!o) return; var dm = o.fk === "flDoma", what = dm ? "上り框" : "見切り";
+      var cur = window.KCUT781 ? KCUT781.cv(o.cut781 && o.cut781[k]) : null, mx = Math.floor(Math.min(Math.abs(o.x1 - o.x0), Math.abs(o.y1 - o.y0)) * 0.5);
+      function setC(t, v){
+        try { pushUndo(); if (!o.cut781 || typeof o.cut781 !== "object") o.cut781 = {}; if (t && v > 0) o.cut781[k] = { t: t, v: v }; else { delete o.cut781[k]; if (!Object.keys(o.cut781).length) delete o.cut781; } save(); if (typeof drawPlan === "function") drawPlan(); var z = zumen(); if (z) z.open(); }
+        catch(e){ warn("角の形", e); return; }
+        say(t && v > 0 ? CN781[k] + "の角を" + (t === "r" ? "R" + v.toLocaleString("ja-JP") : "斜め " + v.toLocaleString("ja-JP") + "mm") + " にしました（見積に「" + what + " " + (t === "r" ? "R" : "斜め") + "加工」1か所。戻すで戻せます）" : CN781[k] + "の角を直角に戻しました");
+      }
+      function pad(t){ if (typeof openPad !== "function") return; openPad({ title: CN781[k] + "の角を" + (t === "r" ? "R" : "斜め") + "に", sub: t === "r" ? "Rの半径（mm）" : "切る寸法（角から、それぞれの辺に沿って）", unit: "mm", value: cur && cur.t === t ? cur.v : (t === "r" ? 400 : 450), done: function(v){
+        if (v == null || !(v > 0)) return; v = Math.round(v); if (v > mx){ say("小さい範囲なので " + mx.toLocaleString("ja-JP") + "mm までです"); return; } setC(t, v); } }); }
+      var H = "<h3>" + CN781[k] + "の角の形</h3><div style='display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:8px'>"
+        + [["", "直角"], ["c", "斜め"], ["r", "R"]].map(function(x){ var on = (!cur && !x[0]) || (cur && cur.t === x[0]); return "<button type='button' class='btn" + (on ? "" : " sub") + "' data-t782='" + x[0] + "' style='min-height:64px;font-size:16px'>" + x[1] + "</button>"; }).join("")
+        + "</div><div class='row' style='margin-top:12px'><button type='button' class='btn sub' id='c782No' style='width:100%;min-height:44px'>やめる</button></div>";
+      $("mbox").innerHTML = H; $("c782No").onclick = function(){ $("modal").hidden = true; };
+      $("mbox").querySelectorAll("[data-t782]").forEach(function(bt){ bt.onclick = function(){ var t = bt.dataset.t782; $("modal").hidden = true; if (!t) setC("", 0); else pad(t); }; });
     }; });
-    if (!any) say("この部屋の土間には、壁から離れた角がありません");
+    if (!any) say("この部屋の床の一部分には、壁から離れた角がありません");
   }
 
   /* ===== 3b. リフォームの間仕切り：既存・新設・撤去（今の setPState） ===== */
@@ -53205,18 +53225,24 @@ body #st2 #zRow button:is(#zUndoBtn,#zRedoBtn):disabled{opacity:.6}
 (function(){
   "use strict";
   if (window.KCUT781) return;
-  function poly(o){
-    if (!o) return null; var x0 = Math.min(o.x0, o.x1), x1 = Math.max(o.x0, o.x1), y0 = Math.min(o.y0, o.y1), y1 = Math.max(o.y0, o.y1), c = o.cut781 || {}, mx = Math.min(x1 - x0, y1 - y0) * 0.9;
-    function v(k){ var n = +c[k]; return n > 0 ? Math.min(n, mx) : 0; }
-    var P = [], a;
-    a = v("tl"); if (a){ P.push([x0, y0 + a]); P.push([x0 + a, y0]); } else P.push([x0, y0]);
-    a = v("tr"); if (a){ P.push([x1 - a, y0]); P.push([x1, y0 + a]); } else P.push([x1, y0]);
-    a = v("br"); if (a){ P.push([x1, y1 - a]); P.push([x1 - a, y1]); } else P.push([x1, y1]);
-    a = v("bl"); if (a){ P.push([x0 + a, y1]); P.push([x0, y1 - a]); } else P.push([x0, y1]);
+  /* CAD-782：角の値は 数字（＝斜め・781の記録）か { t:"c"|"r", v:mm }（斜め／R） */
+  function cv(x){ if (x == null) return null; if (typeof x === "number" || typeof x === "string") return +x > 0 ? { t: "c", v: +x } : null; if (typeof x === "object" && +x.v > 0) return { t: x.t === "r" ? "r" : "c", v: +x.v }; return null; }
+  function poly(o, seg){
+    if (!o) return null; var x0 = Math.min(o.x0, o.x1), x1 = Math.max(o.x0, o.x1), y0 = Math.min(o.y0, o.y1), y1 = Math.max(o.y0, o.y1), c = o.cut781 || {}, mx = Math.min(x1 - x0, y1 - y0) * 0.5, N = seg || 10;
+    var D = { tl: [x0, y0, x0 + 1, y0 + 1, 180], tr: [x1, y0, x1 - 1, y0 + 1, 270], br: [x1, y1, x1 - 1, y1 - 1, 0], bl: [x0, y1, x0 + 1, y1 - 1, 90] }, P = [];
+    ["tl", "tr", "br", "bl"].forEach(function(k){
+      var q = cv(c[k]), C = D[k], sx = C[2] - C[0], sy = C[3] - C[1]; if (!q){ P.push([C[0], C[1]]); return; }
+      var a = Math.min(q.v, mx), cx = C[0] + sx * a, cy = C[1] + sy * a;
+      if (q.t === "r"){ for (var i = 0; i <= N; i++){ var t = (C[4] + 90 * i / N) * Math.PI / 180; P.push([cx + a * Math.cos(t), cy + a * Math.sin(t)]); } }
+      else { var A0 = (C[4]) * Math.PI / 180, A1 = (C[4] + 90) * Math.PI / 180; P.push([cx + a * Math.cos(A0), cy + a * Math.sin(A0)]); P.push([cx + a * Math.cos(A1), cy + a * Math.sin(A1)]); }
+    });
     return P;
   }
+  /* 角ごとの 斜め・R の長さ（框・見切りの長さ）と、四角のままより増える・減る長さ */
+  function info(o){ var c = (o && o.cut781) || {}, x0 = Math.min(o.x0, o.x1), x1 = Math.max(o.x0, o.x1), y0 = Math.min(o.y0, o.y1), y1 = Math.max(o.y0, o.y1), mx = Math.min(x1 - x0, y1 - y0) * 0.5, out = [];
+    ["tl", "tr", "br", "bl"].forEach(function(k){ var q = cv(c[k]); if (!q) return; var a = Math.min(q.v, mx), len = q.t === "r" ? Math.PI * a / 2 : Math.SQRT2 * a; out.push({ k: k, t: q.t, v: a, len: len, diff: len - 2 * a }); }); return out; }
   function area(o){ var P = poly(o); if (!P) return 0; var s = 0; for (var i = 0; i < P.length; i++){ var a = P[i], b = P[(i + 1) % P.length]; s += a[0] * b[1] - b[0] * a[1]; } return Math.abs(s) / 2 / 1e6; }
-  window.KCUT781 = { v: 1, poly: poly, area: area };
+  window.KCUT781 = { v: 2, poly: poly, area: area, cv: cv, info: info };
 })();
 </script>
 <script>
@@ -53254,7 +53280,7 @@ body #st2 #zRow button:is(#zUndoBtn,#zRedoBtn):disabled{opacity:.6}
     [17, /給水|排水|給湯|配管|水栓|エコキュート/],
     [18, /コンセント|スイッチ|照明|分電盤|電気|火災警報|ダウンライト|シーリング|配線|ブレーカー|^DL|^CL|LAN|テレビ|インターホン/],
     [19, /エアコン|換気/],
-    [20, /外構|フェンス|柵|カーポート|駐車|門柱|門扉|ブロック|土間コン/],
+    [20, /外構|フェンス|柵|カーポート|駐車|門柱|門扉|ブロック|土間コン|デッキ|ポーチ/],
     [12, /階段|造作|収納|棚|カウンター|巾木受け|垂れ壁|ニッチ|框|戸袋/],
     [13, /クロス|壁紙|^床 |フローリング|フロアタイル|クッションフロア|ＣＦ|畳|幅木|巾木|見切り|塗装|パテ/],
     [4, /合板|ボード|鋼製束|釘|ビス/],
