@@ -49299,8 +49299,23 @@ body #st2 #zRow button:is(#zUndoBtn,#zRedoBtn):disabled{opacity:.6}
     var t3 = "平面図　S=1:100", w1 = tw(fl, ts.title, true) + 260 * f, w3 = tw(t3, ts.title, true) + 300 * f, ty = B.y1 + Math.max(560, out.b + 260), hh = 440 * f;
     L.title = { x: B.x0, y: ty, w1: w1, w: w1 + w3, h: hh };
     label("title", fl, B.x0 + w1 / 2, ty + hh / 2, ts.title, 0); label("title", t3, B.x0 + w1 + w3 / 2, ty + hh / 2, ts.title, 0);
+    /* CAD-816（翔伍 11/30「坪表示を図面の下の1/100の所に、本物の図面っぽく。建築面積とかの欄も作っておいて。今出せる延べ床だけ、1階2階別々に」）：
+       図面名の枠のすぐ下に面積表。左：1階・2階・延べ床面積（㎡と坪）、右：敷地面積・建築面積・建ぺい率・容積率（今は「―」。あとで入れる） */
+    var hT = hh, AR = (window.AREA816 && AREA816.get) ? AREA816.get() : null;
+    if (AR){ try {
+      var fa = function(v){ return v > 0 ? v.toFixed(2) + "㎡（" + (v * 0.3025).toFixed(2) + "坪）" : "―"; };
+      var cL = [["1階床面積", fa(AR.f1)], ["2階床面積", AR.two ? fa(AR.f2) : "―"], ["延べ床面積", fa(AR.f1 + (AR.two ? AR.f2 : 0))], ["施工床面積", "―"]];
+      var cR = [["敷地面積", "―"], ["建築面積", "―"], ["建ぺい率", "―"], ["容積率", "―"]];
+      var pad = 200 * f, sz = ts.leg, mw = function(a, i){ return a.reduce(function(m, r){ return Math.max(m, tw(r[i], sz)); }, 0) + pad * 2; };
+      var c1 = mw(cL, 0), c2 = mw(cL, 1), c3 = mw(cR, 0), c4 = Math.max(mw(cR, 1), 1400 * f), rh = Math.max(sz * 2.1, hh * .62), tw2 = c1 + c2 + c3 + c4;
+      var x0 = B.x0, y0 = ty + hh;
+      L.tbl = { x: x0, y: y0, w: tw2, h: rh * 4, rh: rh, cols: [c1, c1 + c2, c1 + c2 + c3] };
+      cL.forEach(function(r, i){ var cy = y0 + rh * (i + .5); label("leg", r[0], x0 + c1 / 2, cy, sz, 0); label("leg", r[1], x0 + c1 + c2 / 2, cy, sz, 0); });
+      cR.forEach(function(r, i){ var cy = y0 + rh * (i + .5); label("leg", r[0], x0 + c1 + c2 + c3 / 2, cy, sz, 0); label("leg", r[1], x0 + c1 + c2 + c3 + c4 / 2, cy, sz, 0); });
+      hT = hh + rh * 4;
+    } catch(eA){ warn("面積表", eA); } }
     if (rd.mode === "rf" || hasEx || hasRm){
-      var lx = B.x0, ly = ty + hh + 330 * f, it = [];
+      var lx = B.x0, ly = ty + hT + 330 * f, it = [];
       [["ex", "既存"], ["new", "新設"], ["rm", "撤去"]].forEach(function(q){ var w = tw(q[1], ts.leg); it.push({ k: q[0], x: lx, y: ly }); label("leg", q[1], lx + 520 * f + w / 2, ly, ts.leg, 0); lx += 520 * f + w + 330 * f; });
       L.legend = it; legW = lx;
     }
@@ -49314,7 +49329,7 @@ body #st2 #zRow button:is(#zUndoBtn,#zRedoBtn):disabled{opacity:.6}
       var base = String((rd.base && rd.base.flType) || "floorFin"); if (base === "flSheet") base = "flComp"; L.flDef = [];
       if (FP.has(base)) L.rooms.forEach(function(r){ if (!r.at || /浴|風呂|UB|ユニット|階段|吹抜|吹き抜け|玄関|土間|ポーチ/.test(r.name || "")) return; var rb = (r.poly || []).reduce(function(b, p){ return [Math.min(b[0], p[0]), Math.min(b[1], p[1]), Math.max(b[2], p[0]), Math.max(b[3], p[1])]; }, [1e9, 1e9, -1e9, -1e9]); if (L.floors.some(function(q){ return !q.pts && q.x0 <= rb[0] + 5 && q.y0 <= rb[1] + 5 && q.x1 >= rb[2] - 5 && q.y1 >= rb[3] - 5; })) return;   /* CAD-795：床の一部分が部屋の真ん中に掛かっても、残りは標準の床の柄のまま（部屋ぜんぶを覆う時だけ描かない） */ L.flDef.push({ k: base, poly: r.poly, holes: r.holes || [], at: r.at }); if (used.indexOf(base) < 0) used.push(base); });
       if (used.length){
-        var fy = ty + hh + (L.legend ? 750 : 380) * f, fx = B.x0, sw2 = 620 * f, sh2 = 340 * f, maxX = Math.max(B.x1, B.x0 + 6500);
+        var fy = ty + hT + (L.legend ? 750 : 380) * f, fx = B.x0, sw2 = 620 * f, sh2 = 340 * f, maxX = Math.max(B.x1, B.x0 + 6500);
         used.forEach(function(k){ var nm = FP.names[k] || k, w = tw(nm, ts.leg); if (fx > B.x0 && fx + sw2 + 160 * f + w > maxX){ fx = B.x0; fy += 480 * f; } L.flLeg.push({ k: k, x: fx, y: fy - sh2 / 2, w: sw2, h: sh2, lw: sw2 + 160 * f + w }); label("leg", nm, fx + sw2 + 160 * f + w / 2, fy, ts.leg, 0); fx += sw2 + 160 * f + w + 360 * f; legW = Math.max(legW, fx); });
         flBot = fy + 300 * f;
       }
@@ -49322,12 +49337,12 @@ body #st2 #zRow button:is(#zUndoBtn,#zRedoBtn):disabled{opacity:.6}
       L.flLegX = [];
       var X810 = ["flComp", "floorFin", "flCF", "flMuku", "tatami", "flDoma"].filter(function(k){ return FP.has(k) && used.indexOf(k) < 0; });
       if (X810.length){
-        var fy2 = used.length ? fy + 480 * f : ty + hh + (L.legend ? 750 : 380) * f, fx2 = B.x0, sw3 = 620 * f, sh3 = 340 * f, mx3 = Math.max(B.x1, B.x0 + 6500);
+        var fy2 = used.length ? fy + 480 * f : ty + hT + (L.legend ? 750 : 380) * f, fx2 = B.x0, sw3 = 620 * f, sh3 = 340 * f, mx3 = Math.max(B.x1, B.x0 + 6500);
         X810.forEach(function(k){ var nm = FP.names[k] || k, w = tw(nm, ts.leg); if (fx2 > B.x0 && fx2 + sw3 + 160 * f + w > mx3){ fx2 = B.x0; fy2 += 480 * f; } L.flLegX.push({ k: k, x: fx2, y: fy2 - sh3 / 2, w: sw3, h: sh3, lw: sw3 + 160 * f + w, nm: nm, tx: fx2 + sw3 + 160 * f + w / 2, ty: fy2, fs: ts.leg }); fx2 += sw3 + 160 * f + w + 360 * f; legW = Math.max(legW, fx2); });
         flBot = fy2 + 300 * f;
       }
     } catch(eF){ warn("床の柄", eF); }
-    L.ext = [left - 150 * f, top - 150 * f, Math.max(B.x1 + Math.max(700, out.r + 300), B.x0 + w1 + w3 + 200, legW), Math.max(L.legend ? ty + hh + 590 * f : ty + hh + 200 * f, flBot)];
+    L.ext = [left - 150 * f, top - 150 * f, Math.max(B.x1 + Math.max(700, out.r + 300), B.x0 + Math.max(w1 + w3, L.tbl ? L.tbl.w : 0) + hh * 5, legW), Math.max(L.legend ? ty + hT + 590 * f : ty + hT + 200 * f, flBot)];
     L.n = { walls: L.walls.length, ghosts: L.ghosts.length, ops: L.ops.length, chains: L.chains.length, dims: L.dims.length, labels: L.labels.length, rooms: L.rooms.length, xs: xs.length, ys: ys.length };
     L.out = out; L.avoid = avoid;
     L.sum = { x: [xs[xs.length - 1] - xs[0], B.x1 - B.x0], y: [ys[ys.length - 1] - ys[0], B.y1 - B.y0] };
@@ -49425,8 +49440,11 @@ body #st2 #zRow button:is(#zUndoBtn,#zRedoBtn):disabled{opacity:.6}
     L.ticks.forEach(function(t){ S("circle", { cx: t[0], cy: t[1], r: 28 * L.f, fill: INK }, g); });
     L.bubbles.forEach(function(b){ pen(S("circle", { cx: b.x, cy: b.y, r: b.r, fill: "#fff", stroke: INK }, g), .7); });
     var T2 = L.title; pen(S("rect", { x: T2.x, y: T2.y, width: T2.w, height: T2.h, fill: "#fff", stroke: INK }, g), .8); line(g, "M" + (T2.x + T2.w1) + " " + T2.y + "v" + T2.h, INK, .8);
+    if (L.tbl){ var TB = L.tbl; pen(S("rect", { x: TB.x, y: TB.y, width: TB.w, height: TB.h, fill: "#fff", stroke: INK }, g), .6);   /* CAD-816：面積表 */
+      for (var ti = 1; ti < 4; ti++) line(g, "M" + TB.x + " " + (TB.y + TB.rh * ti) + "h" + TB.w, INK, .35);
+      TB.cols.forEach(function(cx, k){ line(g, "M" + (TB.x + cx) + " " + TB.y + "v" + TB.h, INK, k === 1 ? .6 : .35); }); }
     /* CAD-799（翔伍 11/30「方位は要る（図面に北の印）」）：図面名の枠の右に北の印（印刷にも出る）。押すと北が90°回る（古い画面の［北を90°回す］と同じ S.north） */
-    try { var nd = (typeof northDeg === "function") ? northDeg() : 0, nr = T2.h * .95, ncx = T2.x + T2.w + nr * 2.5, ncy = T2.y + T2.h / 2,
+    try { var nd = (typeof northDeg === "function") ? northDeg() : 0, nr = T2.h * .95, ncx = T2.x + Math.max(T2.w, L.tbl ? L.tbl.w : 0) + nr * 2.5, ncy = T2.y + T2.h / 2,
         gN = S("g", { "data-n799": "1", transform: "rotate(" + (-nd) + " " + ncx + " " + ncy + ")", style: "cursor:pointer" }, g);
       S("circle", { cx: ncx, cy: ncy, r: nr * 1.25, fill: "#fff", "fill-opacity": 0 }, gN);   /* 押せる所を少し広く */
       pen(S("circle", { cx: ncx, cy: ncy, r: nr, fill: "none", stroke: INK }, gN), .8);
@@ -53701,7 +53719,7 @@ body #st2 #zRow button:is(#zUndoBtn,#zRedoBtn):disabled{opacity:.6}
   function ensure(){
     var r = document.getElementById("zumenRoot"); if (!r || r.style.display === "none" || !ok()) return;
     var t = r.firstElementChild; if (!t) return;
-    var want = "見積即答CAD（" + nm() + "）", tn = t.firstChild;
+    var want = document.body.classList.contains("z816") ? "" : "見積即答CAD（" + nm() + "）", tn = t.firstChild;   /* CAD-816：新しい図面では階は上の札の段の［1F］［2F］だけで出す */
     if (tn && tn.nodeType === 3 && tn.nodeValue !== want) tn.nodeValue = want;
     if (t.style.display !== "flex"){ t.style.display = "flex"; t.style.alignItems = "center"; t.style.gap = "6px"; t.style.paddingTop = "calc(env(safe-area-inset-top,0px) + 4px)"; t.style.paddingBottom = "4px"; }
     var g = document.getElementById("fl709"), key = S.fl.length + "|" + S.fi;
@@ -56716,6 +56734,153 @@ body.sub801 #st6.fsRoom,body.sub801 #st6[style*="fixed"]{bottom:calc(env(safe-ar
   window.addEventListener("pointerup", up, true); window.addEventListener("pointercancel", up, true);
   window.LOUPE811 = { v: 1, zoom: function(z){ if (z > 0) Z = z; return Z; }, shown: function(){ return shown; } };
 })();
+</script>
+<script id="ui816js">
+/* ---------- CAD-816（翔伍 11/30）図面の画面の並び替え ----------
+   「1階の表示がこの画面だけで3か所ある。1F・2Fの切り替えボタンだけにして、今いる方を色を付けて」
+   「坪表示を図面の下の 1/100 の所に本物の図面っぽく（→面積表は図面の中・ZUMEN の layout）」「空いた所に見積・屋根・仕様」「描き直すは上へ」「入り口→入室」
+   「分かってる俺ですら、どうだっけ？ってなる」→ 題の札の右に［？］。押すと今見えているボタンに番号、真ん中に番号ごとの説明。道具を持っている時はその道具の手順を先に。
+   ・題の札（見積即答CAD）は残す（宣伝・見た目）。札は縦横の比を保ったまま少し小さく、左に［1F］［2F］、右に［？］［…］
+   ・2段目：小さい題の文字と坪の札は出さない。［下絵］［屋根（新築・増築の時）］［仕様］［図面集］［描き直す］
+   ・下の列：［描き直す］の所に［見積］。［入り口］は［入室］ */
+(function(){
+  "use strict";
+  if (window.UI816) return;
+  function zr(){ return document.getElementById("zumenRoot"); }
+  function zOn(){ var r = zr(); if (!r || r.style.display === "none" || !r.classList.contains("m798")) return false; var q = r.getBoundingClientRect(); return q.width > 50 && q.height > 50; }
+  function ic(k){ try { return (window.ICONS325 && ICONS325[k]) || ""; } catch(e){ return ""; } }
+  function closeModal(){ try { document.getElementById("modal").hidden = true; } catch(e){} }
+  var ACT = {
+    est: function(){ closeModal(); if (window.EST721) EST721.open(); },
+    roof: function(){ if (window.roof805) roof805(); },
+    spec: function(){ closeModal(); if (window.SPEC730) SPEC730.open(); },
+    dz: function(){ if (window.FAB763 && FAB763.openDz) FAB763.openDz(); else if (typeof dzOpen411 === "function") dzOpen411(); },
+    redraw: function(){ var b = document.getElementById("kakuRedraw"); if (b) b.click(); }
+  };
+  var css = document.createElement("style");
+  css.textContent = [
+    "body.z816 header.top .bar{display:flex;align-items:center;gap:6px}",
+    "body.z816 header.top h1{flex:1 1 auto;min-width:0}",
+    "body.z816 header.top h1::after{background-size:contain!important;background-position:center!important}",
+    "body.z816 .top h1[data-floor]::before{display:none!important}",
+    "body.z816 #fl709,body.z816 #zumenRoot [data-area797],body.z816 #kakuRedraw{display:none!important}",
+    "#fl816{display:none;flex:0 0 auto;gap:3px;margin-left:4px}body.z816 #fl816{display:flex}",
+    "#fl816 button{min-width:40px;height:36px;padding:0 6px;border-radius:7px;border:1px solid #9C7A45;background:#F3E9D6;color:#3D2C1C;font:800 15px/1 system-ui,sans-serif}",
+    "#fl816 button[aria-pressed=true]{background:#C9A257;border-color:#F3D58C;color:#2B1D10;box-shadow:inset 0 0 0 1px #FFF1C9}",
+    "#fl816 button.add{font-size:12px;min-width:44px}",
+    "#help816{display:none;flex:0 0 auto;width:36px;height:36px;border-radius:50%;border:1px solid #F3D58C;background:#C9A257;color:#2B1D10;font:900 19px/1 system-ui,sans-serif;padding:0}body.z816 #help816{display:block}",
+    "body.z816 #in798::after{content:\"入室\"!important}",
+    "#est816{position:relative;flex:1 1 52px;min-width:38px;max-width:60px;height:64px;min-height:64px;margin:0;padding:0;font-size:0;overflow:hidden;border-radius:3px;border:1px solid #988571;background:#d7ccbe var(--felt556) center/95px 32px;box-shadow:inset 0 1px 3px #67574850;color:#30271f;outline:2px solid #C9A257;outline-offset:-2px}",
+    "#est816::before{content:\"\";position:absolute;inset:2px 2px 18px;background:var(--tool-art) center/contain no-repeat}",
+    "#est816::after{content:\"見積\";position:absolute;inset:auto 0 1px;text-align:center;color:#30271f;font:600 11px/16px serif;white-space:nowrap}",
+    "body:not(.z816) #est816{display:none}",
+    ".row816{flex:0 0 auto}",
+    "#help816ov{position:fixed;inset:0;z-index:2147483400;background:rgba(20,14,8,.62);font-family:system-ui,sans-serif}",
+    "#help816ov .bd{position:absolute;width:24px;height:24px;margin:-12px 0 0 -12px;border-radius:50%;background:#C9A257;border:2px solid #FFF6DD;color:#2B1D10;font:900 13px/20px system-ui,sans-serif;text-align:center;box-shadow:0 2px 6px rgba(0,0,0,.4)}",
+    "#help816ov .hl{position:absolute;border:2px solid #F3D58C;border-radius:6px;pointer-events:none}",
+    "#help816ov .pn{position:absolute;left:12px;right:12px;top:50%;transform:translateY(-50%);max-height:70vh;overflow:auto;background:#FFFAF0;border:2px solid #B8923F;border-radius:14px;padding:12px 14px;color:#382E24;font-size:13.5px;line-height:1.5}",
+    "#help816ov .pn h5{margin:0 0 6px;font-size:15px;font-weight:900;color:#5A3F25}",
+    "#help816ov .pn .it{display:flex;gap:8px;margin:3px 0}#help816ov .pn .it b{flex:0 0 22px;height:22px;border-radius:50%;background:#C9A257;color:#2B1D10;text-align:center;font:900 12px/22px system-ui,sans-serif}",
+    "#help816ov .pn .tl{margin:0 0 10px;padding:8px 10px;border-radius:10px;background:#F3E2B3;font-weight:700}",
+    "#help816ov .pn .ft{display:flex;justify-content:space-between;align-items:center;margin-top:10px;font-size:12.5px;color:#6B5B45}",
+    "#help816ov .pn .ft button{min-height:36px;padding:0 12px;border-radius:999px;border:1px solid #B8923F;background:#fff;font:inherit;font-weight:800;color:#5A3F25}"
+  ].join("\n");
+  document.head.appendChild(css);
+
+  function floors(){
+    var bar = document.querySelector("header.top .bar"), h1 = bar && bar.querySelector("h1"); if (!h1) return;
+    var g = document.getElementById("fl816");
+    if (!g){ g = document.createElement("div"); g.id = "fl816"; g.dataset.k = ""; }
+    if (g.parentNode !== bar || g.nextSibling !== h1) bar.insertBefore(g, h1);
+    var hp = document.getElementById("help816");
+    if (!hp){ hp = document.createElement("button"); hp.type = "button"; hp.id = "help816"; hp.textContent = "？"; hp.setAttribute("aria-label", "使い方（今の画面のボタンの説明）"); hp.onclick = function(e){ e.stopPropagation(); help(); }; }
+    var after = h1.nextElementSibling; if (after === hp) after = hp.nextElementSibling;
+    if (hp.parentNode !== bar || hp.nextElementSibling !== after) bar.insertBefore(hp, after);
+    var n = 1, fi = 0; try { flEnsure(); n = S.fl.length; fi = S.fi; } catch(e){}
+    var key = n + "|" + fi; if (g.dataset.k === key) return; g.dataset.k = key; g.innerHTML = "";
+    for (var i = 0; i < n; i++){ (function(i){ var b = document.createElement("button"); b.type = "button"; b.textContent = (i + 1) + "F"; b.setAttribute("aria-pressed", String(i === fi)); b.onclick = function(){ try { FLOOR709.go(i); } catch(x){} g.dataset.k = ""; setTimeout(floors, 200); }; g.appendChild(b); })(i); }
+    if (n < 2){ var a = document.createElement("button"); a.type = "button"; a.className = "add"; a.textContent = "＋2F"; a.onclick = function(){ try { FLOOR709.go("add"); } catch(x){} g.dataset.k = ""; setTimeout(floors, 300); }; g.appendChild(a); }
+  }
+  function row2(){
+    var r = zr(), t = r && r.firstElementChild, sh = document.getElementById("sh786Btn"); if (!t || !sh || sh.parentNode !== t) return;
+    var zo = false; try { zo = S.mode === "zo"; } catch(e){}
+    var want = (zo ? [["roof", "屋根"]] : []).concat([["spec", "仕様"], ["dz", "図面集"], ["redraw", "描き直す"]]);
+    var have = [].map.call(t.querySelectorAll(".row816"), function(b){ return b.dataset.a; }).join(",");
+    if (have === want.map(function(w){ return w[0]; }).join(",")) return;
+    [].forEach.call(t.querySelectorAll(".row816"), function(b){ b.remove(); });
+    var ref = sh; while (ref.nextSibling && ref.nextSibling.id !== "fl709" && ref.nextSibling.nodeType === 1 && /隠す/.test(ref.nextSibling.textContent || "")) ref = ref.nextSibling;   /* 下絵の［隠す］の後ろ */
+    want.forEach(function(w){ var b = document.createElement("button"); b.type = "button"; b.className = "row816"; b.dataset.a = w[0]; b.textContent = w[1]; b.style.cssText = sh.style.cssText; b.style.marginLeft = "4px"; b.style.paddingLeft = b.style.paddingRight = "8px"; b.style.minWidth = "0";
+      b.onclick = function(e){ e.stopPropagation(); ACT[w[0]](); }; t.insertBefore(b, ref.nextSibling); ref = b; });
+  }
+  function row3(){
+    var row = document.getElementById("kakuRow"), inb = document.getElementById("in798"); if (!row) return;
+    var e = document.getElementById("est816");
+    if (!e){ e = document.createElement("button"); e.type = "button"; e.id = "est816"; e.setAttribute("aria-label", "見積（金額を見る）"); var u = ic("genka"); if (u) e.style.setProperty("--tool-art", 'url("' + u + '")'); e.onclick = function(ev){ ev.stopPropagation(); ACT.est(); }; }
+    var rdb = document.getElementById("kakuRedraw"), before = rdb && rdb.parentNode === row ? rdb : (inb && inb.parentNode === row ? inb : null);   /* 隠した［描き直す］の前（［入室］は描き直すの後ろに付く決まり：CAD-798） */
+    if (e.parentNode !== row || (before && e.nextElementSibling !== before)) row.insertBefore(e, before);
+  }
+  function tick(){
+    var on = zOn(); if (document.body.classList.contains("z816") !== on) document.body.classList.toggle("z816", on);
+    if (!on) return;
+    try { floors(); } catch(e){} try { row2(); } catch(e){} try { row3(); } catch(e){}
+  }
+  setInterval(tick, 500); window.addEventListener("mado-change", function(){ setTimeout(tick, 0); });
+
+  /* ［？］：今見えているボタンに番号、真ん中に説明。道具を持っている時は、その手順を先に */
+  var TIPS = [
+    ["#fl816", "1F・2F", "押した階を描く。今いる階が濃い色"],
+    ["#sh786Btn", "下絵", "図面の写真を敷いて、上からなぞる"],
+    [".row816[data-a=roof]", "屋根", "屋根の形・こう配"],
+    [".row816[data-a=spec]", "仕様", "床・壁・天井の仕上げを決める"],
+    [".row816[data-a=dz]", "図面集", "平面・立面・伏図を見る・印刷"],
+    [".row816[data-a=redraw]", "描き直す", "外形を最初から描き直す"],
+    ["#obj813Btn", "物を隠す", "照明・設備・家具を一時的に隠す"],
+    ["#kakuUndo", "戻す", "1つ前に戻す（［進める］でやり直し）"],
+    ["#k2Wall", "壁を描く", "なぞって壁・間仕切りを描く"],
+    ["#k2Door", "置く", "ドア・窓・設備・電気。一番上に［おまかせで置く］"],
+    ["#k2Era", "消しゴム", "なぞった所だけ消える。物は押すと丸ごと消える"],
+    ["#est816", "見積", "金額を見る"],
+    ["#in798", "入室", "部屋に入って、立体で見ながら決める"],
+    ["header.top details.mo", "メニュー", "保存・印刷・利益率と掛け率・単価表など"]
+  ];
+  function toolTip(){
+    if (document.getElementById("k3RectBar")) return "床を持っています<br>① 押したまま指をずらして起点を合わせ、離す<br>② 起点から囲むようになぞる<br>③ 起点に戻って離すと決まる（数字で直せます）<br>部屋を素早くトン＝部屋ぜんぶ";
+    var p = function(id){ var b = document.getElementById(id); return b && b.getAttribute("aria-pressed") === "true"; };
+    if (p("k2Wall")) return "壁を描いています<br>なぞると、描きながら直線になります。なぞった線を戻るとその分が消えます";
+    if (p("k2Door")) return "置いています<br>① 置きたい所をタップ（緑の点）② 候補か一覧から選ぶ<br>置いた物は、置いた直後は指で動かせます。少しすると固定され、長押しで動かせます";
+    if (p("k2Era")) return "消しゴムを持っています<br>なぞった所だけ消えます。物は押すと丸ごと消えます";
+    return "";
+  }
+  function help(){
+    var old = document.getElementById("help816ov"); if (old){ old.remove(); return; }
+    var ov = document.createElement("div"); ov.id = "help816ov"; var n = 0, items = "", W = innerWidth, H = innerHeight;
+    TIPS.forEach(function(t){
+      var el = document.querySelector(t[0]); if (!el) return; var r = el.getBoundingClientRect(); if (r.width < 4 || r.height < 4 || r.bottom < 0 || r.top > H || getComputedStyle(el).visibility === "hidden") return;
+      n++; var hl = document.createElement("div"); hl.className = "hl"; hl.style.cssText = "left:" + (r.left - 2) + "px;top:" + (r.top - 2) + "px;width:" + (r.width + 4) + "px;height:" + (r.height + 4) + "px"; ov.appendChild(hl);
+      var bd = document.createElement("div"); bd.className = "bd"; bd.textContent = n; bd.style.left = Math.min(W - 14, Math.max(14, r.right - 4)) + "px"; bd.style.top = Math.max(14, r.top + 4) + "px"; ov.appendChild(bd);
+      items += '<div class="it"><b>' + n + "</b><span><strong>" + t[1] + "</strong>：" + t[2] + "</span></div>";
+    });
+    var tl = toolTip();
+    var pn = document.createElement("div"); pn.className = "pn";
+    pn.innerHTML = (tl ? '<div class="tl">' + tl + "</div>" : "") + "<h5>この画面のボタン</h5>" + items
+      + '<div class="it"><b>✋</b><span><strong>図面</strong>：2本指で拡大・移動。下の凡例の床を押して、部屋をトン（全部）／なぞる（一部分）</span></div>'
+      + '<div class="ft"><span>どこを押しても閉じます</span><button type="button" data-tut="1">最初から練習する</button></div>';
+    ov.appendChild(pn); document.body.appendChild(ov);
+    ov.addEventListener("click", function(e){ var b = e.target.closest ? e.target.closest("[data-tut]") : null; ov.remove(); if (b){ try { localStorage.removeItem("gosei-tut802"); } catch(x){} try { window.TUT802.start(); } catch(x){} } });
+  }
+  window.UI816 = { v: 1, help: help, tick: tick };
+})();
+/* CAD-816：面積表の数字（1階・2階の外形の広さ。㎡） */
+window.AREA816 = { get: function(){
+  try {
+    var ar = function(E){ var x = 0, y = 0, p = [[0, 0]]; (E || []).forEach(function(e){ if (e.d === "R") x += +e.v || 0; if (e.d === "L") x -= +e.v || 0; if (e.d === "D") y += +e.v || 0; if (e.d === "U") y -= +e.v || 0; if (e.d === "A"){ x += +e.dx || 0; y += +e.dy || 0; } p.push([x, y]); }); p.pop(); var a = 0; p.forEach(function(q, i){ var r = p[(i + 1) % p.length]; a += q[0] * r[1] - r[0] * q[1]; }); return Math.abs(a) / 2e6; };
+    if (typeof S === "undefined" || !S || !S.edges || !S.edges.length) return null;
+    try { flEnsure(); } catch(e){}
+    var fl = S.fl || [], fi = S.fi || 0, A = [];
+    for (var i = 0; i < Math.max(1, fl.length); i++) A.push(i === fi ? ar(S.edges) : ar(fl[i] && fl[i].snap ? fl[i].snap.edges : null));
+    return { f1: A[0] || 0, f2: A[1] || 0, two: fl.length >= 2 };
+  } catch(e){ return null; }
+} };
 </script>
 <script id="mk815js">
 /* ---------- CAD-815（翔伍 11/30「利益率とメーカー別の掛け率が分かりにくい。もっと目立つ所に設けてほしい」）----------
