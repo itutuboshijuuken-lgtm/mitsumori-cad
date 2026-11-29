@@ -49545,8 +49545,8 @@ body #st2 #zRow button:is(#zUndoBtn,#zRedoBtn):disabled{opacity:.6}
   }
 
   /* ===== 2. なぞる ===== */
-  function unit(){ var w = A ? A.layer.getBoundingClientRect().width : 0; return w > 0 ? 360 / w : 1; }   /* 今の白い紙（幅360）と同じ物差し */
-  function at(e){ var r = A.layer.getBoundingClientRect(); return [e.clientX - r.left, e.clientY - r.top]; }
+  function unit(){ var w = A ? A.layer.offsetWidth : 0; return w > 0 ? 360 / w : 1; }   /* 今の白い紙（幅360）と同じ物差し。CAD-787：拡大していても、拡大前の幅で測る */
+  function at(e){ var r = A.layer.getBoundingClientRect(), w = A.layer.offsetWidth, k = (w > 0 && r.width > 0) ? r.width / w : 1; return [(e.clientX - r.left) / k, (e.clientY - r.top) / k]; }   /* CAD-787：下絵を2本指で拡大している時も、なぞる画面の元の点で記録（線が写真と一緒に動く） */
   function line(){ var pl = document.createElementNS(NS, "polyline"); pl.setAttribute("fill", "none"); pl.setAttribute("stroke", ACC); pl.setAttribute("stroke-width", "2.5"); pl.setAttribute("stroke-linecap", "round"); pl.setAttribute("stroke-linejoin", "round"); A.ink.appendChild(pl); return pl; }
   function put(pl, s){ pl.setAttribute("points", s.map(function(p){ return p[0].toFixed(1) + "," + p[1].toFixed(1); }).join(" ")); }
   function ink(){ if (!A) return; while (A.ink.firstChild) A.ink.removeChild(A.ink.firstChild); mine.forEach(function(s){ put(line(), s); }); }
@@ -51659,17 +51659,22 @@ body #st2 #zRow button:is(#zUndoBtn,#zRedoBtn):disabled{opacity:.6}
     if (!padOpen()){ endEdit(); return; }
     fitAbovePad(); mark();
   }
-  /* パッドの上の空いた所に、家全体が収まるように寄せる（家の大きさの1割＋寸法の段の分の余白） */
-  function fitAbovePad(){
+  /* CAD-787 翔伍「ここ図面の大きさ大きく保てないの？」：iPhone でキーボードが出た時と同じに、図面の大きさは変えず、入れている辺が
+     パッドの上に見える所へ動かすだけにする（前は家全体をパッドの上に収めるため、図面を小さく縮めていた）。
+     今の大きさで家全体がパッドの上に収まる時だけ、家をパッドの上の真ん中に。follow＝前へ／次へで辺が変わった時：見えていれば動かさない */
+  function fitAbovePad(follow){
     try {
       var z = zumen(), s = plan(); if (!z || !s) return;
-      var r = s.getBoundingClientRect(), pr = pad().getBoundingClientRect(), W = r.width, H = r.height, h1 = Math.max(80, Math.min(H, pr.top - r.top) - 8);
-      var P = pts(), xs = P.map(function(p){ return p[0]; }), ys = P.map(function(p){ return p[1]; });
-      var x0 = Math.min.apply(null, xs), x1 = Math.max.apply(null, xs), y0 = Math.min.apply(null, ys), y1 = Math.max.apply(null, ys);
-      var m = Math.max(x1 - x0, y1 - y0) * 0.1 + 1300, bw = x1 - x0 + 2 * m, bh = y1 - y0 + 2 * m;
-      if (!(W > 0 && H > 0)) return;
-      var k = Math.max(bw / W, bh / h1), cx = (x0 + x1) / 2, top = y0 - m - (h1 * k - bh) / 2;
-      z.view([cx - W * k / 2, top, W * k, H * k]);
+      var r = s.getBoundingClientRect(), pr = pad().getBoundingClientRect(), W = r.width, H = r.height, h1 = Math.max(80, Math.min(H, pr.top - r.top) - 8), cur = z.view();
+      if (!(W > 0 && H > 0) || !cur) return;
+      var M = s.getScreenCTM(), inv = M && M.inverse(), mm = function(cx, cy){ var q = s.createSVGPoint(); q.x = cx; q.y = cy; q = q.matrixTransform(inv); return [q.x, q.y]; };
+      var k = Math.max(cur[2] / W, cur[3] / H), P = pts(), xs = P.map(function(p){ return p[0]; }), ys = P.map(function(p){ return p[1]; });
+      var x0 = Math.min.apply(null, xs), x1 = Math.max.apply(null, xs), y0 = Math.min.apply(null, ys), y1 = Math.max.apply(null, ys), m = 900;
+      var i = (typeof HB !== "undefined" && HB) ? HB.__edgeSel : null, a = i >= 0 ? P[i] : null, b = i >= 0 ? P[(i + 1) % P.length] : null, t = null;
+      if (a && b){ var n = [0, 0]; try { n = edgeOutNormal(i); } catch(e){} t = [(a[0] + b[0]) / 2 + n[0] * 700, (a[1] + b[1]) / 2 + n[1] * 700]; }
+      if (follow){ if (!t || !inv) return; var A2 = mm(r.left + 24, r.top + 24), B2 = mm(r.right - 24, r.top + h1 - 24); if (t[0] > A2[0] && t[0] < B2[0] && t[1] > A2[1] && t[1] < B2[1]) return; }
+      var fits = (x1 - x0 + 2 * m) / k <= W && (y1 - y0 + 2 * m) / k <= h1, c = (fits || !t) ? [(x0 + x1) / 2, (y0 + y1) / 2] : t;
+      z.view([c[0] - W * k / 2, c[1] - h1 * k / 2, W * k, H * k]);
     } catch(e){ warn("寄せる", e); }
   }
   function mark(){
@@ -51723,7 +51728,7 @@ body #st2 #zRow button:is(#zUndoBtn,#zRedoBtn):disabled{opacity:.6}
     var p = pad(); if (!p || obsPad) return;
     obsPad = new MutationObserver(function(){
       if (!editing) return;
-      if (padOpen()){ clearTimeout(tmClose); setTimeout(function(){ if (editing && padOpen()){ mark(); } }, 30); }
+      if (padOpen()){ clearTimeout(tmClose); setTimeout(function(){ if (editing && padOpen()){ fitAbovePad(true); mark(); } }, 30); }
       else { clearTimeout(tmClose); tmClose = setTimeout(function(){ if (editing && !padOpen()) endEdit(); }, 120); }
     });
     obsPad.observe(p, { attributes: true, attributeFilter: ["hidden"] });
@@ -54841,20 +54846,21 @@ body.k2z #modal .mbox button[aria-pressed="true"]{
 </style>
 
 <script>
-/* ---------- CAD-786：下絵（新しい画面）2026-11-29 Claude ----------
+/* ---------- CAD-786／787：下絵（新しい画面）2026-11-29 Claude ----------
    翔伍「下絵の機能はどこいったの？前は写真とりこんでも使いものにならなかった」。一番困ったのは「写真が見えない・薄い」。
-   ・新しい図面の上の帯に［下絵］。写真を入れると、線をくっきり（線だけを赤茶色に・紙の白は透明）にして図面の下に敷く。
-     見え方（くっきり／写真のまま＝明るさを引き伸ばす）と濃さ（薄い・普通・濃い）を選べる。
-   ・寸法で大きさを合わせる：写真の中の寸法線のはしを2か所タップ→数字。指の上に拡大鏡が出るので小さい字でも合わせられる。
-   ・外形が無い時：なぞる画面（#kakuLayer）に写真を出す。寸法を合わせてあれば、なぞった外形を写真の寸法の大きさにする。
-     なぞった後は、写真を外形にぴったり重なる位置・大きさで図面に敷く（壁を描く・置く も写真の上でできる）。
-   ・外形がある時：図面（mm）の上に敷く。［指で位置を合わせる］＝1本指で動かす・2本指で大きさ。
+   CAD-787 翔伍「使いにくい。iPhoneと同じやり方にして」→ ①2本指で拡大・移動（拡大鏡はやめる） ②書類スキャンのように紙の四隅を自動で見つけて真上から見た形に ③切り抜き・回す。
+   ・新しい図面の上の帯に［下絵］。写真を選ぶ → 四隅の画面（四隅を自動で見つけた青い枠・角をつまんで直す・回す・全体）→［完了］で真上から見た形に直して敷く。
+   ・見え方：くっきり（線だけを赤茶色に・紙は透明）／写真のまま。濃さ：薄い・普通・濃い。
+   ・寸法で大きさを合わせる：寸法線のはしを2か所タップ（2本指で拡大できる・置いた点は指で動かせる）→［長さを入れる］。
+   ・外形が無い時：なぞる画面（#kakuLayer）に写真を出す（2本指で拡大してなぞれる）。寸法を合わせてあれば、なぞった外形を写真の寸法の大きさにする。
+     なぞった後は、写真を外形にぴったり重なる位置・大きさで図面に敷く。
+   ・外形がある時：図面（mm）の上に敷く。［指で位置を合わせる］＝1本指で写真を動かす・2本指で図面の拡大。
    ・写真は見積データ（S）に入れない。端末に保存（古い画面と同じ trace437:案件ID。長辺1600・JPEG）。印刷には出さない。 */
 (function(){
   "use strict";
   if (window.SHITAE786) return;
   var NS = "http://www.w3.org/2000/svg", LINE = [181, 83, 46], OPS = [.35, .65, 1];
-  var TR = null, TRpid = null, IMG = null, CACHE = { k: "", url: "", busy: "" }, md = null;
+  var TR = null, TRpid = null, IMG = null, CACHE = { k: "", url: "", busy: "" }, md = null, ZK = { s: 1, tx: 0, ty: 0 };
   var BB = "min-height:44px;padding:0 14px;border-radius:4px;border:1px solid #AB9479;background:#FFFAF0;color:#382E24;font:inherit;font-size:15px;font-weight:700;box-shadow:0 1px 2px rgba(60,40,20,.35)";
 
   function on(){ try { return !!(window.WALK2 && WALK2.isOn()); } catch(e){ return false; } }
@@ -54865,7 +54871,32 @@ body.k2z #modal .mbox button[aria-pressed="true"]{
   function paper(){ var s = zsvg(); return s ? s.parentNode : null; }
   function hasOutline(){ try { return !!(S.edges && S.edges.length >= 3); } catch(e){ return false; } }
   function op(){ return OPS[TR && TR.dk != null ? TR.dk : 2]; }
+  function clamp(v, a, b){ return Math.max(a, Math.min(b, v)); }
+  function dist(a, b){ return Math.hypot(a[0] - b[0], a[1] - b[1]); }
+  function midp(a, b){ return [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2]; }
   function redraw(){ try { if (window.ZUMEN && ZUMEN.redraw) ZUMEN.redraw(); } catch(e){} kSync(true); }
+
+  /* ===== 指の受け方（1本指＝つまむ・タップ、2本指＝拡大・移動）。iPhone の写真と同じ ===== */
+  function gest(el, h){
+    var P = {}, one = null, pin = null;
+    el.addEventListener("pointerdown", function(e){
+      e.preventDefault(); try { el.setPointerCapture(e.pointerId); } catch(x){}
+      P[e.pointerId] = [e.clientX, e.clientY]; var ids = Object.keys(P);
+      if (ids.length === 1){ one = { id: e.pointerId, p0: [e.clientX, e.clientY], t: Date.now(), moved: false }; if (h.down) h.down(one.p0, one); }
+      else if (ids.length === 2 && !pin){ if (one && h.cancel) h.cancel(one); one = null; var a = P[ids[0]], b = P[ids[1]]; pin = { m0: midp(a, b), d0: Math.max(1, dist(a, b)) }; if (h.pinchStart) h.pinchStart(pin); }
+    });
+    el.addEventListener("pointermove", function(e){
+      if (!P[e.pointerId]) return; P[e.pointerId] = [e.clientX, e.clientY]; var ids = Object.keys(P);
+      if (pin && ids.length >= 2){ var a = P[ids[0]], b = P[ids[1]]; if (h.pinch) h.pinch(midp(a, b), dist(a, b) / pin.d0, pin); }
+      else if (one && e.pointerId === one.id){ var p = [e.clientX, e.clientY]; if (dist(p, one.p0) > 8) one.moved = true; if (h.move) h.move(p, one); }
+    });
+    var up = function(e){
+      if (!P[e.pointerId]) return; delete P[e.pointerId]; var ids = Object.keys(P);
+      if (pin){ if (ids.length < 2){ if (h.pinchEnd) h.pinchEnd(pin); pin = null; } one = null; return; }
+      if (one && e.pointerId === one.id){ var o = one; one = null; if (e.type === "pointerup"){ if (h.up) h.up([e.clientX, e.clientY], o); } else if (h.cancel) h.cancel(o); }
+    };
+    el.addEventListener("pointerup", up); el.addEventListener("pointercancel", up);
+  }
 
   /* ===== 保存・読み込み ===== */
   function load(){
@@ -54886,7 +54917,7 @@ body.k2z #modal .mbox button[aria-pressed="true"]{
   }
 
   /* ===== 見え方（絵を作る） =====
-     くっきり：近くの明るさの平均より13%以上暗い所だけを線として赤茶色に塗り、ほかは透明（影や紙のむらに強い）。
+     くっきり：近くの明るさの平均より11%以上暗い所だけを線として赤茶色に塗り、ほかは透明（影や紙のむらに強い）。
      写真のまま：暗い2%・明るい2%で明るさを引き伸ばす（白っぽい写真でも線が見える） */
   function view(){
     if (!TR || !IMG) return "";
@@ -54941,32 +54972,73 @@ body.k2z #modal .mbox button[aria-pressed="true"]{
   }
   function liveImg(){ var s = zsvg(); var im = s && s.querySelector("[data-sh786]"); if (!im) return; im.setAttribute("x", TR.x); im.setAttribute("y", TR.y); im.setAttribute("width", TR.w); im.setAttribute("height", TR.w * TR.nh / TR.nw); }
 
-  /* ===== なぞる画面（#kakuLayer）に出す ===== */
+  /* ===== なぞる画面（#kakuLayer）に出す。座標は「なぞる画面の拡大前の点」（拡大は ZK の transform） ===== */
   function kLayer(){ var l = document.getElementById("kakuLayer"); return (l && l.style.display === "block") ? l : null; }
-  function kGeo(){   /* なぞる画面の中での写真の四角（画面の点）。外形が無い時は画面いっぱいに収める。ある時は図面の上と同じ所 */
-    var l = kLayer(); if (!l || !TR || !TR.nw || TR.hide) return null;
-    var r = l.getBoundingClientRect(); if (!(r.width > 0)) return null;
-    if (!hasOutline()){ var s = Math.min((r.width - 24) / TR.nw, (r.height - 24) / TR.nh), w = TR.nw * s, h = TR.nh * s; return { l: l, r: r, left: (r.width - w) / 2, top: (r.height - h) / 2, w: w, h: h }; }
-    var sv = zsvg(), m = sv && sv.getScreenCTM(); if (!m || !(TR.w > 0)) return null;
-    var p0 = sv.createSVGPoint(), p1 = sv.createSVGPoint(); p0.x = TR.x; p0.y = TR.y; p1.x = TR.x + TR.w; p1.y = TR.y + TR.w * TR.nh / TR.nw;
-    p0 = p0.matrixTransform(m); p1 = p1.matrixTransform(m);
-    return { l: l, r: r, left: p0.x - r.left, top: p0.y - r.top, w: p1.x - p0.x, h: p1.y - p0.y };
+  function kOrigin(l){ var m = l.parentNode, R = m.getBoundingClientRect(); return [R.left + m.clientLeft, R.top + m.clientTop]; }
+  function kApply(){
+    var l = document.getElementById("kakuLayer"); if (!l) return;
+    var t = (ZK.s === 1 && !ZK.tx && !ZK.ty) ? "" : "translate(" + ZK.tx.toFixed(1) + "px," + ZK.ty.toFixed(1) + "px) scale(" + ZK.s.toFixed(4) + ")";
+    if (l.style.transform !== t){ l.style.transformOrigin = "0 0"; l.style.transform = t; }
+    if (t && l.parentNode && getComputedStyle(l.parentNode).overflow !== "hidden") l.parentNode.style.overflow = "hidden";
   }
-  var kKey = "";
+  function kReset(){ if (ZK.s !== 1 || ZK.tx || ZK.ty){ ZK = { s: 1, tx: 0, ty: 0 }; kApply(); } }
+  function kGeo(){   /* なぞる画面の中での写真の四角（拡大前の点）。外形が無い時は画面いっぱいに収める。ある時は図面の上と同じ所 */
+    var l = kLayer(); if (!l || !TR || !TR.nw || TR.hide) return null;
+    var W = l.offsetWidth, H = l.offsetHeight; if (!(W > 0 && H > 0)) return null;
+    if (!hasOutline()){ var s = Math.min((W - 24) / TR.nw, (H - 24) / TR.nh), w = TR.nw * s, h = TR.nh * s; return { l: l, W: W, H: H, left: (W - w) / 2, top: (H - h) / 2, w: w, h: h }; }
+    var sv = zsvg(), m = sv && sv.getScreenCTM(); if (!m || !(TR.w > 0)) return null;
+    var O = kOrigin(l), p0 = sv.createSVGPoint(), p1 = sv.createSVGPoint(); p0.x = TR.x; p0.y = TR.y; p1.x = TR.x + TR.w; p1.y = TR.y + TR.w * TR.nh / TR.nw;
+    p0 = p0.matrixTransform(m); p1 = p1.matrixTransform(m);
+    return { l: l, W: W, H: H, left: p0.x - O[0], top: p0.y - O[1], w: p1.x - p0.x, h: p1.y - p0.y };
+  }
+  var kKey = "", kBase = null;
   function hint(l){   /* 写真を出している間は、なぞる画面の真ん中の案内（「指で外形を…」）を隠す（写真の字と重なるため） */
     var L = document.getElementById("kakuLayer"); if (!L) return;
     Array.prototype.forEach.call(L.children, function(c){ if (c.id === "sh786K" || c.tagName === "svg" || !/指で外形/.test(c.textContent || "")) return; var want = l ? "hidden" : ""; if (c.style.visibility !== want) c.style.visibility = want; });
   }
   function kSync(force){
-    var g = null; try { if (on() && load()) g = kGeo(); } catch(e){}
+    var l = kLayer(), g = null; try { if (on() && load() && l) g = kGeo(); } catch(e){}
     var im = document.getElementById("sh786K"), url = g ? view() : "";
     hint(g && url ? g.l : null);
-    if (!g || !url){ if (im) im.style.display = "none"; kKey = ""; return; }
+    if (!g || !url){ if (im) im.style.display = "none"; kKey = ""; kBase = null; if (!l) kReset(); return; }
+    if (ZK.s !== 1 && kBase){ g.left = kBase.left; g.top = kBase.top; g.w = kBase.w; g.h = kBase.h; }   /* 拡大中は、写真の置き場所を拡大前のまま止める */
+    else kBase = { left: g.left, top: g.top, w: g.w, h: g.h };
+    kBind(g.l);
     if (!im || im.parentNode !== g.l){ if (im) im.remove(); im = document.createElement("img"); im.id = "sh786K"; im.alt = ""; im.style.cssText = "position:absolute;z-index:-1;pointer-events:none;max-width:none"; g.l.insertBefore(im, g.l.firstChild); kKey = ""; }
     var key = [url, g.left, g.top, g.w, op()].map(String).join("|"); if (key === kKey && !force) return; kKey = key;
     if (im.getAttribute("src") !== url) im.src = url;
     im.style.left = g.left.toFixed(1) + "px"; im.style.top = g.top.toFixed(1) + "px"; im.style.width = g.w.toFixed(1) + "px"; im.style.height = g.h.toFixed(1) + "px";
     im.style.opacity = op(); im.style.display = "block";
+  }
+  function kGeoNow(){ var g = kGeo(); if (g && kBase){ g.left = kBase.left; g.top = kBase.top; g.w = kBase.w; g.h = kBase.h; } return g; }
+  function kShown(){ var im = document.getElementById("sh786K"); return !!(im && im.style.display === "block"); }
+  /* 2本指の拡大・移動：なぞる画面（写真を出している時）は画面ごと拡大、図面は ZUMEN の見え方を変える */
+  function zoomer(){
+    var l = kLayer();
+    if (l && kShown()) return {
+      start: function(pin){ var O = kOrigin(l); pin.z0 = { s: ZK.s, tx: ZK.tx, ty: ZK.ty }; pin.L0 = [(pin.m0[0] - O[0] - ZK.tx) / ZK.s, (pin.m0[1] - O[1] - ZK.ty) / ZK.s]; },
+      move: function(m, r, pin){ var O = kOrigin(l), W = l.offsetWidth, H = l.offsetHeight, s = clamp(pin.z0.s * r, 1, 10); ZK.s = s; ZK.tx = clamp(m[0] - O[0] - pin.L0[0] * s, W - W * s, 0); ZK.ty = clamp(m[1] - O[1] - pin.L0[1] * s, H - H * s, 0); kApply(); },
+      end: function(){ if (ZK.s < 1.03) kReset(); }
+    };
+    var sv = zsvg(); if (!sv || !window.ZUMEN || !ZUMEN.view) return null;
+    return {
+      start: function(pin){ pin.vb0 = ZUMEN.view(); pin.mm0 = toMM(pin.m0); },
+      move: function(m, r, pin){
+        if (!pin.vb0 || !pin.mm0) return; var v = pin.vb0, s = clamp(r, .05, 40), vb = [v[0], v[1], v[2] / s, v[3] / s];
+        ZUMEN.view(vb, true); var q = toScr(pin.mm0), M = sv.getScreenCTM(); if (!q || !M) return;
+        var k = Math.hypot(M.a, M.b) || 1; vb[0] -= (m[0] - q[0]) / k; vb[1] -= (m[1] - q[1]) / k; ZUMEN.view(vb, true);
+      },
+      end: function(){ var v = ZUMEN.view(); if (v) ZUMEN.view(v); }
+    };
+  }
+  function toMM(c){ var sv = zsvg(), m = sv && sv.getScreenCTM(); if (!m) return null; var p = sv.createSVGPoint(); p.x = c[0]; p.y = c[1]; p = p.matrixTransform(m.inverse()); return [p.x, p.y]; }
+  function toScr(q){ var sv = zsvg(), m = sv && sv.getScreenCTM(); if (!m) return null; var p = sv.createSVGPoint(); p.x = q[0]; p.y = q[1]; p = p.matrixTransform(m); return [p.x, p.y]; }
+  function kBind(l){   /* なぞる画面の上で2本指 → 拡大（なぞる線は KAKU が「2本目の指で取り消し」するので邪魔しない） */
+    if (l._sh787) return; l._sh787 = 1; var P = {}, pin = null, zm = null;
+    l.addEventListener("pointerdown", function(e){ if (!kShown()) return; P[e.pointerId] = [e.clientX, e.clientY]; var ids = Object.keys(P); if (ids.length === 2 && !pin){ var a = P[ids[0]], b = P[ids[1]]; pin = { m0: midp(a, b), d0: Math.max(1, dist(a, b)) }; zm = zoomer(); if (zm) zm.start(pin); } });
+    l.addEventListener("pointermove", function(e){ if (!P[e.pointerId]) return; P[e.pointerId] = [e.clientX, e.clientY]; var ids = Object.keys(P); if (pin && zm && ids.length >= 2){ var a = P[ids[0]], b = P[ids[1]]; zm.move(midp(a, b), dist(a, b) / pin.d0, pin); } });
+    var up = function(e){ if (!P[e.pointerId]) return; delete P[e.pointerId]; if (pin && Object.keys(P).length < 2){ if (zm) zm.end(); pin = null; zm = null; } };
+    l.addEventListener("pointerup", up); l.addEventListener("pointercancel", up);
   }
 
   /* ===== なぞった後：写真を外形に重ねる（寸法を合わせてあれば外形もその大きさに） ===== */
@@ -54980,7 +55052,7 @@ body.k2z #modal .mbox button[aria-pressed="true"]{
     return true;
   }
   function afterTrace(st, g){
-    var k = g.r.width / 360, P = [];
+    var k = g.W / 360, P = [];
     st.forEach(function(s){ s.forEach(function(p){ P.push([(p[0] * k - g.left) * TR.nw / g.w, (p[1] * k - g.top) * TR.nh / g.h]); }); });
     if (P.length < 4) return;
     var xs = P.map(function(p){ return p[0]; }), ys = P.map(function(p){ return p[1]; }), sb = { x0: Math.min.apply(null, xs), y0: Math.min.apply(null, ys) };
@@ -54998,9 +55070,9 @@ body.k2z #modal .mbox button[aria-pressed="true"]{
   var fix0 = window.fixInk;
   if (typeof fix0 === "function") window.fixInk = function(){
     var g = null, st = null, before = "";
-    try { if (on() && load() && document.getElementById("sh786K") && document.getElementById("sh786K").style.display === "block"){ g = kGeo(); if (g && Array.isArray(strokes) && strokes.length) st = strokes.map(function(s){ return s.map(function(p){ return [p[0], p[1]]; }); }); before = JSON.stringify(S.edges || []); } } catch(e){ g = null; }
+    try { if (on() && load() && kShown()){ g = kGeoNow(); if (g && Array.isArray(strokes) && strokes.length) st = strokes.map(function(s){ return s.map(function(p){ return [p[0], p[1]]; }); }); before = JSON.stringify(S.edges || []); } } catch(e){ g = null; }
     var r = fix0.apply(this, arguments);
-    try { if (g && st && JSON.stringify(S.edges || []) !== before) afterTrace(st, g); } catch(e){ try { console.warn("[下絵] 重ねる", e); } catch(x){} }
+    try { if (g && st && JSON.stringify(S.edges || []) !== before){ afterTrace(st, g); kReset(); } } catch(e){ try { console.warn("[下絵] 重ねる", e); } catch(x){} }
     return r;
   };
 
@@ -55015,7 +55087,6 @@ body.k2z #modal .mbox button[aria-pressed="true"]{
     btns.forEach(function(b){ var e = document.createElement("button"); e.type = "button"; e.textContent = b[0]; e.style.cssText = BB; e.onclick = b[1]; row.appendChild(e); });
     bar.appendChild(row); document.body.appendChild(bar);
   }
-  function barText(t){ var e = document.getElementById("sh786BarT"); if (e) e.textContent = t; }
   function barHide(){ if (bar){ bar.remove(); bar = null; } }
 
   /* ===== 指を受ける幕（図面の紙の上だけ） ===== */
@@ -55025,108 +55096,213 @@ body.k2z #modal .mbox button[aria-pressed="true"]{
     if (getComputedStyle(pp).position === "static") pp.style.position = "relative";
     cap = document.createElement("div"); cap.id = "sh786Cap"; cap.style.cssText = "position:absolute;left:0;top:0;right:0;bottom:0;z-index:7;touch-action:none;background:rgba(255,255,255,0)";
     ov = document.createElementNS(NS, "svg"); ov.style.cssText = "position:absolute;left:0;top:0;width:100%;height:100%;pointer-events:none;overflow:visible"; cap.appendChild(ov);
+    ["pointerdown", "pointermove", "pointerup", "pointercancel", "click", "touchstart", "touchmove", "touchend"].forEach(function(t){ cap.addEventListener(t, function(e){ e.stopPropagation(); }); });   /* 図面やほかの道具にタップを渡さない */
     pp.appendChild(cap); return cap;
   }
   function capOff(){ if (cap){ cap.remove(); cap = null; ov = null; } loupeOff(); }
-  function photoAt(cx, cy){   /* 画面の点 → 写真の点（写真の画素） */
-    var g = kGeo();
-    if (g) return [(cx - g.r.left - g.left) * TR.nw / g.w, (cy - g.r.top - g.top) * TR.nh / g.h];
-    var sv = zsvg(), m = sv && sv.getScreenCTM(); if (!m || !(TR.w > 0)) return null;
-    var p = sv.createSVGPoint(); p.x = cx; p.y = cy; p = p.matrixTransform(m.inverse());
-    return [(p.x - TR.x) * TR.nw / TR.w, (p.y - TR.y) * TR.nw / TR.w];
+  function photoAt(c){   /* 画面の点 → 写真の点（写真の画素） */
+    var g = kGeoNow();
+    if (g){ var O = kOrigin(g.l), lx = (c[0] - O[0] - ZK.tx) / ZK.s, ly = (c[1] - O[1] - ZK.ty) / ZK.s; return [(lx - g.left) * TR.nw / g.w, (ly - g.top) * TR.nh / g.h]; }
+    var q = toMM(c); if (!q || !(TR.w > 0)) return null;
+    return [(q[0] - TR.x) * TR.nw / TR.w, (q[1] - TR.y) * TR.nw / TR.w];
   }
-  function dispK(){ var g = kGeo(); if (g) return g.w / TR.nw; var sv = zsvg(), m = sv && sv.getScreenCTM(); return m ? Math.hypot(m.a, m.b) * TR.w / TR.nw : 1; }
-  function loupeAt(cx, cy, p){
-    var url = view(); if (!url || !p) return;
-    if (!loupe){ loupe = document.createElement("div"); loupe.id = "sh786Lp"; loupe.style.cssText = "position:fixed;width:132px;height:132px;border-radius:50%;border:3px solid #AA844E;box-shadow:0 2px 10px rgba(0,0,0,.4);background-color:#fff;background-repeat:no-repeat;z-index:2147483001;pointer-events:none;overflow:hidden";
-      var cr = document.createElement("div"); cr.style.cssText = "position:absolute;left:0;top:0;right:0;bottom:0;background:linear-gradient(#2563B0,#2563B0) center/1.5px 100% no-repeat,linear-gradient(#2563B0,#2563B0) center/100% 1.5px no-repeat;opacity:.8"; loupe.appendChild(cr); document.body.appendChild(loupe); }
-    var z = Math.max(dispK() * 4, 1.8);
-    loupe.style.backgroundImage = "url(" + url + ")"; loupe.style.backgroundSize = (TR.nw * z).toFixed(1) + "px " + (TR.nh * z).toFixed(1) + "px";
-    loupe.style.backgroundPosition = (66 - p[0] * z).toFixed(1) + "px " + (66 - p[1] * z).toFixed(1) + "px";
-    loupe.style.left = Math.max(4, Math.min(window.innerWidth - 136, cx - 66)) + "px"; loupe.style.top = Math.max(4, cy - 190) + "px";
+  function photoScr(p){   /* 写真の点 → 画面の点 */
+    var g = kGeoNow();
+    if (g){ var O = kOrigin(g.l), lx = g.left + p[0] * g.w / TR.nw, ly = g.top + p[1] * g.h / TR.nh; return [O[0] + ZK.tx + lx * ZK.s, O[1] + ZK.ty + ly * ZK.s]; }
+    return toScr([TR.x + p[0] * TR.w / TR.nw, TR.y + p[1] * TR.w / TR.nw]);
+  }
+  function loupeShow(url, nw, nh, z, c, p){   /* 角をつまんでいる時だけの拡大鏡（iPhone の書類スキャンと同じ） */
+    if (!url || !p) return;
+    if (!loupe){ loupe = document.createElement("div"); loupe.id = "sh786Lp"; loupe.style.cssText = "position:fixed;width:120px;height:120px;border-radius:50%;border:3px solid #fff;box-shadow:0 2px 10px rgba(0,0,0,.5);background-color:#fff;background-repeat:no-repeat;z-index:2147483400;pointer-events:none;overflow:hidden";
+      var cr = document.createElement("div"); cr.style.cssText = "position:absolute;left:0;top:0;right:0;bottom:0;background:linear-gradient(#2F80ED,#2F80ED) center/1.5px 100% no-repeat,linear-gradient(#2F80ED,#2F80ED) center/100% 1.5px no-repeat;opacity:.9"; loupe.appendChild(cr); document.body.appendChild(loupe); }
+    loupe.style.backgroundImage = "url(" + url + ")"; loupe.style.backgroundSize = (nw * z).toFixed(1) + "px " + (nh * z).toFixed(1) + "px";
+    loupe.style.backgroundPosition = (60 - p[0] * z).toFixed(1) + "px " + (60 - p[1] * z).toFixed(1) + "px";
+    loupe.style.left = clamp(c[0] - 60, 4, window.innerWidth - 124) + "px"; loupe.style.top = Math.max(4, c[1] - 170) + "px";
   }
   function loupeOff(){ if (loupe){ loupe.remove(); loupe = null; } }
-  function dot(cx, cy, n){
-    if (!ov) return; var r = cap.getBoundingClientRect(), x = cx - r.left, y = cy - r.top;
-    var c = document.createElementNS(NS, "circle"); c.setAttribute("cx", x); c.setAttribute("cy", y); c.setAttribute("r", 7); c.setAttribute("fill", "none"); c.setAttribute("stroke", "#2563B0"); c.setAttribute("stroke-width", 2.5); ov.appendChild(c);
-    var c2 = document.createElementNS(NS, "circle"); c2.setAttribute("cx", x); c2.setAttribute("cy", y); c2.setAttribute("r", 1.8); c2.setAttribute("fill", "#2563B0"); ov.appendChild(c2);
-    var t = document.createElementNS(NS, "text"); t.setAttribute("x", x + 10); t.setAttribute("y", y - 9); t.setAttribute("font-size", 14); t.setAttribute("font-weight", 800); t.setAttribute("fill", "#2563B0"); t.textContent = n; ov.appendChild(t);
-    return [x, y];
-  }
 
-  /* ===== 寸法で大きさを合わせる ===== */
+  /* ===== 寸法で大きさを合わせる（2本指で拡大・置いた点は指で動かせる） ===== */
   function calib(then){
     if (!TR || !TR.nw){ msg("先に写真を入れてください"); return; }
     if (!capOn()){ msg("図面の画面で使ってください"); return; }
-    md = "cal"; var P = [], S0 = [], cur = null, padWait = 0;
-    var T1 = "写真の中の寸法線の、はしを2か所タップ（1か所目）。指をずらすと拡大鏡で細かく合わせられます";
-    barShow(T1, [[then === "after" ? "あとで" : "やめる", function(){ endMode(); }]]);
-    function reset(){ P = []; S0 = []; while (ov && ov.firstChild) ov.removeChild(ov.firstChild); barText(T1); }
-    cap.addEventListener("pointerdown", function(e){ if (P.length >= 2 || cur) return; e.preventDefault(); cur = { id: e.pointerId }; try { cap.setPointerCapture(e.pointerId); } catch(x){} loupeAt(e.clientX, e.clientY, photoAt(e.clientX, e.clientY)); });
-    cap.addEventListener("pointermove", function(e){ if (!cur || e.pointerId !== cur.id) return; loupeAt(e.clientX, e.clientY, photoAt(e.clientX, e.clientY)); });
-    var up = function(e){
-      if (!cur || e.pointerId !== cur.id) return; cur = null; loupeOff();
-      if (e.type !== "pointerup") return;
-      var p = photoAt(e.clientX, e.clientY); if (!p) return;
-      P.push(p); S0.push(dot(e.clientX, e.clientY, String(P.length)));
-      if (P.length === 1){ barText("もう1つのはしをタップ（2か所目）"); return; }
-      var ln = document.createElementNS(NS, "line"); ln.setAttribute("x1", S0[0][0]); ln.setAttribute("y1", S0[0][1]); ln.setAttribute("x2", S0[1][0]); ln.setAttribute("y2", S0[1][1]); ln.setAttribute("stroke", "#2563B0"); ln.setAttribute("stroke-width", 2); ln.setAttribute("stroke-dasharray", "6 4"); ov.appendChild(ln);
-      var dist = Math.hypot(P[1][0] - P[0][0], P[1][1] - P[0][1]);
-      if (dist < 8){ msg("2か所が近すぎます。寸法線の両はしをタップしてください"); reset(); return; }
-      barText("2か所の間の長さを入れてください");
-      var got = false;
-      try { openPad({ title: "2か所の間の長さ", sub: "写真に書いてある寸法（例：5460）", unit: "mm", value: "", done: function(v){ got = true; if (!(v > 0)){ reset(); return; } setCal(P[0], dist, v, then); } }); } catch(x){ reset(); return; }
-      clearInterval(padWait); padWait = setInterval(function(){ var pd = document.getElementById("pad"); if (!pd || pd.hidden){ clearInterval(padWait); if (!got && md === "cal") reset(); } }, 300);
-    };
-    cap.addEventListener("pointerup", up); cap.addEventListener("pointercancel", up);
+    md = "cal"; var P = [], zm = null, quit = [then === "after" ? "あとで" : "やめる", function(){ endMode(); }];
+    function marks(){
+      if (!ov) return; while (ov.firstChild) ov.removeChild(ov.firstChild);
+      var r = cap.getBoundingClientRect(), S2 = P.map(function(p){ var s = photoScr(p); return s ? [s[0] - r.left, s[1] - r.top] : null; });
+      if (S2.length === 2 && S2[0] && S2[1]){ var ln = document.createElementNS(NS, "line"); ln.setAttribute("x1", S2[0][0]); ln.setAttribute("y1", S2[0][1]); ln.setAttribute("x2", S2[1][0]); ln.setAttribute("y2", S2[1][1]); ln.setAttribute("stroke", "#2563B0"); ln.setAttribute("stroke-width", 2); ln.setAttribute("stroke-dasharray", "6 4"); ov.appendChild(ln); }
+      S2.forEach(function(s, i){ if (!s) return;
+        var c = document.createElementNS(NS, "circle"); c.setAttribute("cx", s[0]); c.setAttribute("cy", s[1]); c.setAttribute("r", 9); c.setAttribute("fill", "rgba(37,99,176,.15)"); c.setAttribute("stroke", "#2563B0"); c.setAttribute("stroke-width", 2.5); ov.appendChild(c);
+        var c2 = document.createElementNS(NS, "circle"); c2.setAttribute("cx", s[0]); c2.setAttribute("cy", s[1]); c2.setAttribute("r", 1.8); c2.setAttribute("fill", "#2563B0"); ov.appendChild(c2);
+        var t = document.createElementNS(NS, "text"); t.setAttribute("x", s[0] + 12); t.setAttribute("y", s[1] - 11); t.setAttribute("font-size", 15); t.setAttribute("font-weight", 800); t.setAttribute("fill", "#2563B0"); t.textContent = String(i + 1); ov.appendChild(t); });
+    }
+    function stage(){
+      if (P.length === 0) barShow("写真の中の寸法線の、はしを2か所タップ（1か所目）。2本指で拡大できます", [quit]);
+      else if (P.length === 1) barShow("もう1つのはしをタップ（2か所目）。点は指で動かして直せます", [["やり直す", reset], quit]);
+      else barShow("点は指で動かして直せます。合ったら［長さを入れる］", [["やり直す", reset], quit, ["長さを入れる", askLen]]);
+    }
+    function reset(){ P = []; marks(); stage(); }
+    function askLen(){
+      var d = Math.hypot(P[1][0] - P[0][0], P[1][1] - P[0][1]);
+      if (d < 8){ msg("2か所が近すぎます。寸法線の両はしをタップしてください"); reset(); return; }
+      try { openPad({ title: "2か所の間の長さ", sub: "写真に書いてある寸法（例：5460）", unit: "mm", value: "", done: function(v){ if (v > 0) setCal(P[0], d, v, then); } }); } catch(x){}
+    }
+    gest(cap, {
+      down: function(p, o){ o.k = -1; P.forEach(function(q, i){ var s = photoScr(q); if (s && dist(s, p) < 30 && (o.k < 0 || dist(s, p) < o.dk)){ o.k = i; o.dk = dist(s, p); } }); },
+      move: function(p, o){ if (o.k < 0) return; var q = photoAt(p); if (q){ P[o.k] = q; marks(); } },
+      up: function(p, o){ if (o.k >= 0){ marks(); return; } if (o.moved || Date.now() - o.t > 700 || P.length >= 2) return; var q = photoAt(p); if (!q) return; P.push(q); marks(); stage(); },
+      pinchStart: function(pin){ zm = zoomer(); if (zm) zm.start(pin); },
+      pinch: function(m, r, pin){ if (zm){ zm.move(m, r, pin); marks(); } },
+      pinchEnd: function(){ if (zm) zm.end(); zm = null; marks(); }
+    });
+    stage();
   }
-  function setCal(p1, dist, v, then){
-    var mmpp = v / dist, out = hasOutline() && TR.w > 0;
+  function setCal(p1, d, v, then){
+    var mmpp = v / d, out = hasOutline() && TR.w > 0;
     if (out){ var k0 = TR.w / TR.nw, m1x = TR.x + p1[0] * k0, m1y = TR.y + p1[1] * k0; TR.w = TR.nw * mmpp; TR.x = m1x - p1[0] * mmpp; TR.y = m1y - p1[1] * mmpp; }
     TR.cal = 1; TR.mmpp = mmpp; store(); endMode(); redraw();
     if (out){ msg("写真の大きさを合わせました。次に、指で写真を外形に重ねてください"); setTimeout(move, 50); }
-    else msg("寸法を覚えました。このまま写真の外形をなぞってください（なぞった形が写真の寸法になります）");
+    else msg("寸法を覚えました。このまま写真の外形をなぞってください（2本指で拡大できます。なぞった形が写真の寸法になります）");
   }
 
-  /* ===== 指で位置を合わせる（1本指＝動かす・2本指＝大きさ） ===== */
+  /* ===== 指で位置を合わせる（1本指＝写真を動かす・2本指＝図面の拡大・移動） ===== */
   function move(){
     if (!TR || !TR.nw || !hasOutline()){ msg("外形を描いてから使えます"); return; }
     if (!capOn()){ msg("図面の画面で使ってください"); return; }
-    md = "mv"; var F = {}, g0 = null, w0 = TR.w;
-    barShow("1本指で写真を動かす・2本指で大きさ。外形に重なったら［OK］", [["元に戻す", function(){ TR.x = g0s.x; TR.y = g0s.y; TR.w = g0s.w; liveImg(); }], ["OK", function(){ if (TR.cal && Math.abs(TR.w - w0) > .5) TR.mmpp = TR.w / TR.nw; store(); endMode(); redraw(); msg("下絵の位置を決めました"); }]]);
-    var g0s = { x: TR.x, y: TR.y, w: TR.w };
-    function mmAt(cx, cy){ var sv = zsvg(), m = sv && sv.getScreenCTM(); if (!m) return null; var p = sv.createSVGPoint(); p.x = cx; p.y = cy; p = p.matrixTransform(m.inverse()); return [p.x, p.y]; }
-    function begin(){ var ids = Object.keys(F); if (!ids.length){ g0 = null; return; } var a = F[ids[0]], b = ids[1] ? F[ids[1]] : null, c = b ? [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2] : a; g0 = { c: mmAt(c[0], c[1]), d: b ? Math.hypot(a[0] - b[0], a[1] - b[1]) : 0, x: TR.x, y: TR.y, w: TR.w }; }
-    cap.addEventListener("pointerdown", function(e){ e.preventDefault(); try { cap.setPointerCapture(e.pointerId); } catch(x){} F[e.pointerId] = [e.clientX, e.clientY]; begin(); });
-    cap.addEventListener("pointermove", function(e){
-      if (!F[e.pointerId] || !g0 || !g0.c) return; F[e.pointerId] = [e.clientX, e.clientY];
-      var ids = Object.keys(F), a = F[ids[0]], b = ids[1] ? F[ids[1]] : null, c = b ? [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2] : a, q = mmAt(c[0], c[1]); if (!q) return;
-      var s = (b && g0.d > 10) ? Math.max(.2, Math.min(5, Math.hypot(a[0] - b[0], a[1] - b[1]) / g0.d)) : 1;
-      TR.w = g0.w * s; TR.x = q[0] - (g0.c[0] - g0.x) * s; TR.y = q[1] - (g0.c[1] - g0.y) * s; liveImg();
+    md = "mv"; var g0s = { x: TR.x, y: TR.y, w: TR.w }, zm = null;
+    barShow("1本指で写真を動かす。2本指で拡大・移動。外形に重なったら［OK］", [["元に戻す", function(){ TR.x = g0s.x; TR.y = g0s.y; TR.w = g0s.w; liveImg(); }], ["OK", function(){ store(); endMode(); redraw(); msg("下絵の位置を決めました"); }]]);
+    gest(cap, {
+      down: function(p, o){ o.mm0 = toMM(p); o.x0 = TR.x; o.y0 = TR.y; },
+      move: function(p, o){ var q = toMM(p); if (!q || !o.mm0) return; TR.x = o.x0 + q[0] - o.mm0[0]; TR.y = o.y0 + q[1] - o.mm0[1]; liveImg(); },
+      pinchStart: function(pin){ zm = zoomer(); if (zm) zm.start(pin); },
+      pinch: function(m, r, pin){ if (zm) zm.move(m, r, pin); },
+      pinchEnd: function(){ if (zm) zm.end(); zm = null; }
     });
-    var up = function(e){ if (!F[e.pointerId]) return; delete F[e.pointerId]; begin(); };
-    cap.addEventListener("pointerup", up); cap.addEventListener("pointercancel", up);
   }
   function endMode(){ md = null; capOff(); barHide(); }
+
+  /* ===== 四隅を合わせる・切り抜き・回す（iPhone の「書類をスキャン」と同じ形） ===== */
+  function order(Q){   /* 左上・右上・右下・左下 の順に並べ直す */
+    var tl = Q[0], tr = Q[0], br = Q[0], bl = Q[0];
+    Q.forEach(function(p){ if (p[0] + p[1] < tl[0] + tl[1]) tl = p; if (p[0] + p[1] > br[0] + br[1]) br = p; if (p[0] - p[1] > tr[0] - tr[1]) tr = p; if (p[0] - p[1] < bl[0] - bl[1]) bl = p; });
+    return [tl, tr, br, bl].map(function(p){ return [p[0], p[1]]; });
+  }
+  function area(Q){ var a = 0; for (var i = 0; i < 4; i++){ var p = Q[i], q = Q[(i + 1) % 4]; a += p[0] * q[1] - q[0] * p[1]; } return Math.abs(a) / 2; }
+  function detect(C){   /* 紙の四隅を探す：小さく縮めて明るい所（紙）の一番大きなかたまりの四隅。見つからなければ null */
+    try {
+      var k = 320 / Math.max(C.width, C.height), w = Math.max(8, Math.round(C.width * k)), h = Math.max(8, Math.round(C.height * k)), c = document.createElement("canvas"); c.width = w; c.height = h;
+      var g = c.getContext("2d"); g.drawImage(C, 0, 0, w, h); var px = g.getImageData(0, 0, w, h).data, n = w * h, Y = new Uint8Array(n), hist = new Uint32Array(256), i;
+      for (i = 0; i < n; i++){ Y[i] = (px[i * 4] * .299 + px[i * 4 + 1] * .587 + px[i * 4 + 2] * .114) | 0; hist[Y[i]]++; }
+      var sum = 0, sB = 0, wB = 0, best = 0, thr = 128; for (i = 0; i < 256; i++) sum += i * hist[i];
+      for (i = 0; i < 256; i++){ wB += hist[i]; if (!wB) continue; var wF = n - wB; if (!wF) break; sB += i * hist[i]; var mB = sB / wB, mF = (sum - sB) / wF, vv = wB * wF * (mB - mF) * (mB - mF); if (vv > best){ best = vv; thr = i; } }
+      var lab = new Int32Array(n), st = new Int32Array(n), bestA = 0, bestL = 0, L = 0;
+      for (i = 0; i < n; i++){
+        if (lab[i] || Y[i] <= thr) continue; L++; var sp = 0, a = 0; st[sp++] = i; lab[i] = L;
+        while (sp){ var j = st[--sp], x = j % w; a++;
+          if (x > 0 && !lab[j - 1] && Y[j - 1] > thr){ lab[j - 1] = L; st[sp++] = j - 1; }
+          if (x < w - 1 && !lab[j + 1] && Y[j + 1] > thr){ lab[j + 1] = L; st[sp++] = j + 1; }
+          if (j >= w && !lab[j - w] && Y[j - w] > thr){ lab[j - w] = L; st[sp++] = j - w; }
+          if (j < n - w && !lab[j + w] && Y[j + w] > thr){ lab[j + w] = L; st[sp++] = j + w; } }
+        if (a > bestA){ bestA = a; bestL = L; }
+      }
+      if (bestA < n * .15) return null;
+      var Q = null; for (i = 0; i < n; i++){ if (lab[i] !== bestL) continue; var p = [i % w + .5, ((i / w) | 0) + .5]; if (!Q) Q = [p, p, p, p]; else { if (p[0] + p[1] < Q[0][0] + Q[0][1]) Q[0] = p; if (p[0] - p[1] > Q[1][0] - Q[1][1]) Q[1] = p; if (p[0] + p[1] > Q[2][0] + Q[2][1]) Q[2] = p; if (p[0] - p[1] < Q[3][0] - Q[3][1]) Q[3] = p; } }
+      Q = Q.map(function(p){ return [clamp(p[0] / k, 0, C.width), clamp(p[1] / k, 0, C.height)]; });
+      return area(Q) > C.width * C.height * .15 ? Q : null;
+    } catch(e){ return null; }
+  }
+  function inset(C){ var w = C.width, h = C.height; return [[w * .04, h * .04], [w * .96, h * .04], [w * .96, h * .96], [w * .04, h * .96]]; }
+  function solveH(D, Sq){   /* 出来上がりの点 (u,v) → 元の写真の点 (x,y) の変換（4点から） */
+    var A = [], b = [], i, c, r, k;
+    for (i = 0; i < 4; i++){ var u = D[i][0], v = D[i][1], x = Sq[i][0], y = Sq[i][1]; A.push([u, v, 1, 0, 0, 0, -u * x, -v * x]); b.push(x); A.push([0, 0, 0, u, v, 1, -u * y, -v * y]); b.push(y); }
+    for (c = 0; c < 8; c++){
+      var p = c; for (r = c + 1; r < 8; r++) if (Math.abs(A[r][c]) > Math.abs(A[p][c])) p = r;
+      var t = A[c]; A[c] = A[p]; A[p] = t; t = b[c]; b[c] = b[p]; b[p] = t;
+      if (Math.abs(A[c][c]) < 1e-12) return null;
+      for (r = c + 1; r < 8; r++){ var f = A[r][c] / A[c][c]; for (k = c; k < 8; k++) A[r][k] -= f * A[c][k]; b[r] -= f * b[c]; }
+    }
+    var hh = new Array(8); for (c = 7; c >= 0; c--){ var s = b[c]; for (k = c + 1; k < 8; k++) s -= A[c][k] * hh[k]; hh[c] = s / A[c][c]; }
+    return hh;
+  }
+  function warp(C, Q){   /* 四隅の中を、真上から見た長方形に直す */
+    var wA = (dist(Q[0], Q[1]) + dist(Q[3], Q[2])) / 2, hA = (dist(Q[0], Q[3]) + dist(Q[1], Q[2])) / 2, k = Math.min(1, 1600 / Math.max(wA, hA));
+    var W = Math.max(16, Math.round(wA * k)), H = Math.max(16, Math.round(hA * k)), h = solveH([[0, 0], [W, 0], [W, H], [0, H]], Q); if (!h) return null;
+    var sw = C.width, sh = C.height, sd = C.getContext("2d").getImageData(0, 0, sw, sh).data, o = document.createElement("canvas"); o.width = W; o.height = H;
+    var og = o.getContext("2d"), od = og.createImageData(W, H), D = od.data, j = 0, u, v, ch;
+    for (v = 0; v < H; v++){ for (u = 0; u < W; u++, j += 4){
+      var z = h[6] * u + h[7] * v + 1, x = (h[0] * u + h[1] * v + h[2]) / z, y = (h[3] * u + h[4] * v + h[5]) / z;
+      if (x < 0) x = 0; else if (x > sw - 1.001) x = sw - 1.001; if (y < 0) y = 0; else if (y > sh - 1.001) y = sh - 1.001;
+      var x0 = x | 0, y0 = y | 0, fx = x - x0, fy = y - y0, i0 = (y0 * sw + x0) * 4, i1 = i0 + 4, i2 = i0 + sw * 4, i3 = i2 + 4;
+      for (ch = 0; ch < 3; ch++) D[j + ch] = (sd[i0 + ch] * (1 - fx) + sd[i1 + ch] * fx) * (1 - fy) + (sd[i2 + ch] * (1 - fx) + sd[i3 + ch] * fx) * fy;
+      D[j + 3] = 255; } }
+    og.putImageData(od, 0, 0); return o;
+  }
+  function editor(srcIm, done){
+    var SRC = document.createElement("canvas"), k0 = Math.min(1, 2400 / Math.max(srcIm.width, srcIm.height));
+    SRC.width = Math.round(srcIm.width * k0); SRC.height = Math.round(srcIm.height * k0); SRC.getContext("2d").drawImage(srcIm, 0, 0, SRC.width, SRC.height);
+    var found = detect(SRC), Q = found || inset(SRC), Z = { s: 1, tx: 0, ty: 0 }, G = null, url = SRC.toDataURL("image/jpeg", .85);
+    var ed = document.createElement("div"); ed.id = "sh787Ed";
+    ed.style.cssText = "position:fixed;left:0;top:0;right:0;bottom:0;z-index:2147483300;background:#111;display:flex;flex-direction:column;color:#fff;font-size:15px;font-weight:700";
+    var top = document.createElement("div"); top.style.cssText = "padding:calc(env(safe-area-inset-top,0px) + 12px) 14px 10px;text-align:center;line-height:1.5";
+    top.innerHTML = '<div id="sh787T">' + (found ? "紙の四隅を見つけました。ずれていたら角を指で動かしてください" : "青い枠の角を、紙の四隅に合わせてください") + '</div><div style="font-size:12px;font-weight:500;opacity:.75">2本指で拡大できます</div>';
+    var stg = document.createElement("div"); stg.style.cssText = "flex:1 1 auto;position:relative;overflow:hidden;touch-action:none";
+    var wrap = document.createElement("div"); wrap.style.cssText = "position:absolute;left:0;top:0;width:100%;height:100%;transform-origin:0 0";
+    var img = document.createElement("img"); img.alt = ""; img.style.cssText = "position:absolute;max-width:none;pointer-events:none;user-select:none"; img.src = url;
+    var sv = document.createElementNS(NS, "svg"); sv.style.cssText = "position:absolute;left:0;top:0;width:100%;height:100%;overflow:visible;pointer-events:none";
+    wrap.appendChild(img); wrap.appendChild(sv); stg.appendChild(wrap);
+    var bot = document.createElement("div"); bot.style.cssText = "display:flex;gap:8px;padding:10px 10px calc(env(safe-area-inset-bottom,0px) + 10px);background:#1d1d1d";
+    function btn(t, fn, main){ var b = document.createElement("button"); b.type = "button"; b.textContent = t; b.style.cssText = BB + ";flex:1 1 0;padding:0 6px" + (main ? ";background:#2F80ED;color:#fff;border-color:#2F80ED" : ""); b.onclick = fn; bot.appendChild(b); return b; }
+    ["pointerdown", "pointermove", "pointerup", "pointercancel", "click", "touchstart", "touchmove", "touchend"].forEach(function(t){ ed.addEventListener(t, function(e){ e.stopPropagation(); }); });
+    ed.appendChild(top); ed.appendChild(stg); ed.appendChild(bot); document.body.appendChild(ed);
+    function layout(){ var W = stg.clientWidth, H = stg.clientHeight, dk = Math.min((W - 40) / SRC.width, (H - 40) / SRC.height); G = { W: W, H: H, dk: dk, ox: (W - SRC.width * dk) / 2, oy: (H - SRC.height * dk) / 2 };
+      img.style.left = G.ox + "px"; img.style.top = G.oy + "px"; img.style.width = SRC.width * dk + "px"; img.style.height = SRC.height * dk + "px"; draw(); }
+    function apply(){ wrap.style.transform = (Z.s === 1 && !Z.tx && !Z.ty) ? "" : "translate(" + Z.tx + "px," + Z.ty + "px) scale(" + Z.s + ")"; draw(); }
+    function loc(p){ return [G.ox + p[0] * G.dk, G.oy + p[1] * G.dk]; }
+    function scr(p){ var R = stg.getBoundingClientRect(), l = loc(p); return [R.left + Z.tx + l[0] * Z.s, R.top + Z.ty + l[1] * Z.s]; }
+    function src(c){ var R = stg.getBoundingClientRect(), lx = (c[0] - R.left - Z.tx) / Z.s, ly = (c[1] - R.top - Z.ty) / Z.s; return [clamp((lx - G.ox) / G.dk, 0, SRC.width), clamp((ly - G.oy) / G.dk, 0, SRC.height)]; }
+    function draw(){
+      if (!G) return; var L = Q.map(loc), r = 13 / Z.s, sw = 2 / Z.s, poly = L.map(function(p){ return p[0].toFixed(1) + "," + p[1].toFixed(1); }).join(" ");
+      var h = '<path fill="rgba(0,0,0,.5)" fill-rule="evenodd" d="M-5000 -5000H' + (G.W + 5000) + "V" + (G.H + 5000) + 'H-5000Z M' + L.map(function(p){ return p[0].toFixed(1) + " " + p[1].toFixed(1); }).join(" L") + 'Z"/>';
+      h += '<polygon points="' + poly + '" fill="rgba(47,128,237,.12)" stroke="#2F80ED" stroke-width="' + sw + '"/>';
+      L.forEach(function(p){ h += '<circle cx="' + p[0].toFixed(1) + '" cy="' + p[1].toFixed(1) + '" r="' + r + '" fill="rgba(255,255,255,.25)" stroke="#fff" stroke-width="' + (sw * 1.4) + '"/>'; });
+      sv.innerHTML = h;
+    }
+    function close(){ ed.remove(); loupeOff(); window.removeEventListener("resize", layout); }
+    gest(stg, {
+      down: function(p, o){ o.c = -1; Q.forEach(function(q, i){ var s = scr(q), d = dist(s, p); if (d < 40 && (o.c < 0 || d < o.d)){ o.c = i; o.d = d; } }); o.z0 = { tx: Z.tx, ty: Z.ty }; },
+      move: function(p, o){
+        if (o.c >= 0){ Q[o.c] = src(p); draw(); loupeShow(url, SRC.width, SRC.height, Math.max(G.dk * Z.s * 3, .9), p, Q[o.c]); return; }
+        if (Z.s > 1){ Z.tx = clamp(o.z0.tx + p[0] - o.p0[0], G.W - G.W * Z.s, 0); Z.ty = clamp(o.z0.ty + p[1] - o.p0[1], G.H - G.H * Z.s, 0); apply(); }
+      },
+      up: function(){ loupeOff(); }, cancel: function(){ loupeOff(); },
+      pinchStart: function(pin){ var R = stg.getBoundingClientRect(); loupeOff(); pin.z0 = { s: Z.s, tx: Z.tx, ty: Z.ty }; pin.L0 = [(pin.m0[0] - R.left - Z.tx) / Z.s, (pin.m0[1] - R.top - Z.ty) / Z.s]; },
+      pinch: function(m, r, pin){ var R = stg.getBoundingClientRect(), s = clamp(pin.z0.s * r, 1, 8); Z.s = s; Z.tx = clamp(m[0] - R.left - pin.L0[0] * s, G.W - G.W * s, 0); Z.ty = clamp(m[1] - R.top - pin.L0[1] * s, G.H - G.H * s, 0); apply(); },
+      pinchEnd: function(){ if (Z.s < 1.03){ Z = { s: 1, tx: 0, ty: 0 }; apply(); } }
+    });
+    btn("やめる", function(){ close(); });
+    btn("⟳ 回す", function(){ var c = document.createElement("canvas"); c.width = SRC.height; c.height = SRC.width; var g = c.getContext("2d"); g.translate(c.width, 0); g.rotate(Math.PI / 2); g.drawImage(SRC, 0, 0); var H0 = SRC.height; Q = order(Q.map(function(p){ return [H0 - p[1], p[0]]; })); SRC = c; url = SRC.toDataURL("image/jpeg", .85); img.src = url; Z = { s: 1, tx: 0, ty: 0 }; apply(); layout(); });
+    btn("全体", function(){ Q = [[0, 0], [SRC.width, 0], [SRC.width, SRC.height], [0, SRC.height]]; draw(); });
+    btn("完了", function(){ document.getElementById("sh787T").textContent = "真上から見た形に直しています…"; setTimeout(function(){ var out = null; try { out = warp(SRC, order(Q)); } catch(e){ out = null; } close(); if (out) done(out); else msg("写真を直せませんでした。角の位置を確かめてください"); }, 30); }, true);
+    window.addEventListener("resize", layout); layout();
+  }
 
   /* ===== 写真を入れる ===== */
   function pick(){
     var inp = document.createElement("input"); inp.type = "file"; inp.accept = "image/*";
     inp.onchange = function(){
       var f = inp.files && inp.files[0]; if (!f) return; var rd = new FileReader();
-      rd.onload = function(){ var im = new Image(); im.onload = function(){ take(im); }; im.onerror = function(){ msg("写真を読めませんでした"); }; im.src = rd.result; };
+      rd.onload = function(){ var im = new Image(); im.onload = function(){ closeSheet(); editor(im, take); }; im.onerror = function(){ msg("写真を読めませんでした"); }; im.src = rd.result; };
       rd.readAsDataURL(f);
     };
     inp.click();
   }
+  function recrop(){ if (!TR || !IMG) return; closeSheet(); editor(IMG, take); }
   function take(im){
     var enc = function(L, q){ var k = Math.min(1, L / Math.max(im.width, im.height)), c = document.createElement("canvas"); c.width = Math.round(im.width * k); c.height = Math.round(im.height * k); c.getContext("2d").drawImage(im, 0, 0, c.width, c.height); return { src: c.toDataURL("image/jpeg", q), nw: c.width, nh: c.height }; };
-    var e = enc(1600, .72), old = TR;
-    TR = { src: e.src, nw: e.nw, nh: e.nh, ar: e.nh / e.nw, x: 0, y: 0, w: e.nw * 5, op: .85, vm: "c", dk: 2, cal: 0 };
+    var e = enc(1600, .72), vm = TR ? TR.vm : "c", dk = TR ? TR.dk : 2;
+    TR = { src: e.src, nw: e.nw, nh: e.nh, ar: e.nh / e.nw, x: 0, y: 0, w: e.nw * 5, op: .85, vm: vm || "c", dk: dk == null ? 2 : dk, cal: 0 };
     if (hasOutline()){ var O = bbox(), s = Math.min(O.w / e.nw, O.h / e.nh); TR.w = e.nw * s; TR.x = O.x0 + (O.w - TR.w) / 2; TR.y = O.y0 + (O.h - TR.w * e.nh / e.nw) / 2; }
     if (!store()){ var e2 = enc(1200, .6); TR.src = e2.src; TR.nw = e2.nw; TR.nh = e2.nh; TR.ar = e2.nh / e2.nw; TR.w = TR.w * e.nw / e2.nw; store(); }
-    TRpid = pid(); IMG = null; CACHE = { k: "", url: "", busy: "" }; natLoad();
-    closeSheet();
+    TRpid = pid(); IMG = null; CACHE = { k: "", url: "", busy: "" }; natLoad(); kReset();
     var wait = setInterval(function(){ if (CACHE.url || !TR){ clearInterval(wait); redraw(); calib("after"); } }, 120);
     setTimeout(function(){ clearInterval(wait); }, 8000);
   }
@@ -55140,14 +55316,15 @@ body.k2z #modal .mbox button[aria-pressed="true"]{
     var B = function(id, t, pr){ return '<button type="button" id="' + id + '"' + (pr != null ? ' aria-pressed="' + (pr ? "true" : "false") + '"' : "") + ' style="flex:1 1 0;min-height:46px;font-size:15px">' + t + "</button>"; };
     var h = '<div id="sh786Sheet"><h3 style="margin:0 0 6px">下絵（図面の写真）</h3>';
     if (!TR){
-      h += '<p class="hint" style="margin:0 0 10px;line-height:1.6">紙の図面の写真を、図面の下に敷いてなぞれます。<br>真上から、紙いっぱいに撮るときれいに出ます。</p>';
+      h += '<p class="hint" style="margin:0 0 10px;line-height:1.6">紙の図面の写真を、図面の下に敷いてなぞれます。<br>斜めに撮っても、紙の四隅を合わせれば真上から見た形に直します。</p>';
       h += '<div style="display:flex;gap:8px">' + B("sh786Pick", "📷 写真を入れる") + "</div>";
     } else {
       h += '<div style="background:#fff;border:1px solid #D8CBB2;border-radius:4px;padding:4px;text-align:center;margin-bottom:8px"><img id="sh786Th" alt="" style="max-width:100%;max-height:150px;opacity:' + op() + '"></div>';
       h += '<div style="font-size:13px;font-weight:700;color:#6B5B45;margin:2px 0 4px">見え方</div><div style="display:flex;gap:8px">' + B("sh786Vc", "くっきり（線だけ）", (TR.vm || "c") === "c") + B("sh786Vp", "写真のまま", TR.vm === "p") + "</div>";
       h += '<div style="font-size:13px;font-weight:700;color:#6B5B45;margin:8px 0 4px">濃さ</div><div style="display:flex;gap:8px">' + B("sh786D0", "薄い", TR.dk === 0) + B("sh786D1", "普通", TR.dk === 1) + B("sh786D2", "濃い", TR.dk == null || TR.dk === 2) + "</div>";
       h += '<div style="display:flex;gap:8px;margin-top:12px">' + B("sh786Cal", TR.cal ? "寸法で合わせ直す" : "寸法で大きさを合わせる") + (hasOutline() ? B("sh786Mv", "指で位置を合わせる") : "") + "</div>";
-      h += '<div style="display:flex;gap:8px;margin-top:8px">' + B("sh786Hide", TR.hide ? "下絵を出す" : "下絵を隠す") + B("sh786Pick", "写真を変える") + B("sh786Del", "下絵を消す") + "</div>";
+      h += '<div style="display:flex;gap:8px;margin-top:8px">' + B("sh786Crop", "切り抜き・四隅") + B("sh786Pick", "写真を変える") + "</div>";
+      h += '<div style="display:flex;gap:8px;margin-top:8px">' + B("sh786Hide", TR.hide ? "下絵を出す" : "下絵を隠す") + B("sh786Del", "下絵を消す") + "</div>";
       if (TR.cal) h += '<p class="hint" style="margin:8px 0 0">寸法を合わせてあります（写真の1画素＝' + (Math.round(TR.mmpp * 10) / 10) + 'mm）</p>';
     }
     h += '<button type="button" id="sh786X" style="width:100%;margin-top:12px;min-height:44px">閉じる</button></div>';
@@ -55161,6 +55338,7 @@ body.k2z #modal .mbox button[aria-pressed="true"]{
     [0, 1, 2].forEach(function(i){ $$("sh786D" + i).onclick = function(){ set("dk", i); }; });
     $$("sh786Cal").onclick = function(){ closeSheet(); calib(); };
     if ($$("sh786Mv")) $$("sh786Mv").onclick = function(){ closeSheet(); move(); };
+    $$("sh786Crop").onclick = recrop;
     $$("sh786Hide").onclick = function(){ set("hide", !TR.hide); };
     $$("sh786Del").onclick = function(){ var b = $$("sh786Del"); if (b.dataset.k !== "1"){ b.dataset.k = "1"; b.textContent = "本当に消す"; return; } TR = null; store(); CACHE = { k: "", url: "", busy: "" }; IMG = null; closeSheet(); redraw(); msg("下絵を消しました"); };
   }
@@ -55173,11 +55351,18 @@ body.k2z #modal .mbox button[aria-pressed="true"]{
     if (!b || b.parentNode !== top){ if (b) b.remove(); b = document.createElement("button"); b.type = "button"; b.id = "sh786Btn"; b.textContent = "下絵"; b.style.cssText = "margin-left:auto;height:44px;min-width:56px;padding:0 10px;font-size:15px;flex:0 0 auto"; b.onclick = sheet; top.insertBefore(b, g); }
     if (g.style.marginLeft !== "6px") g.style.marginLeft = "6px";
     var has = !!(load() && !TR.hide); if (b.getAttribute("aria-pressed") !== String(has)) b.setAttribute("aria-pressed", String(has));
+    /* CAD-787 翔伍「ずっと下絵あると邪魔、隠したい時隠せる様に」：写真がある時は［下絵］の右に［隠す］／［出す］。1回押すだけで切り替え */
+    var eye = document.getElementById("sh787Eye");
+    if (!TR){ if (eye) eye.remove(); return; }
+    if (!eye || eye.parentNode !== top){ if (eye) eye.remove(); eye = document.createElement("button"); eye.type = "button"; eye.id = "sh787Eye"; eye.style.cssText = "margin-left:4px;height:44px;min-width:48px;padding:0 8px;font-size:14px;flex:0 0 auto";
+      eye.onclick = function(){ if (!load()) return; TR.hide = !TR.hide; store(); kKey = ""; redraw(); msg(TR.hide ? "下絵を隠しました（［出す］でまた出ます）" : "下絵を出しました"); ensureBtn(); };
+      top.insertBefore(eye, g); }
+    var lab = TR.hide ? "出す" : "隠す"; if (eye.textContent !== lab) eye.textContent = lab;
   }
-  setInterval(function(){ try { ensureBtn(); if (!md) kSync(false); } catch(e){} }, 400);
-  window.addEventListener("resize", function(){ kKey = ""; });
+  setInterval(function(){ try { ensureBtn(); if (md !== "cal") kSync(false); } catch(e){} }, 400);
+  window.addEventListener("resize", function(){ kKey = ""; kBase = null; });
 
-  window.SHITAE786 = { v: 1, fill: fill, sheet: sheet, calib: calib, move: move, state: function(){ load(); return TR ? { x: TR.x, y: TR.y, w: TR.w, nw: TR.nw, nh: TR.nh, cal: TR.cal || 0, mmpp: TR.mmpp || 0, vm: TR.vm || "c", dk: TR.dk, hide: !!TR.hide, ready: !!CACHE.url } : null; },
-    _take: take, _setCal: setCal, _end: endMode };
+  window.SHITAE786 = { v: 2, fill: fill, sheet: sheet, calib: calib, move: move, state: function(){ load(); return TR ? { x: TR.x, y: TR.y, w: TR.w, nw: TR.nw, nh: TR.nh, cal: TR.cal || 0, mmpp: TR.mmpp || 0, vm: TR.vm || "c", dk: TR.dk, hide: !!TR.hide, ready: !!CACHE.url } : null; },
+    zoom: function(){ return { s: ZK.s, tx: ZK.tx, ty: ZK.ty }; }, _take: take, _setCal: setCal, _end: endMode, _detect: detect, _warp: warp };
 })();
 </script>
