@@ -49357,7 +49357,7 @@ body #st2 #zRow button:is(#zUndoBtn,#zRedoBtn):disabled{opacity:.6}
     select: function(id){ sel = id || null; if (V && V.open) mark(); return sel; },
     selected: function(){ return sel; },
     home: function(){ home(); return vb ? vb.slice() : null; },
-    view: function(v){ if (Array.isArray(v) && v.length === 4){ vb = v.slice(); view(true); } return vb ? vb.slice() : null; }
+    view: function(v, quick){ if (Array.isArray(v) && v.length === 4){ vb = v.slice(); view(!quick); } return vb ? vb.slice() : null; }   /* CAD-777：quick＝指で拡大中（線の太さは変わった時だけ直す） */
   };
 })();
 </script>
@@ -49676,7 +49676,7 @@ body #st2 #zRow button:is(#zUndoBtn,#zRedoBtn):disabled{opacity:.6}
     if (!A || !usable()) return false;
     if (tool === k){ off(); return true; }
     off(true); tool = k; refresh();
-    if (k === "wall" || k === "era") roomy();
+    /* CAD-777：道具を選んでも拡大はそのまま（全体に戻さない。翔伍の実機指摘）。家の外に描く時は、2本指で縮めて余白を出す */
     if (k === "put"){ say((spec ? spec.label : "ドア窓") + "：置きたい壁をタップしてください（続けて置けます。置いた物はつかんで動かせる・ドアはタップで向きが変わる）"); return true; }
     sayLong(k === "wall" ? "壁を描く：家の中をなぞる＝間仕切り／外へはみ出して描く＝外形が広がる（OKで決定）" : "消しゴム：なぞる＝その所だけ消える／タップ＝丸ごと消える（外壁の線をタップ＝その辺が開放）");
     return true;
@@ -49693,7 +49693,7 @@ body #st2 #zRow button:is(#zUndoBtn,#zRedoBtn):disabled{opacity:.6}
   }
   function touch(nid){ if (nid) recent[nid] = Date.now(); }   /* 最後に触った時刻（3秒はすぐつかめる） */
   function fresh(nid){ return !!nid && Date.now() - (recent[nid] || 0) < 3000; }
-  function off(quiet){ tool = ""; ink = null; tapK = null; drag = null; tapP = null; endHold(); pdrag = null; dropPrev(); if (A){ clearOv(); if (!quiet) say(""); } refresh(); return true; }
+  function off(quiet){ tool = ""; ink = null; tapK = null; pinch = null; drag = null; tapP = null; endHold(); pdrag = null; dropPrev(); if (A){ clearOv(); if (!quiet) say(""); } refresh(); return true; }
   function clearOv(){ if (A) while (A.ov.firstChild) A.ov.removeChild(A.ov.firstChild); }
   function dropPrev(){ prev = null; prevRev = -1; if (A){ clearOv(); hiEl = null; if (tool === "wall") say(""); A.b.ok.disabled = true; A.b.ok.style.opacity = ".4"; } }
   function S2(tag, at, parent){ var e = document.createElementNS(NS, tag); Object.keys(at).forEach(function(k){ e.setAttribute(k, at[k]); }); (parent || A.ov).appendChild(e); return e; }
@@ -49703,10 +49703,14 @@ body #st2 #zRow button:is(#zUndoBtn,#zRedoBtn):disabled{opacity:.6}
   function pxmm(){ var s = plan(), m = s && s.getScreenCTM(); return (m && m.a) ? 1 / m.a : 1; }
   function onPlanTarget(t){ var s = plan(); return !!(s && t && (t === s || s.contains(t) || t === A.mid)); }
   function onDown(e){
-    var n = Object.keys(downs).length; downs[e.pointerId] = 1;
+    var n = Object.keys(downs).length; downs[e.pointerId] = [e.clientX, e.clientY];
     if (!tool || !onPlanTarget(e.target)) return;
     if (tool === "put"){ putDown(e, n); return; }
-    if (ink){ cancelInk(); tapK = null; hiOff(); return; }          /* 2本目の指：描きかけをやめて、拡大・移動に渡す */
+    if (n >= 1 && !pdrag){   /* CAD-777：2本目の指＝描きかけをやめて、2本指で拡大・縮小・移動（壁を描く・消しゴムを持ったままでも） */
+      cancelInk(); tapK = null; hiOff(); endHold();
+      var ks = Object.keys(downs); if (ks.length >= 2){ pinchStart(ks[0], ks[1]); e.preventDefault(); e.stopPropagation(); try { A.mid.setPointerCapture(e.pointerId); } catch(x){} }
+      return;
+    }
     if (n > 0) return;                         /* もう別の指が図面を動かしている */
     var p = toPlan(e); if (!p) return;
     e.preventDefault(); e.stopPropagation();
@@ -49723,6 +49727,8 @@ body #st2 #zRow button:is(#zUndoBtn,#zRedoBtn):disabled{opacity:.6}
     putInk();
   }
   function onMove(e){
+    if (downs[e.pointerId]) downs[e.pointerId] = [e.clientX, e.clientY];
+    if (pinch && (e.pointerId == pinch.a || e.pointerId == pinch.b)){ e.preventDefault(); e.stopPropagation(); pinchMove(); return; }
     if (pdrag && e.pointerId === pdrag.id){ e.preventDefault(); e.stopPropagation(); movePdrag(e); return; }
     if (hold && hold.part != null && e.pointerId === hold.id && Math.hypot(e.clientX - hold.x, e.clientY - hold.y) > 8) endHold();   /* すぐ動かした＝新しい間仕切りを描く */
     if (tapK && e.pointerId === tapK.id && Math.hypot(e.clientX - tapK.x, e.clientY - tapK.y) > 8){ tapK = null; hiOff(); }
@@ -49735,6 +49741,7 @@ body #st2 #zRow button:is(#zUndoBtn,#zRedoBtn):disabled{opacity:.6}
   }
   function onUp(e){
     delete downs[e.pointerId];
+    if (pinch && (e.pointerId == pinch.a || e.pointerId == pinch.b)){ pinch = null; e.stopPropagation(); return; }
     if (pdrag && e.pointerId === pdrag.id){ e.stopPropagation(); endPdrag(e.type === "pointerup"); return; }
     if (hold && hold.part != null && e.pointerId === hold.id) endHold();
     if (tapK && e.pointerId === tapK.id){ var k = tapK; tapK = null; hiOff(); if (e.type === "pointerup" && Date.now() - k.t < 500){ e.stopPropagation(); cancelInk(); tapEdge(e, k.sel); return; } }
@@ -49802,6 +49809,23 @@ body #st2 #zRow button:is(#zUndoBtn,#zRedoBtn):disabled{opacity:.6}
     refresh();
     say(fmtN(w) + "×" + fmtN(h) + " を消しました。違ったら戻すで戻せます" + (res && res.dropped ? "（消えた壁の窓・ドア " + res.dropped + "個は外しました）" : ""));
     return { ok: true, w: w, h: h, dropped: (res && res.dropped) || 0 };
+  }
+
+  /* ===== 5a. CAD-777：道具を持ったままの2本指（拡大・縮小・移動）。図面の今の拡大（ZUMEN.view）を直接動かす ===== */
+  var pinch = null;
+  function pinchStart(a, b){ var A1 = downs[a], B1 = downs[b]; if (!A1 || !B1) return; pinch = { a: a, b: b, d: Math.hypot(A1[0] - B1[0], A1[1] - B1[1]), m: [(A1[0] + B1[0]) / 2, (A1[1] + B1[1]) / 2] }; }
+  function pinchMove(){
+    var A1 = downs[pinch.a], B1 = downs[pinch.b]; if (!A1 || !B1) return;
+    var z = zumen(), vb = z && z.view(), s = plan(); if (!vb || !s) return;
+    var r = s.getBoundingClientRect(); if (!(r.width > 0 && r.height > 0)) return;
+    var d2 = Math.hypot(A1[0] - B1[0], A1[1] - B1[1]), m2 = [(A1[0] + B1[0]) / 2, (A1[1] + B1[1]) / 2];
+    var k = Math.max(vb[2] / r.width, vb[3] / r.height), P = toPlan({ clientX: pinch.m[0], clientY: pinch.m[1] }); if (!P) return;
+    var f = (pinch.d > 0 && d2 > 0) ? pinch.d / d2 : 1, big = 20000;
+    try { var Q = pts(), xs = Q.map(function(q){ return q[0]; }), ys = Q.map(function(q){ return q[1]; }); big = Math.max(Math.max.apply(null, xs) - Math.min.apply(null, xs), Math.max.apply(null, ys) - Math.min.apply(null, ys)) * 2.5 + 3000; } catch(x){}
+    var nw = Math.min(Math.max(vb[2] * f, 600), big); f = nw / vb[2];
+    var nv = [P[0] - (P[0] - vb[0]) * f, P[1] - (P[1] - vb[1]) * f, nw, vb[3] * f];
+    nv[0] -= (m2[0] - pinch.m[0]) * k * f; nv[1] -= (m2[1] - pinch.m[1]) * k * f;
+    z.view(nv, true); pinch.d = d2; pinch.m = m2;
   }
 
   /* ===== 5b. CAD-774：壁を描く（中＝間仕切り／外へはみ出す＝外形を広げる）と、消しゴム（なぞる＝その所だけ／タップ＝丸ごと） ===== */
