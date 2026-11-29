@@ -53586,7 +53586,7 @@ body #st2 #zRow button:is(#zUndoBtn,#zRedoBtn):disabled{opacity:.6}
     var hD = (cust ? "" : E("price", "tanka", "単価表")) + (document.getElementById("proMenuBtn") ? E("pro", "pro", "有料版のご案内") : "")
       + (document.getElementById("bkMenuOut") ? E("bkout", "", "バックアップ保存") + E("bkin", "", "バックアップを読み込む") : "")
       + (document.getElementById("mic459") ? E("mic", "", "🎤 声で操作") : "")
-      + (won ? "" /* CAD-798：古い描き方へ行くボタンは出さない（翔伍 11/29「まだ行き来する意味ある？」）。仕組みは残す */ : E("new", "redraw", "新しい図面にする") + E("tut", "", "練習をもう一度") + (document.getElementById("radSetBtn381") ? E("rad", "", "円メニューの登録") : ""));
+      + (won ? E("tut802", "", "使い方を見る") : "") + (won ? "" /* CAD-798：古い描き方へ行くボタンは出さない（翔伍 11/29「まだ行き来する意味ある？」）。仕組みは残す */ : E("new", "redraw", "新しい図面にする") + E("tut", "", "練習をもう一度") + (document.getElementById("radSetBtn381") ? E("rad", "", "円メニューの登録") : ""));
     M798.innerHTML = '<div class="m798sc">'
       + '<h4>見積・仕様・図面</h4><div class="m798tray m798g6">' + hA + "</div>"
       + '<h4>この家</h4><div class="m798tray m798g3 m798b">' + hB + "</div>"
@@ -53622,7 +53622,7 @@ body #st2 #zRow button:is(#zUndoBtn,#zRedoBtn):disabled{opacity:.6}
       else if (a === "price") over798(function(){ press798("priceBtn"); if (pOn798() && zo()) under798(); });
       else if (a === "pro") over798(function(){ press798("proMenuBtn"); });
       else if (a === "mic") press798("mic459"); else if (a === "bkout") press798("bkMenuOut"); else if (a === "bkin") press798("bkMenuIn");
-      else if (a === "new"){ if (window.FAB763) FAB763.goNew(); } else if (a === "tut") press798("tutAgainBtn"); else if (a === "rad") press798("radSetBtn381");
+      else if (a === "tut802"){ try { localStorage.removeItem("gosei-tut802"); } catch(x){} window.TUT802.start(); } else if (a === "new"){ if (window.FAB763) FAB763.goNew(); } else if (a === "tut") press798("tutAgainBtn"); else if (a === "rad") press798("radSetBtn381");
     } catch(x){ try { console.warn("[CAD-798] メニュー", x); } catch(y){} }
   }
   function menu(){
@@ -53694,6 +53694,36 @@ body #st2 #zRow button:is(#zUndoBtn,#zRedoBtn):disabled{opacity:.6}
     };
     try { openPad({ title: "広さ（坪）", unit: "坪", value: S.tsuboWant || "", done: function(v){ if (v > 0) setTimeout(function(){ pick(v); }, 60); } }); } catch(e){}
   };
+  /* CAD-802（翔伍 11/30「練習は新しい図面用に短く作り直す」）：はじめて新しい図面を開いた時だけ、4枚の短い案内。図面の上に小さい札で出し、指したい所を金の輪で囲む。
+     操作はふさがない（札の外は普通に描ける）。［次へ］［とばす］。見終わったら gosei-tut802 に印。メニューの［使い方を見る］でいつでも見られる */
+  var TUT802 = [
+    ["mid", "家の形を、指でなぞります", "だいたいで大丈夫。描きながら、まっすぐに直ります。［坪数から四角で始める］でもOK"],
+    ["#k2Wall", "壁を描く・置く", "部屋を分ける壁は［壁を描く］、ドア・窓・設備は［置く］。間違えたら［戻す］"],
+    ["mid", "部屋をトンと押す", "名前・床の仕上げ・寸法を、その場で変えられます。2本指で拡大、2回トンで全体"],
+    ["details.mo > summary", "見積・印刷・保存は右上の［…］", "金額はいつでも見られます。保存も、お客さんに送るのも、ここから"]
+  ], tutEl802 = null, tutI802 = 0;
+  function tutEnd802(){ if (tutEl802){ tutEl802.remove(); tutEl802 = null; } try { localStorage.setItem("gosei-tut802", "1"); } catch(e){} }
+  function tutShow802(){
+    if (!tutEl802){ tutEl802 = document.createElement("div"); tutEl802.id = "tut802"; tutEl802.innerHTML = '<div class="ring"></div><div class="card"><div class="no"></div><b></b><p></p><div class="bt"><button type="button" data-t="skip">とばす</button><button type="button" data-t="next">次へ</button></div></div>'; document.body.appendChild(tutEl802);
+      tutEl802.addEventListener("click", function(e){ var t = e.target.closest("[data-t]"); if (!t) return; if (t.dataset.t === "skip" || tutI802 >= TUT802.length - 1) tutEnd802(); else { tutI802++; tutShow802(); } }); }
+    var st = TUT802[tutI802], ring = tutEl802.querySelector(".ring"), card = tutEl802.querySelector(".card"), hb = 0;
+    try { hb = Math.round(document.querySelector("header.top").getBoundingClientRect().bottom); } catch(e){}
+    tutEl802.querySelector(".no").textContent = (tutI802 + 1) + " / " + TUT802.length; tutEl802.querySelector("b").textContent = st[1]; tutEl802.querySelector("p").textContent = st[2];
+    tutEl802.querySelector('[data-t="next"]').textContent = tutI802 >= TUT802.length - 1 ? "はじめる" : "次へ";
+    var el = null; try { el = st[0] === "mid" ? (document.getElementById("zumenRoot") || {}).children[1] : document.querySelector(st[0]); } catch(e){}
+    var r = el && el.offsetParent !== null ? el.getBoundingClientRect() : null;
+    if (r && r.width > 0){ var pd = st[0] === "mid" ? -6 : 4; ring.style.cssText = "display:block;left:" + (r.left - pd) + "px;top:" + (r.top - pd) + "px;width:" + (r.width + pd * 2) + "px;height:" + (r.height + pd * 2) + "px"; } else ring.style.display = "none";
+    card.style.top = (hb + 54) + "px";
+  }
+  window.TUT802 = { start: function(){ tutI802 = 0; tutShow802(); }, end: tutEnd802 };
+  setInterval(function(){ try {
+    if (tutEl802){ if (!zo()) tutEnd802(); else tutShow802(); return; }
+    if (navigator.webdriver) return;   /* 試験の自動操作の時は出さない（TUT802.start() で出せる） */
+    if (!zo() || localStorage.getItem("gosei-tut802")) return;
+    var kb = document.getElementById("kindBox"); if (kb && !kb.hidden && getComputedStyle(kb).display !== "none") return;
+    if (typeof HB !== "undefined" && HB && HB.__nbtut === 1) return;
+    window.TUT802.start();
+  } catch(e){} }, 1200);
   window.turnNorth799 = function(){ try { S.north = (northDeg() + 90) % 360; save(); } catch(e){ return; } try { ZUMEN.redraw(); } catch(e){} var w = ["北", "東", "南", "西"][Math.round(northDeg() / 90) % 4]; try { toast("北を回しました（図面の上＝" + w + "）"); } catch(e){} };   /* CAD-799：新しい図面の北の印を押した時 */
   window.HUB720 = { v: 1, menu: menu, toOld: toOld, oldMitsu: function(){ toOld.raw = true; toOld(5); }, openPlan: openPlan, boot: boot };
 })();
@@ -56167,4 +56197,17 @@ body.sub801 #st3 .row:has(> [data-go="6"]),body.sub801 button[data-go="6"]{displ
 #hub720Back.foot801{isolation:isolate;min-height:calc(env(safe-area-inset-bottom,0px) + 59px)}
 [data-mode="pt"]{display:none!important}
 body.sub801 #st6.fsRoom,body.sub801 #st6[style*="fixed"]{bottom:calc(env(safe-area-inset-bottom,0px) + 59px)!important;height:auto!important;max-height:none!important}   /* 完成図（全画面）の下の帯を、戻る帯の上に */
+</style>
+<style id="tut802css">/* CAD-802：新しい図面の使い方の札 */
+#tut802{position:fixed;inset:0;z-index:2147482995;pointer-events:none}
+#tut802 .ring{position:fixed;display:none;border:3px solid #D9B65A;border-radius:8px;box-shadow:0 0 0 4px rgba(217,182,90,.35);animation:tut802 1.4s ease-in-out infinite;pointer-events:none}
+@keyframes tut802{50%{box-shadow:0 0 0 9px rgba(217,182,90,.12)}}
+#tut802 .card{position:fixed;left:14px;right:14px;pointer-events:auto;padding:12px 14px 10px;border-radius:8px;border:1px solid #AB9479;background:#FFFAF0;box-shadow:0 6px 20px rgba(40,25,10,.28);color:#382E24}
+#tut802 .no{font:700 11px/1 system-ui,sans-serif;color:#8a6a3a;margin-bottom:6px}
+#tut802 b{display:block;font:700 17px/1.35 serif}
+#tut802 p{margin:4px 0 10px;font:500 13.5px/1.5 system-ui,sans-serif;color:#5d4c3a}
+#tut802 .bt{display:flex;gap:8px;justify-content:flex-end}
+#tut802 .bt button{min-height:40px;padding:0 16px;border-radius:4px;border:1px solid #AB9479;background:#F3EAD8;color:#382E24;font:700 14px/1 system-ui,sans-serif}
+#tut802 .bt [data-t="next"]{background:#5A3F2B;color:#F7EEDD;border-color:#C9A961}
+@media (prefers-reduced-motion:reduce){#tut802 .ring{animation:none}}
 </style>
