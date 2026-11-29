@@ -49264,7 +49264,22 @@ body #st2 #zRow button:is(#zUndoBtn,#zRedoBtn):disabled{opacity:.6}
       [["ex", "既存"], ["new", "新設"], ["rm", "撤去"]].forEach(function(q){ var w = tw(q[1], ts.leg); it.push({ k: q[0], x: lx, y: ly }); label("leg", q[1], lx + 520 * f + w / 2, ly, ts.leg, 0); lx += 520 * f + w + 330 * f; });
       L.legend = it; legW = lx;
     }
-    L.ext = [left - 150 * f, top - 150 * f, Math.max(B.x1 + Math.max(700, out.r + 300), B.x0 + w1 + w3 + 200, legW), (L.legend ? ty + hh + 590 * f : ty + hh + 200 * f)];
+    /* CAD-789：床の仕上げを細い線の柄で（窓口の things の tatami＝部屋の床・床の一部分・畳）。使った柄は凡例に。翔伍「床の仕上げ決めてもどうなってるかわからない」 */
+    var FP = window.FLPAT789, flBot = 0; L.floors = []; L.flLeg = [];
+    if (FP) try {
+      var used = [];
+      arr(rd.things).forEach(function(t){ if (t.list !== "tatami" || t.state === "remove" || ![t.x0, t.y0, t.x1, t.y1].every(isFinite)) return; var k = String(t.kind || "tatami"); if (k.indexOf("tatami") >= 0) k = "tatami"; if (!FP.has(k)) return;
+        var x0 = Math.min(t.x0, t.x1), x1 = Math.max(t.x0, t.x1), y0 = Math.min(t.y0, t.y1), y1 = Math.max(t.y0, t.y1); if (x1 - x0 < 50 || y1 - y0 < 50) return; L.floors.push({ k: k, x0: x0, y0: y0, x1: x1, y1: y1 }); if (used.indexOf(k) < 0) used.push(k); });
+      /* 床を決めていない部屋は、家全体の標準の床（flType）の柄。浴室・階段・吹抜・玄関の土間には描かない（標準の床ではないため） */
+      var base = String((rd.base && rd.base.flType) || "floorFin"); if (base === "flSheet") base = "flComp"; L.flDef = [];
+      if (FP.has(base)) L.rooms.forEach(function(r){ if (!r.at || /浴|風呂|UB|ユニット|階段|吹抜|吹き抜け|玄関|土間|ポーチ/.test(r.name || "")) return; if (L.floors.some(function(q){ return r.at[0] >= q.x0 && r.at[0] <= q.x1 && r.at[1] >= q.y0 && r.at[1] <= q.y1; })) return; L.flDef.push({ k: base, poly: r.poly, holes: r.holes || [] }); if (used.indexOf(base) < 0) used.push(base); });
+      if (used.length){
+        var fy = ty + hh + (L.legend ? 750 : 380) * f, fx = B.x0, sw2 = 620 * f, sh2 = 340 * f, maxX = Math.max(B.x1, B.x0 + 6500);
+        used.forEach(function(k){ var nm = FP.names[k] || k, w = tw(nm, ts.leg); if (fx > B.x0 && fx + sw2 + 160 * f + w > maxX){ fx = B.x0; fy += 480 * f; } L.flLeg.push({ k: k, x: fx, y: fy - sh2 / 2, w: sw2, h: sh2 }); label("leg", nm, fx + sw2 + 160 * f + w / 2, fy, ts.leg, 0); fx += sw2 + 160 * f + w + 360 * f; legW = Math.max(legW, fx); });
+        flBot = fy + 300 * f;
+      }
+    } catch(eF){ warn("床の柄", eF); }
+    L.ext = [left - 150 * f, top - 150 * f, Math.max(B.x1 + Math.max(700, out.r + 300), B.x0 + w1 + w3 + 200, legW), Math.max(L.legend ? ty + hh + 590 * f : ty + hh + 200 * f, flBot)];
     L.n = { walls: L.walls.length, ghosts: L.ghosts.length, ops: L.ops.length, chains: L.chains.length, dims: L.dims.length, labels: L.labels.length, rooms: L.rooms.length, xs: xs.length, ys: ys.length };
     L.out = out; L.avoid = avoid;
     L.sum = { x: [xs[xs.length - 1] - xs[0], B.x1 - B.x0], y: [ys[ys.length - 1] - ys[0], B.y1 - B.y0] };
@@ -49296,8 +49311,15 @@ body #st2 #zRow button:is(#zUndoBtn,#zRedoBtn):disabled{opacity:.6}
     say("");
     var e = L.ext; S("rect", { x: e[0] - 30000, y: e[1] - 30000, width: e[2] - e[0] + 60000, height: e[3] - e[1] + 60000, fill: "#fff" }, svg);
     try { if (window.SHITAE786) window.SHITAE786.fill(svg); } catch(eT){ warn("下絵", eT); }   /* CAD-786：下絵の写真（白い紙のすぐ上・壁や部屋の下） */
-    var gSel = S("g", {}, svg), gSym = S("g", {}, svg), g = S("g", {}, svg), dC = "", dW = { "new": "", ex: "", low: "", hang: "" }, dD = "", dGh = "", by = { thin: {}, bold: {}, dash: {} };
+    var gSel = S("g", {}, svg), gFl789 = S("g", {}, svg), gSym = S("g", {}, svg), g = S("g", {}, svg), dC = "", dW = { "new": "", ex: "", low: "", hang: "" }, dD = "", dGh = "", by = { thin: {}, bold: {}, dash: {} };
     V.gSel = gSel;
+    try { var FP2 = window.FLPAT789; if (FP2 && L.floors && L.floors.length){ var dF = ""; L.floors.forEach(function(q){ FP2.segs(q.k, q.x0, q.y0, q.x1, q.y1, 1).forEach(function(sg){ dF += "M" + sg[0].toFixed(1) + " " + sg[1].toFixed(1) + "L" + sg[2].toFixed(1) + " " + sg[3].toFixed(1); }); }); if (dF) line(gFl789, dF, FP2.color, .5); }
+      if (FP2 && L.flDef && L.flDef.length){ var defs = S("defs", {}, gFl789); L.flDef.forEach(function(q, n){ var id = "fl789c" + n, cp = S("clipPath", { id: id }, defs), ring = function(R){ return "M" + R.map(function(p){ return p[0].toFixed(1) + " " + p[1].toFixed(1); }).join("L") + "Z"; };
+        S("path", { d: [q.poly].concat(q.holes).map(ring).join(""), "clip-rule": "evenodd" }, cp);
+        var xs = q.poly.map(function(p){ return p[0]; }), ys = q.poly.map(function(p){ return p[1]; }), d2 = "";
+        FP2.segs(q.k, Math.min.apply(null, xs), Math.min.apply(null, ys), Math.max.apply(null, xs), Math.max.apply(null, ys), 1).forEach(function(sg){ d2 += "M" + sg[0].toFixed(1) + " " + sg[1].toFixed(1) + "L" + sg[2].toFixed(1) + " " + sg[3].toFixed(1); });
+        if (d2) line(S("g", { "clip-path": "url(#" + id + ")" }, gFl789), d2, FP2.color, .5); }); }
+    } catch(eF2){ warn("床の柄", eF2); }   /* CAD-789：床の柄（壁・記号の下） */
     try { if (window.ZSYM) window.ZSYM.fill(gSym, L); } catch(eS){ warn("記号", eS); }   /* CAD-669：設備・電気の記号の段（壁と文字の下、選んだ部屋の色の上） */
     L.chains.forEach(function(c){ dC += "M" + c[0].toFixed(1) + " " + c[1].toFixed(1) + "L" + c[2].toFixed(1) + " " + c[3].toFixed(1); });
     line(g, dC, SUB, .6, [10, 3, 2, 3]);
@@ -49337,6 +49359,7 @@ body #st2 #zRow button:is(#zUndoBtn,#zRedoBtn):disabled{opacity:.6}
     L.bubbles.forEach(function(b){ pen(S("circle", { cx: b.x, cy: b.y, r: b.r, fill: "#fff", stroke: INK }, g), .7); });
     var T2 = L.title; pen(S("rect", { x: T2.x, y: T2.y, width: T2.w, height: T2.h, fill: "#fff", stroke: INK }, g), .8); line(g, "M" + (T2.x + T2.w1) + " " + T2.y + "v" + T2.h, INK, .8);
     arr(L.legend).forEach(function(q){ pen(S("rect", { x: q.x, y: q.y - 90 * L.f, width: 420 * L.f, height: 180 * L.f, fill: q.k === "new" ? NEWF : q.k === "rm" ? "none" : "#fff", stroke: q.k === "rm" ? RED : INK }, g), q.k === "rm" ? 1 : 1.1, q.k === "rm" ? [6, 4] : null); });
+    try { var FP3 = window.FLPAT789; if (FP3 && L.flLeg && L.flLeg.length){ var dL = ""; L.flLeg.forEach(function(q){ pen(S("rect", { x: q.x, y: q.y, width: q.w, height: q.h, fill: "#fff", stroke: INK }, g), .8); FP3.segs(q.k, q.x, q.y, q.x + q.w, q.y + q.h, q.k === "tatami" ? .2 : .3).forEach(function(sg){ dL += "M" + sg[0].toFixed(1) + " " + sg[1].toFixed(1) + "L" + sg[2].toFixed(1) + " " + sg[3].toFixed(1); }); }); if (dL) line(g, dL, FP3.color, .5); } } catch(eF3){ warn("床の凡例", eF3); }   /* CAD-789：床の柄の凡例 */
     L.labels.forEach(function(q){
       var at = { x: q.cx, y: q.cy + q.size * .36, "font-size": q.size, "text-anchor": "middle", fill: q.k === "area" ? SUB : INK, "font-weight": q.k === "room" || q.k === "title" ? 600 : 400 }, halo = q.k === "dim" || q.k === "room" || q.k === "area";
       if (halo){ at.stroke = "#fff"; at["stroke-width"] = (q.size * (q.k === "dim" ? .18 : .42)).toFixed(1);   /* CAD-698：部屋名・広さは白抜きを太く（通り芯の一点鎖線が字の間に見えないように） */ at["stroke-linejoin"] = "round"; at["paint-order"] = "stroke"; }   /* 文字のまわりを白く抜く（下の線が字にかからない） */
@@ -51249,7 +51272,7 @@ body #st2 #zRow button:is(#zUndoBtn,#zRedoBtn):disabled{opacity:.6}
     var r = roomObj(roomCid); if (!r || !r.p) return;
     var cur = floorNow(r), nm = roomNm(r);
     $("mbox").innerHTML = "<h3>" + String(nm).replace(/[<&]/g, "") + "の床</h3><p class='hint' style='margin:2px 0 8px'>今は <b>" + cur + "</b>。選ぶとこの部屋の床がそれになります。</p>"
-      + '<div style="display:grid;grid-template-columns:repeat(2,1fr);gap:8px">' + FLK.map(function(f){ return '<button type="button" class="btn sub" data-k688="' + f[0] + '" style="min-height:48px' + (f[1] === cur ? ";border-color:var(--ai,#2563B0);color:var(--ai,#2563B0)" : "") + '">' + f[1] + "</button>"; }).join("") + "</div>"
+      + '<div style="display:grid;grid-template-columns:repeat(2,1fr);gap:8px">' + FLK.map(function(f){ return '<button type="button" class="btn sub" data-k688="' + f[0] + '" aria-pressed="' + (f[1] === cur ? "true" : "false") + '" style="min-height:56px;display:flex;align-items:center;gap:8px;justify-content:flex-start;padding:4px 8px' + (f[1] === cur ? ";border-color:var(--ai,#2563B0);color:var(--ai,#2563B0)" : "") + '">' + (window.FLPAT789 ? window.FLPAT789.svg(f[0], 46, 32) : "") + '<span style="flex:1;text-align:left">' + f[1] + (f[1] === cur ? '<br><small style="font-weight:800">✓ 今これ</small>' : "") + "</span></button>"; }).join("") + "</div>"
       + domaRow(r)
       + '<div class="row" style="margin-top:10px"><button type="button" class="btn" id="k688Ok" style="width:100%;min-height:46px">閉じる</button></div>';
     $("modal").hidden = false;
@@ -55544,5 +55567,50 @@ body.k2z #modal .mbox button[aria-pressed="true"]{
   setInterval(function(){ if (!snap) snap = counts(); }, 1000);
 
   window.IPH788 = { v: 1, dbl: dbl, menuAt: menuAt, banner: banner, counts: counts };
+})();
+</script>
+
+<script>
+/* ---------- CAD-789：床の仕上げの柄（2026-11-29 Claude）----------
+   翔伍「床の仕上げ決めてもどうなってるかわからない。やっぱり絵でわかるようにした方がいいよね？」
+   ・新しい図面の部屋に、床の柄を細い線で描く（色は付けない＝そのまま印刷できる）。使った柄は図面の下に凡例。
+     フローリング＝303の板と継ぎ目（互い違い）／無垢板＝120の細い板／フロアタイル＝455の格子／クッションフロア＝斜めの線／畳＝910×1820の畳割り／土間＝斜めの格子。
+   ・床を選ぶ画面のボタンにも、同じ柄の見本と「✓ 今これ」。
+   ・柄の線は、ZUMEN（図面）と床を選ぶ画面の両方がここ（FLPAT789.segs）を使う。 */
+(function(){
+  "use strict";
+  if (window.FLPAT789) return;
+  var NAMES = { flComp: "フローリング", floorFin: "フロアタイル", flCF: "クッションフロア", flMuku: "無垢板15ミリ", flMuku30: "無垢板30ミリ", flDoma: "土間", tatami: "畳" };
+  /* 四角 (x0,y0)-(x1,y1) の中の柄の線。s＝1mm あたりの長さ（図面は1、見本は小さく） */
+  function segs(k, x0, y0, x1, y1, s){
+    var out = [], horiz = (x1 - x0) >= (y1 - y0), e = .5;
+    function strips(sp, jl){   /* 長い方に沿った板。継ぎ目は1列おきに半分ずらす */
+      var a, b, r, p, q, st = sp * s, js = jl * s;
+      if (horiz){ for (a = y0 + st; a < y1 - e; a += st) out.push([x0, a, x1, a]); for (b = y0, r = 0; b < y1 - e; b += st, r++){ q = Math.min(y1, b + st); for (p = x0 + (r % 2 ? js / 2 : js); p < x1 - e; p += js) out.push([p, b, p, q]); } }
+      else { for (a = x0 + st; a < x1 - e; a += st) out.push([a, y0, a, y1]); for (b = x0, r = 0; b < x1 - e; b += st, r++){ q = Math.min(x1, b + st); for (p = y0 + (r % 2 ? js / 2 : js); p < y1 - e; p += js) out.push([b, p, q, p]); } }
+    }
+    function grid(ax, ay){ var p; for (p = x0 + ax * s; p < x1 - e; p += ax * s) out.push([p, y0, p, y1]); for (p = y0 + ay * s; p < y1 - e; p += ay * s) out.push([x0, p, x1, p]); }
+    function diag(sp, dir){   /* 45度の線。dir 1＝「／」、-1＝「＼」 */
+      var st = sp * s * Math.SQRT2, c, xa, xb;
+      if (dir > 0){ for (c = x0 + y0 + st; c < x1 + y1 - e; c += st){ xa = Math.max(x0, c - y1); xb = Math.min(x1, c - y0); if (xb > xa + e) out.push([xa, c - xa, xb, c - xb]); } }
+      else { for (c = x0 - y1 + st; c < x1 - y0 - e; c += st){ xa = Math.max(x0, c + y0); xb = Math.min(x1, c + y1); if (xb > xa + e) out.push([xa, xa - c, xb, xb - c]); } }
+    }
+    /* 板の幅・タイルの大きさは立体（Fable の TEX）とそろえる：woodA＝1818に12列（151.5）、woodB＝15列（121.2）、woodC＝10列（181.8）。フロアタイル＝石目450角（翔伍 11/29） */
+    if (k === "flComp") strips(151.5, 909);
+    else if (k === "flMuku") strips(121.2, 909);
+    else if (k === "flMuku30") strips(181.8, 1818);
+    else if (k === "floorFin") grid(450, 450);
+    else if (k === "flCF") diag(200, 1);
+    else if (k === "tatami"){ if (horiz) grid(1820, 910); else grid(910, 1820); }
+    else if (k === "flDoma"){ diag(260, 1); diag(260, -1); }
+    return out;
+  }
+  /* 選ぶ画面の見本（小さな絵）。1820×1213mm ぐらいの範囲を、w×h の点で */
+  function svg(k, w, h){
+    if (!NAMES[k]) return "";
+    var s = w / (k === "tatami" ? 2730 : 1820), d = segs(k, 0, 0, w, h, s).map(function(q){ return "M" + q[0].toFixed(1) + " " + q[1].toFixed(1) + "L" + q[2].toFixed(1) + " " + q[3].toFixed(1); }).join("");
+    return '<svg width="' + w + '" height="' + h + '" viewBox="0 0 ' + w + " " + h + '" style="flex:0 0 auto;background:#fff;border:1px solid #AB9479;border-radius:3px" aria-hidden="true"><path d="' + d + '" stroke="#8C8070" stroke-width="1" fill="none"/></svg>';
+  }
+  window.FLPAT789 = { v: 1, names: NAMES, has: function(k){ return !!NAMES[k]; }, segs: segs, svg: svg, color: "#A0968A" };
 })();
 </script>
