@@ -7309,9 +7309,8 @@ function drawExtras(){
       h += tg(i, "tear", "既存撤去", "撤去なし") + tg(i, "setsubi", "給排水・ガス接続", "なし") + tg(i, "duct", "レンジフード ダクト接続", "なし") + tg(i, "panel", "キッチンパネル（壁）", "パネルなし") + tg(i, "kbase", "壁下地補強", "補強なし") + tg(i, "ih", "IH用 200V回路", "ガスのまま") + tg(i, "floor", "キッチンの床張替え", "床そのまま") + tg(i, "dish", "食洗機（ビルトイン）", "食洗機なし");
     }
     if (e.k === "ub"){
-      h += `<div style="margin:6px 0"><button type="button" class="btn" data-cat741="${i}" style="min-height:44px;width:100%">${e.cat705 ? "カタログの品：" + e.cat705.label.replace(/&/g, "&amp;").replace(/</g, "&lt;") + "（選び直す）" : "カタログから選ぶ（LIXIL リデア）"}</button></div>`;   /* CAD-741 */
       const mkName201 = e.maker === "toto" ? "TOTO サザナ" : e.maker === "lixil" ? "LIXIL リデア" : e.maker === "takara" ? "タカラ グランスパ" : "標準グレード（メーカー未選択）";
-      h += `<div class="sub2" style="margin-top:6px">メーカー</div><div class="seg">${[["", "未選択"], ["toto", "TOTO"], ["lixil", "LIXIL"], ["takara", "タカラ"]].map(([v, n]) => `<button data-ti="${i}" data-tk="maker" data-tv="${v}" aria-pressed="${(e.maker || "") === v}" type="button">${n}</button>`).join("")}</div>`;
+      if (!window.CAT705) h += `<div class="sub2" style="margin-top:6px">メーカー</div><div class="seg">${[["", "未選択"], ["toto", "TOTO"], ["lixil", "LIXIL"], ["takara", "タカラ"]].map(([v, n]) => `<button data-ti="${i}" data-tk="maker" data-tv="${v}" aria-pressed="${(e.maker || "") === v}" type="button">${n}</button>`).join("")}</div>`;
       h += `<div class="sub2" style="margin-top:6px">基準：${mkName201}</div><div class="seg">${["1216", "1616", "1620"].map(v => `<button data-ti="${i}" data-tk="size" data-tv="${v}" aria-pressed="${e.size === v}" type="button">${v}</button>`).join("")}</div>`;
       h += `<div class="seg">${[["ub", "ユニットバスから"], ["zairai", "在来浴室から"]].map(([v, n]) => `<button data-ti="${i}" data-tk="from" data-tv="${v}" aria-pressed="${e.from === v}" type="button">${n}</button>`).join("")}</div>`;
       if (e.from === "zairai") h += `<p class="hint" style="margin:6px 2px 0">在来浴室のはつり・土間打ちは「浴室解体」を一緒に追加してください。</p>`;
@@ -7354,7 +7353,10 @@ function drawExtras(){
     if ("fukkyu" in e) h += tg(i, "fukkyu", "周辺の床・壁 解体復旧", "復旧なし");
     if ("ashiba" in e){ h += tg(i, "ashiba", "足場あり", "足場なし"); if (e.ashiba) h += `<button class="set" data-xa="${i}" type="button"><span>足場の面積<small>${e.ashA > 0 ? "手で入れた面積" : "大きさから自動（タップで変更）"}</small></span><b>${fmt(ashibaOf(e), 1)}㎡</b></button>`; }
     if (e.k === "dodai") h += `<div class="seg">${[["anchor", "ケミカルアンカー"], ["mashi", "基礎増し打ち"]].map(([v, n]) => `<button data-ti="${i}" data-tk="method" data-tv="${v}" aria-pressed="${e.method === v}" type="button">${n}</button>`).join("")}</div><p class="hint" style="margin:6px 2px 0">お客様向けの見積には、両工法の説明も記載されます。</p>`;
-    h += tkSelHTML379(e, i);   /* CAD-379：種類（定価×掛率）の選択欄（対象カテゴリだけ出る） */
+    if (window.CAT705 && CAT705.eqKinds && CAT705.eqKinds().indexOf(e.k) >= 0){   /* CAD-848：設備の商品は1つのボタンから（メーカー→シリーズ→大きさ→オプション）。カタログが増えると自動でここに出る */
+      const c848 = e.cat705 ? String(e.cat705.label || "") : (e.tk379 && tkEntry379(e.tk379) ? tkEntry379(e.tk379).maker + " " + tkEntry379(e.tk379).name : "");
+      h += `<div style="margin:8px 0 2px"><button type="button" class="btn" data-cat741="${i}" style="min-height:46px;width:100%;text-align:left;padding:6px 12px">${c848 ? `<span style="display:block;font-size:11px;font-weight:700;color:var(--sub,#5B6673)">選んだ商品（押すと選び直す）</span>${esc(c848)}` : "商品を選ぶ（メーカー・シリーズ・大きさ）"}</button></div>`;
+    } else h += tkSelHTML379(e, i);   /* CAD-379：種類（定価×掛率）の選択欄（対象カテゴリだけ出る） */
     return h + `</div>`;
   }).join("");
   $("exList").querySelectorAll("[data-xw]").forEach(el => el.onchange = () => { if (el.value === "") return; S.extras[+el.dataset.xw].w = S.edges[+el.value].v / 1000; save(); drawExtras(); });
@@ -8317,11 +8319,11 @@ function calc00(){
         if (nin > 0){ const w = workP("ninku"); rows.push({name: "大工手間（和室→洋室）", spec: `${fmt(Math.ceil(nin * 2) / 2, 1)}人工 × ${fmt(w.p)}円（床0.25・壁0.1・天井0.08人工/㎡で計算）`, qty: "", cost: Math.ceil(nin * 2) / 2 * w.p, avg: true, fix: {kind: "work", key: "ninku"}}); }
       }
       else if (e.k === "tearai"){
-        const n2 = Math.max(1, Math.round(e.n)); { const tk379 = e.tk379 ? tkEntry379(e.tk379) : null; if (tk379) rows.push(tkRowObj379("手洗い器 " + tk379.name, tk379, n2)); else work("tearaiHon", "手洗い器（壁付）", n2, "台"); } work("tearaiWork", "手洗い器 取付・給排水", n2, "台");   /* CAD-379 */
+        const n2 = Math.max(1, Math.round(e.n)); { const tk379 = cat705Tk(e) || (e.tk379 ? tkEntry379(e.tk379) : null); if (tk379) rows.push(tkRowObj379("手洗い器 " + tk379.name, tk379, n2)); else work("tearaiHon", "手洗い器（壁付）", n2, "台"); } work("tearaiWork", "手洗い器 取付・給排水", n2, "台");   /* CAD-379 */
       }
       else if (e.k === "senmen"){
         const n2 = Math.max(1, Math.round(e.n));
-        { const tk379 = e.tk379 ? tkEntry379(e.tk379) : null; if (tk379) rows.push(tkRowObj379("洗面化粧台 " + tk379.name, tk379, n2)); else if (e.size === "600") work("sHon600", "洗面化粧台 W600", n2, "台"); else work("sHon", "洗面化粧台 W750", n2, "台"); }   /* CAD-379 */ if (e.tear){ work("sTear", "洗面化粧台 既存撤去", n2, "台"); addG("pla", 0.4 * n2, 30 * n2); }
+        { const tk379 = cat705Tk(e) || (e.tk379 ? tkEntry379(e.tk379) : null); if (tk379) rows.push(tkRowObj379("洗面化粧台 " + tk379.name, tk379, n2)); else if (e.size === "600") work("sHon600", "洗面化粧台 W600", n2, "台"); else work("sHon", "洗面化粧台 W750", n2, "台"); }   /* CAD-379 */ if (e.tear){ work("sTear", "洗面化粧台 既存撤去", n2, "台"); addG("pla", 0.4 * n2, 30 * n2); }
         work("sWork", "洗面化粧台 取付・給排水", n2, "台"); if (e.cf) work("cfShiki", "洗面所 床CF張替え", n2, "式");
       }
       else if (e.k === "uchimado"){
@@ -8387,8 +8389,9 @@ function calc00(){
       }
       else if (e.k === "kitchen"){
         const n2 = Math.max(1, Math.round(e.n)), r = e.w / 2550, pre = e.auto ? "キッチン（図から） " : "キッチン ";
-        { const tk379 = e.tk379 ? tkEntry379(e.tk379) : null;   /* CAD-379：定価は間口2550プランの価格なので、間口比は従来どおり掛ける */
-        if (tk379){ const u379 = tkUnit379(tk379); rows.push({name: `${pre}本体（${tk379.name}）`, spec: `${n2}台 × ${fmt(Math.round(u379 * r))}円（定価${fmt(tk379.price)}円${tk379.from ? "〜" : ""} × 掛率${fmt(tkRatePct379(tk379.maker), 1)}%・${tk379.maker}${r !== 1 ? `・間口2550の${fmt(r * 100)}%` : ""}）`, qty: "", cost: u379 * r * n2, avg: false, fix: {kind: "teika379", maker: tk379.maker}, q: n2}); }
+        { const tk379 = e.tk379 ? tkEntry379(e.tk379) : null, c848 = cat705Tk(e);   /* CAD-379：定価は間口2550プランの価格なので、間口比は従来どおり掛ける（CAD-848：カタログの品はその大きさの定価なので掛けない） */
+        if (c848) rows.push(tkRowObj379(`${pre}本体（${c848.name}）`, c848, n2));
+        else if (tk379){ const u379 = tkUnit379(tk379); rows.push({name: `${pre}本体（${tk379.name}）`, spec: `${n2}台 × ${fmt(Math.round(u379 * r))}円（定価${fmt(tk379.price)}円${tk379.from ? "〜" : ""} × 掛率${fmt(tkRatePct379(tk379.maker), 1)}%・${tk379.maker}${r !== 1 ? `・間口2550の${fmt(r * 100)}%` : ""}）`, qty: "", cost: u379 * r * n2, avg: false, fix: {kind: "teika379", maker: tk379.maker}, q: n2}); }
         else { const hp = workP("kHon"); rows.push({name: `${pre}本体（I型・間口${fmt(e.w)}）`, spec: `${n2}台 × ${fmt(Math.round(hp.p * r))}円${r !== 1 ? `（2550の${fmt(r * 100)}%）` : ""}`, qty: "", cost: hp.p * r * n2, avg: hp.avg, fix: {kind: "work", key: "kHon"}}); } }
         if (e.tear){ work("kTear", pre + "既存撤去", n2, "台"); addG("wood", 1.0 * n2, 90 * n2); addG("pla", 0.5 * n2, 30 * n2); }
         work("kWork", pre + "施工費", n2, "台"); work("kHaiso", pre + "配送費", n2, "台"); work("kGencho", pre + "現調費", n2, "台");
@@ -8460,7 +8463,7 @@ function calc00(){
       }
       else if (e.k === "toilet"){
         const n2 = Math.max(1, Math.round(e.n)), pre = (e.auto || e.zid) ? "トイレ（図から） " : "トイレ ";
-        { const tk379 = e.tk379 ? tkEntry379(e.tk379) : null;   /* CAD-379：種類（定価）を選んだら本体行は定価×掛率の1行にする */
+        { const tk379 = cat705Tk(e) || (e.tk379 ? tkEntry379(e.tk379) : null);   /* CAD-379：種類（定価）を選んだら本体行は定価×掛率の1行にする（CAD-848：カタログの品が先） */
         if (tk379) rows.push(tkRowObj379(pre + tk379.name, tk379, n2));
         else if (e.type === "qr"){ work("tQR", pre + "ピュアレストQR（便器＋タンク）", n2, "台"); if (e.tearai) work("tTearai", pre + "手洗い付きタンク 差額", n2, "台"); work("tSB", pre + "ウォシュレットSB", n2, "台"); }
         else if (e.type === "ittai") work(e.remodel ? "tIttaiR" : "tIttai", pre + (e.remodel ? "一体型 GGA3（リモデル）" : "一体型 GGA3"), n2, "台");
@@ -35121,6 +35124,7 @@ var KAKE379 = {all: 65, by: {}};   /* 掛率（%）。初期値：全体65%・�
 try { const k379 = JSON.parse(localStorage.getItem("gosei-kakeritsu-v1") || "null"); if (k379 && k379.all > 0) KAKE379 = {all: +k379.all, by: k379.by || {}}; } catch (e) {}
 function saveKake379(){ try { localStorage.setItem("gosei-kakeritsu-v1", JSON.stringify(KAKE379)); } catch (e) {} }
 function tkEntry379(id){ return TEIKA379.find(t => t.id === id) || null; }
+function cat705Tk(e){ const c = e && e.cat705; return (c && c.teika > 0) ? {id: "cat705", price: c.teika, maker: c.maker, name: c.label, from: false} : null; }   /* CAD-848：設備をカタログから選んだ時は、その定価を使う */
 function tkRatePct379(maker){ const b = KAKE379.by[maker]; return (b > 0 ? b : KAKE379.all); }
 function tkUnit379(t){ return Math.round(t.price * tkRatePct379(t.maker) / 100); }
 function tkRowObj379(name, t, n2){
@@ -54066,9 +54070,25 @@ body #st2 #zRow button:is(#zUndoBtn,#zRedoBtn):disabled{opacity:.6}
   function mkName(id){ return MK[id] || String(id || "").toUpperCase(); }
   function get(url){ return fetch(url, { cache: "no-cache" }).then(function(r){ if (!r.ok) throw new Error(r.status); return r.json(); }); }
   function loadIndex(){ if (idx) return Promise.resolve(idx); return get(BASE + "index.json").then(function(j){ idx = Array.isArray(j) ? j : []; idx.forEach(function(e){ var n = mkName(e.maker); if (seenMakers.indexOf(n) < 0) seenMakers.push(n); }); return idx; }); }
-  function loadFile(f){ if (files[f]) return Promise.resolve(files[f]); return get(BASE + f).then(function(j){ files[f] = j; return j; }); }
-  function groupOf(sa){ if (!sa) return null; if (sa.k === "ub") return ["ユニットバス"]; try { if (typeof sState === "function" && sState(sa) === "ip") return ["内窓"]; } catch(e){} var g = GROUP[sa.cat]; return g || null; }   /* CAD-716：リフォームで「インプラス」の窓は内窓のカタログ */
-  function list(sa){ var g = groupOf(sa) || []; return (idx || []).filter(function(e){ return g.indexOf(e.group) >= 0 && winOk(sa, e); }); }
+  /* CAD-848：設備（見積の「設備」＝S.extras）も、枝dataの index.json の group で自動で出す（翔伍「住宅でいる物ぜんぶ」）。
+     じゅうちゃんが決まった group 名でファイルを足せば、アプリを直さなくても選ぶ画面に出る。まだカタログが無いメーカーは、前からの定価表（TEIKA379）を1行の品として並べる */
+  var EQG848 = { ub: ["ユニットバス", "風呂"], kitchen: ["キッチン"], toilet: ["トイレ"], senmen: ["洗面化粧台"], tearai: ["手洗い器"], kyuto: ["給湯器"] };
+  function tkKey848(m){ for (var k in MK){ if (MK[k] === m) return k; } return m; }
+  function tkList848(sa, real){
+    if (!sa || !EQG848[sa.k] || typeof TEIKA379 === "undefined") return [];
+    return TEIKA379.filter(function(t){ return t.cat === sa.k; }).filter(function(t){
+      var head = String(t.name).split(/[ 　（(]/)[0];   /* 同じメーカーの同じシリーズのカタログがある時は、古い1行の方は出さない */
+      return !real.some(function(e){ return mkName(e.maker) === t.maker && String(e.seriesName || e.series || "").indexOf(head) === 0; });
+    }).map(function(t){ return { file: "tk379:" + t.id, maker: tkKey848(t.maker), seriesName: t.name, group: (EQG848[sa.k] || [""])[0], tk848: t }; });
+  }
+  function loadFile(f){
+    if (files[f]) return Promise.resolve(files[f]);
+    if (String(f).indexOf("tk379:") === 0){ var t = (typeof TEIKA379 !== "undefined" ? TEIKA379 : []).filter(function(x){ return "tk379:" + x.id === f; })[0]; if (!t) return Promise.reject(new Error("no " + f));
+      var d0 = { v: 2, maker: tkKey848(t.maker), series: t.id, seriesName: t.name, group: "", year: t.date, src: t.src + (t.from ? "（〜の開始価格）" : ""), tax: "税抜", pick: [], base: [{ teika: t.price }], adds: [] }; files[f] = d0; return Promise.resolve(d0); }
+    return get(BASE + f).then(function(j){ files[f] = j; return j; });
+  }
+  function groupOf(sa){ if (!sa) return null; if (EQG848[sa.k] && sa.cat == null) return EQG848[sa.k]; if (sa.k === "ub") return ["ユニットバス"]; try { if (typeof sState === "function" && sState(sa) === "ip") return ["内窓"]; } catch(e){} var g = GROUP[sa.cat]; return g || null; }   /* CAD-716：リフォームで「インプラス」の窓は内窓のカタログ */
+  function list(sa){ var g = groupOf(sa) || [], L = (idx || []).filter(function(e){ return g.indexOf(e.group) >= 0 && winOk(sa, e); }); if (sa && EQG848[sa.k] && sa.cat == null) L = L.concat(tkList848(sa, L)); return L; }
   /* CAD-715：窓は、図面の窓の種類で出すシリーズを絞る（ツーバイフォーの「204」は出さない＝在来の家）。掃き出し＝テラス／腰窓＝引違いのマド／小窓＝引違い・すべり出し・倒し／FIX＝FIXのマド */
   function nm(e){ return String(e.seriesName || e.series || ""); }
   function winOk(sa, e){
@@ -54178,7 +54198,13 @@ body #st2 #zRow button:is(#zUndoBtn,#zRedoBtn):disabled{opacity:.6}
       var TY = st.L.filter(function(e){ return lineOf(e) === ln; });
       if (TY.length > 1) h += chips("__series", "形", TY.map(function(e){ return { id: e.file, name: typeOf(e) }; }), st.ent.file);
     }
-    else if (st.L.length > 1) h += chips("__series", "シリーズ", st.L.map(function(e){ return { id: e.file, name: mkName(e.maker) + " " + (e.seriesName || e.series) }; }), st.ent.file);
+    else if (st.L.length > 1){
+      var MKS = [], cm = mkName(st.ent.maker); st.L.forEach(function(e){ var m = mkName(e.maker); if (MKS.indexOf(m) < 0) MKS.push(m); });   /* CAD-848：メーカー → シリーズの順に小分け */
+      if (MKS.length > 1) h += chips("__maker", "メーカー", MKS.map(function(m){ return { id: m, name: m }; }), cm);
+      var SL = MKS.length > 1 ? st.L.filter(function(e){ return mkName(e.maker) === cm; }) : st.L;
+      if (SL.length > 1) h += chips("__series", "シリーズ", SL.map(function(e){ return { id: e.file, name: (MKS.length > 1 ? "" : mkName(e.maker) + " ") + (e.seriesName || e.series) }; }), st.ent.file);
+      else h += "<div style='font-size:13px;color:var(--sub,#5B6673);margin:4px 2px'>" + esc(seriesTitle(d)) + "</div>";
+    }
     else h += "<div style='font-size:13px;color:var(--sub,#5B6673)'>" + esc(mkName(d.maker) + "　" + seriesTitle(d)) + "</div>";
     P.forEach(function(p, i){ if ((p.values || []).length < 2) return; var R = rowsFor(d, st.sel, i), ok = {}; R.forEach(function(r){ ok[r[p.id]] = 1; }); h += chips(p.id, shortP(p), p.values.filter(function(v){ return ok[v.id]; }).map(shortV), st.sel[p.id], null); });
     (d.adds || []).forEach(function(a){ if (a.always && Array.isArray(a.match)){ var av = alwaysV(a, st.sel); h += '<div style="margin:6px 2px;font-size:12.5px;font-weight:700;color:' + (av ? "var(--sub,#5B6673)" : "#B91C1C") + '">＋' + esc(a.name) + "：" + (av ? (+av.teika || 0).toLocaleString("ja-JP") + "円（自動で足す）" : "この組み合わせの値段がありません") + "</div>"; return; }
@@ -54192,6 +54218,7 @@ body #st2 #zRow button:is(#zUndoBtn,#zRedoBtn):disabled{opacity:.6}
     $("mbox").querySelectorAll("[data-c705]").forEach(function(b){ b.onclick = function(){
       var pid = b.dataset.c705, v = b.dataset.v;
       if (pid === "__line"){ var e0 = st.L.filter(function(x){ return lineOf(x) === v; }), ty0 = typeOf(st.ent), e1 = e0.filter(function(x){ return typeOf(x) === ty0; })[0] || pickEnt(st.sa, e0); if (e1) v = e1.file; pid = "__series"; }
+      if (pid === "__maker"){ var em = st.L.filter(function(x){ return mkName(x.maker) === v; })[0]; if (!em) return; v = em.file; pid = "__series"; }
       if (pid === "__series"){ var e = st.L.filter(function(x){ return x.file === v; })[0]; if (!e) return; loadFile(e.file).then(function(dd){ st.ent = e; st.d = dd; st.sel = {}; st.ad = {}; (dd.adds || []).forEach(function(a){ st.ad[a.id] = addDefault(a); }); sizeFromDoor(dd, st.sel, st.sa); fix(dd, st.sel); draw(); }); return; }
       if (pid.indexOf("__add:") === 0) st.ad[pid.slice(6)] = v; else st.sel[pid] = v;
       fix(st.d, st.sel); draw();
@@ -54236,7 +54263,8 @@ body #st2 #zRow button:is(#zUndoBtn,#zRedoBtn):disabled{opacity:.6}
     glass: "Low-E＝断熱の高いガラス／安全合わせ＝割れても飛び散りにくい"
   };
   var LINEHINT740 = { "ジエスタ2": "新築・建て替え向けの玄関ドア", "リシェント": "リフォーム用。今の枠の上から付けるので、壁を壊さず1日で交換できる" };
-  function stepOn740(){ return !!(st && st.ent && (st.ent.group === "玄関ドア" || st.ent.group === "勝手口ドア" || st.ent.group === "ユニットバス") && !st.flat740); }
+  function stepOn740(){ return !!(st && st.ent && (st.ent.group === "玄関ドア" || st.ent.group === "勝手口ドア" || st.ent.group === "ユニットバス" || EQGRP848.indexOf(st.ent.group) >= 0) && !st.flat740); }   /* CAD-848：設備も小分けで */
+  var EQGRP848 = ["風呂", "キッチン", "トイレ", "洗面化粧台", "手洗い器", "給湯器"];
   function isUb741(){ return !!(st && st.ent && st.ent.group === "ユニットバス"); }
   function kind740(e){ return /引戸/.test(nm(e)) ? "引戸" : "ドア"; }
   function fileName740(e){ var n = nm(e).replace(/^\S+\s+/, "").replace(/^(玄関ドア\d*|玄関引戸\d*|勝手口ドア)\s*/, ""); return n || nm(e); }
@@ -54313,6 +54341,8 @@ body #st2 #zRow button:is(#zUndoBtn,#zRedoBtn):disabled{opacity:.6}
     var S = [], sd = st.sd740 || {}, L = st.L;
     var kinds = []; L.forEach(function(e){ var k = kind740(e); if (kinds.indexOf(k) < 0) kinds.push(k); });
     var K = kind740(st.ent), LK = L.filter(function(e){ return kind740(e) === K; });
+    var mks = []; LK.forEach(function(e){ var m = mkName(e.maker); if (mks.indexOf(m) < 0) mks.push(m); });   /* CAD-848：メーカーがいくつもある時は、先にメーカー */
+    if (mks.length > 1){ var cm = mkName(st.ent.maker); S.push({ id: "__maker", name: "メーカー", vals: mks.map(function(m){ return { id: m, name: m }; }), cur: cm, done: sd.maker }); LK = LK.filter(function(e){ return mkName(e.maker) === cm; }); }
     if (kinds.length > 1) S.push({ id: "__kind", name: "形", vals: kinds.map(function(k){ return { id: k, name: k === "引戸" ? "引戸（引き戸）" : "ドア（開き戸）" }; }), cur: K, done: sd.kind });
     var lines = []; LK.forEach(function(e){ var l = lineOf(e); if (lines.indexOf(l) < 0) lines.push(l); });
     var ln = lineOf(st.ent), LL = LK.filter(function(e){ return lineOf(e) === ln; });
@@ -54345,7 +54375,7 @@ body #st2 #zRow button:is(#zUndoBtn,#zRedoBtn):disabled{opacity:.6}
   function drawStep740(){
     var S = steps740(), k = st.at740 != null && st.at740 < S.length ? st.at740 : curStep740(S), s = S[k], h = "";
     st.at740 = null;
-    var grpN = isUb741() ? "ユニットバス" : st.ent.group === "勝手口ドア" ? "勝手口ドア" : "玄関ドア";
+    var grpN = isUb741() ? "ユニットバス" : st.ent.group === "勝手口ドア" ? "勝手口ドア" : st.ent.group === "玄関ドア" ? "玄関ドア" : (st.ent.group || "商品");
     h += "<h3 style='margin-bottom:4px'>" + grpN + "を選ぶ <span style='font-size:13px;font-weight:700;color:var(--sub,#5B6673)'>" + (k + 1) + "／" + S.length + "</span></h3>";
     /* 決めた事（押すと戻る） */
     var past = S.slice(0, k).map(function(x, i){ var v = x.vals && x.vals.filter(function(y){ return y.id === x.cur; })[0]; return "<button type='button' data-s740back='" + i + "' style='border:1px solid var(--line,#DCE3EB);background:#fff;border-radius:999px;padding:3px 10px;font:inherit;font-size:12.5px;font-weight:700;color:var(--ink,#18202A)'>" + esc(v ? v.name.replace(/<[^>]*>/g, "") : x.name) + "</button>"; });
@@ -54398,8 +54428,8 @@ body #st2 #zRow button:is(#zUndoBtn,#zRedoBtn):disabled{opacity:.6}
     if ($("s740ubback")) $("s740ubback").onclick = function(){ st.ubAdd741 = null; draw(); };
     bindEnd705();
   }
-  function done740(id){ st.sd740 = st.sd740 || {}; st.dn740 = st.dn740 || {}; if (id === "__kind") st.sd740.kind = 1; else if (id === "__line") st.sd740.line = 1; else if (id === "__file") st.sd740.file = 1; else if (id === "__adds") st.sd740.adds = 1; else if (id === "__ranma") st.sd740.ranma = 1; else if (id !== "__ok") st.dn740[id] = 1; }
-  function undone740(id){ st.sd740 = st.sd740 || {}; st.dn740 = st.dn740 || {}; if (id === "__kind") delete st.sd740.kind; else if (id === "__line") delete st.sd740.line; else if (id === "__file") delete st.sd740.file; else if (id === "__adds") delete st.sd740.adds; else if (id === "__ranma") delete st.sd740.ranma; else delete st.dn740[id]; }
+  function done740(id){ st.sd740 = st.sd740 || {}; st.dn740 = st.dn740 || {}; if (id === "__maker") st.sd740.maker = 1; else if (id === "__kind") st.sd740.kind = 1; else if (id === "__line") st.sd740.line = 1; else if (id === "__file") st.sd740.file = 1; else if (id === "__adds") st.sd740.adds = 1; else if (id === "__ranma") st.sd740.ranma = 1; else if (id !== "__ok") st.dn740[id] = 1; }
+  function undone740(id){ st.sd740 = st.sd740 || {}; st.dn740 = st.dn740 || {}; if (id === "__maker") delete st.sd740.maker; else if (id === "__kind") delete st.sd740.kind; else if (id === "__line") delete st.sd740.line; else if (id === "__file") delete st.sd740.file; else if (id === "__adds") delete st.sd740.adds; else if (id === "__ranma") delete st.sd740.ranma; else delete st.dn740[id]; }
   function goFile740(e){
     return loadFile(e.file).then(function(dd){
       st.ent = e; st.d = dd; st.sel = {}; st.ad = {}; st.dn740 = {};
@@ -54409,6 +54439,7 @@ body #st2 #zRow button:is(#zUndoBtn,#zRedoBtn):disabled{opacity:.6}
   }
   function choose740(sid, v){
     if (sid.indexOf("__add:") === 0){ st.ad[sid.slice(6)] = v === "none" ? "none" : v; if (isUb741()) st.ubAdd741 = null; keyRule740(); reqFix740(); draw(); return; }
+    if (sid === "__maker"){ var em = st.L.filter(function(x){ return mkName(x.maker) === v; }), e0 = em.filter(function(x){ return x.file === st.ent.file; })[0] || em[0]; done740(sid); if (!e0) return; if (e0.file === st.ent.file){ draw(); return; } goFile740(e0); return; }
     if (sid === "__kind" || sid === "__line" || sid === "__file"){
       var K = sid === "__kind" ? v : kind740(st.ent), Lk = st.L.filter(function(e){ return kind740(e) === K; });
       var ln = sid === "__line" ? v : lineOf(st.ent), Ll = Lk.filter(function(e){ return lineOf(e) === ln; });
@@ -54441,11 +54472,11 @@ body #st2 #zRow button:is(#zUndoBtn,#zRedoBtn):disabled{opacity:.6}
   }
   /* CAD-741：ユニットバス（見積の「設備」の浴室＝S.extras の k:"ub"）をカタログから選ぶ。記録は e.cat705（建具と同じ形） */
   function openExtra(i){
-    var e = (S.extras || [])[i]; if (!e || e.k !== "ub") return;
+    var e = (S.extras || [])[i]; if (!e || !EQG848[e.k]) return;
     $("mbox").innerHTML = "<h3>カタログから選ぶ</h3><p class='hint'>読み込み中…</p>"; $("modal").hidden = false;
     loadIndex().then(function(){
-      var L = list(e); if (!L.length){ $("mbox").innerHTML = "<h3>ユニットバス</h3><p class='hint'>カタログは、まだありません。</p><div class='row'><button type='button' class='btn' id='c705x' style='width:100%;min-height:46px'>閉じる</button></div>"; $("c705x").onclick = function(){ $("modal").hidden = true; }; return; }
-      var cur = e.cat705 || null, ent = (cur && L.filter(function(x){ return x.file === cur.file; })[0]) || L[0];
+      var L = list(e); if (!L.length){ $("mbox").innerHTML = "<h3>商品を選ぶ</h3><p class='hint'>カタログは、まだありません。</p><div class='row'><button type='button' class='btn' id='c705x' style='width:100%;min-height:46px'>閉じる</button></div>"; $("c705x").onclick = function(){ $("modal").hidden = true; }; return; }
+      var cur = e.cat705 || null, ent = (cur && L.filter(function(x){ return x.file === cur.file; })[0]) || (e.tk379 && L.filter(function(x){ return x.file === "tk379:" + e.tk379; })[0]) || L[0];
       return loadFile(ent.file).then(function(d){
         st = { si: -1, sa: e, L: L, ent: ent, d: d, sel: Object.assign({}, cur && cur.file === ent.file ? cur.sel : {}), ad: Object.assign({}, cur && cur.file === ent.file ? cur.adds : {}), exi: i };
         (d.adds || []).forEach(function(a){ if (st.ad[a.id] == null) st.ad[a.id] = addDefault(a); });
@@ -54454,7 +54485,7 @@ body #st2 #zRow button:is(#zUndoBtn,#zRedoBtn):disabled{opacity:.6}
       });
     }).catch(function(x){ try { console.warn("[CAT705] 浴室", x); } catch(y){} $("mbox").innerHTML = "<h3>カタログから選ぶ</h3><p class='hint'>カタログを読み込めませんでした（電波を確かめてください）。</p><div class='row'><button type='button' class='btn' id='c705x' style='width:100%;min-height:46px'>閉じる</button></div>"; $("c705x").onclick = function(){ $("modal").hidden = true; }; });
   }
-  window.CAT705 = { v: 1, openExtra: openExtra, base: function(){ return BASE; }, setBase: function(b){ BASE = b; idx = null; files = Object.create(null); }, groupOf: groupOf, open: open, loadIndex: loadIndex, loadFile: loadFile, makers: function(){ var m = seenMakers.slice(); (S && S.sashes || []).forEach(function(sa){ if (sa.cat705 && m.indexOf(sa.cat705.maker) < 0) m.push(sa.cat705.maker); }); return m; }, _total: total, _fix: fix };
+  window.CAT705 = { v: 1, eqKinds: function(){ return Object.keys(EQG848); }, openExtra: openExtra, base: function(){ return BASE; }, setBase: function(b){ BASE = b; idx = null; files = Object.create(null); }, groupOf: groupOf, open: open, loadIndex: loadIndex, loadFile: loadFile, makers: function(){ var m = seenMakers.slice(); (S && S.sashes || []).forEach(function(sa){ if (sa.cat705 && m.indexOf(sa.cat705.maker) < 0) m.push(sa.cat705.maker); }); return m; }, _total: total, _fix: fix };
   /* 単価表の掛率の一覧にカタログのメーカーを早めに出すため、静かに一覧だけ読む（失敗しても何もしない） */
   setTimeout(function(){ try { loadIndex().catch(function(){}); } catch(e){} }, 4000);
 })();
