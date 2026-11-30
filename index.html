@@ -2902,14 +2902,53 @@ function tkSpan830(o){
   if (!isFinite(lo) || !isFinite(hi) || hi - lo < 100) return null;
   return { ay: ay, lo: lo, hi: hi, span: Math.round(hi - lo) };
 }
-/* 長すぎれば内法に縮め、はみ出していれば内側へ寄せる。返り {cut: 縮めた前の幅 or 0, moved: bool, span} */
-function tkFit830(o){
+/* CAD-833：物の背の壁（長い向きと平行な壁）にある、ふさいではいけない開口の区間（長い向きの座標） */
+function tkOpenIv830(o){
+  const out = []; let r = null; try { r = window.MADO && MADO.read(); } catch(e){} if (!r || !r.ok) return out;
+  const ay = o.dir === "e" || o.dir === "w", [hx, hy] = tkExt(o), high = o.k === "makura", W = {}; (r.walls || []).forEach(w => { W[w.id] = w; });
+  (r.things || []).forEach(t => {
+    if (t.list !== "sashes" || !t.drawn || t.state === "remove") return; const w = W[t.wall]; if (!w || !(t.w > 0)) return;
+    if (!((t.sill || 0) < 600) && !high) return;
+    const par = ay ? Math.abs(w.ux) < .01 : Math.abs(w.uy) < .01; if (!par) return;
+    const at = ay ? w.a[0] : w.a[1], lo = ay ? o.x - hx : o.y - hy, hi = ay ? o.x + hx : o.y + hy, d = (lo <= at && at <= hi) ? 0 : Math.min(Math.abs(lo - at), Math.abs(hi - at)); if (d > (w.th || 120) / 2 + 40) return;
+    const p0 = ay ? w.a[1] + w.uy * t.u : w.a[0] + w.ux * t.u, p1 = ay ? w.a[1] + w.uy * (t.u + t.w) : w.a[0] + w.ux * (t.u + t.w);
+    out.push([Math.min(p0, p1), Math.max(p0, p1)]);
+  });
+  return out;
+}
+/* 長すぎれば内法に縮め、はみ出していれば内側へ寄せる。avoid＝ドア・開口もよける（置いた時）。返り {cut: 縮めた前の幅 or 0, moved: bool, span, door: よけた開口があれば true} */
+function tkFit830(o, avoid){
   const sp = tkSpan830(o); if (!sp) return null;
-  let cut = 0, moved = false;
+  let cut = 0, moved = false, door = false;
+  if (avoid){   /* 壁と壁の間から開口を除いた、空いている区間のうち、物の真ん中に一番近い所へ */
+    const iv = tkOpenIv830(o).sort((a, b) => a[0] - b[0]), c0 = sp.ay ? o.y : o.x; let segs = [[sp.lo, sp.hi]];
+    iv.forEach(q => { const nx = []; segs.forEach(g => { if (q[1] <= g[0] || q[0] >= g[1]){ nx.push(g); return; } if (q[0] > g[0]) nx.push([g[0], q[0]]); if (q[1] < g[1]) nx.push([q[1], g[1]]); }); segs = nx; });
+    segs = segs.filter(g => g[1] - g[0] >= 300);
+    if (iv.length && segs.length){ let best = null, bd = Infinity; segs.forEach(g => { const d = c0 < g[0] ? g[0] - c0 : c0 > g[1] ? c0 - g[1] : 0; if (d < bd || (d === bd && best && g[1] - g[0] > best[1] - best[0])){ bd = d; best = g; } });
+      if (best && (best[0] > sp.lo + .5 || best[1] < sp.hi - .5)){ const k0 = sp.ay ? "y" : "x", h0 = o.w / 2; if (o.w > best[1] - best[0] || o[k0] - h0 < best[0] - .5 || o[k0] + h0 > best[1] + .5){ door = true; sp.lo = best[0]; sp.hi = best[1]; sp.span = Math.round(best[1] - best[0]); } } }
+  }
   if (o.w > sp.span){ cut = o.w; o.w = Math.floor(sp.span / 5) * 5; }
   const k = sp.ay ? "y" : "x", h = o.w / 2;
   if (o[k] - h < sp.lo - .5){ o[k] = sp.lo + h; moved = true; } else if (o[k] + h > sp.hi + .5){ o[k] = sp.hi - h; moved = true; }
-  return { cut: cut, moved: moved || !!cut, span: sp.span };
+  return { cut: cut, moved: moved || !!cut, span: sp.span, door: door };
+}
+/* CAD-833：壁に沿って付ける物が、同じ壁のドア・掃き出し・開口（床からの開口）の前をふさがないか。枕棚は高い所なので窓の前もだめ。
+   ふさぐ時は {name: "片開き（室内ドア）"} を返す。（翔伍の決まり：あり得ない置き方はできないようにし、理由を出す） */
+function tkOpenHit830(o){
+  if (!o || !TKALONG830.has(o.k)) return null;
+  let r = null; try { r = window.MADO && MADO.read(); } catch(e){} if (!r || !r.ok) return null;
+  const [hx, hy] = tkExt(o), x0 = o.x - hx, x1 = o.x + hx, y0 = o.y - hy, y1 = o.y + hy, high = o.k === "makura";
+  const W = {}; (r.walls || []).forEach(w => { W[w.id] = w; });
+  let hit = null;
+  (r.things || []).forEach(t => {
+    if (hit || t.list !== "sashes" || !t.drawn || t.state === "remove") return; const w = W[t.wall]; if (!w || !(t.w > 0)) return;
+    const floorOpen = (t.sill || 0) < 600; if (!floorOpen && !high) return;   /* 窓（腰の高さから上）は、枕棚だけ */
+    const th = (w.th || 120) / 2 + 40, hz = Math.abs(w.uy) < .01, vt = Math.abs(w.ux) < .01; if (!hz && !vt) return;
+    const at = hz ? w.a[1] : w.a[0], lo = hz ? y0 : x0, hi = hz ? y1 : x1, d = (lo <= at && at <= hi) ? 0 : Math.min(Math.abs(lo - at), Math.abs(hi - at)); if (d > th) return;   /* この壁に付いている物か */
+    const s0 = (hz ? (x0 - w.a[0]) * w.ux : (y0 - w.a[1]) * w.uy), s1 = (hz ? (x1 - w.a[0]) * w.ux : (y1 - w.a[1]) * w.uy), a0 = Math.min(s0, s1), a1 = Math.max(s0, s1);
+    if (Math.min(a1, t.u + t.w) - Math.max(a0, t.u) > 20) hit = { name: (t.name || "") + "（" + (t.kind || "開口") + "）", kind: t.kind || "" };
+  });
+  return hit;
 }
 /* CAD-474（Opus）：置く物を壁に吸い付ける。箱（中心 cx,cy・半分の幅 hx,hy）の辺が、壁の面から SNAP 以内なら面にぴったり付ける。
    壁は外周と間仕切り（縦横の線）。面＝壁の芯から半分の厚み（外周75・間仕切り60）。他の物（skip 以外）の辺にも吸い付く。 */
@@ -50835,6 +50874,9 @@ body #st2 #zRow button:is(#zUndoBtn,#zRedoBtn):disabled{opacity:.6}
     var n0 = (S.tenken || []).length;
     try { HB.__putAt = [p[0], p[1]]; addTenken(spec.k); } catch(e){ warn("addTenken", e); } finally { try { HB.__putAt = null; } catch(x){} }
     var ok = (S.tenken || []).length > n0;
+    if (ok){ var o833 = S.tenken[S.tenken.length - 1], h833 = null; var f833 = null; try { if (typeof tkFit830 === "function") f833 = tkFit830(o833, true); h833 = (typeof tkOpenHit830 === "function") ? tkOpenHit830(o833) : null; } catch(e){}   /* CAD-833：壁と壁の間に収め、ドアの前なら置かない */
+      if (h833){ try { var nm833 = (typeof TKN !== "undefined" && TKN[o833.k]) || o833.k; var m833 = window.MADO; if (m833 && o833.nid) m833.write([{ op: "remove", id: o833.nid }]); else S.tenken.pop(); save(); if (typeof drawPlan === "function") drawPlan(); say(nm833 + "は" + h833.name + "の前には置けません。ふさがない所をタップしてください"); } catch(e){} return { ok: false, why: "msg" }; } }
+    if (ok && f833 && f833.door){ try { save(); if (typeof drawPlan === "function") drawPlan(); } catch(e){} setTimeout(function(){ say(((typeof TKN !== "undefined" && TKN[o833.k]) || "") + "は、ドア・開口をよけて幅 " + o833.w.toLocaleString("ja-JP") + "mm で置きました（大きさはあとで直せます）"); }, 400); }
     if (ok) touch(S.tenken[S.tenken.length - 1].nid);
     return ok ? { ok: true, i: S.tenken.length - 1 } : { ok: false, why: "none" };
   }
@@ -51388,7 +51430,7 @@ body #st2 #zRow button:is(#zUndoBtn,#zRedoBtn):disabled{opacity:.6}
       if (Math.abs(nu - A2.u) < .5) return { ok: false }; var ok = wrSet({ u: Math.round(nu) }); reopenThing(); return { ok: ok };
     }
     var o = thObj, ok2 = false;
-    if (thKind === "k"){ try { pushUndo(); if (typeof moveTenken === "function") moveTenken(o, dx, dy); else { o.x += dx; o.y += dy; } if (typeof tkFit830 === "function") tkFit830(o); save(); if (typeof drawPlan === "function") drawPlan(); ok2 = true; } catch(e){ warn("設備を動かす", e); } }
+    if (thKind === "k"){ try { pushUndo(); var bf833 = { x: o.x, y: o.y, w: o.w }; if (typeof moveTenken === "function") moveTenken(o, dx, dy); else { o.x += dx; o.y += dy; } if (typeof tkFit830 === "function") tkFit830(o); var h833 = (typeof tkOpenHit830 === "function") ? tkOpenHit830(o) : null; if (h833){ Object.assign(o, bf833); say("そこは" + h833.name + "の前なので置けません"); } save(); if (typeof drawPlan === "function") drawPlan(); ok2 = true; } catch(e){ warn("設備を動かす", e); } }
     else ok2 = wrSet({ x: Math.round(o.x + dx), y: Math.round(o.y + dy) });
     reopenThing(); return { ok: ok2 };
   }
@@ -51401,7 +51443,7 @@ body #st2 #zRow button:is(#zUndoBtn,#zRedoBtn):disabled{opacity:.6}
     var o = thObj, dx = 0, dy = 0;
     if (which === "left"){ if (A2.L == null) return { ok: false }; dx = A2.L + A2.ex[0] + v - o.x; }
     else { if (A2.T == null) return { ok: false }; dy = A2.T + A2.ex[1] + v - o.y; }
-    if (thKind === "k"){ try { pushUndo(); if (typeof moveTenken === "function") moveTenken(o, Math.round(dx), Math.round(dy)); if (typeof tkFit830 === "function") tkFit830(o); save(); if (typeof drawPlan === "function") drawPlan(); } catch(e){ return { ok: false }; } return { ok: true }; }
+    if (thKind === "k"){ try { pushUndo(); var bf833b = { x: o.x, y: o.y, w: o.w }; if (typeof moveTenken === "function") moveTenken(o, Math.round(dx), Math.round(dy)); if (typeof tkFit830 === "function") tkFit830(o); var h833b = (typeof tkOpenHit830 === "function") ? tkOpenHit830(o) : null; if (h833b){ Object.assign(o, bf833b); say("そこは" + h833b.name + "の前なので置けません"); save(); if (typeof drawPlan === "function") drawPlan(); return { ok: false, why: "msg" }; } save(); if (typeof drawPlan === "function") drawPlan(); } catch(e){ return { ok: false }; } return { ok: true }; }
     return { ok: wrSet({ x: Math.round(o.x + dx), y: Math.round(o.y + dy) }) };
   }
   function padFor(which, title, cur){
@@ -51458,8 +51500,11 @@ body #st2 #zRow button:is(#zUndoBtn,#zRedoBtn):disabled{opacity:.6}
     var nm = ""; try { nm = (typeof TKN !== "undefined" && TKN[o.k]) || o.k; } catch(e){ nm = o.k; }
     var sp830 = (key === "w" && typeof tkSpan830 === "function") ? tkSpan830(o) : null;   /* CAD-830：壁と壁の間（内法） */
     var apply830 = function(v){
-      var f = null;
-      try { pushUndo(); o[key] = Math.round(v); if (typeof moveTenken === "function") moveTenken(o, 0, 0); if (typeof tkFit830 === "function") f = tkFit830(o); save(); if (typeof drawPlan === "function") drawPlan(); } catch(e){ warn("設備の大きさ", e); return; }
+      var f = null, bf = { x: o.x, y: o.y, w: o.w, d: o.d };
+      try { pushUndo(); o[key] = Math.round(v); if (typeof moveTenken === "function") moveTenken(o, 0, 0); if (typeof tkFit830 === "function") f = tkFit830(o);
+        var hit = (typeof tkOpenHit830 === "function") ? tkOpenHit830(o) : null;
+        if (hit){ Object.assign(o, bf); save(); if (typeof drawPlan === "function") drawPlan(); say(nm + "をこの大きさにすると、" + hit.name + "の前をふさぎます。ふさがない大きさにしてください（元のままです）"); reopenThing(); return; }   /* CAD-833 */
+        save(); if (typeof drawPlan === "function") drawPlan(); } catch(e){ warn("設備の大きさ", e); return; }
       if (f && f.cut) say(nm + "は壁と壁の間（内法）" + f.span.toLocaleString("ja-JP") + "mm までしか入らないので、" + o.w.toLocaleString("ja-JP") + "mm にしました。図面の寸法は壁の芯から芯なので、壁の厚みぶん短くなります（戻すで戻せます）");
       else say(nm + "の" + (key === "w" ? "幅" : "奥行") + "を " + Math.round(o[key]).toLocaleString("ja-JP") + "mm にしました" + (f && f.moved ? "（壁にめり込まないよう内側へ寄せました）" : "") + "（戻すで戻せます）");
       reopenThing();
