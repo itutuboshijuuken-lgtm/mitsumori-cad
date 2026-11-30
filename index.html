@@ -1358,6 +1358,13 @@ const WORK = [
   ["tTesuri", "手すり 取付", "円/か所", 0, 12000],
   ["tConsent", "コンセント増設（電気工事）", "円/か所", 0, 15000],
   ["clothNew", "クロス 新規（新しいボードに貼る）", "円/㎡", 0, 1680],
+  /* CAD-831：壁・天井をカタログから選んだ時の張り手間（材料は 定価×掛率 で別の行）。全国平均の目安の仮の値。じゅうちゃんの出典つきの目安が届いたら差し替える */
+  ["wcClothL", "クロス 張り手間（カタログの材料を選んだ時）（仮）", "円/㎡", 0, 1000],
+  ["wcHameL", "羽目板 張り手間（カタログの材料を選んだ時）（仮）", "円/㎡", 0, 4500],
+  ["wcKoshiL", "腰壁パネル 張り手間（カタログの材料を選んだ時）（仮）", "円/㎡", 0, 5000],
+  ["wcTileL", "内装タイル 張り手間（カタログの材料を選んだ時）（仮）", "円/㎡", 0, 8000],
+  ["wcEcoL", "エコカラット 張り手間（カタログの材料を選んだ時）（仮）", "円/㎡", 0, 6000],
+  ["wcCeilL", "天井材 張り手間（カタログの材料を選んだ時）（仮）", "円/㎡", 0, 4000],
   ["wallPaint", "壁 塗装（下地処理込み）", "円/㎡", 0, 1500],
   ["wallDiato", "壁 珪藻土（塗り・材工）", "円/㎡", 0, 5000],
   ["wallShikkui", "壁 漆喰（塗り・材工）", "円/㎡", 0, 6500],
@@ -2845,6 +2852,33 @@ const isShelf = o => o.k === "makura" || o.k === "chudan", isKS = o => o.k === "
 function moveTenken(o, dx, dy){ const b = bbox(), [hx, hy] = tkExt(o), sn = (v, h) => Math.round((v - h) / 2.5) * 2.5 + h; const ox = o.x, oy = o.y; o.x = Math.max(b.x0 + hx, Math.min(b.x1 - hx, sn(o.x + dx, hx))); o.y = Math.max(b.y0 + hy, Math.min(b.y1 - hy, sn(o.y + dy, hy)));
   // CAD-148: 外形ポリゴンの外（L字の凹みを含む）へは動かさない
   try { if (HB.__g148 && !HB.__g148.rect(o)){ o.x = ox; o.y = oy; } } catch(e){} }
+/* CAD-831：壁・天井のカタログ（S.wcat827）の見積。部屋ごとの壁の面積（窓・ドアを引いた）と天井の面積を、
+   選んだ商品の「定価×掛率（材料・5%増し）」と「張り手間」の2行にする。その分は元のクロス（塗装・左官）の数量から引く（二重に数えない）。 */
+const WCLAB831 = { "クロス": "wcClothL", "羽目板": "wcHameL", "腰壁パネル": "wcKoshiL", "内装タイル": "wcTileL", "エコカラット": "wcEcoL", "天井材": "wcCeilL" };
+function wcCuts831(ch){
+  const out = { cutW: {}, cutC: {}, tw: 0, tc: 0, items: [] }, L = Array.isArray(S.wcat827) ? S.wcat827 : [];
+  if (!L.length) return out;
+  let ms = []; try { ms = roomStats(ch); } catch(e){ return out; }
+  const seen = new Set();
+  L.forEach(o => {
+    let r = null; try { r = roomAt(o.x, o.y); } catch(e){} if (!r || seen.has(r.cid)) return; seen.add(r.cid);
+    const m = ms.find(q => q.cid === r.cid); if (!m) return;
+    if (o.w){ const a = Math.max(0, m.wall || 0); if (a > 0){ out.cutW[r.cid] = a; out.tw += a; out.items.push({ part: "壁", cid: r.cid, r: m.r, a: a, it: o.w }); } }
+    if (o.c){ const a = Math.max(0, m.ca || m.area || 0); if (a > 0){ out.cutC[r.cid] = a; out.tc += a; out.items.push({ part: "天井", cid: r.cid, r: m.r, a: a, it: o.c }); } }
+  });
+  return out;
+}
+function wcRows831(cuts, rows, workP, cid){
+  if (!cuts || !cuts.items.length) return;
+  const G = new Map();
+  cuts.items.filter(x => cid == null || x.cid === cid).forEach(x => { const k = [x.part, x.it.maker, x.it.name, x.it.colName || ""].join("|"); if (!G.has(k)) G.set(k, { part: x.part, it: x.it, a: 0, rooms: [] }); const g = G.get(k); g.a += x.a; g.rooms.push(roomLbl(x.r)); });
+  G.forEach(g => {
+    const it = g.it, a = g.a, rate = tkRatePct379(it.maker), u = it.price > 0 ? Math.round(it.price * rate / 100) : 0, nm = g.part + " " + it.maker + " " + it.name + (it.colName ? "（" + it.colName + "）" : ""), where = cid == null ? g.rooms.join("・") + "　" : "";
+    rows.push({ name: nm + "（材料）", spec: u ? `${where}${fmt(a, 1)}㎡（5%増し） × ${fmt(u)}円（定価${fmt(it.price)}円/㎡ × 掛率${fmt(rate, 1)}%・${it.maker}）` : `${where}${fmt(a, 1)}㎡　カタログに㎡あたりの値段が無い品です。単価を入れてください`, qty: "", cost: a * u * 1.05, miss: !u, fix: { kind: "teika379", maker: it.maker }, q: a });
+    const lk = WCLAB831[it.g] || "wcClothL", lw = workP(lk);
+    rows.push({ name: nm + "（張り手間）", spec: `${fmt(a, 1)}㎡ × ${fmt(lw.p)}円`, qty: "", cost: a * lw.p, avg: lw.avg, miss: !lw.p, fix: { kind: "work", key: lk }, q: a });
+  });
+}
 /* CAD-830：壁に沿って付ける物（枕棚・中段・カウンター・キッチン・洗面・下駄箱など）の、壁と壁の間の長さ（内法）。
    翔伍「2275なのに壁からはみ出てる」：図面の寸法は壁の芯から芯。仕上がった壁の内側は、両側の壁の厚みの半分ずつ短い。
    物の真ん中の線にかかる壁の面（外周は芯から75・間仕切りは60。開口・垂れ壁・腰壁の仕切りは数えない）の間を返す。 */
@@ -8491,9 +8525,10 @@ function calc00(){
     } else {
       roomStats(ch).forEach(m => {
         const poly = [[m.bb.x0, m.bb.y0], [m.bb.x1, m.bb.y0], [m.bb.x1, m.bb.y1], [m.bb.x0, m.bb.y1]];
-        scopes.push({label: `${roomLbl(m.r)}　${fmt(m.area, 1)}㎡`, area: m.area, ca: m.ca, wallN: m.wall, ff: m.f, fw: m.w, fc: m.c, ft: m.ft, wm: m.wm || S.rfWallMat, cm: m.cm || S.rfCeilMat, ccur: m.cc || S.rfCeilCur || "board", maw: m.mw ? m.mw === "yes" : !!S.rfMawari, tat: m.tat, zcut: m.zcut || 0, ecu: cuts198.roomFloor[m.cid] || 0, ccW: cuts198.roomW[m.cid] || 0, ccC: cuts198.roomC[m.cid] || 0, perOki: m.per, perHab: m.per, dim: [m.bb.w, m.bb.h], hab: {cut: m.cut, doors: m.doors}, jr: () => joistRuns(m.bb.w >= m.bb.h, poly, m.bb)});
+        scopes.push({label: `${roomLbl(m.r)}　${fmt(m.area, 1)}㎡`, cid: m.cid, area: m.area, ca: m.ca, wallN: m.wall, ff: m.f, fw: m.w, fc: m.c, ft: m.ft, wm: m.wm || S.rfWallMat, cm: m.cm || S.rfCeilMat, ccur: m.cc || S.rfCeilCur || "board", maw: m.mw ? m.mw === "yes" : !!S.rfMawari, tat: m.tat, zcut: m.zcut || 0, ecu: cuts198.roomFloor[m.cid] || 0, ccW: cuts198.roomW[m.cid] || 0, ccC: cuts198.roomC[m.cid] || 0, perOki: m.per, perHab: m.per, dim: [m.bb.w, m.bb.h], hab: {cut: m.cut, doors: m.doors}, jr: () => joistRuns(m.bb.w >= m.bb.h, poly, m.bb)});
       });
     }
+    const wc831 = (typeof wcCuts831 === "function") ? wcCuts831(ch) : { cutW: {}, cutC: {}, tw: 0, tc: 0, items: [] };   /* CAD-831 */
     const wallN = scopes.reduce((x, sc) => x + sc.wallN, 0);
     const car = scopes.some(sc => sc.ff === "base" || sc.ff === "frame" || sc.ff === "joist" || sc.ff === "strip" || sc.ff === "tat" || sc.ff === "new" || sc.ff === "oki" || sc.fw === "board" || sc.fw === "base" || sc.fc === "board" || sc.fc === "frame" || sc.fc === "base" || (sc.fc === "fin" && sc.cm === "lami"));
     const scMaterials = sc => {
@@ -8555,16 +8590,18 @@ if (ff === "tat"){ joistFrame(sc, 45, "床 高さ合わせ 根太（畳との厚
     const scCloth = sc => {
 const WM221 = {paint: ["wallPaint", "壁 塗装"], diato: ["wallDiato", "壁 珪藻土（塗り）"], shikkui: ["wallShikkui", "壁 漆喰（塗り）"], juraku: ["wallJuraku", "壁 聚楽（塗り）"]};   /* CAD-221: 左官3種を壁の仕上げ材に追加（工事区分は従来の壁仕上げと同じ） */
 const wm = WM221[sc.wm] ? sc.wm : "", cm = sc.cm === "paint" ? "paint" : sc.cm === "lami" ? "lami" : "";
-const wA = sc.fw !== "none" ? sc.wallN : 0, cA = sc.fc !== "none" ? (sc.ca || sc.area) : 0;
+const wCut = sc.cid != null ? (wc831.cutW[sc.cid] || 0) : wc831.tw, cCut = sc.cid != null ? (wc831.cutC[sc.cid] || 0) : wc831.tc;   /* CAD-831：カタログで選んだ壁・天井は、ここ（クロス・塗装・左官）から引く */
+const wA = sc.fw !== "none" ? Math.max(0, sc.wallN - wCut) : 0, cA = sc.fc !== "none" ? Math.max(0, (sc.ca || sc.area) - cCut) : 0;
 if (wm && wA > 0){ work(WM221[wm][0], WM221[wm][1], wA, "㎡"); if ((wm === "diato" || wm === "shikkui" || wm === "juraku") && S.rfSakanBase !== false) work("wallShitaji", "壁 左官 下地調整", wA, "㎡"); }   /* CAD-221: 左官は下地調整（ボード下地前提）を付け外しできる */
 if (cm === "paint" && cA > 0) work("ceilPaint", "天井 塗装", cA, "㎡");
 const cl = (wm ? 0 : wA) + (cm ? 0 : cA);
-let clNew = ((sc.fw === "board" || sc.fw === "base" || sc.fw === "fin") && !wm ? sc.wallN : 0) + ((sc.fc === "board" || sc.fc === "frame" || sc.fc === "base" || sc.fc === "fin") && !cm ? (sc.ca || sc.area) : 0), clOld = cl - clNew;
+let clNew = ((sc.fw === "board" || sc.fw === "base" || sc.fw === "fin") && !wm ? Math.max(0, sc.wallN - wCut) : 0) + ((sc.fc === "board" || sc.fc === "frame" || sc.fc === "base" || sc.fc === "fin") && !cm ? Math.max(0, (sc.ca || sc.area) - cCut) : 0), clOld = Math.max(0, cl - clNew);
 // CAD-198: トイレの「壁・天井クロス張替え」と重なる分を、こちらのクロスから引く（張替え側から先に引く）
 const cut198 = Math.min((wm ? 0 : (sc.ccW || 0)) + (cm ? 0 : (sc.ccC || 0)), cl);
 if (cut198 > 0){ const fo198 = Math.min(clOld, cut198); clOld -= fo198; clNew = Math.max(0, clNew - (cut198 - fo198)); }
       if (clNew > 0) work("clothNew", "クロス 新規（新しいボード）", clNew, "㎡");
       if (clOld > 0) work("cloth", "クロス 張替え（剥がし込み）", clOld, "㎡");
+      wcRows831(wc831, rows, workP, sc.cid != null ? sc.cid : null);   /* CAD-831：この部屋（全体の時は全部）のカタログの壁・天井 */
     };
     if (!rmMode){
       const sc = scopes[0];
@@ -9043,10 +9080,11 @@ if (cut198 > 0){ const fo198 = Math.min(clOld, cut198); clOld -= fo198; clNew = 
     if (cm > 0) work("caulkM", "サッシまわり コーキング", cm, "m", `${ext.reduce((x, s) => x + s.n, 0)}か所のまわり＋10% ＝ ${fmt(cm, 1)}m × ${fmt(workP("caulkM").p)}円`); }
   if (S.cloth){   /* CAD-258: 新築も内装と同じ仕上げ材（クロス/塗装/左官）を選べる。選んだ仕上げの分だけクロスから引く（二重に数えない） */
     const WZ = {paint: ["wallPaint", "壁 塗装"], diato: ["wallDiato", "壁 珪藻土（塗り）"], shikkui: ["wallShikkui", "壁 漆喰（塗り）"], juraku: ["wallJuraku", "壁 聚楽（塗り）"]},
-          wm = WZ[S.rfWallMat] ? S.rfWallMat : "", cm = S.rfCeilMat === "paint" ? "paint" : "", wA = inner1 + inner2, cA = nobe;
+          wm = WZ[S.rfWallMat] ? S.rfWallMat : "", cm = S.rfCeilMat === "paint" ? "paint" : "", wc831 = (typeof wcCuts831 === "function") ? wcCuts831(S.ch) : { tw: 0, tc: 0, items: [] }, wA = Math.max(0, inner1 + inner2 - wc831.tw), cA = Math.max(0, nobe - wc831.tc);   /* CAD-831：カタログで選んだ壁・天井の分は、ここから引く */
     if (wm && wA > 0){ work(WZ[wm][0], WZ[wm][1], wA, "㎡"); if (wm !== "paint" && S.rfSakanBase !== false) work("wallShitaji", "壁 左官 下地調整", wA, "㎡"); }
     if (cm && cA > 0) work("ceilPaint", "天井 塗装", cA, "㎡");
     { const cq = (wm ? 0 : wA) + (cm ? 0 : cA); if (cq > 0) work("clothNew", "クロス（壁＋天井）", cq, "㎡"); }
+    wcRows831(wc831, rows, workP, null);   /* CAD-831 */
   }
   let ashPro = null; try { if (S.ashPro && window.ASH230P) ashPro = window.ASH230P(ashG, {Hk, R, kata, topGL, D, gableA: (ashG.full || S.gaiGable) ? gableA : 0}); } catch(e){}
   if (ashPro){ ashibaA = ashPro.A; rows.push({grp: "足場工事", ash: true}); }
@@ -35000,7 +35038,7 @@ function tkSelHTML379(e, i){
 }
 function drawKake379(){
   const el = document.getElementById("kakeList379"); if (!el) return;
-  const makers = []; TEIKA379.concat(typeof TEIKA386!== "undefined"? TEIKA386: []).forEach(t => { if (!makers.includes(t.maker)) makers.push(t.maker);}); try { (window.CAT705 ? window.CAT705.makers() : []).forEach(mk => { if (!makers.includes(mk)) makers.push(mk); }); } catch(e){}   /* CAD-705：カタログのメーカーも並べる */ /* CAD-386：第2弾のメーカーも並べる */
+  const makers = []; TEIKA379.concat(typeof TEIKA386!== "undefined"? TEIKA386: []).forEach(t => { if (!makers.includes(t.maker)) makers.push(t.maker);}); try { (window.CAT705 ? window.CAT705.makers() : []).forEach(mk => { if (!makers.includes(mk)) makers.push(mk); }); } catch(e){} try { (S.wcat827 || []).forEach(o => ["w", "c"].forEach(k => { const mk = o[k] && o[k].maker; if (mk && !makers.includes(mk)) makers.push(mk); })); } catch(e){}   /* CAD-831：壁・天井で選んだメーカーも */   /* CAD-705：カタログのメーカーも並べる */ /* CAD-386：第2弾のメーカーも並べる */
   let h = `<button class="set" data-kake379="__all" type="button"><span>全体の掛率<small>メーカー別が無い時に使う</small></span><b>${fmt(KAKE379.all, 1)}%</b></button>`;
   h += makers.map(mk => { const b = KAKE379.by[mk]; return `<button class="set" data-kake379="${esc(mk)}" type="button"><span>${esc(mk)}<small>${b ? "メーカー別の掛率" : "全体の掛率を使用中"}</small></span><b>${fmt(b || KAKE379.all, 1)}%</b></button>`; }).join("");
   h += `<p class="hint">種類（定価）を選んだ商品は、単価＝メーカー定価（税抜）×掛率 で計算します。材料屋との掛率に合わせて変えてください。</p>`;
