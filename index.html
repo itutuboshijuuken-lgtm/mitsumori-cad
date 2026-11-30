@@ -2855,12 +2855,21 @@ function moveTenken(o, dx, dy){ const b = bbox(), [hx, hy] = tkExt(o), sn = (v, 
 /* CAD-831：壁・天井のカタログ（S.wcat827）の見積。部屋ごとの壁の面積（窓・ドアを引いた）と天井の面積を、
    選んだ商品の「定価×掛率（材料・5%増し）」と「張り手間」の2行にする。その分は元のクロス（塗装・左官）の数量から引く（二重に数えない）。 */
 const WCLAB831 = { "クロス": "wcClothL", "羽目板": "wcHameL", "腰壁パネル": "wcKoshiL", "内装タイル": "wcTileL", "エコカラット": "wcEcoL", "天井材": "wcCeilL" };
+const CATK839 = new Set(["eco", "tile", "board", "waist"]);
+function fxRoom839(g, f){   /* CAD-839：壁の物が付いている面の部屋（cid）。間仕切りは付けた側、外壁は家の中の側 */
+  try { const w = fxWall(g, f.w), u = (+f.u || 0) + (+f.len || 0) / 2, x = w.a[0] + w.ux * u, y = w.a[1] + w.uy * u, nx = -w.uy, ny = w.ux;
+    const at = sd => { const q = roomAt(x + nx * sd * 160, y + ny * sd * 160); return q && q.cid != null ? q.cid : null; };
+    if (f.w >= 100) return at(f.sd === -1 ? -1 : 1);
+    const a = at(1); return a != null ? a : at(-1); } catch(e){ return null; }
+}
 function wcCuts831(ch){
   const out = { cutW: {}, cutC: {}, tw: 0, tc: 0, items: [] }, L = Array.isArray(S.wcat827) ? S.wcat827 : [];
   let ms = []; try { ms = roomStats(ch); } catch(e){ return out; }
   /* CAD-832：カタログから選んだアクセントの面（その部屋に面した長さ×高さ） */
   const accA = {}; try { const g = fxProj(), R = roomsCalc(); (S.fx || []).filter(f => f.k === "accent" && f.pat === "cat" && f.cat).forEach(f => { const w = fxWall(g, f.w), a = accLen829(w, f) * w.H / 1e6; if (!(a > 0)) return; const r = f.rm != null && R.byCid ? R.byCid[f.rm] : null;
     out.items.push({ part: "アクセント", cid: f.rm != null ? f.rm : null, r: r, a: a, it: f.cat }); out.tw += a; if (f.rm != null){ out.cutW[f.rm] = (out.cutW[f.rm] || 0) + a; accA[f.rm] = (accA[f.rm] || 0) + a; } }); } catch(e){}
+  /* CAD-839：一部分に貼ったカタログの物（エコカラット・タイル・羽目板・腰壁）。部屋は貼った面の側 */
+  try { const g = fxProj(), R2 = roomsCalc(); (S.fx || []).filter(f => f.k !== "accent" && f.cat && CATK839.has(f.k) && f.len > 0 && f.hgt > 0).forEach(f => { const a = f.len * f.hgt / 1e6, cid = fxRoom839(g, f), r = cid != null && R2.byCid ? R2.byCid[cid] : null; out.items.push({ part: "壁の一部", cid: cid, r: r, a: a, it: f.cat }); }); } catch(e){}
   if (!L.length) return out;
   const seen = new Set();
   L.forEach(o => {
@@ -46248,6 +46257,7 @@ body #st2 #zRow button:is(#zUndoBtn,#zRedoBtn):disabled{opacity:.6}
         w = t.wall ? wallBy[t.wall] : null;
         if (!w || w.state === "remove" || !t.side || !fin(t.u)) return;
         d = { id: id, list: "fx", k: t.kind, shape: t.shape || "pt", state: t.state, a: w.a, ux: w.ux, uy: w.uy, th: w.th, wlen: w.len, side: t.side, u: t.u, z: t.z || 0, len: t.len, hgt: t.hgt, v: t.v, top: roomCh(t.room) };
+        if (t.kind !== "accent" && t.raw && t.raw.cat && /^#[0-9a-f]{6}$/i.test(t.raw.cat.hex || "")) d.mk = "wc:" + (t.raw.cat.tx || "cloth") + ":" + t.raw.cat.hex.toLowerCase();   /* CAD-839：カタログから選んだエコカラット・タイルなどは、その商品の色・柄 */
         if (d.shape === "area" || d.shape === "wall"){ var ct = arr(sashBy[w.id]).filter(function(q){ return q.state !== "remove" && fin(q.u) && q.w > 0 && q.h > 0; }).map(function(q){ return [q.u, q.u + q.w, q.sill || 0, (q.sill || 0) + q.h]; }); if (ct.length) d.cut = ct; }   /* その壁の窓・ドアの範囲（Fable 694） */
       } else if (t.list === "lights"){
         if (!fin(t.x) || !fin(t.y)) return;
@@ -46575,7 +46585,7 @@ body #st2 #zRow button:is(#zUndoBtn,#zRedoBtn):disabled{opacity:.6}
     shikkui: [0xf2eee4, 1], under: [0xd8c9a8, .9], mark: [0x8a9099, .7], base: [0xf2efe8, .55], crown: [0xf5f3ee, .8], cut: [0x3b4149, .95], ubd: [0xeef2f3, .3],
     seat: [0xece8de, .42], tub: [0xf4f6f7, .2], tubRim: [0xcfd9de, .3], tubIn: [0xe9f0f3, .15], sink: [0xaab0b5, .26, null, .85], ktop: [0xe2e4e6, .3], hob: [0x16181b, .1, null, .2], hobRing: [0x767c84, .4],
     cabF: [0xf4f1ea, .38], kick: [0x3b3e42, .7], heri: [0x2f3a2c, .92], tgap: [0x5d5b40, 1], kamachi: [0xffffff, .38, "kam"], keko: [0xf1eadd, .5, "kam"], domaW: [0xdddbd4, .92, "conc"],
-    aluI: [0xc6cace, .36, null, .45], aluO: [0x3a3e44, .45, null, .55], casing: [0xf4f1ea, .5], o_ground: [0xffffff, 1, "gravel"], o_inu: [0xd4d2cb, .95, "conc"], o_fnd: [0xbdbbb4, .95, "conc"], o_mizu: [0x2f3236, .5],
+    aluI: [0xc6cace, .36, null, .45], ecoR839: [0xffffff, .85, "wtRelief"], tileW839: [0xffffff, .4, "wtStone"], hatch839: [0xa3a8ae, .32, null, .55], aluO: [0x3a3e44, .45, null, .55], casing: [0xf4f1ea, .5], o_ground: [0xffffff, 1, "gravel"], o_inu: [0xd4d2cb, .95, "conc"], o_fnd: [0xbdbbb4, .95, "conc"], o_mizu: [0x2f3236, .5],
     o_fence: [0xffffff, .9, "block"], o_hedge: [0xffffff, 1, "hedge"], o_porch: [0xdfe2e4, .7, "tileS"], o_porchS: [0xc6c4bd, .95, "conc"], kpanel: [0xf3f3f0, .22], mirror: [0xc4d6e2, .05], drain: [0x50565c, .4], ubw: [0xdde2e4, .3, "ubPanel"], ubc: [0xf2f3f3, .4]   /* 4つ目＝金属らしさ（「きれい」の時だけ効かせる） */
   };
   var HQM = { ao: 1, pool: 1, base: 1, crown: 1 };   /* 「きれい」の時だけ見せる材料 */
@@ -47246,8 +47256,36 @@ body #st2 #zRow button:is(#zUndoBtn,#zRedoBtn):disabled{opacity:.6}
     return true;
   }
 
-  var AREAM = { tile: "tile", eco: "tile", board: "wood", waist: "wood", niche: "mark", shikkui: "shikkui", accent: "accent", under: "under", demo: "ghost" };
+  var AREAM = { tile: "tileW839", eco: "ecoR839",   /* CAD-839：翔伍「エコカラットしょぼすぎ」→ 方眼の絵をやめ、本物の写真から作った凹凸の石目（wtRelief）。タイルも石目のタイル（wtStone） */
+    board: "wood", waist: "wood", niche: "mark", shikkui: "shikkui", accent: "accent", under: "under", demo: "ghost" };
   var TKH = { kitchen: [0, 850], senmen: [0, 800], wc: [0, 420], bath: [0, 520], tearai: [650, 820], geta: [0, 900], senpan: [0, 60], makura: [1820, 1845], chudan: [850, 875], pillar: [0, -1], counter: [700, 735], stair: [0, 200], floor: [0, 6], yukaten: [0, 6], yukashu: [0, 6], dansa: [0, 6], ceil: [-1, -1], acout: [-1, -1] };
+  /* CAD-839：翔伍「点検口ダサいしなにかわからない」→ 灰色の板をやめ、本物の点検口の見た目に。
+     床下点検口：床から少し出るアルミの枠（18）＋ふたとのすき間（黒い線）＋取っ手（くぼみの中にステンの握り）。ふたは床材がそのまま見える（本物も床材を入れたふた）。
+     天井点検口：天井から少し下がるアルミの枠（14）＋すき間＋押して開けるロックのつまみ。ふたは天井のクロスがそのまま見える */
+  function hatch839(acc, d, tag){
+    var hx = d.hx, hy = d.hy; if (!(hx > 60) || !(hy > 60)) return false;
+    var x0 = d.x - hx, x1 = d.x + hx, y0 = d.y - hy, y1 = d.y + hy;
+    function ring(z0, z1, mk, o, w){
+      fbox(acc, FR0, x0 + o, x1 - o, y0 + o, y0 + o + w, z0, z1, mk, tag);
+      fbox(acc, FR0, x0 + o, x1 - o, y1 - o - w, y1 - o, z0, z1, mk, tag);
+      fbox(acc, FR0, x0 + o, x0 + o + w, y0 + o + w, y1 - o - w, z0, z1, mk, tag);
+      fbox(acc, FR0, x1 - o - w, x1 - o, y0 + o + w, y1 - o - w, z0, z1, mk, tag);
+    }
+    if (d.k === "floor"){
+      var F = 18, G = 3, alongX = hx >= hy, L = Math.min(140, (alongX ? hx : hy) * .5);
+      ring(3, 4.8, "hatch839", 0, F);
+      ring(3, 3.9, "cut", F, G);
+      if (alongX){ var cy = y1 - F - G - 55; fbox(acc, FR0, d.x - L / 2, d.x + L / 2, cy - 16, cy + 16, 3, 3.9, "cut", tag); fbox(acc, FR0, d.x - L / 2 + 12, d.x + L / 2 - 12, cy - 6, cy + 6, 3, 4.3, "hatch839", tag); }
+      else { var cx = x1 - F - G - 55; fbox(acc, FR0, cx - 16, cx + 16, d.y - L / 2, d.y + L / 2, 3, 3.9, "cut", tag); fbox(acc, FR0, cx - 6, cx + 6, d.y - L / 2 + 12, d.y + L / 2 - 12, 3, 4.3, "hatch839", tag); }
+    } else {
+      var c = d.ch; if (!(c > 1000)) return false;
+      ring(c - 4, c - .4, "hatch839", 0, 14);
+      ring(c - 2.4, c - .4, "cut", 14, 2.5);
+      fbox(acc, FR0, d.x - 16, d.x + 16, y1 - 16.5 - 46, y1 - 16.5 - 14, c - 3.2, c - .4, "hatch839", tag);
+      fbox(acc, FR0, d.x - 9, d.x + 9, y1 - 16.5 - 38, y1 - 16.5 - 22, c - 4, c - 3.2, "cut", tag);
+    }
+    return true;
+  }
   var TKM = { kitchen: "cab", senmen: "cab", wc: "porc", bath: "porc", tearai: "porc", geta: "cab", senpan: "porc", makura: "wood", chudan: "wood", pillar: "wood", counter: "wood", stair: "wood" };
   function buildThing(d){
     var acc = new Acc(), tag = { k: "thing", id: d.id, list: d.list }, gh = d.state === "remove", pz6 = (d.fz || 0) * K + .006, oz = d.z || 0;
@@ -47368,7 +47406,7 @@ body #st2 #zRow button:is(#zUndoBtn,#zRedoBtn):disabled{opacity:.6}
         else if (k === "mirror"){ on(a2, b2, z, z1, 14, "aluI"); if (b2 - a2 > 60 && z1 - z > 60) of(a2 + 14, b2 - 14, z + 14, z1 - 14, 14, 15.4, "mirror"); }   /* 姿見：細い枠と鏡（Fable 694） */
         else if (k === "curtbox") on(a2, b2, top - Math.min(d.hgt || 150, 400), top, 140, "cap");
         else {   /* 窓・ドアの所をよけて張る（Fable 694）：開口の端で升目に切り、開口に入る升は張らない */
-          var H = (d.cut || []).filter(function(c){ return c[0] < b2 - 1 && c[1] > a2 + 1 && c[2] < z1 - 1 && c[3] > z + 1; }), dp = k === "accent" ? 3 : 8, mk3 = AREAM[k] || "under";
+          var H = (d.cut || []).filter(function(c){ return c[0] < b2 - 1 && c[1] > a2 + 1 && c[2] < z1 - 1 && c[3] > z + 1; }), dp = k === "accent" ? 3 : 8, mk3 = d.mk || AREAM[k] || "under";
           if (!H.length) on(a2, b2, z, z1, dp, mk3);
           else {
             var xs = [a2, b2], zs = [z, z1], xi, zi;
@@ -47405,7 +47443,8 @@ body #st2 #zRow button:is(#zUndoBtn,#zRedoBtn):disabled{opacity:.6}
     } else if (d.list === "tenken"){
       var rg = TKH[d.k] || [0, 500], z0 = rg[0], zt = rg[1];
       if (z0 < 0){ z0 = d.ch - 8; zt = d.ch - 1; } else if (zt < 0) zt = d.ch;
-      if (gh || !fixture(acc, d, tag)) fbox(acc, FR0, d.x - d.hx, d.x + d.hx, d.y - d.hy, d.y + d.hy, z0, zt, gh ? "ghost" : (TKM[d.k] || "mark"), tag);   /* 形の決まっていない物と、撤去する物は箱 */
+      if (!gh && (d.k === "floor" || d.k === "ceil") && hatch839(acc, d, tag)){}   /* CAD-839：点検口は本物の形（枠・すき間・取っ手） */
+      else if (gh || !fixture(acc, d, tag)) fbox(acc, FR0, d.x - d.hx, d.x + d.hx, d.y - d.hy, d.y + d.hy, z0, zt, gh ? "ghost" : (TKM[d.k] || "mark"), tag);   /* 形の決まっていない物と、撤去する物は箱 */
     } else {
       var fk = FLOORS[d.k] ? d.k : "floorFin";
       var fx0 = Math.min(d.x0, d.x1), fx1 = Math.max(d.x0, d.x1), fy0 = Math.min(d.y0, d.y1), fy1 = Math.max(d.y0, d.y1), ft = oz + (d.list === "zones" ? 2 : 3), ftag = { k: "floor", id: d.id, list: d.list };
@@ -49195,6 +49234,7 @@ body #st2 #zRow button:is(#zUndoBtn,#zRedoBtn):disabled{opacity:.6}
   setInterval(menu, 1500); menu();
   function here(){ return fp ? { x: Math.round(fp.x / K), y: Math.round(fp.z / K), room: fpRoom, yaw: fp.yaw * 180 / Math.PI, node: hereNode, view: VIEW, lv: MODEL ? lvOf(MODEL, fp.x / K, fp.z / K) : 0, eye: Math.round(fp.y / K + LVY), fi: MODEL ? MODEL.fi || 0 : 0, stair: (ONST && MODEL && ONST.M === MODEL) ? { id: ONST.s.id, i: ONST.i, n: ONST.s.n, dn: ONST.s.dn ? 1 : 0 } : null } : null; }   /* fi＝見ている階、stair＝階段の上にいる時の段（Fable 699） */
 
+  var SWC839 = Object.create(null);   /* CAD-839：見本の絵の控え */
   window.RITTAI = {
     v: VER, stage: STAGE,
     /* CAD-791（Fable 11/29 の渡し方のまま）：平面図が立体と同じ床の絵を使うための口。立体の動きは変えない。mm＝絵1枚が実物で何mm四方か */
@@ -49202,6 +49242,24 @@ body #st2 #zRow button:is(#zUndoBtn,#zRedoBtn):disabled{opacity:.6}
       var c = document.createElement("canvas"); c.width = c.height = d[0];
       d[2](c.getContext("2d"), d[0], rng(d[3] || (d[0] * 31 + k[0].length * 977 + k[0].charCodeAt(0) * 13)));
       return { canvas: c, mm: d[1] * 1000, name: k[0] }; },
+    /* CAD-839：材料の見本の絵（立体と同じ絵×同じ色）。仕上げを選ぶボタンに付ける。px＝見本の大きさ。だいたい 60cm 四方を見せる */
+    /* CAD-839：カタログの商品の見本（立体と同じ柄を、その商品の色にしたもの）。tx＝柄（wtRelief など）、hx＝"#rrggbb" */
+    swatchTx: function(tx, hx, px){ px = px || 96; tx = ({ grainV: "wtPanel", tileS: "wtStone" })[tx] || tx || "cloth"; var d = TEXDEF[tx]; if (!d || !/^#[0-9a-f]{6}$/i.test(hx || "")) return null;
+      var key = tx + "|" + hx + "|" + px; SWC839[key] = SWC839[key] || (function(){
+        var sc = document.createElement("canvas"); sc.width = sc.height = d[0]; d[2](sc.getContext("2d"), d[0], rng(d[3] || (d[0] * 31 + tx.length * 977 + tx.charCodeAt(0) * 13)));
+        var c = document.createElement("canvas"); c.width = c.height = px; var g = c.getContext("2d"), f0 = Math.min(1, .6 / d[1]); g.drawImage(sc, 0, 0, d[0] * f0, d[0] * f0, 0, 0, px, px);
+        var id = g.getImageData(0, 0, px, px), q = id.data, n = q.length / 4, sum = 0, i; for (i = 0; i < q.length; i += 4) sum += .299 * q[i] + .587 * q[i + 1] + .114 * q[i + 2];
+        var mean = Math.max(1, sum / n), cr = parseInt(hx.slice(1, 3), 16), cg = parseInt(hx.slice(3, 5), 16), cb = parseInt(hx.slice(5, 7), 16);
+        for (i = 0; i < q.length; i += 4){ var f = (.299 * q[i] + .587 * q[i + 1] + .114 * q[i + 2]) / mean; f = 1 + (f - 1) * .8; q[i] = Math.min(255, cr * f); q[i + 1] = Math.min(255, cg * f); q[i + 2] = Math.min(255, cb * f); }
+        g.putImageData(id, 0, 0); return c.toDataURL("image/jpeg", .85); })();
+      return SWC839[key]; },
+    swatch: function(mk, px){ px = px || 144; var k = SOLID[mk]; if (!k) return null;
+      var c = document.createElement("canvas"); c.width = c.height = px; var g = c.getContext("2d"), hx = "#" + ("000000" + k[0].toString(16)).slice(-6), d = k[2] && TEXDEF[k[2]];
+      if (d){ var sc = document.createElement("canvas"); sc.width = sc.height = d[0]; d[2](sc.getContext("2d"), d[0], rng(d[3] || (d[0] * 31 + k[2].length * 977 + k[2].charCodeAt(0) * 13)));
+        var f = Math.min(1, .6 / d[1]), sw = d[0] * f; g.drawImage(sc, 0, 0, sw, sw, 0, 0, px, px);
+        if (hx !== "#ffffff"){ g.globalCompositeOperation = "multiply"; g.fillStyle = hx; g.fillRect(0, 0, px, px); g.globalCompositeOperation = "source-over"; } }
+      else { g.fillStyle = hx; g.fillRect(0, 0, px, px); }
+      return c.toDataURL("image/jpeg", .85); },
     ready: function(){ return !!mado(); },
     open: open, close: close, isOpen: function(){ return !!(V && V.open); },
     sync: function(){ var r = sync(); if (r.ok && V && V.open){ if (!r.empty) afterSync(); renderNow(); } return r; },
@@ -52426,7 +52484,7 @@ body #st2 #zRow button:is(#zUndoBtn,#zRedoBtn):disabled{opacity:.6}
   var BT744 = "min-height:48px;padding:6px 12px;font-size:15px;text-align:left;white-space:normal";
   function sheet744(title, hint, rows, foot){
     var h = "<h3 style='margin-bottom:4px'>" + esc744(title) + "</h3>" + (hint ? "<p class='hint' style='margin:0 0 8px'>" + hint + "</p>" : "");
-    h += rows.map(function(r){ return r.title != null ? "<div style='margin:10px 0 4px;font-size:13px;font-weight:800;color:var(--sub,#5B6673)'>" + esc744(r.title) + "</div><div style='display:flex;flex-wrap:wrap;gap:6px'>" + r.btns.map(function(b, i){ return "<button type='button' class='btn sub' data-f744='" + r.id + ":" + i + "' style='" + BT744 + ";width:auto;flex:0 1 auto" + (b.on ? ";background:#E6EFFA;border-color:var(--ai,#2563B0);color:var(--ai,#2563B0)" : "") + "'>" + esc744(b.t) + (b.sub ? "<br><span style='font-size:12px;font-weight:600;color:var(--sub,#5B6673)'>" + esc744(b.sub) + "</span>" : "") + "</button>"; }).join("") + "</div>" : ""; }).join("");
+    h += rows.map(function(r){ return r.title != null ? "<div style='margin:10px 0 4px;font-size:13px;font-weight:800;color:var(--sub,#5B6673)'>" + esc744(r.title) + "</div><div style='display:flex;flex-wrap:wrap;gap:6px'>" + r.btns.map(function(b, i){ return "<button type='button' class='btn sub' data-f744='" + r.id + ":" + i + "' style='" + BT744 + ";width:auto;flex:0 1 auto" + (b.on ? ";background:#E6EFFA;border-color:var(--ai,#2563B0);color:var(--ai,#2563B0)" : "") + (b.img ? ";display:flex;flex-direction:column;align-items:center;gap:4px;padding:5px 4px 7px;text-align:center;flex:1 1 0;min-width:0;font-size:13.5px" : "") + "'>" + (b.img ? "<img src='" + b.img + "' alt='' style='width:100%;max-width:84px;aspect-ratio:1/1;height:auto;border-radius:9px;border:1px solid rgba(0,0,0,.14);display:block;object-fit:cover'>" : "") + esc744(b.t) + (b.sub ? "<br><span style='font-size:12px;font-weight:600;color:var(--sub,#5B6673)'>" + esc744(b.sub) + "</span>" : "") + "</button>"; }).join("") + "</div>" : ""; }).join("");
     h += "<div style='display:flex;gap:6px;margin-top:12px'>" + (foot ? "<button type='button' class='btn' id='f744ok' style='flex:1;min-height:46px'>" + esc744(foot.t) + "</button>" : "<span style='flex:1'></span>") + "<button type='button' class='btn sub' id='f744x' style='flex:0 0 auto;width:auto;min-height:46px'>やめる</button></div>";
     $("mbox").innerHTML = h; $("modal").hidden = false;
     $("mbox").querySelectorAll("[data-f744]").forEach(function(b){ b.onclick = function(){ var q = b.dataset.f744.split(":"), r = rows.filter(function(x){ return String(x.id) === q[0]; })[0]; var bb = r && r.btns[+q[1]]; if (bb && bb.fn) bb.fn(); }; });
@@ -52461,23 +52519,37 @@ body #st2 #zRow button:is(#zUndoBtn,#zRedoBtn):disabled{opacity:.6}
         if (!it) return;   /* 「選ばない」は何もしない */
         var r = (K2 && K2.acc829) ? K2.acc829(p, "cat") : { ok: false };
         if (r.ok && r.fi >= 0 && S.fx[r.fi]){ S.fx[r.fi].pat = "cat"; S.fx[r.fi].cat = { g: it.g, maker: it.maker, name: it.name, hb: it.hb || "", price: it.price || 0, unit: it.unit || "", hex: it.hex, tx: it.tx || "cloth", size: it.size || "", colName: it.colName || "" }; try { save(); } catch(e){} redraw744();
-          say("この面を「" + it.maker + " " + it.name + (it.colName ? "・" + it.colName : "") + "」にしました（この部屋の面だけ。見積は 定価×掛率＋張り手間）"); }
+          say("この面を「" + it.maker + " " + it.name + (it.colName ? "・" + it.colName : "") + "」にしました（この部屋の面だけ。見積は 定価×掛率＋張り手間）");
+          if (wall3d755 && window.REN839) REN839.start({ mode: "face", cat: it, label: catNm839(it) }); }   /* CAD-839：続けて、ほかの面にも同じ物を貼れる */
         else say("ここには貼れません：" + (window.WHY724 ? WHY724(r.why) : "壁の近くを触ってください"));
         if (back) back(r);
       });
     };
-    sheet744("この面ぜんぶ（アクセントクロス）", "触った側の部屋の面だけに貼ります。もう貼ってある面は、選び直すと貼り直します", [{ id: 2, title: "実際の商品から", btns: [{ t: "カタログから選ぶ", sub: "エコカラット・タイル・クロス・羽目板・腰壁（その商品の色になります）", fn: cat832 }] }, { id: 0, title: "色・柄（おおまかに）", btns: Object.keys(A0).map(function(k){ return { t: A0[k][0], fn: function(){ go(k, A0[k][0]); } }; }) },
+    sheet744("この面ぜんぶ（アクセントクロス）", "触った側の部屋の面だけに貼ります。もう貼ってある面は、選び直すと貼り直します", [{ id: 2, title: "実際の商品から", btns: [{ t: "カタログから選ぶ", sub: "エコカラット・タイル・クロス・羽目板・腰壁（その商品の色になります）", fn: cat832 }] }, { id: 0, title: "色・柄（おおまかに）", btns: Object.keys(A0).map(function(k){ var im = null; try { im = window.RITTAI && RITTAI.swatch ? RITTAI.swatch({ dark: "accD", gray: "accent", tile: "accT", pattern: "accP", wood: "accW" }[k]) : null; } catch(e){} return { t: A0[k][0], img: im, fn: function(){ go(k, A0[k][0]); } }; }) },   /* CAD-839：どんな色・柄になるか、立体と同じ絵の見本を付ける */
       { id: 1, title: "やめる時", btns: [{ t: "外す（元の壁に戻す）", fn: function(){ go(null, ""); } }] }], null);
   }
   function partKind744(parts, p, back){
-    sheet744("一部分だけ貼る", "", [{ id: 0, title: "何を貼る", btns: parts.map(function(it){ return { t: it[2], fn: function(){
-      if (wall3d755 && window.RITTAI && typeof RITTAI.rect === "function"){   /* CAD-755：立体は「引っ張って決める」道具で */
-        $("modal").hidden = true;
-        RITTAI.rect({ kind: "wall", x: p[0], y: p[1], name: it[2], fk: it[1] }, function(r){ if (!r) return; var n0 = (S.fx || []).length, q = putItem(it, p);
-          if (q && q.ok && S.fx.length > n0){ var f = S.fx[S.fx.length - 1]; f.u = Math.round(r.u0); f.len = Math.round(r.w); f.z = Math.round(r.z0); f.hgt = Math.round(r.h); redraw744(); say(it[2] + "を貼りました　幅" + Math.round(r.w).toLocaleString("ja-JP") + "×高さ" + Math.round(r.h).toLocaleString("ja-JP") + "（戻すで戻せます）"); } });
-        return;
-      }
-      partSize744(it, p, back, null); } }; }) }], null);
+    sheet744("一部分だけ貼る", "", [{ id: 0, title: "何を貼る", btns: parts.map(function(it){ var im = null; try { var mk = { board: "wood", waist: "wood", tile: "tileW839", eco: "ecoR839", shikkui: "shikkui" }[it[1]]; im = mk && window.RITTAI && RITTAI.swatch ? RITTAI.swatch(mk) : null; } catch(e){} return { t: it[2], img: im, sub: CATG839[it[1]] ? "カタログから" : "", fn: function(){
+      /* CAD-839：翔伍「最初からカタログで選ばそう」→ エコカラット・タイル・羽目板・腰壁は、まずカタログの商品（色）を選んでから貼る */
+      var g = CATG839[it[1]];
+      if (g && window.WCAT828 && WCAT828.pick){ var rr = null; try { rr = roomAt(p[0], p[1]); } catch(e){}
+        WCAT828.pick(rr || { label: "" }, "p", { g: g }, null, function(c){ if (!c) return; cur839 = c; placePart839(it, p, back); }); return; }
+      cur839 = null; placePart839(it, p, back); } }; }) }], null);
+  }
+  /* CAD-839：一部分に貼る（立体は引っ張って大きさを決める・平面図は大きさを選ぶ）。カタログの商品を選んでいたら、その商品の色・柄と見積（定価×掛率＋張り手間）にする */
+  var CATG839 = { eco: "エコカラット", tile: "内装タイル", board: "羽目板", waist: "腰壁パネル" }, cur839 = null;
+  function catOf839(c){ return c ? { g: c.g, maker: c.maker, name: c.name, hb: c.hb || "", price: c.price || 0, unit: c.unit || "", hex: c.hex, tx: c.tx || "cloth", size: c.size || "", colName: c.colName || "" } : null; }
+  function catNm839(c){ return c ? c.maker + " " + c.name + (c.colName ? "・" + c.colName : "") : ""; }
+  function placePart839(it, p, back){
+    if (wall3d755 && window.RITTAI && typeof RITTAI.rect === "function"){   /* CAD-755：立体は「引っ張って決める」道具で */
+      $("modal").hidden = true; var cat = cur839;
+      RITTAI.rect({ kind: "wall", x: p[0], y: p[1], name: cat ? cat.name : it[2], fk: it[1] }, function(r){ if (!r) return; var n0 = (S.fx || []).length, q = putItem(it, p);
+        if (q && q.ok && S.fx.length > n0){ var f = S.fx[S.fx.length - 1]; f.u = Math.round(r.u0); f.len = Math.round(r.w); f.z = Math.round(r.z0); f.hgt = Math.round(r.h); if (cat) f.cat = catOf839(cat); redraw744();
+          say((cat ? "「" + catNm839(cat) + "」" : it[2]) + "を貼りました　幅" + Math.round(r.w).toLocaleString("ja-JP") + "×高さ" + Math.round(r.h).toLocaleString("ja-JP") + "（戻すで戻せます）");
+          if (window.REN839) REN839.start({ mode: "part", it: it, cat: cat, label: cat ? catNm839(cat) : it[2] }); } });   /* 続けて、ほかの壁にも同じ物を貼れる */
+      return;
+    }
+    partSize744(it, p, back, null);
   }
   function partSize744(it, p, back, cur){
     var k = it[1], pr = PRE744[k] || { w: [910, 1820], h: [900, 1200] }, d = DEF744[k] || [1820, 900, 0];
@@ -52493,7 +52565,7 @@ body #st2 #zRow button:is(#zUndoBtn,#zRedoBtn):disabled{opacity:.6}
       if (r && r.ok && (S.fx || []).length > n0){
         var f = S.fx[S.fx.length - 1], c = (+f.u || 0) + (+f.len || 0) / 2, wl = 0;
         try { var md = MADO.read(), th = (md.things || []).filter(function(t){ return t.list === "fx" && t.id === f.nid; })[0], ww = th && (md.walls || []).filter(function(w){ return w.id === th.wall; })[0]; if (ww){ c = (p[0] - ww.a[0]) * ww.ux + (p[1] - ww.a[1]) * ww.uy; wl = ww.len; } } catch(e){}   /* 触った所を真ん中に */
-        f.len = cur.w; f.u = Math.max(0, Math.round(c - cur.w / 2)); if (wl > 0 && f.u + cur.w > wl) f.u = Math.max(0, Math.round(wl - cur.w)); f.hgt = cur.h; f.z = cur.z;
+        f.len = cur.w; f.u = Math.max(0, Math.round(c - cur.w / 2)); if (wl > 0 && f.u + cur.w > wl) f.u = Math.max(0, Math.round(wl - cur.w)); f.hgt = cur.h; f.z = cur.z; if (cur839 && CATG839[f.k]) f.cat = catOf839(cur839);   /* CAD-839 */
         redraw744(); say(it[2] + "を貼りました　幅" + cur.w.toLocaleString("ja-JP") + "×高さ" + cur.h.toLocaleString("ja-JP") + "（戻すで戻せます）");
       }
       if (back) back(r);
@@ -52862,7 +52934,12 @@ body #st2 #zRow button:is(#zUndoBtn,#zRedoBtn):disabled{opacity:.6}
   }
   window.KAKU3 = {
     adj: ADJ753,   /* CAD-753 */
-    fin: { wall: function(p, opt){ return finWall(p, null, opt); }, floor3d: function(p, nm){ return finFloor3d(p, nm); }, stopRect: function(){ stopRect744(); }, startRect: function(fk, nm){ startRect744(fk || "flCF", nm || "CF"); }, arm: function(fk){ return arm810Set(fk || null); }, armed: function(){ return arm810 ? arm810.fk : null; }, tracing: function(){ return !!rect744; }, stroke: function(){ return rect744 ? (rect744.sp || []) : null; }, aim: function(){ return rect744 ? fromPlan813(rect744.stage === "aim" ? rect744.aim : rect744.org) : null; } },   /* CAD-744。CAD-795：なぞって囲む（startRect） */
+    fin: { wall: function(p, opt){ return finWall(p, null, opt); },
+      /* CAD-839：続けて貼る（立体で、次に触った壁へ同じ物）。part＝一部分（引っ張って大きさ）、face＝その面ぜんぶ */
+      part839: function(p, it, cat){ wall3d755 = true; cur839 = cat || null; placePart839(it, p, null); },
+      face839: function(p, it){ var K2 = window.KAKU2, r = (K2 && K2.acc829) ? K2.acc829(p, "cat") : { ok: false };
+        if (r.ok && r.fi >= 0 && S.fx[r.fi]){ S.fx[r.fi].pat = "cat"; S.fx[r.fi].cat = catOf839(it); try { save(); } catch(e){} redraw744(); return { ok: true }; }
+        return { ok: false, why: r.why }; }, floor3d: function(p, nm){ return finFloor3d(p, nm); }, stopRect: function(){ stopRect744(); }, startRect: function(fk, nm){ startRect744(fk || "flCF", nm || "CF"); }, arm: function(fk){ return arm810Set(fk || null); }, armed: function(){ return arm810 ? arm810.fk : null; }, tracing: function(){ return !!rect744; }, stroke: function(){ return rect744 ? (rect744.sp || []) : null; }, aim: function(){ return rect744 ? fromPlan813(rect744.stage === "aim" ? rect744.aim : rect744.org) : null; } },   /* CAD-744。CAD-795：なぞって囲む（startRect） */
     v: VER, stage: "描く3",
     state: function(){ return { attached: !!A, usable: usable(), editing: editing, pad: padOpen(), edge: (typeof HB !== "undefined" && HB) ? HB.__edgeSel : null, unknown: unk() }; },
     open: open, edgeAt: function(x, y){ return A ? edgeAt([x, y]) : -1; }, dimEdgeAt: function(x, y){ return A ? dimEdgeAt([x, y]) : -1; },
@@ -53846,6 +53923,7 @@ body #st2 #zRow button:is(#zUndoBtn,#zRedoBtn):disabled{opacity:.6}
     showBand(function(b){
       var t = mk("div", "display:flex;gap:6px;align-items:center");
       t.appendChild(mk("div", "flex:1 1 auto;font-size:13px;font-weight:800;color:var(--ink,#18202A)", (h.name ? h.name + "の" : "") + W(where) + "に置く"));
+      if (where === "ceil" && window.WCAT828 && WCAT828.pick) btn(t, "仕上げ", GRY.replace("color:var(--ink,#18202A)", "color:var(--ai,#2563B0);border-color:var(--ai,#2563B0)"), function(){ var pt = ptOf(h); closeBand(); ceilFin839(pt, h.name || ""); });   /* CAD-839：天井の仕上げも、触って変える */
       if ((where === "wall" || where === "floor") && window.KAKU3 && KAKU3.fin) btn(t, "仕上げ", GRY.replace("color:var(--ink,#18202A)", "color:var(--ai,#2563B0);border-color:var(--ai,#2563B0)"), function(){ var pt = ptOf(h); closeBand(); if (where === "wall") KAKU3.fin.wall(pt, { from3d: true }); else KAKU3.fin.floor3d(pt, h.name || ""); watchSync(); });   /* CAD-744 */
       btn(t, "閉じる", GRY, closeBand); b.appendChild(t);
       if (where === "wall"){ var why734 = ""; try { why734 = KAKU2.fxWhyAt ? KAKU2.fxWhyAt(ptOf(h)) : ""; } catch(e){} if (why734) b.appendChild(mk("div", "font-size:12.5px;line-height:1.45;color:#B91C1C;font-weight:700;background:#FDECEC;border-radius:8px;padding:6px 8px", why734)); }   /* CAD-734：引き戸の戸袋・扉の走る面は、触った時に先に理由を見せる */
@@ -53881,9 +53959,50 @@ body #st2 #zRow button:is(#zUndoBtn,#zRedoBtn):disabled{opacity:.6}
       b.appendChild(box);
     });
   }
+  /* CAD-839：天井の仕上げ（翔伍「天井仕上がりが変えれない」）。触った部屋の天井を、カタログ（クロス・天井材・羽目板）から選ぶ。選んだら続けてほかの部屋の天井にも */
+  function roomP839(pt){ var q = null; try { q = roomAt(pt[0], pt[1]); } catch(e){} return q ? Object.assign({}, q, { p: q.p || [pt[0], pt[1]] }) : null; }
+  function ceilSet839(pt, it){
+    var r = roomP839(pt); if (!r || !window.WCAT828) return false;
+    try { pushUndo(); } catch(e){} WCAT828.set(r, "c", it); try { save(); } catch(e){} try { if (typeof drawPlan === "function") drawPlan(); } catch(e){} try { RITTAI.sync(); } catch(e){}
+    return true;
+  }
+  function ceilFin839(pt, nm){
+    var r = roomP839(pt); if (!r){ say("部屋の中の天井を触ってください"); return; }
+    WCAT828.pick(r, "c", null, null, function(it){ if (!it) return;
+      if (ceilSet839(pt, it)){ var L = it.maker + " " + it.name + (it.colName ? "・" + it.colName : ""); say((nm ? nm + "の" : "") + "天井を「" + L + "」にしました（戻すで戻せます）"); REN839.start({ mode: "ceil", cat: it, label: L }); } });
+  }
+  /* CAD-839：続けて貼る（翔伍「連続して貼れる様に」）。選んだ物を覚えておき、次に触った壁（天井）へそのまま貼る。下の帯の［終わる］で止める */
+  window.REN839 = (function(){
+    var cur = null, el = null;
+    function bar(){
+      if (!cur){ if (el){ el.remove(); el = null; } return; }
+      if (!el){ el = document.createElement("div"); el.id = "ren839"; document.body.appendChild(el); }
+      var w = cur.mode === "ceil" ? "天井" : "壁";
+      el.innerHTML = '<div class="t">続けて貼る：' + w + 'を触ると同じ物を貼ります<b></b></div><button type="button">終わる</button>';
+      el.querySelector("b").textContent = cur.label || ""; el.querySelector("button").onclick = function(){ stop(); say("続けて貼るのを終わりました"); };
+    }
+    function start(o){ cur = o || null; bar(); }
+    function stop(){ cur = null; bar(); }
+    function tap(h, pt){
+      if (!cur) return false;
+      if (cur.mode === "ceil"){
+        if (h.kind !== "ceil"){ say("天井を触ってください（終わる時は下の［終わる］）"); return true; }
+        if (ceilSet839(pt, cur.cat)) say((h.name ? h.name + "の" : "") + "天井も「" + cur.label + "」にしました"); else say("部屋の中の天井を触ってください");
+        return true;
+      }
+      if (h.kind !== "wall"){ say("壁を触ってください（終わる時は下の［終わる］）"); return true; }
+      if (!window.KAKU3 || !KAKU3.fin) return false;
+      if (cur.mode === "part"){ KAKU3.fin.part839(pt, cur.it, cur.cat); return true; }
+      if (cur.mode === "face"){ var r = KAKU3.fin.face839(pt, cur.cat); say(r.ok ? "この面も「" + cur.label + "」にしました" : "ここには貼れません：" + (window.WHY724 ? WHY724(r.why) : "壁の近くを触ってください")); return true; }
+      return false;
+    }
+    try { RITTAI.watch(function(ev){ if (ev === "close") stop(); }); } catch(e){}
+    return { start: start, stop: stop, tap: tap, on: function(){ return !!cur; }, cur: function(){ return cur; } };
+  })();
   function onHit(h, why){
     if (why === "close"){ on = false; band = null; last = null; return; }
     if (h && moving && (h.kind === "floor" || h.kind === "wall" || h.kind === "ceil")){ moveTo(h); return; }
+    if (h && window.REN839 && REN839.on() && (h.kind === "wall" || h.kind === "ceil" || h.kind === "floor" || h.kind === "thing")){ if (REN839.tap(h, ptOf(h))) return; }   /* CAD-839：続けて貼っている間は、触った所へ同じ物を貼る */
     if (h && (h.kind === "thing" || h.kind === "sash")){ pick(h); return; }   /* CAD-723：置いてある物・建具をタップ→その物の帯 */
     if (!h || (h.kind !== "wall" && h.kind !== "floor" && h.kind !== "ceil")){ try { RITTAI.mark(null); } catch(e){} say("壁・床・天井をタップしてください"); return; }
     if (h.floor != null && typeof S !== "undefined" && Array.isArray(S.fl) && S.fl.length > 1 && h.floor !== (S.fi || 0) && S.fl[h.floor]){ try { flSwitch(h.floor); } catch(e){} }   /* CAD-709：触った階に切り替えてから置く */
@@ -56923,8 +57042,10 @@ body.k2z #modal .mbox button[aria-pressed="true"]{
   /* 立体：その部屋の壁・天井の材料の名前（"wc:柄:色"）。無ければ null */
   function mat(cid, part){ var o = recAt(cid), it = o && o[part]; return it && it.hex ? "wc:" + (it.tx || "cloth") + ":" + it.hex : null; }
   /* CAD-828：壁・天井の商品（カタログ）。種類 → メーカー → 商品（クロスは → 色）の順に小分け。選ばなくてもよい */
-  var WG828 = { w: ["クロス", "羽目板", "腰壁パネル", "内装タイル", "エコカラット"], c: ["クロス", "天井材", "羽目板"], a: ["エコカラット", "内装タイル", "クロス", "羽目板", "腰壁パネル"] }, pick828cb = null;
-  function sw828(hex, n){ return hex ? '<span style="flex:0 0 auto;display:inline-block;width:' + n + 'px;height:' + n + 'px;border-radius:5px;border:1px solid rgba(0,0,0,.18);background:' + hex + ';vertical-align:-3px;margin-right:6px"></span>' : ""; }
+  var WG828 = { p: ["エコカラット", "内装タイル", "羽目板", "腰壁パネル"], w: ["クロス", "羽目板", "腰壁パネル", "内装タイル", "エコカラット"], c: ["クロス", "天井材", "羽目板"], a: ["エコカラット", "内装タイル", "クロス", "羽目板", "腰壁パネル"] }, pick828cb = null;
+  function sw828(hex, n, tx){ var im = null; try { im = tx && window.RITTAI && RITTAI.swatchTx ? RITTAI.swatchTx(tx, hex, 96) : null; } catch(e){}
+    if (im) return '<img src="' + im + '" alt="" style="flex:0 0 auto;width:' + n + 'px;height:' + n + 'px;border-radius:7px;border:1px solid rgba(0,0,0,.18);object-fit:cover;margin-right:6px">';   /* CAD-839：立体と同じ柄の見本 */
+    return hex ? '<span style="flex:0 0 auto;display:inline-block;width:' + n + 'px;height:' + n + 'px;border-radius:5px;border:1px solid rgba(0,0,0,.18);background:' + hex + ';vertical-align:-3px;margin-right:6px"></span>' : ""; }
   function wcRow828(r){
     
     var o = recAt(r.cid) || {}, one = function(part, lb){ var it = o[part];
@@ -56941,12 +57062,12 @@ body.k2z #modal .mbox button[aria-pressed="true"]{
     });
   }
   function wcPick828(r, part, st, again, onPick){
-    if (!st || !st.g) pick828cb = onPick || null;   /* CAD-832：アクセントの面など、選んだ物を別の所へ渡す時 */
-    st = st || {}; var mb = $("mbox"), lb = part === "w" ? "壁" : part === "c" ? "天井" : "この面", title = part === "a" ? "この面（アクセント）：" : esc(roomLbl(r)) + "の" + lb + "：";
-    var B = function(a, t, sub, hex){ return '<button type="button" ' + a + ' style="display:flex;align-items:center;gap:10px;width:100%;text-align:left;min-height:48px;padding:6px 12px;margin-top:6px;font-size:15px">' + sw828(hex, 34) + "<span>" + t + (sub ? '<br><small style="font-weight:600;color:#6B5B45">' + sub + "</small>" : "") + "</span></button>"; };
+    if (onPick !== undefined || !st || (!st.g && !st._in)) pick828cb = onPick || null;   /* CAD-832：アクセントの面など、選んだ物を別の所へ渡す時（CAD-839：種類から始める時も・戻るで消えない） */
+    st = st || {}; var mb = $("mbox"), lb = part === "w" ? "壁" : part === "c" ? "天井" : "この面", title = part === "a" ? "この面（アクセント）：" : part === "p" ? "一部分に貼る：" : esc(roomLbl(r)) + "の" + lb + "：";
+    var B = function(a, t, sub, hex, tx){ return '<button type="button" ' + a + ' style="display:flex;align-items:center;gap:10px;width:100%;text-align:left;min-height:48px;padding:6px 12px;margin-top:6px;font-size:15px">' + sw828(hex, tx ? 48 : 34, tx) + "<span>" + t + (sub ? '<br><small style="font-weight:600;color:#6B5B45">' + sub + "</small>" : "") + "</span></button>"; };
     var foot = function(){ return (st.g ? B('data-bk828="1"', "◀ 戻る") : "") + '<button type="button" id="wc828X" style="width:100%;margin-top:10px;min-height:44px">閉じる</button>'; };
     var done = function(it){ $("modal").hidden = true; if (pick828cb){ var cb = pick828cb; pick828cb = null; cb(it); return; } if (typeof again === "function") setTimeout(again, 0); pushUndo(); set(r, part, it); save(); toast(it ? lb + "を「" + it.maker + " " + it.name + (it.colName ? "・" + it.colName : "") + "」にしました（立体の" + lb + "がこの色になります）" : lb + "の商品を外しました"); };
-    var wire = function(){ $("wc828X").onclick = function(){ $("modal").hidden = true; }; var bk = mb.querySelector("[data-bk828]"); if (bk) bk.onclick = function(){ wcPick828(r, part, st.it ? { g: st.g, m: st.m } : st.m ? { g: st.g } : {}, again); };   /* 色の画面から戻る＝商品の一覧 */ };
+    var wire = function(){ $("wc828X").onclick = function(){ $("modal").hidden = true; pick828cb = null; }; var bk = mb.querySelector("[data-bk828]"); if (bk) bk.onclick = function(){ wcPick828(r, part, st.it ? { g: st.g, m: st.m } : st.m ? { g: st.g } : { _in: 1 }, again); };   /* 色の画面から戻る＝商品の一覧 */ };
     if (!st.g){
       mb.innerHTML = "<h3>" + title + "種類</h3>" + WG828[part].map(function(g){ return B('data-g828="' + g + '"', g); }).join("") + B('data-none828="1"', "選ばない（今のまま）") + foot();
       $("modal").hidden = false; wire();
@@ -56955,12 +57076,12 @@ body.k2z #modal .mbox button[aria-pressed="true"]{
       return;
     }
     if (st.it && st.vs){   /* CAD-832：同じ品の色違い（例：DPB1 グレー／DPB2 ダークグレー）。色見本はカタログの代表色を、色の名前で明るく・暗くした目安 */
-      mb.innerHTML = "<h3>" + title + "色</h3><p class='hint' style='margin:0 0 6px'>" + esc(st.it.name) + "　色見本は目安です</p>" + st.vs.map(function(v, i){ return B('data-v832="' + i + '"', esc(v.name), "", v.hex); }).join("") + foot(); wire();
+      mb.innerHTML = "<h3>" + title + "色</h3><p class='hint' style='margin:0 0 6px'>" + esc(st.it.name) + "　色見本は目安です</p>" + st.vs.map(function(v, i){ return B('data-v832="' + i + '"', esc(v.name), "", v.hex, st.it.tx || "cloth"); }).join("") + foot(); wire();
       mb.querySelectorAll("[data-v832]").forEach(function(b){ b.onclick = function(){ var v = st.vs[+b.dataset.v832]; done(Object.assign({}, st.it, { hex: v.hex, colName: v.name })); }; });
       return;
     }
     if (st.it){   /* クロス：色を選ぶ */
-      mb.innerHTML = "<h3>" + title + "色</h3>" + PAL.map(function(c, i){ return B('data-c828="' + i + '"', c[0], "", c[1]); }).join("") + foot(); wire();
+      mb.innerHTML = "<h3>" + title + "色</h3>" + PAL.map(function(c, i){ return B('data-c828="' + i + '"', c[0], "", c[1], (st.it && st.it.tx) || "cloth"); }).join("") + foot(); wire();
       mb.querySelectorAll("[data-c828]").forEach(function(b){ b.onclick = function(){ var c = PAL[+b.dataset.c828], it = Object.assign({}, st.it, { hex: c[1], colName: c[0] }); done(it); }; });
       return;
     }
@@ -56976,7 +57097,7 @@ body.k2z #modal .mbox button[aria-pressed="true"]{
         return;
       }
       var A = R.filter(function(t){ return t.maker === st.m && (t.price || t.hex); });   /* 入隅・出隅・見切などの部材（㎡の値段も色も無い行）は、ここでは出さない */
-      $("wc828L").outerHTML = A.map(function(t, i){ return B('data-i828="' + i + '"', esc(t.name), [t.price ? "定価 " + fmt(t.price) + "円/㎡" : "", t.size, t.hb, t.col].filter(Boolean).map(esc).join("・"), t.hex); }).join("");
+      $("wc828L").outerHTML = A.map(function(t, i){ return B('data-i828="' + i + '"', esc(t.name), [t.price ? "定価 " + fmt(t.price) + "円/㎡" : "", t.size, t.hb, t.col].filter(Boolean).map(esc).join("・"), t.hex, t.tx || "cloth"); }).join("");
       mb.querySelectorAll("[data-i828]").forEach(function(b){ b.onclick = function(){ var t = A[+b.dataset.i828], vs = vars832(t);
         if (t.g === "クロス" || !t.hex) wcPick828(r, part, { g: st.g, m: st.m, it: t }, again);
         else if (vs.length > 1) wcPick828(r, part, { g: st.g, m: st.m, it: t, vs: vs }, again);   /* 色が何種類かある品は、色を選ぶ */
@@ -57013,6 +57134,26 @@ body.k2z #modal .mbox button[aria-pressed="true"]{
 #phCur::before,#coBtn::before,#sampleOpen::before,#bkOut::before,#bkIn::before{content:"";display:inline-block;width:30px;height:30px;margin-right:8px;vertical-align:middle;background:center/contain no-repeat}
 #bkOut,#bkIn{white-space:nowrap;padding-left:6px!important;padding-right:6px!important}#bkOut::before,#bkIn::before{width:26px;height:26px;margin-right:5px}
 #phCur::before{background-image:var(--ic825i)}#coBtn::before{background-image:var(--ic825e)}#sampleOpen::before{background-image:var(--ic825f)}#bkOut::before{background-image:var(--ic825g)}#bkIn::before{background-image:var(--ic825h)}
+</style>
+<script id="ren839js">
+/* CAD-839：カタログから選んで一部分に貼った物は、見積を「定価×掛率＋張り手間」（wcCuts831→wcRows831）で出すので、今までの材工の行（エコカラット㎡・タイル・板張り・腰壁）から外す */
+(function(){
+  if (typeof fxRows !== "function" || fxRows.__c839) return;
+  var f0 = fxRows;
+  fxRows = function(){
+    var sw = [];
+    (S.fx || []).forEach(function(f){ if (f && f.k !== "accent" && f.cat && CATK839.has(f.k)){ f.__k839 = f.k; f.k = "cat839"; sw.push(f); } });
+    try { return f0.apply(this, arguments); } finally { sw.forEach(function(f){ f.k = f.__k839; delete f.__k839; }); }
+  };
+  fxRows.__c839 = true;
+})();
+</script>
+<style id="ren839css">
+/* CAD-839：続けて貼る間の帯（立体の上・棒の上） */
+#ren839{position:fixed;left:12px;right:12px;bottom:calc(env(safe-area-inset-bottom,0px) + 196px);z-index:2147483300;display:flex;align-items:center;gap:8px;padding:8px 8px 8px 12px;border-radius:14px;background:rgba(255,255,255,.96);border:1.5px solid #2563B0;box-shadow:0 4px 16px rgba(0,0,0,.22);font-size:13px;font-weight:800;color:#18202A}
+#ren839 .t{flex:1 1 auto;min-width:0;line-height:1.35}
+#ren839 .t b{display:block;font-size:12px;font-weight:700;color:#2563B0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#ren839 button{flex:0 0 auto;min-height:42px;padding:0 14px;border-radius:10px;border:0;background:#2563B0;color:#fff;font:inherit;font-size:14px;font-weight:800}
 </style>
 <style id="simple835css">/* CAD-835：おまかせで入れる画面もシンプルの白に（クリーム色・茶色が残っていた） */
 body.simple822 #omakaseSheet{background:#F5F6F8!important}
