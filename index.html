@@ -38107,6 +38107,13 @@ HB.__noStable438 = false;   /* CAD-441：選んだ時は図面の大きさを変
     "・階段は壁で囲み、上り口（下りる所）に type \"opening\"（建具の無い開口）を置く。2階建てなら1階と2階の両方の階段に。",
     "・階段の上り口は、図面の「UP」（1階）・「DN」（2階）の字と矢印の根元の所。踏板の線が途中で曲がる（回り階段）時は、曲がった先の、廊下や部屋に出る所が上り口。分からなければ unsure に「階段の上り口」と書く。",
     "・窓とドアは、それぞれ実際にある壁の位置に。2階の窓は floors2 に入れる（1階に入れない）。",
+    "・写真が横向き・逆さの時は、文字が読める向きに直してから読む。",
+    "・日本の木造は910mm（半間455mm）の升目が基本。寸法が書いていない図面（販売図面・手書き）は、書いてある面積（1階・2階の㎡）と帖数から910の升目に合わせて寸法を決め、unsure に「寸法は面積から出した」と書く。",
+    "・壁が無くても名前の違う部屋の境目（LDKと洗面、ホールと廊下など）は borders に書く（walls には入れない）。",
+    "・クローゼット・押入・物入・パントリーなどの収納も walls で囲み、rooms に名前を入れる。扉は収納の前の壁に置く。",
+    "・囲まれた所には全部 rooms で名前を付ける（名前の無い囲みを残さない）。rooms には図面に書いてある帖数を jo に入れる（例 5.2）。",
+    "・引き戸は枚数を panels に（片引き 1・引違い 2・3枚 3・4枚引違い 4）。戸が無く開いている所は opening。",
+    "・面積が書いてあれば、1階を area1、2階を area2（㎡）に。外の窓が描かれていない壁は unsure に書く。",
     "{",
     '  "v": 1,',
     '  "name": "現場名（分かれば）",',
@@ -38114,16 +38121,18 @@ HB.__noStable438 = false;   /* CAD-441：選んだ時は図面の大きさを変
     '  "outline": [[0,0],[10010,0],[10010,7280],[0,7280]],   // 1階の外形の角を時計回りに',
     '  "outline2": [[0,0],[10010,0],[10010,7280],[0,7280]],  // 2階の外形（1階と違う時だけ。2階が玄関の上にかぶる・はね出す等。座標は1階と同じ基準）',
     '  "walls": [[x1,y1,x2,y2], ...],                         // 間仕切り（縦か横の直線）',
-    '  "rooms": [{"name":"洋室","x":1820,"y":1820}, ...],      // 部屋名と、部屋の中の1点',
-    '  "openings": [{"type":"window|sweep|door|sliding|entrance|opening","x":1200,"y":0,"w":1690,"h":970}, ...],  // 窓・掃き出し・室内ドア・引戸・玄関。x,yは壁の上の開口の中心',
+    '  "borders": [[x1,y1,x2,y2], ...],                       // 壁の無い部屋の境目（LDKと洗面など。縦か横の直線）',
+    '  "rooms": [{"name":"洋室","x":1820,"y":1820,"jo":6}, ...],  // 部屋名と、部屋の中の1点と、図面の帖数',
+    '  "openings": [{"type":"window|sweep|door|sliding|entrance|opening","x":1200,"y":0,"w":1690,"h":970}, ...],  // 窓・掃き出し・室内ドア・引戸・玄関。x,yは壁の上の開口の中心。引き戸は "panels":2 など枚数も',
     '  "ceiling": 2400,                                        // 天井高',
     '  "heights": {"story1":2900,"story2":2800,"ceiling2":2400},  // 矩計図・断面図から：1階の階高（1FL〜2FL）、2階の階高（2FL〜軒桁の上端）、2階の天井高。読めなければ書かない',
     '  "roof": {"shape":"kiri|yose|kata|riku|irimoya|maneki","pitch":4,"eave":450,"verge":300,"ridge":"x|y","material":"metal|slate|tile"},  // pitchは寸（4寸=4）、ridgeは棟の向き（xが横）',
     '  "foundation": {"type":"beta|nuno","height":400},',
     '  "exterior": "siding|metal|plaster",',
     '  "floor_changes": [{"type":"doma","rect":[x0,y0,x1,y1]}],   // 土間など、壁は無いが床だけ変わる所（壁にしない）',
-    '  "floors2": {"walls":[...], "rooms":[...], "openings":[...], "floor_changes":[...]},  // 2階建ての時の2階（座標は1階と同じ基準）',
+    '  "floors2": {"walls":[...], "borders":[...], "rooms":[...], "openings":[...], "floor_changes":[...]},  // 2階建ての時の2階（座標は1階と同じ基準）',
     '  "total_area": 72.87,                                    // 延床面積（㎡、書いてあれば）',
+    '  "area1": 41.4, "area2": 31.47,                          // 1階・2階の床面積（㎡、書いてあれば）',
     '  "unsure": ["自信のない所を日本語で1行ずつ"]',
     "}"
   ].join("\n");
@@ -38145,6 +38154,8 @@ HB.__noStable438 = false;   /* CAD-441：選んだ時は図面の大きさを変
     }
     (D.walls || []).forEach(function(w, k){ if (!Array.isArray(w) || w.length < 4) bad.push("間仕切り " + (k + 1) + " の形が違います"); else if (Math.abs(w[0] - w[2]) > 30 && Math.abs(w[1] - w[3]) > 30) warn.push("間仕切り " + (k + 1) + " が斜めなので入れません"); });
     if (!D.rooms || !D.rooms.length) warn.push("部屋名がありません");
+    try { var oA = (D.outline || []).map(function(p){ return [+p[0], +p[1]]; }), aa = 0; oA.forEach(function(p, k){ var q = oA[(k + 1) % oA.length]; aa += p[0] * q[1] - q[0] * p[1]; }); aa = Math.abs(aa) / 2e6;
+      if (+D.area1 > 0 && aa > 0 && Math.abs(aa - D.area1) / D.area1 > 0.05) warn.push("外形の広さ " + aa.toFixed(1) + "㎡ と、図面に書いてある1階の面積 " + D.area1 + "㎡ が " + Math.round(Math.abs(aa - D.area1) / D.area1 * 100) + "% 違います（上の［書いてある面積で］で合わせられます）"); } catch(e){}   /* CAD-820 */
     return {bad: bad, warn: warn};
   }
   function pickS(cat, name, w){ var L = SASH.filter(function(s){ return s.cat === cat && (!name || s.name === name); }); if (!L.length) L = SASH.filter(function(s){ return s.cat === cat; }); if (!L.length) return null; L.sort(function(p, q){ return Math.abs(p.w - w) - Math.abs(q.w - w); }); return L[0]; }
@@ -38180,6 +38191,15 @@ HB.__noStable438 = false;   /* CAD-441：選んだ時は図面の大きさを変
           var q = Object.assign({}, op); if (dH <= dV) q.x = al(x, mx); else q.y = al(y, my); return q; }); };
       D.openings = fixO(D.openings, D.walls); if (D.floors2 && D.floors2.openings) D.floors2.openings = fixO(D.floors2.openings, D.floors2.walls);
     })(); } catch(e){}
+    /* CAD-820（たたみコーナーの入口が狭い件）：引き戸の枚数。panels 2・幅1500以上＝引違い戸／panels 3以上・幅2400超＝引違い戸を2つ並べる（4枚引違い）。panels 1＝片引き戸 */
+    try { var exp820 = function(OP, WL, OL){ var segs = []; (WL || []).forEach(function(w){ if (Array.isArray(w) && w.length >= 4) segs.push(w); }); (OL || []).forEach(function(p, i2){ var q = OL[(i2 + 1) % OL.length]; if (p && q) segs.push([+p[0], +p[1], +q[0], +q[1]]); });
+        var out = []; (OP || []).forEach(function(op){ if (!op || op.type !== "sliding"){ out.push(op); return; } var n = +op.panels || 0, w = +op.w || 0;
+          if (n === 1 || (!n && w < 1500)){ out.push(op); return; }
+          if (n >= 3 || (!n && w > 2400)){ var x = +op.x, y = +op.y, hz = segs.some(function(g){ return Math.abs(g[1] - g[3]) <= 30 && Math.abs(g[1] - y) <= 40 && x >= Math.min(g[0], g[2]) - 40 && x <= Math.max(g[0], g[2]) + 40; });
+            var a = Object.assign({}, op, {type: "sliding2", w: Math.round(w / 2)}), b2 = Object.assign({}, a); if (hz){ a.x = x - w / 4; b2.x = x + w / 4; } else { a.y = y - w / 4; b2.y = y + w / 4; } out.push(a, b2); return; }
+          out.push(Object.assign({}, op, {type: "sliding2"})); }); return out; };
+      D.openings = exp820(D.openings, D.walls, D.outline); if (D.floors2 && D.floors2.openings) D.floors2.openings = exp820(D.floors2.openings, D.floors2.walls, D.outline2 || D.outline);
+    } catch(e){}
     try { if (window.__gkBack453) window.__gkBack453(); } catch(e){}
     pushUndo();
     var o = D.outline.map(function(p){ return [Math.round(+p[0]), Math.round(+p[1])]; }), ar = 0;
@@ -38190,11 +38210,15 @@ HB.__noStable438 = false;   /* CAD-441：選んだ時は図面の大きさを変
     S.edges = E; try { solve(); } catch(e){}
     var b = bbox(), tx = function(x){ return b.x0 + (x - ox); }, ty = function(y){ return b.y0 + (y - oy); };
     S.parts2D = (D.walls || []).filter(function(w){ return Array.isArray(w) && w.length >= 4 && !(Math.abs(w[0] - w[2]) > 30 && Math.abs(w[1] - w[3]) > 30); }).map(function(w){ var h = Math.abs(w[1] - w[3]) <= 30; return h ? {x1: tx(Math.min(w[0], w[2])), y1: ty(w[1]), x2: tx(Math.max(w[0], w[2])), y2: ty(w[1]), isNew: S.mode === "zo"} : {x1: tx(w[0]), y1: ty(Math.min(w[1], w[3])), x2: tx(w[0]), y2: ty(Math.max(w[1], w[3])), isNew: S.mode === "zo"}; });
+    var bd820 = function(BL){ return (Array.isArray(BL) ? BL : []).filter(function(w){ return Array.isArray(w) && w.length >= 4 && !(Math.abs(w[0] - w[2]) > 30 && Math.abs(w[1] - w[3]) > 30); }).map(function(w){ var h = Math.abs(w[1] - w[3]) <= 30, q = h ? {x1: tx(Math.min(w[0], w[2])), y1: ty(w[1]), x2: tx(Math.max(w[0], w[2])), y2: ty(w[1])} : {x1: tx(w[0]), y1: ty(Math.min(w[1], w[3])), x2: tx(w[0]), y2: ty(Math.max(w[1], w[3]))}; q.wf = "open"; q.isNew = S.mode === "zo"; return q; }); };   /* CAD-820：borders＝壁の無い部屋の境（区切り線。壁は立てない・見積に出ない） */
+    S.parts2D = S.parts2D.concat(bd820(D.borders));
     S.roomNames = (D.rooms || []).filter(function(r){ return r && r.name; }).map(function(r){ return {p: [tx(+r.x), ty(+r.y)], name: String(r.name).slice(0, 12)}; });
+    var jo820 = function(RL){ return (Array.isArray(RL) ? RL : []).filter(function(r){ return r && r.name && +r.jo > 0 && isFinite(+r.x) && isFinite(+r.y); }).map(function(r){ return {name: String(r.name).slice(0, 12), jo: +r.jo, p: [tx(+r.x), ty(+r.y)]}; }); };
+    window.__jo820 = {f0: jo820(D.rooms), f1: D.floors2 ? jo820(D.floors2.rooms) : []};   /* CAD-820：入れた後、図面の帖数と比べる（階ごと。その階を開いた時） */
     S.sashes = (S.sashes || []).filter(function(sa){ return !sa.drawn; });
     /* CAD-443：前の家の床の範囲・器具・照明などを残さない（新しい家として入れる） */
     ["tatami", "zones", "roomFin", "roomRecs", "fx", "lights", "tenken", "tare", "furn434"].forEach(function(k){ if (Array.isArray(S[k])) S[k] = []; });
-    var MAP = {window: ["腰窓", null], sweep: ["掃き出し", null], door: ["室内ドア", "片開き"], sliding: ["室内ドア", "片引き戸"], entrance: ["玄関", null], opening: ["開口", null]}, skipped = 0;
+    var MAP = {window: ["腰窓", null], sweep: ["掃き出し", null], door: ["室内ドア", "片開き"], sliding: ["室内ドア", "片引き戸"], sliding2: ["室内ドア", "引違い戸"], entrance: ["玄関", null], opening: ["開口", null]}, skipped = 0;
     /* CAD-447：取り込みの建具も、手で置く経路（addStdOpening・placeOpening）と
        同じ決まりで wall と flip を入れる。wall: 0 固定だと立体図・室内図が全部の
        建具を北の壁（wall 0）に等間隔で並べて帯になり、見積の建具行の仕様欄も
@@ -38241,6 +38265,7 @@ HB.__noStable438 = false;   /* CAD-441：選んだ時は図面の大きさを変
             if (E2.length >= 4 && JSON.stringify(E2) !== JSON.stringify(S.edges)){ S.edges = E2; var pox = tx(o2[0][0]), poy = ty(o2[0][1]); if (pox || poy) S.po = [pox, poy]; else delete S.po; try { solve(); } catch(e){} }
           } } catch(e){}
         S.parts2D = (F2.walls || []).filter(function(w){ return Array.isArray(w) && w.length >= 4 && !(Math.abs(w[0] - w[2]) > 30 && Math.abs(w[1] - w[3]) > 30); }).map(function(w){ var h = Math.abs(w[1] - w[3]) <= 30; return h ? {x1: tx(Math.min(w[0], w[2])), y1: ty(w[1]), x2: tx(Math.max(w[0], w[2])), y2: ty(w[1]), isNew: S.mode === "zo"} : {x1: tx(w[0]), y1: ty(Math.min(w[1], w[3])), x2: tx(w[0]), y2: ty(Math.max(w[1], w[3])), isNew: S.mode === "zo"}; });
+        S.parts2D = S.parts2D.concat(bd820(F2.borders));
         S.roomNames = (F2.rooms || []).filter(function(r){ return r && r.name; }).map(function(r){ return {p: [tx(+r.x), ty(+r.y)], name: String(r.name).slice(0, 12)}; });
         S.sashes = []; S.tatami = [];
         (F2.openings || []).forEach(function(op){ try { var m = MAP[op.type] || MAP.window, base = pickS(m[0], m[1], +op.w || 780); if (!base){ sk2++; return; } var pt = [tx(+op.x), ty(+op.y)], nh = nearestHost(pt); if (!nh || nh.d > 300){ sk2++; return; } var seg = hostSeg(nh.h), L = Math.hypot(seg[1][0] - seg[0][0], seg[1][1] - seg[0][1]), u = [(seg[1][0] - seg[0][0]) / L, (seg[1][1] - seg[0][1]) / L], along = (pt[0] - seg[0][0]) * u[0] + (pt[1] - seg[0][1]) * u[1], w = +op.w || base.w; S.sashes.push({cat: base.cat, name: base.name, w: w, h: op.type === "opening" ? Math.max(+op.h || 0, 2030) : (+op.h || base.h), wall: nh.h.t === "e" ? nh.h.i : -1, n: 1, price: 0, drawn: true, host: nh.h, pos: Math.max(0, Math.round(along - w / 2)), flip: (nh.h.t === "e" && /玄関|勝手口/.test(base.cat) && !/引/.test(base.name || "")) ? 1 : 0, st: "new"}); try { var s752b = S.sashes[S.sashes.length - 1]; s752b._o752 = 1; s752b._f752 = +s752b.flip || 0; } catch(e){} } catch(e){ sk2++; } });
@@ -54907,6 +54932,11 @@ window.WHY724 = function(why){
   function roomAt(md, p){ var best = null; (md.rooms || []).forEach(function(r){ if (r.poly && inPoly(p[0], p[1], r.poly) && (!best || r.area < best.area)) best = r; }); return best; }
   function voidAt(md, p){ var L = md && md.below && md.below.stairs; if (!L || typeof tkExt !== "function") return false; return L.some(function(q){ var o = q.raw || q; if (typeof o.x !== "number") return false; var e = tkExt(o); return Math.abs(p[0] - o.x) <= e[0] && Math.abs(p[1] - o.y) <= e[1]; }); }
   function segs(){ var out = []; try { var P = pts(); P.forEach(function(a, i){ var b = P[(i + 1) % P.length]; out.push([a, b]); }); } catch(e){} (S.parts2D || []).forEach(function(q){ if (q && q.st !== "remove" && q.state !== "remove") out.push([[q.x1, q.y1], [q.x2, q.y2]]); }); return out; }
+  /* CAD-820（翔伍 11/30「トイレは中で倒れてたら外から開けられないから、トイレは外側に開く」「狭すぎる部屋も」）：
+     トイレ・便所の扉は外へ開く（−2）。扉が中で開ききらない狭い部屋（扉の幅＋100 より奥行が浅い）も外へ（−1）。廊下などは 0、ふつうの部屋は 1（中へ開く） */
+  var TOI = /トイレ|便所|WC|ＷＣ|手洗/;
+  function depthOf(r, mid, dir){ var m = 0; (r.poly || []).forEach(function(p){ var d = (p[0] - mid[0]) * dir[0] + (p[1] - mid[1]) * dir[1]; if (d > m) m = d; }); return m; }
+  var lastWhy = "";
   /* おすすめの flip（決められない時は null） */
   function rec(sa){
     if (!isDoor(sa) || !sa.host || typeof hostSeg !== "function") return null;
@@ -54916,8 +54946,9 @@ window.WHY724 = function(why){
     var mid = [sg[0][0] + ux * um, sg[0][1] + uy * um], pA = [mid[0] + nv[0] * 300, mid[1] + nv[1] * 300], pB = [mid[0] - nv[0] * 300, mid[1] - nv[1] * 300];
     var md = null; try { md = MADO.read(); } catch(e){} if (!md) return null;
     var nIn = 1; if (sa.host.t === "e"){ try { var OUT = pts(); if (!inPoly(pA[0], pA[1], OUT)) nIn = -1; } catch(e){} }
-    var score = function(p){ if (voidAt(md, p)) return -9; var r = roomAt(md, p); if (!r) return -5; return PASS.test(String(r.disp || r.name || "")) ? 0 : 1; };
-    var sA = score(pA), sB = score(pB), side = sA > sB ? 1 : sB > sA ? -1 : 0;   /* +1＝(−uy,ux) の側へ開く */
+    var score = function(p, dir){ if (voidAt(md, p)) return -9; var r = roomAt(md, p); if (!r) return -5; var nm = String(r.disp || r.name || ""); if (TOI.test(nm)) return -2; if (depthOf(r, mid, dir) < (+sa.w || 780) + 100) return -1; return PASS.test(nm) ? 0 : 1; };
+    var sA = score(pA, nv), sB = score(pB, [-nv[0], -nv[1]]), side = sA > sB ? 1 : sB > sA ? -1 : 0;   /* +1＝(−uy,ux) の側へ開く */
+    var lo = Math.min(sA, sB); lastWhy = !side ? "" : lo === -2 ? "トイレの扉は外側に開くのがおすすめです（中で倒れた時に、外から開けられるように）" : lo === -1 ? "この部屋は狭くて、扉が中で開ききりません。外側に開くのがおすすめです" : "";
     /* 部屋と部屋の時は決めない（今のまま。どちらへ入るかは図面ごとに違うので、翔伍さんが［開き勝手］で決める） */
     if (!side) return null;
     var f1 = (nIn * side) < 0 ? 1 : 0;
@@ -54943,6 +54974,7 @@ window.WHY724 = function(why){
   /* 今の向きの警告 {why, fix}（無ければ null） */
   function warnObj(sa){
     if (!sa || sa.cat !== "室内ドア" || (!isDoor(sa) && !isHiki(sa))) return null;
+    if (isDoor(sa)){ var r0 = rec(sa), w0 = lastWhy, f0 = +sa.flip || 0; if (r0 != null && w0 && (f0 & 1) !== (r0 & 1)) return { why: w0, fix: (f0 & ~3) | r0, c: null }; }   /* CAD-820：トイレ・狭い部屋へ中開きになっている */
     var md = null; try { md = MADO.read(); } catch(e){} if (!md || !md.below) return null;
     var f = +sa.flip || 0, v = voidSides(sa, f, md); if (!v.a && !v.b) return null;
     if (isHiki(sa)){ var f2 = f ^ 2, v2 = voidSides(sa, f2, md); return { why: "この引き戸の通る所の先は、下の階の階段の吹き抜けです（床がありません）。" + (!v2.a && !v2.b ? "［おすすめの向き］で戸袋の側を入れ替えると直ります" : "戸の位置を動かしてください"), fix: (!v2.a && !v2.b) ? f2 : null, c: v.c }; }
@@ -57051,6 +57083,12 @@ body.sub801 #st6.fsRoom,body.sub801 #st6[style*="fixed"]{bottom:calc(env(safe-ar
     box.innerHTML = '<p style="margin:0 0 6px;font-weight:800;font-size:14px">寸法が書いていない図（手書きなど）の時</p><p class="note" style="margin:0 0 8px">AIが読んだ形の比率はそのままで、坪数か1辺の長さから全部の寸法を出します（455にそろえます）</p>';
     var row = document.createElement("div"); row.style.cssText = "display:flex;gap:6px;flex-wrap:wrap"; box.appendChild(row);
     var out = document.createElement("p"); out.className = "ok"; out.style.cssText = "margin:8px 0 0;display:none"; box.appendChild(out);
+    var bA = document.createElement("button"); bA.type = "button"; bA.textContent = "書いてある面積で（AIが読んだ1階の㎡）"; bA.style.cssText += ";flex:1 1 100%;min-height:44px";   /* CAD-820：AIの答えの area1 で、1回で合わせる */
+    bA.onclick = function(){ var D; try { D = parse(ta.value); } catch(e){ toast("先に②の枠に、AIの答えを貼ってください"); return; }
+      var P = (D.outline || []).map(function(p){ return [+p[0], +p[1]]; }), A0 = polyA(P); if (!(+D.area1 > 0)){ toast("AIの答えに1階の面積（area1）がありません。［1階の坪数で］を使ってください"); return; } if (!(A0 > 0)){ toast("AIの答えに外形（outline）がありません"); return; }
+      var f = Math.sqrt(D.area1 * 1e6 / A0); scaleD(D, f); ta.value = JSON.stringify(D, null, 1); try { ta.dispatchEvent(new Event("input", { bubbles: true })); } catch(e){}
+      var A1 = polyA((D.outline || []).map(function(p){ return [+p[0], +p[1]]; })) / 1e6; out.style.display = "block"; out.textContent = "✓ 書いてある1階の面積 " + D.area1 + "㎡で合わせました（今 " + A1.toFixed(2) + "㎡・455にそろえています）。このまま③の［中身を確かめる］へ"; toast("書いてある面積で寸法を合わせました"); };
+    row.appendChild(bA);
     [["tsubo", "1階の坪数で"], ["nobe", "延べ坪で"], ["w", "横幅で"], ["h", "奥行で"]].forEach(function(k){ var b = document.createElement("button"); b.type = "button"; b.textContent = k[1]; b.style.cssText += ";flex:1 1 40%;min-height:44px";
       b.onclick = function(){ var D; try { D = parse(ta.value); } catch(e){ toast("先に②の枠に、AIの答えを貼ってください"); return; }
         var P = (D.outline || []).map(function(p){ return [+p[0], +p[1]]; }); if (P.length < 3){ toast("AIの答えに外形（outline）がありません"); return; }
@@ -57066,6 +57104,24 @@ body.sub801 #st6.fsRoom,body.sub801 #st6[style*="fixed"]{bottom:calc(env(safe-ar
   }
   /* 図面の写真から作るの画面が開いたら、③の上に足す */
   setInterval(function(){ try { var o = document.querySelector(".ov439"); if (!o || o.querySelector("#sc819") || !o.querySelector("#ta439") || !HB.__parse439) return; importRow(o.querySelector(".bd"), HB.__parse439); } catch(e){} }, 400);
+  /* ---- CAD-820：図面の写真から入れた後、図面の帖数と今の部屋の広さを比べる（その階を開いた時に1回） ---- */
+  function inP(P, x, y){ var c = false; for (var i = 0, j = P.length - 1; i < P.length; j = i++){ if ((P[i][1] > y) !== (P[j][1] > y) && x < (P[j][0] - P[i][0]) * (y - P[i][1]) / (P[j][1] - P[i][1]) + P[i][0]) c = !c; } return c; }
+  setInterval(function(){
+    try {
+      var J = window.__jo820; if (!J || !window.ZUMEN || !ZUMEN.isOpen() || document.querySelector(".ov439")) return;
+      var key = "f" + (S.fi || 0), list = J[key]; if (!list){ if (!J.f0 && !J.f1) window.__jo820 = null; return; }
+      J[key] = null; if (!list.length) return;
+      var rd = MADO.read(), R = (rd && rd.rooms) || [], bad = [];
+      list.forEach(function(q){ var hit = null; R.forEach(function(r){ if (r.poly && inP(r.poly, q.p[0], q.p[1]) && (!hit || polyA(r.poly) < polyA(hit.poly))) hit = r; });
+        if (!hit){ bad.push(q.name + "：部屋が見つかりません（壁で囲まれていないかも）"); return; }
+        var a = polyA(hit.poly); (hit.holes || []).forEach(function(h){ if (Array.isArray(h) && h.length >= 3) a -= polyA(h); }); var jo = a / 1e6 / 1.6562;
+        if (Math.abs(jo - q.jo) > Math.max(0.4, q.jo * 0.1)) bad.push(q.name + "：図面 " + q.jo + "帖 → 今 " + jo.toFixed(1) + "帖" + (jo > q.jo ? "（収納や隣の場所が、部屋に入っているかも）" : "（壁の位置がずれているかも）")); });
+      if (!bad.length){ say((S.fi ? "2階" : "1階") + "の部屋の帖数は、図面とだいたい合っています"); return; }
+      var md = document.getElementById("modal"), mb = document.getElementById("mbox"); if (!md || !mb) return;
+      mb.innerHTML = "<h3>" + (S.fi ? "2階" : "1階") + "：図面の帖数と合わない部屋</h3><div style='font-size:14px;line-height:1.7;margin:6px 0 10px'>" + bad.map(function(t){ return "・" + String(t).replace(/[<>&]/g, ""); }).join("<br>") + "</div><p class='hint' style='margin:0 0 10px'>［壁を描く］で収納を囲む・［消しゴム］で余分な壁を消すと直せます。部屋を押すと広さを数字で直せます</p><button type='button' class='btn pri' id='jo820ok' style='width:100%'>わかった</button>";
+      md.hidden = false; document.getElementById("jo820ok").onclick = function(){ md.hidden = true; };
+    } catch(e){}
+  }, 1200);
   window.SCALE819 = { v: 1, offer: offer, close: closeBar, scaleD: scaleD, applyEdges: applyEdges };
 })();
 /* CAD-816：面積表の数字（1階・2階の外形の広さ。㎡） */
