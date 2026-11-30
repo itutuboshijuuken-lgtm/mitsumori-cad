@@ -51498,18 +51498,19 @@ body #st2 #zRow button:is(#zUndoBtn,#zRedoBtn):disabled{opacity:.6}
   function tkSize(key){
     var o = thObj; if (!o || typeof openPad !== "function") return { ok: false };
     var nm = ""; try { nm = (typeof TKN !== "undefined" && TKN[o.k]) || o.k; } catch(e){ nm = o.k; }
-    var sp830 = (key === "w" && typeof tkSpan830 === "function") ? tkSpan830(o) : null;   /* CAD-830：壁と壁の間（内法） */
+    var sp830 = null; if (key === "w" && typeof tkFit830 === "function"){ try { var cl833 = Object.assign({}, o, { w: 99999 }), f0 = tkFit830(cl833, true); if (f0) sp830 = { span: cl833.w, door: !!f0.door }; } catch(e){} }   /* CAD-830/833：壁と壁の間（内法）。同じ壁にドア・開口があれば、それをよけた長さ */
     var apply830 = function(v){
       var f = null, bf = { x: o.x, y: o.y, w: o.w, d: o.d };
-      try { pushUndo(); o[key] = Math.round(v); if (typeof moveTenken === "function") moveTenken(o, 0, 0); if (typeof tkFit830 === "function") f = tkFit830(o);
+      try { pushUndo(); o[key] = Math.round(v); if (typeof moveTenken === "function") moveTenken(o, 0, 0); if (typeof tkFit830 === "function") f = tkFit830(o, true);
         var hit = (typeof tkOpenHit830 === "function") ? tkOpenHit830(o) : null;
         if (hit){ Object.assign(o, bf); save(); if (typeof drawPlan === "function") drawPlan(); say(nm + "をこの大きさにすると、" + hit.name + "の前をふさぎます。ふさがない大きさにしてください（元のままです）"); reopenThing(); return; }   /* CAD-833 */
         save(); if (typeof drawPlan === "function") drawPlan(); } catch(e){ warn("設備の大きさ", e); return; }
-      if (f && f.cut) say(nm + "は壁と壁の間（内法）" + f.span.toLocaleString("ja-JP") + "mm までしか入らないので、" + o.w.toLocaleString("ja-JP") + "mm にしました。図面の寸法は壁の芯から芯なので、壁の厚みぶん短くなります（戻すで戻せます）");
+      if (f && f.cut && f.door) say(nm + "はドア・開口をよけると " + f.span.toLocaleString("ja-JP") + "mm までしか入らないので、" + o.w.toLocaleString("ja-JP") + "mm にしました（戻すで戻せます）");
+      else if (f && f.cut) say(nm + "は壁と壁の間（内法）" + f.span.toLocaleString("ja-JP") + "mm までしか入らないので、" + o.w.toLocaleString("ja-JP") + "mm にしました。図面の寸法は壁の芯から芯なので、壁の厚みぶん短くなります（戻すで戻せます）");
       else say(nm + "の" + (key === "w" ? "幅" : "奥行") + "を " + Math.round(o[key]).toLocaleString("ja-JP") + "mm にしました" + (f && f.moved ? "（壁にめり込まないよう内側へ寄せました）" : "") + "（戻すで戻せます）");
       reopenThing();
     };
-    openPad({   /* パッドは、新しい図面が開いている間は KAKU2 の印（k2z）で一番手前に出る */ title: nm + "の" + (key === "w" ? "幅" : "奥行"), sub: key === "w" ? ("壁に沿った長さ（mm）" + (sp830 ? "。壁と壁の間（内法）は " + sp830.span.toLocaleString("ja-JP") + "mm" : "")) : "壁からの出（mm）", unit: "mm", value: o[key] || "",
+    openPad({   /* パッドは、新しい図面が開いている間は KAKU2 の印（k2z）で一番手前に出る */ title: nm + "の" + (key === "w" ? "幅" : "奥行"), sub: key === "w" ? ("壁に沿った長さ（mm）" + (sp830 ? (sp830.door ? "。ドア・開口をよけた壁と壁の間は " : "。壁と壁の間（内法）は ") + sp830.span.toLocaleString("ja-JP") + "mm" : "")) : "壁からの出（mm）", unit: "mm", value: o[key] || "",
       extra: sp830 ? [{ label: "壁から壁まで（" + (Math.floor(sp830.span / 5) * 5).toLocaleString("ja-JP") + "）", fn: function(){ try { closePad(); } catch(e){} apply830(Math.floor(sp830.span / 5) * 5); } }] : undefined,
       done: function(v){
       if (v == null || !(v >= 100) || v > 6000 || v === o[key]) return;
