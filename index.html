@@ -38248,10 +38248,12 @@ HB.__noStable438 = false;   /* CAD-441：選んだ時は図面の大きさを変
       }
     } catch(e){ two = null; try { if (keep1 && S.fl.length < 2) flLoad(keep1); } catch(e2){} }
     try { HB.__pinH = 0; } catch(e){} try { go("M"); } catch(e){ try { drawPlan(); } catch(e2){} }
+    try { if (window.KAKU && KAKU.state && KAKU.state().tracing) KAKU.cancel(); } catch(e){} try { if (window.ZUMEN && ZUMEN.isOpen()){ ZUMEN.redraw(); ZUMEN.home(); } } catch(e){}   /* CAD-819：新しい図面のなぞる画面から入れた時は、なぞる状態を終えて家を出す */
     toast("図面から家を作りました" + (two ? "（2階も）" : "") + (skipped ? "（入れられなかった窓・ドア " + skipped + "）" : ""));
     try { if (HB.__stairAsk480) setTimeout(HB.__stairAsk480, 900); } catch(e){}   /* CAD-480：階段の上り口は人が1回タップで決める */
     setTimeout(function(){ try { if (HB.__autoCheck444) HB.__autoCheck444(true); } catch(e){} }, 900);
   }
+  window.IMP439open = function(){ impOpen(); };   /* CAD-819：新しい図面の「なぞる」画面から呼ぶ */
   function impOpen(){
     var d = ov("🤖 図面の写真から作る"), bd = d.querySelector(".bd"), ft = d.querySelector(".ft");
     /* CAD-445: each step's button sits right under its own line (no buttons far down at the bottom) */
@@ -49454,7 +49456,7 @@ body #st2 #zRow button:is(#zUndoBtn,#zRedoBtn):disabled{opacity:.6}
       for (var ti = 1; ti < 4; ti++) line(g, "M" + TB.x + " " + (TB.y + TB.rh * ti) + "h" + TB.w, INK, .35);
       TB.cols.forEach(function(cx, k){ line(g, "M" + (TB.x + cx) + " " + TB.y + "v" + TB.h, INK, k === 1 ? .6 : .35); }); }
     /* CAD-799（翔伍 11/30「方位は要る（図面に北の印）」）：図面名の枠の右に北の印（印刷にも出る）。押すと北が90°回る（古い画面の［北を90°回す］と同じ S.north） */
-    try { var nd = (typeof northDeg === "function") ? northDeg() : 0, nr = T2.h * .95, ncx = T2.x + Math.max(T2.w, L.tbl ? L.tbl.w : 0) + nr * 2.5, ncy = T2.y + T2.h / 2,
+    try { var nd = (typeof northDeg === "function") ? northDeg() : 0, nr = T2.h * .95, ncx = T2.x + Math.max(T2.w, L.tbl ? L.tbl.w : 0) + nr * 2.5, ncy = T2.y + (T2.h + (L.tbl ? L.tbl.h : 0)) / 2,
         gN = S("g", { "data-n799": "1", transform: "rotate(" + (-nd) + " " + ncx + " " + ncy + ")", style: "cursor:pointer" }, g);
       S("circle", { cx: ncx, cy: ncy, r: nr * 1.25, fill: "#fff", "fill-opacity": 0 }, gN);   /* 押せる所を少し広く */
       pen(S("circle", { cx: ncx, cy: ncy, r: nr, fill: "none", stroke: INK }, gN), .8);
@@ -49655,6 +49657,10 @@ body #st2 #zRow button:is(#zUndoBtn,#zRedoBtn):disabled{opacity:.6}
     hint.appendChild(el("div", "font-size:12px;margin-top:6px", "だいたいの形で大丈夫です。まっすぐに直します"));
     var tsb = el("button", "pointer-events:auto;margin-top:18px;min-height:44px;padding:0 18px;border-radius:4px;border:1px solid #AB9479;background:#FFFAF0;color:#382E24;font:inherit;font-size:14px;font-weight:700;box-shadow:0 1px 2px rgba(60,40,20,.3)", "坪数から四角で始める");   /* CAD-800 */
     tsb.type = "button"; tsb.addEventListener("pointerdown", function(e){ e.stopPropagation(); }, true); tsb.onclick = function(e){ e.stopPropagation(); if (window.tsuboStart800) tsuboStart800(); }; hint.appendChild(tsb);
+    /* CAD-819（翔伍 11/30「写真読み込み復活させて」）：古い①描くにあった［図面の写真から作る］（CAD-439：AIに図面の写真を読ませて、答えを貼ると家ができる）を、新しい図面のなぞる画面にも */
+    var imb = el("button", tsb.style.cssText + ";display:block;margin:10px auto 0", "図面の写真から作る（AIに読ませる）");
+    imb.type = "button"; imb.addEventListener("pointerdown", function(e){ e.stopPropagation(); }, true); imb.onclick = function(e){ e.stopPropagation(); if (window.IMP439open) IMP439open(); }; hint.appendChild(imb);
+    tsb.style.display = "block"; tsb.style.margin = "18px auto 0";
     layer.appendChild(ink); layer.appendChild(hint);
     var msg = el("div", "position:absolute;left:50%;bottom:10px;transform:translateX(-50%);max-width:88%;padding:8px 14px;border-radius:999px;background:rgba(24,32,42,.88);color:#fff;font-size:13px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;pointer-events:none;display:none;z-index:3");
     msg.id = "kakuMsg";
@@ -49840,7 +49846,8 @@ body #st2 #zRow button:is(#zUndoBtn,#zRedoBtn):disabled{opacity:.6}
     catch(e){ warn("整える", e); say("直線に整えられませんでした"); }
     if (!done){ try { clearInk(); } catch(x){} refresh(); return { ok: false, why: "small" }; }   /* 読めなかった時：アプリ側の線だけ片付ける。こちらの線は残す */
     mine = []; tracing = false; ink(); refresh();
-    try { var z = zumen(); if (z) z.open(); } catch(e2){}   /* 新しい外形に合わせて、図面を描き直して全体を出す */
+    try { var z = zumen(); if (z) z.open(); } catch(e2){}
+    setTimeout(function(){ try { if (window.SCALE819) SCALE819.offer(); } catch(e3){} }, 700);   /* CAD-819：なぞった後、坪数か1辺で全部の寸法を比率で出す */   /* 新しい外形に合わせて、図面を描き直して全体を出す */
     refresh();
     return { ok: true, byButton: !!byButton };
   }
@@ -56965,6 +56972,100 @@ body.sub801 #st6.fsRoom,body.sub801 #st6[style*="fixed"]{bottom:calc(env(safe-ar
     ov.addEventListener("click", function(e){ var b = e.target.closest ? e.target.closest("[data-tut]") : null; ov.remove(); if (b){ try { localStorage.removeItem("gosei-tut802"); } catch(x){} try { window.TUT802.start(); } catch(x){} } });
   }
   window.UI816 = { v: 1, help: help, tick: tick };
+})();
+
+/* ---------- CAD-819（翔伍 11/30「下絵を入れてなぞって、坪数だけ分かってたら比率で寸法出せる？」「写真読み込みでも、坪数とか1辺分かってれば自動で比率で」）----------
+   なぞった形・AIが読んだ形の「比率」はそのままで、坪数か横幅か奥行の1つから縮尺を決め、全部の寸法を出す。角の点は455（半間）にそろえる（形は閉じたまま）。
+   ・なぞった後：図面の下に［坪数で］［横幅で］［奥行で］［あとで］（間仕切り・窓を置く前だけ）
+   ・図面の写真から作る（CAD-439）：③の上に同じ3つ。AIの答え（JSON）の座標をまとめて合わせてから、今まで通り確かめて入れる */
+(function(){
+  "use strict";
+  if (window.SCALE819) return;
+  var TSUBO = 3.305785, G = 455;
+  try { var cs9 = document.createElement("style"); cs9.textContent = "body:has(.ov439) #pad{z-index:2147483645!important}"; document.head.appendChild(cs9); } catch(e){}   /* 図面の写真から作るの画面の上に数字の板を出す */
+  function sn(v){ return Math.round(v / G) * G; }
+  function polyA(P){ var a = 0; for (var i = 0; i < P.length; i++){ var u = P[i], v = P[(i + 1) % P.length]; a += u[0] * v[1] - v[0] * u[1]; } return Math.abs(a) / 2; }
+  function bbox(P){ var xs = P.map(function(q){ return q[0]; }), ys = P.map(function(q){ return q[1]; }); return { w: Math.max.apply(null, xs) - Math.min.apply(null, xs), h: Math.max.apply(null, ys) - Math.min.apply(null, ys) }; }
+  function say(t){ try { toast(t); } catch(e){} }
+  /* どれで合わせるか → 倍率。P＝今の形の角（mm）、done(f, 説明) */
+  function ask(P, kind, label, done){
+    var A = polyA(P) / 1e6, B = bbox(P);
+    if (!(A > 0) || !(B.w > 0) || !(B.h > 0)){ say("形が読めませんでした"); return; }   /* 手書きを読んだ時は小さい数字（画面の点）のこともあるので、大きさは問わない */
+    var cfg = kind === "tsubo" ? { title: label || "この階の広さ（坪）", unit: "坪", f: function(v){ return Math.sqrt(v * TSUBO / A); } }
+      : kind === "w" ? { title: "建物の横幅（mm）", unit: "mm", f: function(v){ return v / B.w; } }
+      : { title: "建物の奥行（mm）", unit: "mm", f: function(v){ return v / B.h; } };
+    openPad({ title: cfg.title, unit: cfg.unit, value: "", done: function(v){ if (!(v > 0)) return; var f = cfg.f(v); if (!(f > 1e-4 && f < 1e5)) { say("数字が合いません。もう一度入れてください"); return; } done(f, cfg.title.replace(/（.*$/, "") + " " + v.toLocaleString("ja-JP") + cfg.unit); } });
+  }
+  /* ---- なぞった外形を合わせる ---- */
+  function busyParts(){ try { if ((S.parts2D || []).length) return true; if ((S.sashes || []).some(function(o){ return o && o.drawn; })) return true; } catch(e){} return false; }
+  function applyEdges(f, why){
+    if (busyParts()){ say("間仕切り・窓を置く前に使えます（今の形の寸法は、壁を押して数字で直してください）"); return false; }
+    var P = pts(); if (!P || P.length < 3) return false; var o = P[0], n, i;
+    var Q = P.map(function(p){ return [o[0] + sn((p[0] - o[0]) * f), o[1] + sn((p[1] - o[1]) * f)]; });
+    var E = []; n = Q.length;
+    for (i = 0; i < n; i++){ var a = Q[i], b = Q[(i + 1) % n], dx = b[0] - a[0], dy = b[1] - a[1]; if (!dx && !dy) continue;
+      var d = !dy ? (dx > 0 ? "R" : "L") : !dx ? (dy > 0 ? "D" : "U") : "A", e = d === "A" ? { d: "A", dx: dx, dy: dy, v: Math.round(Math.hypot(dx, dy)), set: true } : { d: d, v: Math.abs(dx || dy), set: true };
+      var L = E[E.length - 1]; if (L && L.d === e.d && d !== "A") L.v += e.v; else E.push(e); }
+    if (E.length > 1 && E[0].d === E[E.length - 1].d && E[0].d !== "A"){ E[0].v += E.pop().v; }
+    if (E.length < 3){ say("小さくなりすぎました。数字を確かめてください"); return false; }
+    try { pushUndo(); } catch(e){} S.edges = E; try { solve(); } catch(e){} try { save(); } catch(e){}
+    try { ZUMEN.redraw(); ZUMEN.home(); } catch(e){} try { window.dispatchEvent(new Event("mado-change")); } catch(e){}
+    var a2 = Math.abs(areaMM()) / 1e6; say(why + "で寸法を出しました：" + a2.toFixed(2) + "㎡（" + (a2 * 0.3025).toFixed(1) + "坪）。455にそろえています（戻すで戻せます）");
+    return true;
+  }
+  var BAR = null;
+  function closeBar(){ if (BAR){ try { BAR.remove(); } catch(e){} BAR = null; } }
+  function offer(){
+    closeBar(); if (busyParts()) return;
+    var sv = document.querySelector('#zumenRoot svg[aria-label="平面図"]'), mid = sv && sv.parentNode; if (!mid) return;
+    BAR = document.createElement("div"); BAR.id = "scale819";
+    BAR.style.cssText = "position:absolute;left:8px;right:8px;bottom:8px;z-index:6;display:flex;flex-wrap:wrap;gap:6px;align-items:center;padding:10px;border-radius:12px;background:#FFFAF0;border:1.5px solid #B8923F;box-shadow:0 4px 14px rgba(0,0,0,.18);color:#382E24";
+    BAR.innerHTML = '<div style="flex:1 1 100%;font-size:14px;font-weight:800">寸法を比率で出しますか？</div><div style="flex:1 1 100%;font-size:12px;color:#6B5B45;margin-bottom:2px">なぞった形はそのままで、坪数か1辺の長さから全部の寸法を出します（455にそろえます）</div>';
+    var B = "flex:1 1 0;min-width:0;min-height:46px;border-radius:10px;border:1px solid #B8923F;background:#fff;font:inherit;font-size:14px;font-weight:800;color:#382E24";
+    [["tsubo", "坪数で"], ["w", "横幅で"], ["h", "奥行で"], ["x", "あとで"]].forEach(function(k){ var b = document.createElement("button"); b.type = "button"; b.textContent = k[1]; b.style.cssText = B + (k[0] === "x" ? ";flex:0 0 64px;border-color:#ccc;color:#6B5B45" : "");
+      b.addEventListener("pointerdown", function(e){ e.stopPropagation(); });
+      b.onclick = function(e){ e.stopPropagation(); if (k[0] === "x"){ closeBar(); return; } var P = pts(); ask(P, k[0], "この階の広さ（坪）", function(f, why){ if (applyEdges(f, why)) closeBar(); }); };
+      BAR.appendChild(b); });
+    mid.appendChild(BAR);
+  }
+  /* ---- 図面の写真から作る（AIの答え）を合わせる ---- */
+  function scaleD(D, f){
+    var o = (D.outline && D.outline[0]) ? D.outline[0].slice() : [0, 0];
+    var X = function(v){ return o[0] + sn((v - o[0]) * f); }, Y = function(v){ return o[1] + sn((v - o[1]) * f); };
+    var pt = function(p){ return Array.isArray(p) && p.length >= 2 ? [X(+p[0]), Y(+p[1])] : p; };
+    var fl = function(L){ if (!L) return;
+      if (Array.isArray(L.walls)) L.walls = L.walls.map(function(w){ return Array.isArray(w) && w.length >= 4 ? [X(+w[0]), Y(+w[1]), X(+w[2]), Y(+w[3])] : w; });
+      if (Array.isArray(L.rooms)) L.rooms.forEach(function(r){ if (r && isFinite(r.x)){ r.x = Math.round(o[0] + (r.x - o[0]) * f); r.y = Math.round(o[1] + (r.y - o[1]) * f); } });
+      if (Array.isArray(L.openings)) L.openings.forEach(function(q){ if (q && isFinite(q.x)){ q.x = Math.round(o[0] + (q.x - o[0]) * f); q.y = Math.round(o[1] + (q.y - o[1]) * f); } });   /* 窓・ドアの大きさ（w・h）は変えない。位置だけ */
+      if (Array.isArray(L.floor_changes)) L.floor_changes.forEach(function(c){ if (c && Array.isArray(c.rect) && c.rect.length >= 4) c.rect = [X(+c.rect[0]), Y(+c.rect[1]), X(+c.rect[2]), Y(+c.rect[3])]; });
+    };
+    if (Array.isArray(D.outline)) D.outline = D.outline.map(pt);
+    if (Array.isArray(D.outline2)) D.outline2 = D.outline2.map(pt);
+    fl(D); fl(D.floors2);
+    return D;
+  }
+  function importRow(bd, parse){
+    var ta = bd.querySelector("#ta439"), host = bd.querySelector("#s3_445"); if (!ta || !host || bd.querySelector("#sc819")) return;
+    var box = document.createElement("div"); box.id = "sc819"; box.style.cssText = "margin:10px 0 6px;padding:10px;border-radius:10px;background:#FFFAF0;border:1px solid #B8923F";
+    box.innerHTML = '<p style="margin:0 0 6px;font-weight:800;font-size:14px">寸法が書いていない図（手書きなど）の時</p><p class="note" style="margin:0 0 8px">AIが読んだ形の比率はそのままで、坪数か1辺の長さから全部の寸法を出します（455にそろえます）</p>';
+    var row = document.createElement("div"); row.style.cssText = "display:flex;gap:6px;flex-wrap:wrap"; box.appendChild(row);
+    var out = document.createElement("p"); out.className = "ok"; out.style.cssText = "margin:8px 0 0;display:none"; box.appendChild(out);
+    [["tsubo", "1階の坪数で"], ["nobe", "延べ坪で"], ["w", "横幅で"], ["h", "奥行で"]].forEach(function(k){ var b = document.createElement("button"); b.type = "button"; b.textContent = k[1]; b.style.cssText += ";flex:1 1 40%;min-height:44px";
+      b.onclick = function(){ var D; try { D = parse(ta.value); } catch(e){ toast("先に②の枠に、AIの答えを貼ってください"); return; }
+        var P = (D.outline || []).map(function(p){ return [+p[0], +p[1]]; }); if (P.length < 3){ toast("AIの答えに外形（outline）がありません"); return; }
+        var two = (+D.floors === 2) || !!D.floors2, P2 = (D.outline2 || []).map(function(p){ return [+p[0], +p[1]]; });
+        var kind = k[0] === "nobe" ? "tsubo" : k[0], label = k[0] === "nobe" ? "延べ床の広さ（坪）" : "1階の広さ（坪）";
+        var PA = P; if (k[0] === "nobe" && two){ var a1 = polyA(P), a2 = P2.length >= 3 ? polyA(P2) : a1, r = Math.sqrt((a1 + a2) / a1); PA = P.map(function(p){ return [p[0] * r, p[1] * r]; }); }   /* 延べ坪＝1階＋2階。2階の形が無ければ1階と同じ */
+        ask(PA, kind, label, function(f, why){   /* 延べ坪：PA の広さ＝1階＋2階なので、出た倍率をそのまま使う */
+          scaleD(D, f); delete D.total_area; ta.value = JSON.stringify(D, null, 1); try { ta.dispatchEvent(new Event("input", { bubbles: true })); } catch(e){}
+          var A1 = polyA((D.outline || []).map(function(p){ return [+p[0], +p[1]]; })) / 1e6; out.style.display = "block"; out.textContent = "✓ " + why + "で合わせました（1階 " + A1.toFixed(2) + "㎡・" + (A1 * 0.3025).toFixed(1) + "坪）。このまま③の［中身を確かめる］へ";
+          toast(why + "で寸法を合わせました"); });
+      }; row.appendChild(b); });
+    host.parentNode.insertBefore(box, host.previousElementSibling || host);
+  }
+  /* 図面の写真から作るの画面が開いたら、③の上に足す */
+  setInterval(function(){ try { var o = document.querySelector(".ov439"); if (!o || o.querySelector("#sc819") || !o.querySelector("#ta439") || !HB.__parse439) return; importRow(o.querySelector(".bd"), HB.__parse439); } catch(e){} }, 400);
+  window.SCALE819 = { v: 1, offer: offer, close: closeBar, scaleD: scaleD, applyEdges: applyEdges };
 })();
 /* CAD-816：面積表の数字（1階・2階の外形の広さ。㎡） */
 window.AREA816 = { get: function(){
