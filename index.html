@@ -9745,6 +9745,13 @@ function fxBacks(g){
   return out;
 }
 // 壁のキー：0以上は部屋の壁、100+番号は間仕切り（パーティション）
+/* CAD-829：アクセントの長さ。部屋の印（rm）があれば、その部屋に面している区間だけ（50mmごとに壁の両側160mmの点で調べる） */
+function accLen829(w, f){
+  if (!w || f.rm == null || typeof roomAt !== "function") return w ? w.L : 0;
+  let n = 0, tot = 0; const st = 50, nx = -w.uy, ny = w.ux;
+  for (let u = st / 2; u < w.L; u += st){ tot++; const x = w.a[0] + w.ux * u, y = w.a[1] + w.uy * u; for (const sg of [1, -1]){ const q = roomAt(x + nx * sg * 160, y + ny * sg * 160); if (q && q.cid === f.rm){ n++; break; } } }
+  return n ? Math.min(w.L, n * st) : w.L;
+}
 function fxWall(g, i){
   if (i >= 100){ const q = S.parts2D[i - 100], a = [q.x1, q.y1], c = [q.x2, q.y2], L = Math.hypot(c[0] - a[0], c[1] - a[1]) || 1; return {a, L, H: partHq292(q, chEff()), ux: (c[0] - a[0]) / L, uy: (c[1] - a[1]) / L, tp: partForm292(q) === "tare" ? 1 : 0}; }   /* CAD-292: 高さは形に合わせる（垂れ壁は天井側） */
   const a = g.p[i], c = g.p[(i + 1) % g.p.length], L = Math.hypot(c[0] - a[0], c[1] - a[1]) || 1; return {a, L, H: g.H, ux: (c[0] - a[0]) / L, uy: (c[1] - a[1]) / L};
@@ -11021,7 +11028,7 @@ function fxRows(work, sheet){
   if (sumLen("rod")) work("fxRod", "カーテンレール", sumLen("rod"), "m");
   if (cnt("alarm")) work("fxAlarm", "住宅用火災警報器", cnt("alarm"), "か所");
   if (cnt("hanger")) work("fxHanger", "室内物干し", cnt("hanger"), "か所");
-  const g = fxProj(), byP = {}; F.filter(f => f.k === "accent").forEach(f => { const p = f.pat || "gray"; byP[p] = (byP[p] || 0) + fxWall(g, f.w).L * fxWall(g, f.w).H / 1e6; });
+  const g = fxProj(), byP = {}; F.filter(f => f.k === "accent").forEach(f => { const p = f.pat || "gray", w = fxWall(g, f.w); byP[p] = (byP[p] || 0) + accLen829(w, f) * w.H / 1e6; });   /* CAD-829：部屋の印がある物は、その部屋に面した長さだけ */
   Object.keys(byP).forEach(p => work("fxAcc_" + p, `アクセントクロス（${ACC[p][0]}）差額`, byP[p], "㎡"));
   /* --- 後段1（旧 blk02内IIFE）：枕棚・中段棚の棚板・棚受け桟。本体と同じブロックの物を使うため直接取り込み --- */
   (S.tenken || []).filter(isShelf).forEach(o => {
@@ -45279,8 +45286,8 @@ body #st2 #zRow button:is(#zUndoBtn,#zRedoBtn):disabled{opacity:.6}
     return arr(ctx.s[key]).filter(function(o){ return isObj(o) && o !== self && ctx.gone.indexOf(o) < 0; }).map(function(o){ for (var i = 0; i < ctx.work.length; i++) if (ctx.work[i].o === o) return ctx.work[i].wk; return o; })
       .concat(ctx.adds.filter(function(a){ return a.key === key; }).map(function(a){ return a.rec; }));
   }
-  function accentTaken(ctx, key, side, self){
-    return others(ctx, "fx", self).some(function(o){ return o.k === "accent" && o.w === key && (!o.sd || !side || o.sd === side); });
+  function accentTaken(ctx, key, side, self, rm){   /* CAD-829：部屋の印（rm）が両方にあって違う部屋なら、同じ壁でも別の面（例：玄関側と洗面側） */
+    return others(ctx, "fx", self).some(function(o){ return o.k === "accent" && o.w === key && (!o.sd || !side || o.sd === side) && (rm == null || o.rm == null || o.rm === rm); });
   }
 
   /* --- 壁の物（S.fx）--- 置く：室内図の fxPlace() と同じ決まり。at:{u,z}＝触った所。u・z・len・hgt を渡すと、その値で置く */
@@ -45299,9 +45306,10 @@ body #st2 #zRow button:is(#zUndoBtn,#zRedoBtn):disabled{opacity:.6}
       else if (at && fin(at.z)) f.z = r5(at.z); else return bad("need-z");
       clampFx(f, L, H);
     } else if (typ === "wall"){
-      if (accentTaken(ctx, w.key, side, null)) return bad("dup");
+      var rc = null; if (c.room != null){ rc = roomCid(c.room); if (rc === null) return bad("no-room"); }
+      if (accentTaken(ctx, w.key, side, null, rc)){ var fi829 = -1; try { fi829 = (S.fx || []).findIndex(function(o){ return o.k === "accent" && o.w === w.key && (!o.sd || !side || o.sd === side) && (rc == null || o.rm == null || o.rm === rc); }); } catch(e){} return bad("dup", { fi: fi829 }); }   /* CAD-829：もう貼ってある面は、その印を返す（貼り直し・外すに使う） */
       f.pat = (typeof c.pat === "string" && c.pat && c.pat.length <= 24) ? c.pat : "gray";
-      if (c.room != null){ var rc = roomCid(c.room); if (rc === null) return bad("no-room"); f.rm = rc; }   /* 置いた部屋（室内図で部屋を選んで置いた時と同じ印） */
+      if (rc !== null) f.rm = rc;   /* 置いた部屋（室内図で部屋を選んで置いた時と同じ印） */
     } else if (c.k === "board" && !fin(c.len) && !fin(c.hgt)){
       f.len = L; f.u = 0; f.z = 0; f.hgt = H; clampFx(f, L, H);
     } else if (typ === "seg" || isArea){
@@ -47934,7 +47942,7 @@ body #st2 #zRow button:is(#zUndoBtn,#zRedoBtn):disabled{opacity:.6}
     if (TW && fp){ stepWalk(dt); act = true; moved = true; }
     if (VIEW === "eye" && fp && MODEL && !TW && !POSE){
       if (JL && JL.id !== null){ act = true; if (JL.x || JL.y){ var cy = Math.cos(fp.yaw), sy = Math.sin(fp.yaw), f = -JL.y * 2.2 * dt, s = JL.x * 2.2 * dt; tryMove((sy * f + cy * s) / K, (-cy * f + sy * s) / K); moved = true; } }
-      if (JR && JR.id !== null){ act = true; fp.yaw += JR.x * Math.abs(JR.x) * 1.26 * dt; fp.p = clamp(fp.p - JR.y * Math.abs(JR.y) * .35 * dt, -1.2, 1.2); moved = true; }
+      if (JR && JR.id !== null){ act = true; fp.yaw += JR.x * Math.abs(JR.x) * 2.5 * dt; fp.p = clamp(fp.p - JR.y * Math.abs(JR.y) * .6 * dt, -1.2, 1.2); moved = true; }   /* CAD-829：翔伍「向きの早さも上げて」→ 横は 1.26→2.5（いっぱいに倒して1秒で約140°）、上下は .35→.6。少し倒した時はゆっくりのまま（倒した量の2乗） */
       if (!fovUser && FOVT && Math.abs(fp.fov - FOVT) > .15){ fp.fov += (FOVT - fp.fov) * (1 - Math.pow(.004, dt)); act = true; }
     }
     if (moved) onMove();
@@ -50714,12 +50722,34 @@ body #st2 #zRow button:is(#zUndoBtn,#zRedoBtn):disabled{opacity:.6}
     (r && r.things || []).forEach(function(t){ if (t.list !== "sashes" || t.wall !== w.id) return; var b = saBox(t); if (b[0] < u + 400 - 10 && u - 400 < b[1] - 10){ var need = b[3] + 30 + 145; if (need > z && need + 145 <= top - 20) z = need; } });
     return Math.round(z);
   }
+  /* CAD-829：壁の触った側の部屋（壁の芯から160mm、触った側へ出た点の部屋） */
+  function roomOfFace829(nw, p){
+    try { var w = nw.w, L = w.len || 1, ux = (w.b[0] - w.a[0]) / L, uy = (w.b[1] - w.a[1]) / L, fx = w.a[0] + ux * nw.t * L, fy = w.a[1] + uy * nw.t * L, nx = -uy, ny = ux, sg = ((p[0] - fx) * nx + (p[1] - fy) * ny) >= 0 ? 1 : -1;
+      var q = (typeof roomAt === "function") ? roomAt(fx + nx * sg * 160, fy + ny * sg * 160) : null; return q && q.cid != null ? q.cid : null; } catch(e){ return null; }
+  }
+  /* CAD-829：アクセントクロスを、触った点の面に貼る／貼り直す／外す。pat＝柄（null で外す）。返り：{ok, how:"new"|"redo"|"off"|"none", why} */
+  function acc829(p, pat){
+    if (!appOk()) return { ok: false, why: "app" };
+    var nw = nearWall(p, wallsNow(), 60); if (!nw) return { ok: false, why: "far" };
+    if (nw.w.form === "open") return { ok: false, why: "open" };
+    var c = { op: "add", list: "fx", k: "accent", wall: nw.w.id, pat: pat || "gray" }; if (nw.w.t === "p") c.side = sideOf(nw.w, p);
+    var rm = roomOfFace829(nw, p); if (rm != null) c.room = "r" + rm;
+    var m = mado(); if (!m) return { ok: false, why: "no-mado" };
+    if (pat){ var r = m.write([c]); if (r && r.ok){ try { if (typeof drawPlan === "function") drawPlan(); } catch(e){} return { ok: true, how: "new" }; } if (!(r && r.why === "dup" && r.fi >= 0)) return { ok: false, why: r && r.why }; c.fi = r.fi; }
+    else { var d = m.write([c], { dry: true }); if (d && d.ok) return { ok: true, how: "none" }; if (!(d && d.why === "dup" && d.fi >= 0)) return { ok: false, why: d && d.why }; c.fi = d.fi; }
+    var f = (S.fx || [])[c.fi]; if (!f) return { ok: false, why: "gone" };
+    try { pushUndo(); } catch(e){}
+    if (pat){ f.pat = pat; if (rm != null) f.rm = rm; } else S.fx.splice(c.fi, 1);   /* 貼り直す時は、触った部屋の面だけにする（前に壁ぜんぶに貼っていた物も） */
+    try { save(); } catch(e){} try { if (typeof drawPlan === "function") drawPlan(); } catch(e){}
+    return { ok: true, how: pat ? "redo" : "off" };
+  }
   function placeFx(p){
     if (!appOk()) return { ok: false };
     var nw = nearWall(p, wallsNow(), 25); if (!nw) return { ok: false, why: "far" };
     if (nw.w.form === "open"){ say("壁の無い辺には付けられません"); return { ok: false, why: "open" }; }
     var typ = fxType(spec.k), c = { op: "add", list: "fx", k: spec.k, wall: nw.w.id };
     if (nw.w.t === "p") c.side = sideOf(nw.w, p);
+    if (typ === "wall"){ var rm829 = roomOfFace829(nw, p); if (rm829 != null) c.room = "r" + rm829; }   /* CAD-829：アクセントは、触った側の部屋の面だけ（壁が部屋をまたいでも、隣の部屋まで貼らない） */
     if (typ === "pt"){ c.u = Math.round(nw.t * nw.L); if (FXZ[spec.k] != null) c.z = FXZ[spec.k]; }
     if (spec.k === "aircon") c.z = acZ762(nw.w, c.u);   /* CAD-762：天井から80下げた所に本体の上。窓・ドアの上なら枠にかからない高さ */
     else if (typ !== "wall") c.at = { u: Math.round(nw.t * nw.L) };   /* 線・面の物：今の決まりの長さで、タップした所が真ん中 */
@@ -50962,6 +50992,7 @@ body #st2 #zRow button:is(#zUndoBtn,#zRedoBtn):disabled{opacity:.6}
     spec: function(o){ if (o && typeof o === "object"){ spec = o; tool = "put"; refresh(); pick2put(); } return spec; },
     clashOf: function(id){ return clashOf(id); },
     clashMsg: clashMsg, fxWhyAt: fxWhyAt,
+    acc829: function(p, pat){ return acc829(p, pat); },
     placeAt: function(x, y){ if (!A || tool !== "put" || !spec) return { ok: false }; var p = [x, y]; return !spec.put ? place(p) : spec.put === "lt" ? placeLt(p) : spec.put === "fx" ? placeFx(p) : placeTk(p); },
     moveSash: function(i, wallId, pos, host){ return moveTo(i, { wall: wallId, pos: pos, host: host }); }, flip: function(i){ return flipAt(i); },
     tapAt: function(x, y){ if (!A || tool !== "era") return { ok: false }; var pk = thingAt([x, y]); return pk ? delThing(pk) : { ok: false, why: "nothing" }; }
@@ -52240,11 +52271,15 @@ body #st2 #zRow button:is(#zUndoBtn,#zRedoBtn):disabled{opacity:.6}
   }
   function accSheet744(it, p, back){
     var A0 = (typeof ACC !== "undefined" && ACC) || { gray: ["グレー系"] };
-    sheet744("この面ぜんぶ（アクセントクロス）", "ほかの面は今の仕上げのままです", [{ id: 0, title: "色・柄", btns: Object.keys(A0).map(function(k){ return { t: A0[k][0], fn: function(){
-      $("modal").hidden = true; var n0 = (S.fx || []).length, r = putItem(it, p);
-      if (r && r.ok && (S.fx || []).length > n0){ S.fx[S.fx.length - 1].pat = k; redraw744(); say("この面をアクセントクロス（" + A0[k][0] + "）にしました（戻すで戻せます）"); }
-      if (back) back(r);
-    } }; }) }], null);
+    /* CAD-829：翔伍「一回貼った所やりなおせれない」「玄関の一面かと思ったら部屋またいで全面」
+       → 触った側の部屋の面だけに貼る。もう貼ってある面は選び直すと貼り直し、［外す］で元の壁に戻す */
+    var K2 = window.KAKU2, go = function(pat, nm){ $("modal").hidden = true;
+      var r = (K2 && K2.acc829) ? K2.acc829(p, pat) : { ok: false };
+      if (r.ok){ redraw744(); say(r.how === "new" ? "この面をアクセントクロス（" + nm + "）にしました（この部屋の面だけ。戻すで戻せます）" : r.how === "redo" ? "この面を「" + nm + "」に貼り直しました（この部屋の面だけ。戻すで戻せます）" : r.how === "off" ? "アクセントクロスを外して、元の壁に戻しました" : "この面はアクセントクロスではありません"); }
+      else say("ここには貼れません：" + (window.WHY724 ? WHY724(r.why) : "壁の近くを触ってください"));
+      if (back) back(r); };
+    sheet744("この面ぜんぶ（アクセントクロス）", "触った側の部屋の面だけに貼ります。もう貼ってある面は、選び直すと貼り直します", [{ id: 0, title: "色・柄", btns: Object.keys(A0).map(function(k){ return { t: A0[k][0], fn: function(){ go(k, A0[k][0]); } }; }) },
+      { id: 1, title: "やめる時", btns: [{ t: "外す（元の壁に戻す）", fn: function(){ go(null, ""); } }] }], null);
   }
   function partKind744(parts, p, back){
     sheet744("一部分だけ貼る", "", [{ id: 0, title: "何を貼る", btns: parts.map(function(it){ return { t: it[2], fn: function(){
