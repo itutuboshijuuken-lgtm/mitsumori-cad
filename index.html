@@ -2845,6 +2845,35 @@ const isShelf = o => o.k === "makura" || o.k === "chudan", isKS = o => o.k === "
 function moveTenken(o, dx, dy){ const b = bbox(), [hx, hy] = tkExt(o), sn = (v, h) => Math.round((v - h) / 2.5) * 2.5 + h; const ox = o.x, oy = o.y; o.x = Math.max(b.x0 + hx, Math.min(b.x1 - hx, sn(o.x + dx, hx))); o.y = Math.max(b.y0 + hy, Math.min(b.y1 - hy, sn(o.y + dy, hy)));
   // CAD-148: 外形ポリゴンの外（L字の凹みを含む）へは動かさない
   try { if (HB.__g148 && !HB.__g148.rect(o)){ o.x = ox; o.y = oy; } } catch(e){} }
+/* CAD-830：壁に沿って付ける物（枕棚・中段・カウンター・キッチン・洗面・下駄箱など）の、壁と壁の間の長さ（内法）。
+   翔伍「2275なのに壁からはみ出てる」：図面の寸法は壁の芯から芯。仕上がった壁の内側は、両側の壁の厚みの半分ずつ短い。
+   物の真ん中の線にかかる壁の面（外周は芯から75・間仕切りは60。開口・垂れ壁・腰壁の仕切りは数えない）の間を返す。 */
+const TKALONG830 = new Set(["makura", "chudan", "counter", "kitchen", "senmen", "geta", "senpan", "tearai", "acout"]);
+function tkSpan830(o){
+  if (!o || !TKALONG830.has(o.k) || !(o.w > 0)) return null;
+  const ay = o.dir === "e" || o.dir === "w", [hx, hy] = tkExt(o), c = ay ? o.y : o.x, m = ay ? o.x : o.y, hm = (ay ? hx : hy) - 5, W = [];
+  try { const p = pts(); for (let k = 0; k < p.length; k++){ const a = p[k], b = p[(k + 1) % p.length]; W.push([a[0], a[1], b[0], b[1], 75]); } } catch(e){ return null; }
+  (S.parts2D || []).forEach(q => { try { if (typeof pState === "function" && pState(q) === "remove") return; if (typeof partForm292 === "function" && partForm292(q) !== "full") return; } catch(e){} W.push([q.x1, q.y1, q.x2, q.y2, 60]); });
+  let lo = -Infinity, hi = Infinity;
+  W.forEach(w => {
+    const across = ay ? Math.abs(w[1] - w[3]) < 1 : Math.abs(w[0] - w[2]) < 1; if (!across) return;
+    const p0 = ay ? Math.min(w[0], w[2]) : Math.min(w[1], w[3]), p1 = ay ? Math.max(w[0], w[2]) : Math.max(w[1], w[3]); if (m + hm <= p0 || m - hm >= p1) return;   /* 物の奥行の帯にかかる壁だけ */
+    const at = ay ? w[1] : w[0], t = w[4];
+    if (at + t <= c + .5 && at + t > lo) lo = at + t; else if (at - t >= c - .5 && at - t < hi) hi = at - t;
+    else if (at - t < c && at + t > c){ /* 真ん中の線が壁の中：近い側の面 */ if (c - (at - t) < (at + t) - c){ if (at - t < hi) hi = at - t; } else if (at + t > lo) lo = at + t; }
+  });
+  if (!isFinite(lo) || !isFinite(hi) || hi - lo < 100) return null;
+  return { ay: ay, lo: lo, hi: hi, span: Math.round(hi - lo) };
+}
+/* 長すぎれば内法に縮め、はみ出していれば内側へ寄せる。返り {cut: 縮めた前の幅 or 0, moved: bool, span} */
+function tkFit830(o){
+  const sp = tkSpan830(o); if (!sp) return null;
+  let cut = 0, moved = false;
+  if (o.w > sp.span){ cut = o.w; o.w = Math.floor(sp.span / 5) * 5; }
+  const k = sp.ay ? "y" : "x", h = o.w / 2;
+  if (o[k] - h < sp.lo - .5){ o[k] = sp.lo + h; moved = true; } else if (o[k] + h > sp.hi + .5){ o[k] = sp.hi - h; moved = true; }
+  return { cut: cut, moved: moved || !!cut, span: sp.span };
+}
 /* CAD-474（Opus）：置く物を壁に吸い付ける。箱（中心 cx,cy・半分の幅 hx,hy）の辺が、壁の面から SNAP 以内なら面にぴったり付ける。
    壁は外周と間仕切り（縦横の線）。面＝壁の芯から半分の厚み（外周75・間仕切り60）。他の物（skip 以外）の辺にも吸い付く。 */
 function snapBox474(cx, cy, hx, hy, others){
@@ -51317,7 +51346,7 @@ body #st2 #zRow button:is(#zUndoBtn,#zRedoBtn):disabled{opacity:.6}
       if (Math.abs(nu - A2.u) < .5) return { ok: false }; var ok = wrSet({ u: Math.round(nu) }); reopenThing(); return { ok: ok };
     }
     var o = thObj, ok2 = false;
-    if (thKind === "k"){ try { pushUndo(); if (typeof moveTenken === "function") moveTenken(o, dx, dy); else { o.x += dx; o.y += dy; } save(); if (typeof drawPlan === "function") drawPlan(); ok2 = true; } catch(e){ warn("設備を動かす", e); } }
+    if (thKind === "k"){ try { pushUndo(); if (typeof moveTenken === "function") moveTenken(o, dx, dy); else { o.x += dx; o.y += dy; } if (typeof tkFit830 === "function") tkFit830(o); save(); if (typeof drawPlan === "function") drawPlan(); ok2 = true; } catch(e){ warn("設備を動かす", e); } }
     else ok2 = wrSet({ x: Math.round(o.x + dx), y: Math.round(o.y + dy) });
     reopenThing(); return { ok: ok2 };
   }
@@ -51330,7 +51359,7 @@ body #st2 #zRow button:is(#zUndoBtn,#zRedoBtn):disabled{opacity:.6}
     var o = thObj, dx = 0, dy = 0;
     if (which === "left"){ if (A2.L == null) return { ok: false }; dx = A2.L + A2.ex[0] + v - o.x; }
     else { if (A2.T == null) return { ok: false }; dy = A2.T + A2.ex[1] + v - o.y; }
-    if (thKind === "k"){ try { pushUndo(); if (typeof moveTenken === "function") moveTenken(o, Math.round(dx), Math.round(dy)); save(); if (typeof drawPlan === "function") drawPlan(); } catch(e){ return { ok: false }; } return { ok: true }; }
+    if (thKind === "k"){ try { pushUndo(); if (typeof moveTenken === "function") moveTenken(o, Math.round(dx), Math.round(dy)); if (typeof tkFit830 === "function") tkFit830(o); save(); if (typeof drawPlan === "function") drawPlan(); } catch(e){ return { ok: false }; } return { ok: true }; }
     return { ok: wrSet({ x: Math.round(o.x + dx), y: Math.round(o.y + dy) }) };
   }
   function padFor(which, title, cur){
@@ -51385,10 +51414,19 @@ body #st2 #zRow button:is(#zUndoBtn,#zRedoBtn):disabled{opacity:.6}
   function tkSize(key){
     var o = thObj; if (!o || typeof openPad !== "function") return { ok: false };
     var nm = ""; try { nm = (typeof TKN !== "undefined" && TKN[o.k]) || o.k; } catch(e){ nm = o.k; }
-    openPad({   /* パッドは、新しい図面が開いている間は KAKU2 の印（k2z）で一番手前に出る */ title: nm + "の" + (key === "w" ? "幅" : "奥行"), sub: key === "w" ? "壁に沿った長さ（mm）" : "壁からの出（mm）", unit: "mm", value: o[key] || "", done: function(v){
+    var sp830 = (key === "w" && typeof tkSpan830 === "function") ? tkSpan830(o) : null;   /* CAD-830：壁と壁の間（内法） */
+    var apply830 = function(v){
+      var f = null;
+      try { pushUndo(); o[key] = Math.round(v); if (typeof moveTenken === "function") moveTenken(o, 0, 0); if (typeof tkFit830 === "function") f = tkFit830(o); save(); if (typeof drawPlan === "function") drawPlan(); } catch(e){ warn("設備の大きさ", e); return; }
+      if (f && f.cut) say(nm + "は壁と壁の間（内法）" + f.span.toLocaleString("ja-JP") + "mm までしか入らないので、" + o.w.toLocaleString("ja-JP") + "mm にしました。図面の寸法は壁の芯から芯なので、壁の厚みぶん短くなります（戻すで戻せます）");
+      else say(nm + "の" + (key === "w" ? "幅" : "奥行") + "を " + Math.round(o[key]).toLocaleString("ja-JP") + "mm にしました" + (f && f.moved ? "（壁にめり込まないよう内側へ寄せました）" : "") + "（戻すで戻せます）");
+      reopenThing();
+    };
+    openPad({   /* パッドは、新しい図面が開いている間は KAKU2 の印（k2z）で一番手前に出る */ title: nm + "の" + (key === "w" ? "幅" : "奥行"), sub: key === "w" ? ("壁に沿った長さ（mm）" + (sp830 ? "。壁と壁の間（内法）は " + sp830.span.toLocaleString("ja-JP") + "mm" : "")) : "壁からの出（mm）", unit: "mm", value: o[key] || "",
+      extra: sp830 ? [{ label: "壁から壁まで（" + (Math.floor(sp830.span / 5) * 5).toLocaleString("ja-JP") + "）", fn: function(){ try { closePad(); } catch(e){} apply830(Math.floor(sp830.span / 5) * 5); } }] : undefined,
+      done: function(v){
       if (v == null || !(v >= 100) || v > 6000 || v === o[key]) return;
-      try { pushUndo(); o[key] = Math.round(v); if (typeof moveTenken === "function") moveTenken(o, 0, 0); save(); if (typeof drawPlan === "function") drawPlan(); } catch(e){ warn("設備の大きさ", e); return; }
-      say(nm + "の" + (key === "w" ? "幅" : "奥行") + "を " + Math.round(v).toLocaleString("ja-JP") + "mm にしました（戻すで戻せます）"); reopenThing();
+      apply830(v);
     } });
     return { ok: true };
   }
