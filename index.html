@@ -2003,12 +2003,12 @@ function projectSheet(){
   $("mbox").innerHTML = `<h3>現場一覧</h3>
     <div class="row" style="margin-top:0"><input id="pjName" class="name" placeholder="新しい現場の名前（例：田中様邸 和室）" style="flex:2"><button class="btn pri" id="pjNew" type="button" style="flex:1">＋ 作る</button></div>
     <button class="btn pri" id="phCur" type="button" style="width:100%;margin-top:8px">📷 この現場の写真（${esc(S.genba || "現場")}）</button>
-    <div style="margin-top:10px">${list.map(e => `<div class="sprow"><div style="min-width:0"><b style="${e.id === PJ.cur ? "color:var(--ai)" : ""}">${e.id === PJ.cur ? "● " : ""}${esc(e.name)}</b><small>${MN[e.mode] || ""}　${dt(e.upd)} 更新</small></div><div style="display:flex;gap:4px"><button class="btn" data-po="${e.id}" type="button" style="min-height:40px;padding:0 10px;font-size:14px">開く</button><button class="btn sub" data-pc2="${e.id}" type="button" style="min-height:40px;padding:0 8px;font-size:14px">複製</button><button class="btn sub" data-pd="${e.id}" type="button" style="min-height:40px;padding:0 8px;font-size:14px;color:var(--ng)">消す</button></div></div>`).join("")}</div>
+    <div style="margin-top:10px">${list.map(e => `<div class="sprow"><div style="min-width:0" data-pr="${e.id}"><b style="${e.id === PJ.cur ? "color:var(--ai)" : ""}">${e.id === PJ.cur ? "● " : ""}${esc(e.name)}<span style="font-weight:600;font-size:12px;color:var(--sub,#6B7280);margin-left:6px">✎</span></b><small>${MN[e.mode] || ""}　${dt(e.upd)} 更新</small></div><div style="display:flex;gap:4px"><button class="btn" data-po="${e.id}" type="button" style="min-height:40px;padding:0 10px;font-size:14px">開く</button><button class="btn sub" data-pc2="${e.id}" type="button" style="min-height:40px;padding:0 8px;font-size:14px">複製</button><button class="btn sub" data-pd="${e.id}" type="button" style="min-height:40px;padding:0 8px;font-size:14px;color:var(--ng)">消す</button></div></div>`).join("")}</div>
     <p class="hint">入力した内容は、変えるたびにこのスマホへ自動で保存されます。${CL ? `クラウドにも自動で控えを取っています（最後：${clLast.at ? new Date(clLast.at).toLocaleString("ja-JP", {month: "numeric", day: "numeric", hour: "2-digit", minute: "2-digit"}) : "まだ"}）。機種変更や消えた時は「クラウドから戻す」を押してください。` : ""}</p>
     ${CL ? `<button class="btn" id="clRestore" type="button" style="width:100%">☁ クラウドから戻す</button>` : ""}
     <div class="row"><button class="btn" id="coBtn" type="button" style="flex:1">🏢 会社名・電話を設定</button></div>
     <p class="hint" style="margin:10px 2px 4px">画面デザイン（作業画面の色です。完成図と書類は、どちらでも変わりません）</p>
-    <div class="seg" id="themeSeg"><button data-th="std" type="button" aria-pressed="${themeNow194() === "std"}">標準</button><button data-th="gold" type="button" aria-pressed="${themeNow194() === "gold"}">黒×金</button></div>
+    <div class="seg" id="themeSeg"><button data-th="std" type="button" aria-pressed="${themeNow194() === "std"}">標準</button><button data-th="simple" type="button" aria-pressed="${themeNow194() === "simple"}">シンプル</button></div>
     <div class="row"><button class="btn" id="sampleOpen" type="button" style="flex:1">🔍 確認用の見本を開く</button></div>
     <div class="row"><button class="btn" id="bkOut" type="button" style="flex:1">💾 バックアップ保存</button><button class="btn" id="bkIn" type="button" style="flex:1">📂 読み込む</button></div>
     <p class="hint">バックアップ保存＝現場・見積・台帳・顧客・書類・単価表・設定を1つのファイルに保存します（写真も含みます。写真が多いと、ファイルが大きくなります）。新しい版や別のスマホでは「読み込む」で元に戻せます。</p>
@@ -2023,6 +2023,16 @@ function projectSheet(){
   $("pjNew").onclick = () => { newProject($("pjName").value.trim()); $("modal").hidden = true; toast("新しい現場を作りました"); go(S.mode === "pt" ? 4 : 1); };
   $("mbox").querySelectorAll("[data-po]").forEach(b => b.onclick = () => { save(); loadProject(b.dataset.po); $("modal").hidden = true; clearInk(); go(S.mode === "pt" ? 4 : S.edges ? 2 : 1); toast(`「${S.genba || "現場"}」を開きました`); });
   $("mbox").querySelectorAll("[data-pc2]").forEach(b => b.onclick = () => { save(); const src = LSg("zochiku-p-" + b.dataset.pc2) || {}, id = "p" + Date.now().toString(36), nm = (src.genba || "現場") + "（コピー）"; src.genba = nm; LSs("zochiku-p-" + id, src); PJ.list.unshift({id, name: nm, upd: Date.now(), mode: src.mode}); LSs("zochiku-projects-v1", PJ); projectSheet(); });
+  /* CAD-822（翔伍「ここで現場名を変えれる様にして」）：名前を押すと、その場で名前を直せる */
+  $("mbox").querySelectorAll("[data-pr]").forEach(d => d.onclick = () => {
+    if (d.querySelector("input")) return; const e = PJ.list.find(x => x.id === d.dataset.pr); if (!e) return;
+    d.innerHTML = `<div style="display:flex;gap:6px;align-items:center"><input class="name" value="${esc(e.name)}" style="flex:1;min-width:0;font-size:16px"><button class="btn pri" type="button" data-ok="1" style="flex:0 0 auto;min-width:56px">決定</button></div>`;
+    const inp = d.querySelector("input"); inp.focus(); inp.select();
+    const done = () => { const nm = inp.value.trim(); if (!nm){ toast("名前を入れてください"); return; } e.name = nm; if (e.id === PJ.cur){ S.genba = nm; save(); } else { const src = LSg("zochiku-p-" + e.id); if (src){ src.genba = nm; LSs("zochiku-p-" + e.id, src); } } LSs("zochiku-projects-v1", PJ); try { schedCloud(); } catch(er){} toast(`名前を「${nm}」にしました`); projectSheet(); };
+    d.querySelector("[data-ok]").onclick = ev => { ev.stopPropagation(); done(); };
+    inp.onkeydown = ev => { if (ev.key === "Enter") done(); };
+    inp.onclick = ev => ev.stopPropagation();
+  });
   $("mbox").querySelectorAll("[data-pd]").forEach(b => b.onclick = () => {
     if (PJ.list.length <= 1){ toast("最後の1件は消せません"); return; }
     const e = PJ.list.find(x => x.id === b.dataset.pd); if (!e) return;
@@ -22289,9 +22299,10 @@ body.gold #edgeList .set b[style*="background:#FFF3E6"]{background:#0B0D10!impor
 /* CAD-194: 画面デザインの切り替え（標準／黒×金）。保存は新規キー gosei-theme-v1 のみ。
    既定は「標準」。選んだ見た目は次に開いた時もそのまま（<body> 直後の先行適用と対になる）。 */
 const THEME_KEY194 = "gosei-theme-v1";
-function themeNow194(){ try { return localStorage.getItem(THEME_KEY194) === "gold" ? "gold" : "std"; } catch(e){ return "std"; } }
-function applyTheme194(){ document.body.classList.toggle("gold", themeNow194() === "gold"); }
-function setTheme194(t){ try { localStorage.setItem(THEME_KEY194, t === "gold" ? "gold" : "std"); } catch(e){} applyTheme194(); }
+/* CAD-822（翔伍 11/30「色切り替え黒金いらない。代わりにシンプル。万人受けするような」「ボタンの背景とかも全部白のシンプル」）：色は［標準］（木目・フェルト）と［シンプル］（白・細い灰色の線）の2つ。前に黒金を選んでいた人は標準に戻る */
+function themeNow194(){ try { return localStorage.getItem(THEME_KEY194) === "simple" ? "simple" : "std"; } catch(e){ return "std"; } }
+function applyTheme194(){ document.body.classList.remove("gold"); document.body.classList.toggle("simple822", themeNow194() === "simple"); }
+function setTheme194(t){ try { localStorage.setItem(THEME_KEY194, t === "simple" ? "simple" : "std"); } catch(e){} applyTheme194(); }
 applyTheme194();
 </script>
 
@@ -24004,7 +24015,7 @@ setInterval(gkSync208, 600);
   if (!btn) return;
   btn.addEventListener("click", function(){
     try {
-      setTheme194(themeNow194() === "gold" ? "std" : "gold");
+      setTheme194(themeNow194() === "simple" ? "std" : "simple");
       var now = themeNow194();
       document.querySelectorAll("[data-th]").forEach(function(x){
         x.setAttribute("aria-pressed", String(x.dataset.th === now));
@@ -53925,11 +53936,11 @@ body #st2 #zRow button:is(#zUndoBtn,#zRedoBtn):disabled{opacity:.6}
     var hB = B.map(function(it){ return T(it[0], it[1], it[2], "", ""); }).join("");
     var trade = ""; try { var tb = document.querySelector('#tradeRow [aria-pressed="true"]'); trade = tb ? (tb.dataset.trade || "") : ""; } catch(e){}
     var unit = "mm"; try { unit = unit319() === "shaku" ? "shaku" : "mm"; } catch(e){}
-    var th = "std"; try { th = themeNow194() === "gold" ? "gold" : "std"; } catch(e){}
+    var th = "std"; try { th = themeNow194() === "simple" ? "simple" : "std"; } catch(e){}
     var bs = document.body.classList.contains("btn325icon") ? "icon" : "text";
     var hC = '<div class="m798row"><span class="lb">工事の種類</span>' + SEG("mode", [["zo", "新築・増築"], ["rf", "内装リフォーム"]], m) + "</div>"
       + '<div class="m798row"><span class="lb">見る人</span>' + SEG("trade", [["", "すべて"], ["elec", "電気"], ["cross", "クロス"]], trade) + "</div>"
-      + '<div class="m798row3"><div><label>単位</label>' + SEG("unit", [["mm", "mm"], ["shaku", "尺"]], unit) + "</div><div><label>色</label>" + SEG("th", [["std", "標準"], ["gold", "黒金"]], th) + "</div><div><label>ボタン</label>" + SEG("bs", [["icon", "絵"], ["text", "文字"]], bs) + "</div></div>";
+      + '<div class="m798row3"><div><label>単位</label>' + SEG("unit", [["mm", "mm"], ["shaku", "尺"]], unit) + "</div><div><label>色</label>" + SEG("th", [["std", "標準"], ["simple", "シンプル"]], th) + "</div><div><label>ボタン</label>" + SEG("bs", [["icon", "絵"], ["text", "文字"]], bs) + "</div></div>";
     var E = function(a, ic, nm, cls){ var u = ic ? ic798(ic) : ""; return '<button type="button" data-a="' + a + '"' + (cls ? ' class="' + cls + '"' : "") + ">" + (u ? '<img alt="" src="' + u + '">' : "") + "<span>" + nm + "</span></button>"; };
     var hD = (cust ? "" : E("price", "tanka", "単価表")) + (document.getElementById("proMenuBtn") ? E("pro", "pro", "有料版のご案内") : "")
       + (document.getElementById("bkMenuOut") ? E("bkout", "", "バックアップ保存") + E("bkin", "", "バックアップを読み込む") : "")
@@ -56643,6 +56654,48 @@ body.k2z #modal .mbox button[aria-pressed="true"]{
   D.forEach(function(e){ if (have[e.id]) return; e.src = SRC[e.s] || ""; delete e.s; TEIKA388.push(e); });
 })();
 </script>
+<style id="simple822css">/* CAD-822：［シンプル］の見た目。木目・フェルトをやめて、白い地と細い灰色の線。ボタンの地も白 */
+body.simple822{--oak556:linear-gradient(#FFFFFF,#FFFFFF);--felt556:linear-gradient(#FFFFFF,#FFFFFF);background:#F5F6F8}
+body.simple822 header.top,body.simple822 header.top .bar{background:#FFFFFF!important;background-image:none!important;border-bottom:1px solid #E3E6EA!important;box-shadow:none!important}
+body.simple822 header.top h1{background:none!important;color:#1F2937!important;-webkit-text-fill-color:#1F2937!important;font:700 17px/1.2 system-ui,-apple-system,sans-serif!important;letter-spacing:.04em;text-shadow:none!important}
+body.simple822 header.top h1::after,body.simple822 header.top h1::before{display:none!important}
+body.simple822 header.top details.mo>summary,body.simple822 #help816,body.simple822 #fl816 button{background:#FFFFFF!important;background-image:none!important;border:1px solid #D5D9DF!important;color:#374151!important;box-shadow:none!important;font-family:system-ui,-apple-system,sans-serif!important}
+body.simple822 #fl816 button[aria-pressed=true]{background:#1F2937!important;color:#FFFFFF!important;border-color:#1F2937!important}
+body.simple822 #zumenRoot{background:#FFFFFF!important}
+body.simple822 #zumenRoot>div:first-child{background:#FFFFFF!important;background-image:none!important;border-bottom:1px solid #EEF0F3!important}
+body.simple822 #zumenRoot>div:first-child button,body.simple822 #obj813Btn,body.simple822 #k3RoomBar button,body.simple822 #k3RectBar button,body.simple822 #scale819 button{background:#FFFFFF!important;background-image:none!important;border:1px solid #D5D9DF!important;color:#374151!important;box-shadow:none!important;font-family:system-ui,-apple-system,sans-serif!important;border-radius:8px!important}
+body.simple822 #zumenRoot>div:last-child,body.simple822 #zumenRoot [data-h720],body.simple822 #kakuRow{background:#FFFFFF!important;background-image:none!important;box-shadow:none!important;border-color:#EEF0F3!important}
+body.simple822 #kakuUndo,body.simple822 #kakuRedo,body.simple822 #k2Wall,body.simple822 #k2Door,body.simple822 #k2Era,body.simple822 #kakuRedraw,body.simple822 #in798,body.simple822 #est816,body.simple822 #kakuRow>button{background-color:#FFFFFF!important;border:1px solid #D5D9DF!important;box-shadow:none!important;border-radius:8px!important;outline-color:#1F2937!important}
+body.simple822 #kakuUndo::after,body.simple822 #kakuRedo::after,body.simple822 #k2Wall::after,body.simple822 #k2Door::after,body.simple822 #k2Era::after,body.simple822 #kakuRedraw::after,body.simple822 #in798::after,body.simple822 #est816::after{font:600 11px/16px system-ui,-apple-system,sans-serif!important;color:#374151!important;background:transparent!important}
+body.simple822 #kakuUndo[aria-pressed="true"]::after,body.simple822 #k2Wall[aria-pressed="true"]::after,body.simple822 #k2Door[aria-pressed="true"]::after,body.simple822 #k2Era[aria-pressed="true"]::after,body.simple822 #in798[aria-pressed="true"]::after{background:#1F2937!important;color:#FFFFFF!important}
+body.simple822 #menu798{background:#F5F6F8!important;color:#1F2937!important}
+body.simple822 #menu798 h4{color:#374151!important}body.simple822 #menu798 h4::after{background:#E3E6EA!important}
+body.simple822 #menu798 .m798tray,body.simple822 #menu798 .m798seg{background:#F5F6F8!important;background-image:none!important;box-shadow:none!important}
+body.simple822 #menu798 .m798t,body.simple822 #menu798 .m798card,body.simple822 #menu798 .m798etc button,body.simple822 #menu798 .mk815card button,body.simple822 #menu798 .m798seg button,body.simple822 #menu798 .m798foot button{background:#FFFFFF!important;background-image:none!important;border:1px solid #D5D9DF!important;color:#1F2937!important;box-shadow:none!important;font-family:system-ui,-apple-system,sans-serif!important;border-radius:10px!important}
+body.simple822 #menu798 .m798t *{color:#1F2937!important;text-shadow:none!important}
+body.simple822 #menu798 .m798seg button[aria-pressed="true"]{background:#1F2937!important;color:#FFFFFF!important;border-color:#1F2937!important}
+body.simple822 #menu798 .m798foot{background:#F5F6F8!important;background-image:none!important;box-shadow:none!important}
+body.simple822 #est721{background:#F5F6F8!important;color:#1F2937!important}
+body.simple822 #est721 .e7card[style*="#3D2C1C"]{background:#1F2937!important;border-color:#1F2937!important}
+body.simple822 #est721 .e7h{background:#EEF0F3!important}body.simple822 #est721 .e7c{background:#F5F6F8!important}
+body.simple822 #est721 button{background:#FFFFFF!important;border:1px solid #D5D9DF!important;color:#1F2937!important;box-shadow:none!important}
+body.simple822 #mk815 .hd,body.simple822 #mk815 .ft{background:#1F2937!important}body.simple822 #mk815{background:#F5F6F8!important}
+body.simple822 #mk815 .mg,body.simple822 #mk815 .ft button{background:#FFFFFF!important;border:1px solid #D5D9DF!important}
+body.simple822 .btn,body.simple822 .btn.pri,body.simple822 .btn.sub,body.simple822 .seg button,body.simple822 .chips button,body.simple822 #kakuLayer button,body.simple822 #kakuRow button{background:#FFFFFF!important;background-image:none!important;border:1px solid #D5D9DF!important;color:#1F2937!important;box-shadow:none!important;text-shadow:none!important}
+body.simple822 .seg button[aria-pressed="true"],body.simple822 .chips button[aria-pressed="true"]{background:#1F2937!important;color:#FFFFFF!important;border-color:#1F2937!important}
+body.simple822 header.top h1{border:0!important;padding:6px 8px!important}
+body.simple822 #zumenRoot button,body.simple822 #modal .mbox button,body.simple822 #modal button,body.simple822 #roof805 button,body.simple822 #kansei806 button,body.simple822 #price807 button,body.simple822 #spec730 button,body.simple822 #rittaiRoot button{background-color:#FFFFFF!important;background-image:none!important;border:1px solid #D5D9DF!important;border-radius:8px!important;color:#1F2937!important;box-shadow:none!important;text-shadow:none!important}
+body.simple822 #zumenRoot button[aria-pressed="true"],body.simple822 #modal button[aria-pressed="true"],body.simple822 #roof805 button[aria-pressed="true"],body.simple822 #spec730 button[aria-pressed="true"],body.simple822 #price807 button[aria-pressed="true"]{background-color:#1F2937!important;color:#FFFFFF!important;border-color:#1F2937!important;box-shadow:none!important}
+body.simple822 #zumenRoot #kakuRow button[aria-pressed="true"]{background-color:#FFFFFF!important;border:2px solid #1F2937!important;color:#1F2937!important}
+body.simple822 #zumenRoot #k2Ok{background-color:#1F2937!important;border-color:#1F2937!important;color:#FFFFFF!important}
+body.simple822 #zumenRoot>div:last-child{background-color:#FFFFFF!important;background-image:none!important;box-shadow:none!important;border-top:1px solid #EEF0F3!important;border-radius:0!important}
+body.simple822 header.top h1{box-shadow:none!important}
+body.simple822 #est721>div:first-child,body.simple822 #est721>div:last-child{background:#FFFFFF!important;background-image:none!important;color:#1F2937!important;border-color:#E3E6EA!important;box-shadow:none!important}
+body.simple822 #est721>div:first-child *{color:#1F2937!important}
+body.simple822 #est721>div[style*="safe-area-inset-bottom"],body.simple822 #est721>div[style*="background: rgb(67, 48, 29)"],body.simple822 #est721>div[style*="#43301d"]{background:#FFFFFF!important;background-image:none!important;border-top:1px solid #E3E6EA!important;box-shadow:none!important}
+body.simple822 #est721 .e7card:not([style*="#3D2C1C"]),body.simple822 #est721 input{background:#FFFFFF!important;border-color:#D5D9DF!important}
+body.simple822 #help816ov .pn{background:#FFFFFF!important;border-color:#D5D9DF!important}body.simple822 #help816ov .bd,body.simple822 #help816ov .pn .it b{background:#1F2937!important;color:#FFFFFF!important;border-color:#FFFFFF!important}body.simple822 #help816ov .hl{border-color:#FFFFFF!important}
+</style>
 <style id="tile797">/* CAD-797／798（翔伍「戻すと進めるゴールドの方がいい。青浮いてる。描くも消しゴムも古いやつの方がかっこいいし分かりやすい」「入口は描き直すの横に。背景もそろえて」）：
    新しい図面の道具の列を、古い画面と同じ絵の札にする。絵は古い画面の札（#zRow の --tool-art）をそのまま使う。置く・入り口の絵は台本（HUB720）が入れる */
 #zumenRoot #kakuRow{gap:4px!important}
