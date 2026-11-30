@@ -1232,6 +1232,7 @@ const WORK = [
   ["tatYose", "畳寄せ（仮）", "円/m", 0, 1500],
   ["habaki", "幅木", "円/m", 0, 1000],
   ["mawari", "回り縁（材工）", "円/m", 0, 900],
+  ["tsuke841", "付け柱（材工・見付け105）（仮）", "円/本", 0, 8000],
   ["lgsCeil", "天井 LGS下地（軽鉄・材工）", "円/㎡", 0, 3000],
   ["lgsWall478", "間仕切り LGS下地 材料（スタッド・ランナー・ビス）（仮）", "円/㎡", 0, 900],
   ["kozoS478", "構造の割増 鉄骨造（大工手間に対して）（仮）", "%", 0, 15],
@@ -2855,7 +2856,7 @@ function moveTenken(o, dx, dy){ const b = bbox(), [hx, hy] = tkExt(o), sn = (v, 
 /* CAD-831：壁・天井のカタログ（S.wcat827）の見積。部屋ごとの壁の面積（窓・ドアを引いた）と天井の面積を、
    選んだ商品の「定価×掛率（材料・5%増し）」と「張り手間」の2行にする。その分は元のクロス（塗装・左官）の数量から引く（二重に数えない）。 */
 const WCLAB831 = { "クロス": "wcClothL", "羽目板": "wcHameL", "腰壁パネル": "wcKoshiL", "内装タイル": "wcTileL", "エコカラット": "wcEcoL", "天井材": "wcCeilL" };
-const CATK839 = new Set(["eco", "tile", "board", "waist"]);
+const CATK839 = new Set(["eco", "tile", "board", "waist", "shikkui"]);   /* CAD-841：塗り壁の一部分も */
 function fxRoom839(g, f){   /* CAD-839：壁の物が付いている面の部屋（cid）。間仕切りは付けた側、外壁は家の中の側 */
   try { const w = fxWall(g, f.w), u = (+f.u || 0) + (+f.len || 0) / 2, x = w.a[0] + w.ux * u, y = w.a[1] + w.uy * u, nx = -w.uy, ny = w.ux;
     const at = sd => { const q = roomAt(x + nx * sd * 160, y + ny * sd * 160); return q && q.cid != null ? q.cid : null; };
@@ -2885,6 +2886,12 @@ function wcRows831(cuts, rows, workP, cid){
   const G = new Map();
   cuts.items.filter(x => cid == null || x.cid === cid).forEach(x => { const k = [x.part, x.it.maker, x.it.name, x.it.colName || ""].join("|"); if (!G.has(k)) G.set(k, { part: x.part, it: x.it, a: 0, rooms: [] }); const g = G.get(k); g.a += x.a; g.rooms.push(x.r ? roomLbl(x.r) : "部屋の外"); });
   G.forEach(g => {
+    if (g.it.g === "塗り壁" && g.it.wk){   /* CAD-841：塗り壁（珪藻土・聚楽・漆喰）は材工の単価で。下地調整も今までの決まり（付けない設定でなければ付ける） */
+      const it2 = g.it, w2 = workP(it2.wk), nm2 = (g.part === "アクセント" ? "壁（この面）" : g.part) + " " + it2.name + (it2.colName ? "（" + it2.colName + "）" : ""), wh2 = cid == null ? g.rooms.join("・") + "　" : "";
+      rows.push({ name: nm2 + "（材工）", spec: `${wh2}${fmt(g.a, 1)}㎡ × ${fmt(w2.p)}円`, qty: "", cost: g.a * w2.p, avg: w2.avg, miss: !w2.p, fix: { kind: "work", key: it2.wk }, q: g.a });
+      if (S.rfSakanBase !== false){ const ws = workP("wallShitaji"); rows.push({ name: nm2 + "（下地調整）", spec: `${fmt(g.a, 1)}㎡ × ${fmt(ws.p)}円`, qty: "", cost: g.a * ws.p, avg: ws.avg, miss: !ws.p, fix: { kind: "work", key: "wallShitaji" }, q: g.a }); }
+      return;
+    }
     const it = g.it, a = g.a, rate = tkRatePct379(it.maker), u = it.price > 0 ? Math.round(it.price * rate / 100) : 0, nm = g.part + " " + it.maker + " " + it.name + (it.colName ? "（" + it.colName + "）" : ""), where = cid == null ? g.rooms.join("・") + "　" : "";
     rows.push({ name: nm + "（材料）", spec: u ? `${where}${fmt(a, 1)}㎡（5%増し） × ${fmt(u)}円（定価${fmt(it.price)}円/㎡ × 掛率${fmt(rate, 1)}%・${it.maker}）` : `${where}${fmt(a, 1)}㎡　カタログに㎡あたりの値段が無い品です。単価を入れてください`, qty: "", cost: a * u * 1.05, miss: !u, fix: { kind: "teika379", maker: it.maker }, q: a });
     const lk = WCLAB831[it.g] || "wcClothL", lw = workP(lk);
@@ -46144,8 +46151,8 @@ body #st2 #zRow button:is(#zUndoBtn,#zRedoBtn):disabled{opacity:.6}
       var out = arr(facesBy[w.id]).filter(function(f){ return f.side === side; }).sort(function(a, b){ return a.s0 - b.s0; }).map(function(f){
         var rm = f.room ? roomBy[f.room] : null, bare = !!(rm && rm.fin && rm.fin.w === "none"), inr = !!rm && !f.out && Array.isArray(rm.poly), ub = !f.out && isUb(rm);
         var wc828 = (!f.out && !ub && !bare && rm && window.WCAT828) ? WCAT828.mat(rm.cid, "w") : null;
-        if (!wc828 && !f.out && !ub && !bare && rm){ var wm836 = (rm.fin && rm.fin.wm) || S.rfWallMat || "cloth", pl836 = { diato: "#e6d9c2", shikkui: "#f2f0ea", juraku: "#d6c3a0" }[wm836]; if (pl836) wc828 = "wc:wtPlaster:" + pl836; }   /* CAD-836：珪藻土・漆喰・聚楽の部屋は、塗り壁の絵 */
-        var sgm = { s0: f.s0, s1: f.s1, q0: f.s0, q1: f.s1, room: f.room || null, m: f.out ? "ext" : ub ? "ubw" : bare ? "bare" : (wc828 || "cloth"), ch: inr ? (rm.ch || rd.ch) : 0, c0: inr && isIn(rm, w, f.s0) ? 1 : 0, c1: inr && isIn(rm, w, f.s1) ? 1 : 0, tr: inr && !bare && !ub ? 1 : 0 };
+        if (!wc828 && !f.out && !ub && !bare && rm){ var wm836 = (rm.fin && rm.fin.wm) || S.rfWallMat || "cloth", pl836 = { diato: "#e6d9c2", shikkui: "#f2f0ea", juraku: "#d6c3a0" }[wm836]; if (pl836) wc828 = "wc:wtPlaster:" + pl836; if (pl836 && (wm836 === "diato" || wm836 === "juraku")) var tk841 = 1; }   /* CAD-836：珪藻土・漆喰・聚楽の部屋は、塗り壁の絵 */
+        var sgm = { tk: tk841 && S.tsuke841 !== false ? 1 : 0, s0: f.s0, s1: f.s1, q0: f.s0, q1: f.s1, room: f.room || null, m: f.out ? "ext" : ub ? "ubw" : bare ? "bare" : (wc828 || "cloth"), ch: inr ? (rm.ch || rd.ch) : 0, c0: inr && isIn(rm, w, f.s0) ? 1 : 0, c1: inr && isIn(rm, w, f.s1) ? 1 : 0, tr: inr && !bare && !ub ? 1 : 0 };
         if (inr && (LV.length || RLV[f.room])){   /* 床の高さがちがう所（CAD-687）：[始まり, 終わり, 高さ] */
           var off = side * (w.th / 2 + 40), bp = [f.s0, f.s1], lr = [];
           LV.forEach(function(q){ [[q[0], q[1]], [q[2], q[1]], [q[2], q[3]], [q[0], q[3]]].forEach(function(c){ var sc = (c[0] - w.a[0]) * w.ux + (c[1] - w.a[1]) * w.uy; if (sc > f.s0 + 1 && sc < f.s1 - 1) bp.push(sc); }); });
@@ -46157,7 +46164,7 @@ body #st2 #zRow button:is(#zUndoBtn,#zRedoBtn):disabled{opacity:.6}
           }
           if (lr.length) sgm.lv = lr;
         }
-        if ((sgm.m === "cloth" || sgm.m === wc828) && ACCW[w.id]) ACCW[w.id].forEach(function(q){ if ((!q.side || q.side === side) && (!q.rm || q.rm === f.room)) sgm.m = q.m; });   /* アクセントクロスの面（Fable 694） */
+        if ((sgm.m === "cloth" || sgm.m === wc828) && ACCW[w.id]) ACCW[w.id].forEach(function(q){ if ((!q.side || q.side === side) && (!q.rm || q.rm === f.room)){ sgm.m = q.m; sgm.tk = q.tk && S.tsuke841 !== false ? 1 : 0; } });   /* アクセントクロスの面（Fable 694） */
         return sgm;
       });
       if (!out.length) out.push({ s0: 0, s1: w.len, q0: 0, q1: w.len, room: null, m: "cloth", ch: 0, c0: 0, c1: 0, tr: 0 });
@@ -46170,7 +46177,7 @@ body #st2 #zRow button:is(#zUndoBtn,#zRedoBtn):disabled{opacity:.6}
     arr(rd.things).forEach(function(t){
       if (t.list !== "fx" || t.kind !== "accent" || !t.wall || t.state === "remove") return;
       var rw = (t.raw && typeof t.raw === "object") ? t.raw : {};
-      (ACCW[t.wall] = ACCW[t.wall] || []).push({ side: t.side || 0, m: (rw.pat === "cat" && rw.cat && /^#[0-9a-f]{6}$/i.test(rw.cat.hex || "")) ? "wc:" + (rw.cat.tx || "cloth") + ":" + rw.cat.hex.toLowerCase() : (ACCM[rw.pat] || "accent"), rm: (rw.rm !== undefined && rw.rm !== null && roomBy["r" + rw.rm]) ? "r" + rw.rm : null });
+      (ACCW[t.wall] = ACCW[t.wall] || []).push({ tk: (rw.pat === "cat" && rw.cat && rw.cat.g === "塗り壁" && (rw.cat.k841 === "diato" || rw.cat.k841 === "juraku")) ? 1 : 0, side: t.side || 0, m: (rw.pat === "cat" && rw.cat && /^#[0-9a-f]{6}$/i.test(rw.cat.hex || "")) ? "wc:" + (rw.cat.tx || "cloth") + ":" + rw.cat.hex.toLowerCase() : (ACCM[rw.pat] || "accent"), rm: (rw.rm !== undefined && rw.rm !== null && roomBy["r" + rw.rm]) ? "r" + rw.rm : null });
     });
     var sashBy = Object.create(null);
     arr(rd.things).forEach(function(t){ if (t.list === "sashes" && t.wall && t.drawn && fin(t.u) && t.w > 0 && t.h > 0) (sashBy[t.wall] = sashBy[t.wall] || []).push(t); });
@@ -46592,7 +46599,7 @@ body #st2 #zRow button:is(#zUndoBtn,#zRedoBtn):disabled{opacity:.6}
     shikkui: [0xf2eee4, 1], under: [0xd8c9a8, .9], mark: [0x8a9099, .7], base: [0xf2efe8, .55], crown: [0xf5f3ee, .8], cut: [0x3b4149, .95], ubd: [0xeef2f3, .3],
     seat: [0xece8de, .42], tub: [0xf4f6f7, .2], tubRim: [0xcfd9de, .3], tubIn: [0xe9f0f3, .15], sink: [0xaab0b5, .26, null, .85], ktop: [0xe2e4e6, .3], hob: [0x16181b, .1, null, .2], hobRing: [0x767c84, .4],
     cabF: [0xf4f1ea, .38], kick: [0x3b3e42, .7], heri: [0x2f3a2c, .92], tgap: [0x5d5b40, 1], kamachi: [0xffffff, .38, "kam"], keko: [0xf1eadd, .5, "kam"], domaW: [0xdddbd4, .92, "conc"],
-    aluI: [0xc6cace, .36, null, .45], ecoR839: [0xffffff, .85, "wtRelief"], tileW839: [0xffffff, .4, "wtStone"], hatch839: [0xa3a8ae, .32, null, .55], aluO: [0x3a3e44, .45, null, .55], casing: [0xf4f1ea, .5], o_ground: [0xffffff, 1, "gravel"], o_inu: [0xd4d2cb, .95, "conc"], o_fnd: [0xbdbbb4, .95, "conc"], o_mizu: [0x2f3236, .5],
+    aluI: [0xc6cace, .36, null, .45], ecoR839: [0xffffff, .85, "wtRelief"], tileW839: [0xffffff, .4, "wtStone"], hatch839: [0xa3a8ae, .32, null, .55], tsuke841: [0xeadbc0, .62, "grainV"], aluO: [0x3a3e44, .45, null, .55], casing: [0xf4f1ea, .5], o_ground: [0xffffff, 1, "gravel"], o_inu: [0xd4d2cb, .95, "conc"], o_fnd: [0xbdbbb4, .95, "conc"], o_mizu: [0x2f3236, .5],
     o_fence: [0xffffff, .9, "block"], o_hedge: [0xffffff, 1, "hedge"], o_porch: [0xdfe2e4, .7, "tileS"], o_porchS: [0xc6c4bd, .95, "conc"], kpanel: [0xf3f3f0, .22], mirror: [0xc4d6e2, .05], drain: [0x50565c, .4], ubw: [0xdde2e4, .3, "ubPanel"], ubc: [0xf2f3f3, .4]   /* 4つ目＝金属らしさ（「きれい」の時だけ効かせる） */
   };
   var HQM = { ao: 1, pool: 1, base: 1, crown: 1 };   /* 「きれい」の時だけ見せる材料 */
@@ -46936,7 +46943,21 @@ body #st2 #zRow button:is(#zUndoBtn,#zRedoBtn):disabled{opacity:.6}
       fbox(acc, fr, o.s0, o.s1, h + 1, h + 3, o.z0, o.z1, ["ghost", null, null, null, null, null], tg);
       fbox(acc, fr, o.s0, o.s1, -h - 3, -h - 1, o.z0, o.z1, [null, "ghost", null, null, null, null], tg);
     });
+    /* CAD-841：聚楽・珪藻土の壁には付け柱（翔伍 11/30）。見付け105、塗り壁の面から15前に出る（チリ）。床から廻り縁の下まで */
+    [[d.sp, h, 1], [d.sm, -h, -1]].forEach(function(q3){
+      (q3[0] || []).forEach(function(g){ if (!g.tk || !(g.ch > 0)) return;
+        tsukePos841(g, carve).forEach(function(c){ var t0 = q3[1], t1 = q3[1] + q3[2] * 15; fbox(acc, fr, c - 52.5, c + 52.5, Math.min(t0, t1), Math.max(t0, t1), 0, g.ch - (g.tr ? 22 : 0), "tsuke841", { k: "face", wall: d.id, side: q3[2], room: g.room }); });
+      });
+    });
     return acc.mesh();
+  }
+  /* CAD-841：付け柱の位置（壁の芯の上の位置＝柱の真ん中）。面の両端（入隅は相手の壁の面から）と、柱の芯から910（こだわりで1820）ごと。窓・ドアに当たる所は立てない */
+  function tsukePos841(g, ops){
+    var Wd = 105, P = S.tsukeP841 === 1820 ? 1820 : 910, e0 = g.q0 + (g.c0 ? 62 : 0), e1 = g.q1 - (g.c1 ? 62 : 0), out = [];
+    if (!(e1 - e0 > Wd * 2 + 50)) return out;
+    out.push(e0 + Wd / 2, e1 - Wd / 2);
+    for (var c = g.q0 + P; c < e1 - Wd - 150; c += P){ if (c - Wd / 2 > e0 + Wd + 150) out.push(c); }
+    return out.filter(function(c){ return !(ops || []).some(function(o){ return !o.gone && o.s1 > c - Wd / 2 - 5 && o.s0 < c + Wd / 2 + 5; }); });
   }
 
   function ring(p){ var o = p.map(function(q){ return [q[0], q[1]]; }); if (o.length > 1 && Math.abs(o[0][0] - o[o.length - 1][0]) < .01 && Math.abs(o[0][1] - o[o.length - 1][1]) < .01) o.pop(); return o; }
@@ -49242,7 +49263,19 @@ body #st2 #zRow button:is(#zUndoBtn,#zRedoBtn):disabled{opacity:.6}
   function here(){ return fp ? { x: Math.round(fp.x / K), y: Math.round(fp.z / K), room: fpRoom, yaw: fp.yaw * 180 / Math.PI, node: hereNode, view: VIEW, lv: MODEL ? lvOf(MODEL, fp.x / K, fp.z / K) : 0, eye: Math.round(fp.y / K + LVY), fi: MODEL ? MODEL.fi || 0 : 0, stair: (ONST && MODEL && ONST.M === MODEL) ? { id: ONST.s.id, i: ONST.i, n: ONST.s.n, dn: ONST.s.dn ? 1 : 0 } : null } : null; }   /* fi＝見ている階、stair＝階段の上にいる時の段（Fable 699） */
 
   var SWC839 = Object.create(null);   /* CAD-839：見本の絵の控え */
+  /* CAD-841：付け柱の本数（見積用）。聚楽・珪藻土が無い時は数えない（重い計算をしない） */
+  function tsukeAny841(){ try { if (S.tsuke841 === false) return false; if ((S.rfWallMat === "diato" || S.rfWallMat === "juraku") && !(S.mode === "zo" && S.cloth === false)) return true;
+    if ((S.fx || []).some(function(f){ return f && f.k === "accent" && f.pat === "cat" && f.cat && f.cat.g === "塗り壁" && (f.cat.k841 === "diato" || f.cat.k841 === "juraku"); })) return true;
+    return /"wm":"(diato|juraku)"/.test(JSON.stringify([S.roomFin || null, S.roomRecs || null])); } catch(e){ return false; } }
+  function tsukeCount841(){
+    if (!tsukeAny841()) return 0; var m = mado(); if (!m) return 0; var rd = m.read(); if (!rd || !rd.ok || rd.empty) return 0;
+    var M = model(rd), n = 0;
+    M.units.forEach(function(u){ if (u.kind !== "wall" || !u.d || u.d.ghost) return; var d = u.d, ops = (d.ops || []).concat(d.xop || []).filter(function(o){ return !o.gone; }).map(function(o){ return { s0: o.c0, s1: o.c1 }; });
+      [d.sp, d.sm].forEach(function(sg){ (sg || []).forEach(function(g){ if (g.tk && g.ch > 0) n += tsukePos841(g, ops).length; }); }); });
+    return n;
+  }
   window.RITTAI = {
+    tsuke841: function(){ try { return tsukeCount841(); } catch(e){ return 0; } },
     v: VER, stage: STAGE,
     /* CAD-791（Fable 11/29 の渡し方のまま）：平面図が立体と同じ床の絵を使うための口。立体の動きは変えない。mm＝絵1枚が実物で何mm四方か */
     floorTex: function(fk){ var k = FLOORS[fk] || FLOORS.floorFin, d = k[0] && TEXDEF[k[0]]; if (!d) return null;
@@ -52502,6 +52535,7 @@ body #st2 #zRow button:is(#zUndoBtn,#zRedoBtn):disabled{opacity:.6}
   /* 壁：p は平面図の点（壁から40mm、置く面の側） */
   var wall3d755 = false;
   function finWall(p, back, opt){ wall3d755 = !!(opt && opt.from3d);
+    if (window.WP841 && !(opt && opt.old744)){ WP841.open(p, opt); return; }   /* CAD-841：打ち合わせの順で選ぶ画面 */
     closeAllBars();
     var IT = finItems744();
     var acc = IT.filter(function(it){ return it[1] === "accent"; })[0], parts = IT.filter(function(it){ return it[1] !== "accent"; });
@@ -52558,6 +52592,160 @@ body #st2 #zRow button:is(#zUndoBtn,#zRedoBtn):disabled{opacity:.6}
     }
     partSize744(it, p, back, null);
   }
+  /* ===== CAD-841：壁の仕上げを、打ち合わせの順で選ぶ（翔伍 11/30「一部分と全面がまざってる」「お客さんと打ち合わせながら決めていく順番」「見比べれる方がいい」「隠すボタン」）
+     何にする → どこまで → 商品と色（押すとその場で壁が変わり、見積の増え方も出る）→ これにする（続けて、ほかの壁にも貼れる）。［隠す］で立体を全部見る。
+     面ぜんぶ＝アクセントの面（今までと同じ記録）、腰まで・テレビの後ろ・指で四角＝壁の一部分の物（今までと同じ記録）。見ている間は仮に貼り、やめたら元に戻す（戻すの記録も残さない） */
+  var WK841 = [
+    { k: "cloth", t: "クロス", g: "クロス", sw: "accent", rng: ["face"] },
+    { k: "eco", t: "エコカラット", g: "エコカラット", fx: "eco", sw: "ecoR839", rng: ["tv", "face", "waist", "rect"] },
+    { k: "tile", t: "タイル", g: "内装タイル", fx: "tile", sw: "tileW839", rng: ["tv", "face", "waist", "rect"] },
+    { k: "board", t: "板張り", g: "羽目板", fx: "board", sw: "wood", rng: ["face", "waist", "tv", "rect"] },
+    { k: "waist", t: "腰壁", g: "腰壁パネル", fx: "waist", sw: "wood", rng: ["waist", "rect"] },
+    { k: "plaster", t: "塗り壁", fx: "shikkui", sw: "shikkui", rng: ["face", "waist", "rect"] }
+  ];
+  var RNG841 = { face: ["この面ぜんぶ", "窓・ドアはよけて貼ります"], waist: ["腰の高さまで", "床から900"], tv: ["テレビの後ろ", "幅1,820×高さ1,200（床から900〜2,100）"], rect: ["指で四角を引く", "立体で、引っ張って大きさを決める"] };
+  var PL841 = [
+    { name: "珪藻土", k841: "diato", wk: "wallDiato", cols: [["ベージュ", "#e6d9c2"], ["ホワイト", "#efe9dc"], ["ライトグレー", "#dcd9d2"]] },
+    { name: "聚楽", k841: "juraku", wk: "wallJuraku", cols: [["黄土", "#d6c3a0"], ["白茶", "#e2d5bb"], ["うぐいす", "#c9c49a"]] },
+    { name: "漆喰", k841: "shikkui", wk: "wallShikkui", cols: [["白", "#f2f0ea"], ["生成り", "#ece5d6"]] }
+  ];
+  var ROUGH841 = [["gray", "グレー系"], ["dark", "ダーク系"], ["tile", "タイル調"], ["pattern", "柄物"], ["wood", "木目調"]];
+  var W841 = null, EL841 = null;
+  function e841(t){ return esc744(t); }
+  function sw841(mk){ try { return window.RITTAI && RITTAI.swatch ? RITTAI.swatch(mk, 120) : null; } catch(e){ return null; } }
+  function swTx841(tx, hx){ try { return window.RITTAI && RITTAI.swatchTx ? RITTAI.swatchTx(tx, hx, 120) : null; } catch(e){ return null; } }
+  function kindOf841(k){ return WK841.filter(function(x){ return x.k === k; })[0]; }
+  function cat841(c){ var o = catOf839(c); if (c.wk) o.wk = c.wk; if (c.k841) o.k841 = c.k841; return o; }
+  function total841(){ try { return (calc().rows || []).reduce(function(a, r){ return a + (+r.cost || 0); }, 0); } catch(e){ return 0; } }
+  function snap841(){ return JSON.stringify({ fx: S.fx || [], wc: S.wcat827 || [] }); }
+  function restore841(){ if (!W841) return; var o = JSON.parse(W841.snap); S.fx = o.fx; S.wcat827 = o.wc; }
+  function quiet841(fn){ var pu0 = window.pushUndo; window.pushUndo = function(){}; try { return fn(); } finally { window.pushUndo = pu0; } }
+  function faceSpan841(f, p){   /* 貼った物の壁と、触った部屋の面の始まり・終わり（壁の芯の上の位置） */
+    try { var md = MADO.read(), th = (md.things || []).filter(function(t){ return t.list === "fx" && t.id === f.nid; })[0], ww = th && (md.walls || []).filter(function(w){ return w.id === th.wall; })[0]; if (!ww) return null;
+      var c = (p[0] - ww.a[0]) * ww.ux + (p[1] - ww.a[1]) * ww.uy, fc = (md.faces || []).filter(function(q){ return q.wall === th.wall && q.side === th.side && q.s0 - 1 <= c && c <= q.s1 + 1; })[0];
+      var s0 = fc ? fc.s0 : 0, s1 = fc ? fc.s1 : ww.len, tr = 60; return { c: c, s0: s0 + tr, s1: s1 - tr, len: ww.len }; } catch(e){ return null; }
+  }
+  function apply841(c, p){   /* c＝{ kind, rng, cat|pat, rect } をこの面に貼る。うまくいったら true */
+    var K2 = window.KAKU2;
+    if (c.rng === "face"){
+      var r = (K2 && K2.acc829) ? K2.acc829(p, c.pat || "cat") : { ok: false };
+      if (!(r.ok && r.fi >= 0 && S.fx[r.fi])){ W841 && (W841.why = r.why); return false; }
+      var f = S.fx[r.fi]; if (c.pat){ f.pat = c.pat; delete f.cat; } else { f.pat = "cat"; f.cat = cat841(c.cat); }
+      return true;
+    }
+    var kd = kindOf841(c.kind), it = finItems744().filter(function(x){ return x[1] === kd.fx; })[0]; if (!it) return false;
+    var n0 = (S.fx || []).length, q = putItem(it, p); if (!(q && q.ok && S.fx.length > n0)){ W841 && (W841.why = q && q.why); return false; }
+    var f2 = S.fx[S.fx.length - 1], sp = faceSpan841(f2, p);
+    if (c.rng === "rect" && c.rect){ f2.u = Math.round(c.rect.u0); f2.len = Math.round(c.rect.w); f2.z = Math.round(c.rect.z0); f2.hgt = Math.round(c.rect.h); }
+    else if (sp){
+      if (c.rng === "waist"){ f2.u = Math.round(sp.s0); f2.len = Math.round(sp.s1 - sp.s0); f2.z = 0; f2.hgt = 900; }
+      else { var L = Math.min(1820, sp.s1 - sp.s0), u = Math.max(sp.s0, Math.min(sp.s1 - L, sp.c - L / 2)); f2.u = Math.round(u); f2.len = Math.round(L); f2.z = 900; f2.hgt = 1200; }
+    }
+    if (c.cat) f2.cat = cat841(c.cat);
+    return true;
+  }
+  function label841(c){ var kd = kindOf841(c.kind); return (c.cat ? (c.cat.maker ? c.cat.maker + " " : "") + c.cat.name + (c.cat.colName ? "・" + c.cat.colName : "") : (ROUGH841.filter(function(x){ return x[0] === c.pat; })[0] || [0, kd.t])[1] + "（クロス）") + (c.rng !== "face" ? "　" + RNG841[c.rng][0] : ""); }
+  function try841(c){
+    if (!W841) return;
+    restore841(); var ok = quiet841(function(){ return apply841(c, W841.p); });
+    redraw744(); W841.cand = ok ? c : null;
+    if (ok){ W841.diff = total841() - W841.base; var key = JSON.stringify(c); W841.recent = [{ c: c, key: key }].concat(W841.recent.filter(function(x){ return x.key !== key; })).slice(0, 4); }
+    else say("ここには貼れません：" + (window.WHY724 ? WHY724(W841.why) : "壁の近くを触ってください"));
+    draw841();
+  }
+  function close841(keep){ if (!W841) return; if (!keep){ restore841(); redraw744(); } try { if (W841.from3d && W841.pitch0 != null) RITTAI.cam({ pitch: W841.pitch0 }); } catch(e){} W841 = null; if (EL841){ EL841.remove(); EL841 = null; } }
+  function commit841(){
+    if (!W841) return; var c = W841.cand, p = W841.p, from3d = W841.from3d;
+    if (!c){ close841(); return; }
+    restore841(); try { pushUndo(); } catch(e){} quiet841(function(){ return apply841(c, p); }); redraw744();
+    close841(true); say("「" + label841(c) + "」にしました（戻すで戻せます）");
+    if (from3d && window.REN839) REN839.start({ mode: "wp841", c: c, label: label841(c) });
+  }
+  /* 続けて貼る（立体）：次に触った壁へ、同じ物・同じ範囲で */
+  function again841(p, c){
+    if (c.rng === "rect" && window.RITTAI && RITTAI.rect){ var kd = kindOf841(c.kind);
+      RITTAI.rect({ kind: "wall", x: p[0], y: p[1], name: c.cat ? c.cat.name : kd.t, fk: kd.fx }, function(r){ if (!r) return; var c2 = Object.assign({}, c, { rect: { u0: r.u0, w: r.w, z0: r.z0, h: r.h } }); try { pushUndo(); } catch(e){} quiet841(function(){ return apply841(c2, p); }); redraw744(); say("ここにも「" + label841(c) + "」を貼りました"); });
+      return { ok: true };
+    }
+    try { pushUndo(); } catch(e){} var ok = quiet841(function(){ return apply841(c, p); }); redraw744();
+    return { ok: ok, why: W841 ? W841.why : null };
+  }
+  function open841(p, opt){
+    close841(); closeAllBars(); $("modal").hidden = true;
+    W841 = { p: p, from3d: !!(opt && opt.from3d), step: "kind", kind: null, rng: null, rect: null, cand: null, diff: 0, recent: [], mk: "", items: null, hid: false, snap: snap841(), base: total841() };
+    EL841 = document.createElement("div"); EL841.id = "wp841"; document.body.appendChild(EL841);
+    if (W841.from3d){ try { var c0 = RITTAI.cam({}); if (c0){ W841.pitch0 = c0.pitch; if (c0.pitch > -12) RITTAI.cam({ pitch: -12 }); } } catch(e){} }   /* 下半分は選ぶ画面なので、少し見下ろして壁を上の方に見せる */
+    EL841.addEventListener("click", click841);
+    draw841();
+  }
+  function head841(t, back){ return '<div class="hd841">' + (back ? '<button type="button" class="bk841" data-a="back" aria-label="戻る">◀</button>' : "") + '<b>' + e841(t) + '</b><button type="button" class="hi841" data-a="hide">隠す ▼</button></div>'; }
+  function foot841(){
+    var c = W841.cand, h = '<div class="ft841">';
+    if (W841.recent.length > 1) h += '<div class="rc841"><span>さっき</span>' + W841.recent.filter(function(x){ return !c || x.key !== JSON.stringify(c); }).slice(0, 3).map(function(x, i){ return '<button type="button" data-a="re" data-i="' + W841.recent.indexOf(x) + '">' + e841(label841(x.c).split("　")[0]) + "</button>"; }).join("") + "</div>";
+    h += '<div class="cu841">' + (c ? "いま：<b>" + e841(label841(c)) + "</b>　見積 " + (W841.diff >= 0 ? "＋" : "−") + (Math.abs(W841.diff) >= 10000 ? (Math.round(Math.abs(W841.diff) / 1000) / 10).toLocaleString("ja-JP") + "万円" : Math.round(Math.abs(W841.diff)).toLocaleString("ja-JP") + "円") : "押すと、その場で壁が変わります") + "</div>";
+    return h + '<div class="bt841"><button type="button" class="ok841" data-a="ok"' + (c ? "" : " disabled") + '>これにする</button><button type="button" class="x841" data-a="x">やめる</button></div></div>';
+  }
+  function tile841(attr, img, t, sub, on){ return '<button type="button" class="tl841' + (on ? " on" : "") + '" ' + attr + ">" + (img ? '<img src="' + img + '" alt="">' : '<span class="ni841"></span>') + "<b>" + e841(t) + "</b>" + (sub ? "<small>" + e841(sub) + "</small>" : "") + "</button>"; }
+  function draw841(){
+    if (!W841 || !EL841) return; var h = "", st = W841.step, kd = W841.kind ? kindOf841(W841.kind) : null;
+    EL841.classList.toggle("min", !!W841.hid);
+    if (W841.hid){ EL841.innerHTML = '<div class="mn841"><span>' + (W841.cand ? e841(label841(W841.cand)) : "壁の仕上げ") + '</span><button type="button" data-a="show">出す ▲</button></div>'; return; }
+    if (st === "kind"){
+      h += head841("この壁を何にする？", false) + '<div class="bd841"><div class="g841">' + WK841.map(function(x){ return tile841('data-a="kind" data-k="' + x.k + '"', sw841(x.sw), x.t, x.k === "cloth" ? "面ぜんぶ" : x.k === "plaster" ? "珪藻土・聚楽・漆喰" : "カタログから", false); }).join("") + '</div><button type="button" class="ln841" data-a="off">この面の貼った物を外す（元の壁に戻す）</button></div>';
+    } else if (st === "rng"){
+      h += head841(kd.t + "：どこまで貼る？", true) + '<div class="bd841">' + kd.rng.filter(function(r){ return r !== "rect" || W841.from3d; }).map(function(r, i){ return '<button type="button" class="rg841' + (i === 0 ? " def" : "") + '" data-a="rng" data-r="' + r + '"><b>' + RNG841[r][0] + "</b><small>" + RNG841[r][1] + "</small></button>"; }).join("") + "</div>";
+    } else {
+      h += head841(kd.t + (W841.rng !== "face" ? "（" + RNG841[W841.rng][0] + "）" : "") + "：商品と色", true) + '<div class="bd841">';
+      var cur = W841.cand, isOn = function(c){ return !!cur && JSON.stringify(cur) === JSON.stringify(c); };
+      if (kd.k === "cloth"){ h += '<div class="sb841">色・柄だけ決める（商品はあとで）</div><div class="g841 s5">' + ROUGH841.map(function(r){ var c = { kind: "cloth", rng: "face", pat: r[0] }; return tile841('data-a="pat" data-p="' + r[0] + '"', sw841({ dark: "accD", gray: "accent", tile: "accT", pattern: "accP", wood: "accW" }[r[0]]), r[1], "", isOn(c)); }).join("") + "</div>"; }
+      if (kd.k === "plaster"){
+        h += '<div class="g841">' + PL841.map(function(pl, i){ var c0 = W841.cand && W841.cand.cat && W841.cand.cat.k841 === pl.k841;
+          var hx0 = c0 ? W841.cand.cat.hex : pl.cols[0][1];
+          return '<div class="tl841' + (c0 ? " on" : "") + '"><button type="button" class="im841" data-a="pl" data-i="' + i + '" data-j="' + (c0 ? Math.max(0, pl.cols.map(function(q){ return q[1]; }).indexOf(hx0)) : 0) + '"><img src="' + (swTx841("wtPlaster", hx0) || "") + '" alt=""><b>' + pl.name + "</b><small>" + fmt(workP(pl.wk).p) + "円/㎡（材工）</small></button><div class=\"dt841\">" + pl.cols.map(function(cc, j){ return '<button type="button" data-a="pl" data-i="' + i + '" data-j="' + j + '" style="background:' + cc[1] + '" title="' + cc[0] + '"></button>'; }).join("") + "</div></div>"; }).join("") + "</div>";
+        if (W841.rng === "face") h += '<div class="tk841"><span>聚楽・珪藻土の面には付け柱を立てます（' + (S.tsukeP841 === 1820 ? "1,820" : "910") + 'ごと）</span><button type="button" data-a="tsuke">' + (S.tsuke841 === false ? "立てない" : "立てる") + "</button></div>";
+      }
+      if (kd.g){
+        if (!W841.items){ h += '<p class="hint">カタログを読んでいます…</p>'; if (!W841.loading){ W841.loading = true; WCAT828.rows(kd.g).then(function(R){ if (!W841) return; W841.items = R.filter(function(t){ return t.price || t.hex; }); W841.loading = false; draw841(); }).catch(function(){ if (W841){ W841.items = []; W841.loading = false; draw841(); } }); } }
+        else if (!W841.items.length) h += '<p class="hint">カタログが読めませんでした（電波を確かめてください）</p>';
+        else {
+          var M = []; W841.items.forEach(function(t){ if (M.indexOf(t.maker) < 0) M.push(t.maker); });
+          if (M.length > 1) h += '<div class="mk841"><button type="button" data-a="mk" data-m=""' + (W841.mk ? "" : ' class="on"') + ">すべて</button>" + M.map(function(m){ return '<button type="button" data-a="mk" data-m="' + e841(m) + '"' + (W841.mk === m ? ' class="on"' : "") + ">" + e841(m) + "</button>"; }).join("") + "</div>";
+          if (kd.k === "cloth") h += '<div class="sb841">カタログの商品</div>';
+          h += '<div class="g841">' + W841.items.filter(function(t){ return !W841.mk || t.maker === W841.mk; }).slice(0, 60).map(function(t){ var i = W841.items.indexOf(t), vs = kd.k === "cloth" ? WCAT828.PAL.map(function(p){ return { name: p[0], hex: p[1] }; }) : (WCAT828.vars ? WCAT828.vars(t) : []), on = !!(W841.cand && W841.cand.cat && W841.cand.cat.name === t.name && W841.cand.cat.maker === t.maker);
+            var hx = on ? W841.cand.cat.hex : (vs[0] ? vs[0].hex : t.hex) || "#dddddd";
+            return '<div class="tl841' + (on ? " on" : "") + '"><button type="button" class="im841" data-a="it" data-i="' + i + '"><img src="' + (swTx841(t.tx || "cloth", hx) || "") + '" alt=""><b>' + e841(t.name) + "</b><small>" + (t.price ? "定価 " + fmt(t.price) + "円/㎡" : "") + "</small></button>" + (vs.length > 1 ? '<div class="dt841">' + vs.slice(0, 11).map(function(v, j){ return '<button type="button" data-a="v" data-i="' + i + '" data-j="' + j + '" style="background:' + v.hex + '" title="' + e841(v.name) + '"' + (on && W841.cand.cat.hex === v.hex ? ' class="on"' : "") + "></button>"; }).join("") + "</div>" : "") + "</div>"; }).join("") + "</div>";
+        }
+      }
+      h += "</div>";
+    }
+    EL841.innerHTML = h + (st === "item" ? foot841() : '<div class="ft841"><div class="bt841"><button type="button" class="x841" data-a="x">やめる</button></div></div>');
+  }
+  function click841(e){
+    var b = e.target.closest("button"); if (!b || !W841) return; var a = b.dataset.a, kd = W841.kind ? kindOf841(W841.kind) : null;
+    if (a === "hide"){ W841.hid = true; try { if (W841.from3d && W841.pitch0 != null) RITTAI.cam({ pitch: W841.pitch0 }); } catch(x){} draw841(); return; }
+    if (a === "show"){ W841.hid = false; try { if (W841.from3d && W841.pitch0 != null && W841.pitch0 > -12) RITTAI.cam({ pitch: -12 }); } catch(x){} draw841(); return; }
+    if (a === "x"){ close841(); return; }
+    if (a === "ok"){ commit841(); return; }
+    if (a === "off"){ restore841(); var r = window.KAKU2 && KAKU2.acc829 ? KAKU2.acc829(W841.p, null) : { ok: false }; redraw744(); W841.snap = snap841(); W841.base = total841(); say(r.how === "off" ? "この面を元の壁に戻しました（戻すで戻せます）" : "この面には、面ぜんぶの仕上げは貼っていません（一部分の物は、その物を触って消せます）"); if (r.how === "off") close841(true); return; }
+    if (a === "back"){ if (W841.step === "item"){ restore841(); redraw744(); W841.cand = null; W841.step = (kd.rng.length > 1) ? "rng" : "kind"; } else W841.step = "kind"; W841.items = null; W841.mk = ""; draw841(); return; }
+    if (a === "kind"){ var k = kindOf841(b.dataset.k); W841.kind = k.k; W841.items = null; W841.mk = ""; if (k.rng.length > 1){ W841.step = "rng"; } else { W841.rng = k.rng[0]; W841.step = "item"; } draw841(); return; }
+    if (a === "rng"){ var r2 = b.dataset.r; W841.rng = r2;
+      if (r2 === "rect" && window.RITTAI && RITTAI.rect){ EL841.style.display = "none";
+        RITTAI.rect({ kind: "wall", x: W841.p[0], y: W841.p[1], name: kd.t, fk: kd.fx }, function(rr){ if (!W841 || !EL841) return; EL841.style.display = ""; if (!rr){ draw841(); return; } W841.rect = { u0: rr.u0, w: rr.w, z0: rr.z0, h: rr.h }; W841.step = "item"; draw841(); });
+        return; }
+      W841.step = "item"; draw841(); return; }
+    if (a === "mk"){ W841.mk = b.dataset.m || ""; draw841(); return; }
+    var base = { kind: W841.kind, rng: W841.rng }; if (W841.rng === "rect" && W841.rect) base.rect = W841.rect;
+    if (a === "pat"){ try841(Object.assign(base, { pat: b.dataset.p })); return; }
+    if (a === "pl"){ var pl = PL841[+b.dataset.i], cc = pl.cols[+b.dataset.j]; try841(Object.assign(base, { cat: { g: "塗り壁", maker: "", name: pl.name, colName: cc[0], hex: cc[1], tx: "wtPlaster", price: 0, wk: pl.wk, k841: pl.k841 } })); return; }
+    if (a === "tsuke"){ try { pushUndo(); } catch(x){} if (S.tsuke841 === false) delete S.tsuke841; else S.tsuke841 = false; try { save(); } catch(x){} if (W841.cand) try841(W841.cand); else draw841(); return; }
+    if (a === "it" || a === "v"){ var t = W841.items[+b.dataset.i], vs = kd.k === "cloth" ? WCAT828.PAL.map(function(p){ return { name: p[0], hex: p[1] }; }) : (WCAT828.vars ? WCAT828.vars(t) : []), v = a === "v" ? vs[+b.dataset.j] : vs[0];
+      var it = Object.assign({}, t, v ? { hex: v.hex, colName: v.name } : {}); if (!/^#[0-9a-f]{6}$/i.test(it.hex || "")) it.hex = "#dddddd";
+      try841(Object.assign(base, { cat: it })); return; }
+    if (a === "re"){ var x = W841.recent[+b.dataset.i]; if (!x) return; W841.kind = x.c.kind; W841.rng = x.c.rng; if (x.c.rect) W841.rect = x.c.rect; try841(x.c); return; }
+  }
+  window.WP841 = { open: open841, close: function(){ close841(); }, again: again841, isOpen: function(){ return !!W841; }, state: function(){ return W841 ? { step: W841.step, kind: W841.kind, rng: W841.rng, cand: W841.cand, diff: Math.round(W841.diff), n: W841.items ? W841.items.length : null } : null } };
+  try { if (window.RITTAI && RITTAI.watch) RITTAI.watch(function(ev){ if (ev === "close" && W841 && W841.from3d) close841(); }); } catch(e){}
   function partSize744(it, p, back, cur){
     var k = it[1], pr = PRE744[k] || { w: [910, 1820], h: [900, 1200] }, d = DEF744[k] || [1820, 900, 0];
     cur = cur || { w: d[0], h: d[1], z: d[2] };
@@ -53931,7 +54119,7 @@ body #st2 #zRow button:is(#zUndoBtn,#zRedoBtn):disabled{opacity:.6}
       var t = mk("div", "display:flex;gap:6px;align-items:center");
       t.appendChild(mk("div", "flex:1 1 auto;font-size:13px;font-weight:800;color:var(--ink,#18202A)", (h.name ? h.name + "の" : "") + W(where) + "に置く"));
       if (where === "ceil" && window.WCAT828 && WCAT828.pick) btn(t, "仕上げ", GRY.replace("color:var(--ink,#18202A)", "color:var(--ai,#2563B0);border-color:var(--ai,#2563B0)"), function(){ var pt = ptOf(h); closeBand(); ceilFin839(pt, h.name || ""); });   /* CAD-839：天井の仕上げも、触って変える */
-      if ((where === "wall" || where === "floor") && window.KAKU3 && KAKU3.fin) btn(t, "仕上げ", GRY.replace("color:var(--ink,#18202A)", "color:var(--ai,#2563B0);border-color:var(--ai,#2563B0)"), function(){ var pt = ptOf(h); closeBand(); if (where === "wall") KAKU3.fin.wall(pt, { from3d: true }); else KAKU3.fin.floor3d(pt, h.name || ""); watchSync(); });   /* CAD-744 */
+      if ((where === "wall" || where === "floor") && window.KAKU3 && KAKU3.fin) btn(t, where === "wall" ? "壁を変える" : "仕上げ", GRY.replace("color:var(--ink,#18202A)", "color:var(--ai,#2563B0);border-color:var(--ai,#2563B0)"), function(){ var pt = ptOf(h); closeBand(); if (where === "wall") KAKU3.fin.wall(pt, { from3d: true }); else KAKU3.fin.floor3d(pt, h.name || ""); watchSync(); });   /* CAD-744 */
       btn(t, "閉じる", GRY, closeBand); b.appendChild(t);
       if (where === "wall"){ var why734 = ""; try { why734 = KAKU2.fxWhyAt ? KAKU2.fxWhyAt(ptOf(h)) : ""; } catch(e){} if (why734) b.appendChild(mk("div", "font-size:12.5px;line-height:1.45;color:#B91C1C;font-weight:700;background:#FDECEC;border-radius:8px;padding:6px 8px", why734)); }   /* CAD-734：引き戸の戸袋・扉の走る面は、触った時に先に理由を見せる */
       var r = mk("div", "display:flex;gap:6px;align-items:center;width:100%");
@@ -53998,6 +54186,7 @@ body #st2 #zRow button:is(#zUndoBtn,#zRedoBtn):disabled{opacity:.6}
         return true;
       }
       if (h.kind !== "wall"){ say("壁を触ってください（終わる時は下の［終わる］）"); return true; }
+      if (cur.mode === "wp841" && window.WP841){ var r1 = WP841.again(pt, cur.c); if (!(r1 && r1.ok)) say("ここには貼れません：" + (window.WHY724 ? WHY724(r1 && r1.why) : "壁の近くを触ってください")); else if (cur.c.rng !== "rect") say("ここにも「" + cur.label + "」を貼りました"); return true; }   /* CAD-841 */
       if (!window.KAKU3 || !KAKU3.fin) return false;
       if (cur.mode === "part"){ KAKU3.fin.part839(pt, cur.it, cur.cat); return true; }
       if (cur.mode === "face"){ var r = KAKU3.fin.face839(pt, cur.cat); say(r.ok ? "この面も「" + cur.label + "」にしました" : "ここには貼れません：" + (window.WHY724 ? WHY724(r.why) : "壁の近くを触ってください")); return true; }
@@ -57111,7 +57300,7 @@ body.k2z #modal .mbox button[aria-pressed="true"]{
         else done(t); }; });
     }).catch(function(){ var L = document.getElementById("wc828L"); if (L) L.textContent = "カタログが読めませんでした（電波を確かめてください）"; });
   }
-  window.WCAT828 = { rows: rows, PAL: PAL, recAt: recAt, set: set, mat: mat, TX: TX, row: wcRow828, pick: wcPick828 };
+  window.WCAT828 = { vars: vars832, rows: rows, PAL: PAL, recAt: recAt, set: set, mat: mat, TX: TX, row: wcRow828, pick: wcPick828 };
 })();
 </script>
 <script>
@@ -57254,6 +57443,9 @@ body.k2z #modal .mbox button[aria-pressed="true"]{
   function rfW(){ return S.rfWall || "none"; } function rfC(){ return S.rfCeil || "none"; }
   function wallMatNow(){ return md() === "zo" && S.cloth === false ? "none" : (S.rfWallMat || "cloth"); }
   function ceilWood(){ return S.ceilFrame !== "lgs"; }
+  function plasterAny840(){ try { var w = wallMatNow(); if (w === "diato" || w === "juraku") return true;   /* CAD-841：聚楽・珪藻土がどこかにある時だけ、付け柱の行を出す */
+    if ((S.fx || []).some(function(f){ return f && f.k === "accent" && f.pat === "cat" && f.cat && f.cat.g === "塗り壁" && (f.cat.k841 === "diato" || f.cat.k841 === "juraku"); })) return true;
+    return /"wm":"(diato|juraku)"/.test(JSON.stringify([S.roomFin || null, S.roomRecs || null])); } catch(e){ return false; } }
   function ceilDeep(){ return md() === "zo" || rfC() === "frame"; }
   var CHS = [2200, 2300, 2400, 2500, 2600];
   function chOpts(k){ var cur = +S[k] || 2400, L = CHS.map(function(v){ return [String(v), fm(v)]; }); if (CHS.indexOf(cur) < 0) L.push([String(cur), fm(cur)]); L.push(["pad", "ほか"]); return L; }
@@ -57283,6 +57475,10 @@ body.k2z #modal .mbox button[aria-pressed="true"]{
       set: function(v){ if (md() === "zo"){ if (v === "none"){ clk('[data-cl="0"]'); return; } if (S.cloth === false) clk('[data-cl="1"]'); } clk('[data-rfwm="' + v + '"]'); } },
     { id: "sakan", tab: "壁", show: function(){ return !!PLASTER[wallMatNow()]; }, t: "塗り壁の下地調整", get: function(){ return S.rfSakanBase !== false ? "1" : "0"; },
       opts: function(){ return [["1", "付ける", pw("wallShitaji")], ["0", "付けない"]]; }, set: function(v){ clk('[data-rfsb="' + v + '"]'); } },
+    { id: "tsuke", tab: "壁", show: plasterAny840, t: "付け柱", sub: "聚楽・珪藻土の壁に立てる柱（見付け105・塗り壁より15前に出る）", get: function(){ return S.tsuke841 === false ? "0" : "1"; },
+      opts: function(){ return [["1", "立てる", pw("tsuke841")], ["0", "立てない"]]; }, set: function(v){ setS("tsuke841", v === "1" ? undefined : false); } },
+    { id: "tsukeP", tab: "壁", pro: true, show: function(){ return plasterAny840() && S.tsuke841 !== false; }, t: "付け柱の間隔", get: function(){ return S.tsukeP841 === 1820 ? "1820" : "910"; },
+      opts: function(){ return [["910", "910（半間）"], ["1820", "1,820（1間）"]]; }, set: function(v){ setS("tsukeP841", v === "1820" ? 1820 : undefined); } },
     { id: "gbW", tab: "壁", show: function(){ return md() === "zo" || rfW() === "base" || rfW() === "board"; }, t: "壁のボード", sub: "3×6 1枚の単価", get: function(){ return S.gbW || "石膏ボード 12.5"; }, cols: 3,
       opts: function(){ return gbOpts(GBW); }, set: function(v){ setS("gbW", v); }, add: { kind: "board", key: "gbW" } },
     { block: "danW", tab: "壁", t: "壁の断熱", dan: "danW" },
@@ -57547,11 +57743,59 @@ body.k2z #modal .mbox button[aria-pressed="true"]{
   fxRows = function(){
     var sw = [];
     (S.fx || []).forEach(function(f){ if (f && f.k !== "accent" && f.cat && CATK839.has(f.k)){ f.__k839 = f.k; f.k = "cat839"; sw.push(f); } });
-    try { return f0.apply(this, arguments); } finally { sw.forEach(function(f){ f.k = f.__k839; delete f.__k839; }); }
+    try { return f0.apply(this, arguments); } finally { sw.forEach(function(f){ f.k = f.__k839; delete f.__k839; });
+      try { var n841 = window.RITTAI && RITTAI.tsuke841 ? RITTAI.tsuke841() : 0; if (n841 > 0) arguments[0]("tsuke841", "付け柱（聚楽・珪藻土の壁）", n841, "本", n841 + "本（両端と" + (S.tsukeP841 === 1820 ? "1,820" : "910") + "ごと・窓とドアの所はなし） × " + fmt(workP("tsuke841").p) + "円"); } catch(e){} }   /* CAD-841 */
   };
   fxRows.__c839 = true;
 })();
 </script>
+<style id="wp841css">
+/* CAD-841：壁の仕上げを選ぶ画面（下の半分。上は立体で見比べる） */
+#wp841{position:fixed;left:0;right:0;bottom:0;height:min(58vh,560px);z-index:2147483200;background:#fff;border-radius:18px 18px 0 0;box-shadow:0 -4px 18px rgba(0,0,0,.18);display:flex;flex-direction:column;font-size:14px;color:#18202a;padding-bottom:env(safe-area-inset-bottom,0px)}
+#wp841.min{height:auto}
+#wp841 .hd841{display:flex;align-items:center;gap:8px;padding:10px 12px 6px;border-bottom:1px solid #eef1f5}
+#wp841 .hd841 b{flex:1 1 auto;min-width:0;font-size:16px;font-weight:900;line-height:1.3}
+#wp841 .bk841{flex:0 0 auto;min-width:40px;min-height:38px;border-radius:10px;border:1px solid #d5dde8;background:#fff;font:inherit;font-weight:800}
+#wp841 .hi841{flex:0 0 auto;min-height:34px;padding:0 10px;border-radius:17px;border:1px solid #c9d3df;background:#fff;color:#2563b0;font:inherit;font-size:13px;font-weight:800}
+#wp841 .bd841{flex:1 1 auto;overflow:auto;-webkit-overflow-scrolling:touch;padding:10px 12px}
+#wp841 .g841{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+#wp841 .g841.s5{grid-template-columns:repeat(5,minmax(0,1fr));gap:6px}
+#wp841 .tl841{display:flex;flex-direction:column;align-items:stretch;gap:3px;padding:6px;border-radius:12px;border:1.5px solid #d5dde8;background:#fff;font:inherit;text-align:left;min-width:0;color:inherit}
+#wp841 .tl841.on{border-color:#2563b0;box-shadow:0 0 0 2px #2563b0 inset}
+#wp841 .tl841 img,#wp841 .tl841 .ni841{width:100%;aspect-ratio:1.6/1;object-fit:cover;border-radius:8px;border:1px solid rgba(0,0,0,.1);display:block;background:#eee}
+#wp841 .g841.s5 .tl841 img{aspect-ratio:1/1}
+#wp841 .tl841 b{font-size:13.5px;font-weight:800;line-height:1.25;overflow-wrap:anywhere}
+#wp841 .tl841 small{font-size:11.5px;font-weight:700;color:#2563b0}
+#wp841 .im841{display:flex;flex-direction:column;gap:3px;padding:0;border:0;background:none;font:inherit;text-align:left;color:inherit}
+#wp841 .dt841{display:flex;flex-wrap:wrap;gap:5px;margin-top:3px}
+#wp841 .dt841 button{width:24px;height:24px;border-radius:50%;border:1.5px solid rgba(0,0,0,.18);padding:0}
+#wp841 .dt841 button.on{box-shadow:0 0 0 2px #fff,0 0 0 4px #2563b0}
+#wp841 .rg841{display:flex;flex-direction:column;align-items:flex-start;gap:2px;width:100%;min-height:58px;margin:0 0 8px;padding:8px 12px;border-radius:12px;border:1.5px solid #d5dde8;background:#fff;font:inherit;text-align:left;color:inherit}
+#wp841 .rg841 b{font-size:15px;font-weight:900}
+#wp841 .rg841 small{font-size:12px;color:#6b7280;font-weight:600}
+#wp841 .rg841.def{border-color:#2563b0}
+#wp841 .ln841{width:100%;margin-top:12px;min-height:44px;border-radius:12px;border:1px dashed #c9d3df;background:#fff;color:#4b5563;font:inherit;font-size:13px;font-weight:800}
+#wp841 .sb841{font-size:12.5px;font-weight:800;color:#4b5563;margin:4px 2px 6px}
+#wp841 .mk841{display:flex;gap:6px;overflow-x:auto;margin:0 0 8px;padding-bottom:2px}
+#wp841 .mk841 button{flex:0 0 auto;min-height:32px;padding:0 10px;border-radius:16px;border:1px solid #d5dde8;background:#fff;font:inherit;font-size:12.5px;font-weight:800;white-space:nowrap;color:#18202a}
+#wp841 .mk841 button.on{background:#1f2937;border-color:#1f2937;color:#fff}
+#wp841 .tk841{display:flex;align-items:center;gap:8px;margin-top:10px;padding:8px 10px;border-radius:12px;background:#f6f2ea;font-size:12.5px;font-weight:700;color:#5b4a2e}
+#wp841 .tk841 span{flex:1 1 auto}
+#wp841 .tk841 button{flex:0 0 auto;min-height:36px;padding:0 12px;border-radius:10px;border:1px solid #c9b48a;background:#fff;font:inherit;font-weight:800}
+#wp841 .ft841{flex:0 0 auto;border-top:1px solid #eef1f5;padding:8px 12px 10px}
+#wp841 .rc841{display:flex;align-items:center;gap:6px;overflow-x:auto;margin-bottom:6px;font-size:12px;font-weight:800;color:#6b7280}
+#wp841 .rc841 button{flex:0 0 auto;max-width:150px;min-height:30px;padding:0 10px;border-radius:15px;border:1px solid #d5dde8;background:#f6f8fb;font:inherit;font-size:12px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:#18202a}
+#wp841 .cu841{font-size:12.5px;color:#4b5563;margin-bottom:6px;line-height:1.4}
+#wp841 .cu841 b{color:#18202a}
+#wp841 .bt841{display:flex;gap:8px}
+#wp841 .ok841{flex:1 1 auto;min-height:48px;border-radius:12px;border:0;background:#1f2937;color:#fff;font:inherit;font-size:15px;font-weight:900}
+#wp841 .ok841:disabled{opacity:.35}
+#wp841 .x841{flex:0 0 auto;min-height:48px;padding:0 16px;border-radius:12px;border:1px solid #d5dde8;background:#fff;font:inherit;font-size:14px;font-weight:800;color:#18202a}
+#wp841 .bt841 .x841:only-child{flex:1 1 auto}
+#wp841 .mn841{display:flex;align-items:center;gap:8px;padding:10px 12px}
+#wp841 .mn841 span{flex:1 1 auto;min-width:0;font-size:13px;font-weight:800;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#wp841 .mn841 button{flex:0 0 auto;min-height:40px;padding:0 14px;border-radius:12px;border:0;background:#2563b0;color:#fff;font:inherit;font-weight:800}
+</style>
 <style id="ren839css">
 /* CAD-839：続けて貼る間の帯（立体の上・棒の上） */
 #ren839{position:fixed;left:12px;right:12px;bottom:calc(env(safe-area-inset-bottom,0px) + 196px);z-index:2147483300;display:flex;align-items:center;gap:8px;padding:8px 8px 8px 12px;border-radius:14px;background:rgba(255,255,255,.96);border:1.5px solid #2563B0;box-shadow:0 4px 16px rgba(0,0,0,.22);font-size:13px;font-weight:800;color:#18202A}
