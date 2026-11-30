@@ -8985,7 +8985,8 @@ if (cut198 > 0){ const fo198 = Math.min(clOld, cut198); clOld -= fo198; clNew = 
     if (f === 2 && !two) return;
     const gs = ch <= 2420 ? 2420 : 2730, pre = two ? f + "階 " : "";
     sheet(wc, wt, `${pre}壁 ${S.gbW}（3×${gs === 2420 ? 8 : 9}）`, 910, gs, Math.ceil(inner / (0.91 * gs / 1000) * 1.05), `壁 ${fmt(inner, 1)}㎡（窓を引いた）`);
-    sheet(cc, ct, `${pre}天井 ${S.gbC}（3×6）`, 910, 1820, Math.ceil(area / 1.6562 * 1.05), `天井 ${fmt(area, 1)}㎡`);
+    if (S.rfCeilMat === "lami") sheet("ラミテン", S.lamiT || 5.5, `${pre}天井 ラミテン ${S.lamiT || 5.5}mm（3×6）`, 910, 1820, Math.ceil(area / 1.6562 * 1.05), `天井 ${fmt(area, 1)}㎡（石膏ボード・クロスの代わり）`);   /* CAD-837：新築でもラミテン */
+    else sheet(cc, ct, `${pre}天井 ${S.gbC}（3×6）`, 910, 1820, Math.ceil(area / 1.6562 * 1.05), `天井 ${fmt(area, 1)}㎡`);
   });
 
   GY.forEach(g => {
@@ -9122,11 +9123,13 @@ if (cut198 > 0){ const fo198 = Math.min(clOld, cut198); clOld -= fo198; clNew = 
     if (cm > 0) work("caulkM", "サッシまわり コーキング", cm, "m", `${ext.reduce((x, s) => x + s.n, 0)}か所のまわり＋10% ＝ ${fmt(cm, 1)}m × ${fmt(workP("caulkM").p)}円`); }
   if (S.cloth){   /* CAD-258: 新築も内装と同じ仕上げ材（クロス/塗装/左官）を選べる。選んだ仕上げの分だけクロスから引く（二重に数えない） */
     const WZ = {paint: ["wallPaint", "壁 塗装"], diato: ["wallDiato", "壁 珪藻土（塗り）"], shikkui: ["wallShikkui", "壁 漆喰（塗り）"], juraku: ["wallJuraku", "壁 聚楽（塗り）"]},
-          wm = WZ[S.rfWallMat] ? S.rfWallMat : "", cm = S.rfCeilMat === "paint" ? "paint" : "", wc831 = (typeof wcCuts831 === "function") ? wcCuts831(S.ch) : { tw: 0, tc: 0, items: [] }, wA = Math.max(0, inner1 + inner2 - wc831.tw), cA = Math.max(0, nobe - wc831.tc);   /* CAD-831：カタログで選んだ壁・天井の分は、ここから引く */
+          wm = WZ[S.rfWallMat] ? S.rfWallMat : "", cm = S.rfCeilMat === "paint" ? "paint" : S.rfCeilMat === "lami" ? "lami" : "", wc831 = (typeof wcCuts831 === "function") ? wcCuts831(S.ch) : { tw: 0, tc: 0, items: [] }, wA = Math.max(0, inner1 + inner2 - wc831.tw), cA = Math.max(0, nobe - wc831.tc);   /* CAD-831：カタログで選んだ壁・天井の分は、ここから引く */
     if (wm && wA > 0){ work(WZ[wm][0], WZ[wm][1], wA, "㎡"); if (wm !== "paint" && S.rfSakanBase !== false) work("wallShitaji", "壁 左官 下地調整", wA, "㎡"); }
-    if (cm && cA > 0) work("ceilPaint", "天井 塗装", cA, "㎡");
+    if (cm === "paint" && cA > 0) work("ceilPaint", "天井 塗装", cA, "㎡");   /* ラミテンは仕上げ済みなので塗装もクロスも無し */
     { const cq = (wm ? 0 : wA) + (cm ? 0 : cA); if (cq > 0) work("clothNew", "クロス（壁＋天井）", cq, "㎡"); }
     wcRows831(wc831, rows, workP, null);   /* CAD-831 */
+    if (S.rfMawari){ try { const ms837 = roomStats(S.ch).filter(m => !/UB|浴室|ユニットバス|風呂/.test(roomLbl(m.r) || "")), L837 = ms837.reduce((a, m) => a + (m.per || 0), 0) / 1000;   /* CAD-837：新築の回り縁（部屋ごとのまわりの長さ。ユニットバスは除く） */
+      if (L837 > 0) work("mawari", "回り縁", L837, "m", `天井のまわり ${fmt(L837, 1)}m（${ms837.length}部屋）× ${fmt(workP("mawari").p)}円`); } catch(e){} }
   }
   let ashPro = null; try { if (S.ashPro && window.ASH230P) ashPro = window.ASH230P(ashG, {Hk, R, kata, topGL, D, gableA: (ashG.full || S.gaiGable) ? gableA : 0}); } catch(e){}
   if (ashPro){ ashibaA = ashPro.A; rows.push({grp: "足場工事", ash: true}); }
@@ -19035,13 +19038,14 @@ if (typeof module !== "undefined" && module.exports) module.exports = {polyOf, a
     }
     if (r.det){
       if (r.fk === "flMuku") return "床 無垢板" + (r.det.t || 15) + "mm";
-      if (r.fk === "flCF") return "床 CF";
+      if (r.fk === "flCF") return "床 クッションフロア";   /* CAD-837：CF とクッションフロアの2つの呼び方を1つに */
       if (r.fk === "flComp") return "床 フローリング";
       if (r.fk === "flDoma") return "床 土間";
       if (!r.fk) return "畳";
     }
     return null;
   }
+  function noFl837(t){ return String(t).replace(/^床\s+/, ""); }   /* CAD-837：翔伍「ここ床いる？」→ 床のタブの一覧では「床 」を付けない */
   function recTitle138(r){
     var lab = recLabel138(r);
     if (lab) return lab;
@@ -19620,7 +19624,7 @@ if (typeof module !== "undefined" && module.exports) module.exports = {polyOf, a
     var rows = "";
     {
       var cur = S.flType || "floorFin"; if (cur === "flSheet") cur = "flComp";
-      var nm = {flComp: "フローリング", floorFin: "フロアタイル", flCF: "CF", flMuku: "無垢板15mm", flMuku30: "無垢板30mm"}[cur] || "フロアタイル";
+      var nm = {flComp: "フローリング", floorFin: "フロアタイル", flCF: "クッションフロア", flMuku: "無垢板15mm", flMuku30: "無垢板30mm"}[cur] || "フロアタイル";
       var ra = restArea183();
       rows += "<div class='sprow'><div>残りの床<small>間取りで指定していない分は自動で計算・" + nm + "</small>" + (ra > 0.05 ? "<small>" + fmt(ra, 1) + "㎡</small>" : "") + "</div><div><button class='btn' data-specrest='1' type='button' style='min-height:38px;padding:0 10px;font-size:14px'>詳細設定</button></div></div>";
     }
@@ -19629,10 +19633,10 @@ if (typeof module !== "undefined" && module.exports) module.exports = {polyOf, a
       if (idxs.length > 1){
         var r0 = list[idxs[0]], sm = recSummary138(r0);
         var totA = idxs.reduce(function(a, i){ return a + area138(list[i]); }, 0);
-        rows += "<div class='sprow'><div>" + recTitle138(r0) + (sm ? "<small>" + sm + "</small>" : "") + "<small>" + fmt(totA, 1) + "㎡（" + idxs.length + "か所ぶん）</small></div><div><button class='btn' data-specgrp='" + idxs.join(",") + "' type='button' style='min-height:38px;padding:0 10px;font-size:14px'>詳細設定</button></div></div>";
+        rows += "<div class='sprow'><div>" + noFl837(recTitle138(r0)) + (sm ? "<small>" + sm + "</small>" : "") + "<small>" + fmt(totA, 1) + "㎡（" + idxs.length + "か所ぶん）</small></div><div><button class='btn' data-specgrp='" + idxs.join(",") + "' type='button' style='min-height:38px;padding:0 10px;font-size:14px'>詳細設定</button></div></div>";
       } else {
         var i = idxs[0], r = list[i], sm2 = recSummary138(r);
-        rows += "<div class='sprow'><div>" + recTitle138(r) + (sm2 ? "<small>" + sm2 + "</small>" : "") + "<small>" + fmt(r.x1 - r.x0) + "×" + fmt(r.y1 - r.y0) + "・" + fmt(area138(r), 1) + "㎡</small></div><div><button class='btn' data-specfl='" + i + "' type='button' style='min-height:38px;padding:0 10px;font-size:14px'>詳細設定</button></div></div>";
+        rows += "<div class='sprow'><div>" + noFl837(recTitle138(r)) + (sm2 ? "<small>" + sm2 + "</small>" : "") + "<small>" + fmt(r.x1 - r.x0) + "×" + fmt(r.y1 - r.y0) + "・" + fmt(area138(r), 1) + "㎡</small></div><div><button class='btn' data-specfl='" + i + "' type='button' style='min-height:38px;padding:0 10px;font-size:14px'>詳細設定</button></div></div>";
       }
     });
     box.innerHTML = "<h2>床の範囲</h2>" + rows + "<div class='flcW' style='display:" + (flcExp() ? "block" : "none") + "'><div class='sub2' style='margin-top:8px'>床の色味（家全体で1色）</div><div class='seg' style='flex-wrap:wrap'>" + flcChips275() + "</div></div>";
@@ -27353,7 +27357,7 @@ body.nbtutRun #zUndoBtn,body.nbtutRun #zRedoBtn{display:none!important}
 <script id="zoMat258js">
 /* ===== CAD-258：新築・増築でも、壁・天井の仕上げ材（クロス/塗装/左官）を内装と同じ並びで選べる。タブは「床｜壁｜天井｜構造・外まわり｜その他」 ===== */
 (function(){ "use strict";
-  var WM=[["cloth","クロス"],["paint","塗装"],["diato","珪藻土"],["shikkui","漆喰"],["juraku","聚楽"]], CM=[["cloth","クロス"],["paint","塗装"]];
+  var WM=[["cloth","クロス"],["paint","塗装"],["diato","珪藻土"],["shikkui","漆喰"],["juraku","聚楽"]], CM=[["cloth","クロス"],["paint","塗装"],["lami","ラミテン"]];   /* CAD-837：新築でもラミテン（化粧石膏ボード）を選べる */
   var T_KOZO="構造・外まわり", KOZO=["基礎","屋根の重さ","モジュール","耐力壁","外壁","足場","構造材の積算","部材ごとの樹種"];
   function SS(){ return (typeof S!=="undefined") ? S : null; }
   function isZo(){ var s=SS(); return !!s && s.mode==="zo"; }
@@ -27367,7 +27371,39 @@ body.nbtutRun #zUndoBtn,body.nbtutRun #zRedoBtn{display:none!important}
       var b=e.target.closest("button[data-v]"); if(!b) return; var wall=d===w, v=b.getAttribute("data-v"),
           o=document.querySelector(wall?'#rfWallMat [data-rfwm="'+v+'"]':'#rfCeilMat [data-rfcm="'+v+'"]'); if(o) o.click(); sync(); }); });
   }
-  function sync(){ var s=SS(); if(!s) return;
+  /* CAD-837：翔伍「天井少なすぎる」→ 新築の天井タブに、天井の高さ・ボード・断熱・回り縁（本職こだわりでは天井下地も）を1画面に。
+     どれも今まで別の画面にあった同じ設定（S.ch・S.gbC・S.danC・S.rfMawari・S.ceilFrame…）を、ここからも変えられるようにしただけ */
+  function exp837(){ try{ return localStorage.getItem("exp259")==="1"; }catch(e){ return false; } }
+  function row837(title,key,opts,cur,sub){ return '<div class="sub2">'+title+(sub?'<small style="display:block;font-weight:600;opacity:.7">'+sub+'</small>':'')+'</div><div class="seg" data-k837="'+key+'">'+opts.map(function(o){ return '<button type="button" data-v="'+o[0]+'" aria-pressed="'+(String(o[0])===String(cur))+'">'+o[1]+'</button>'; }).join("")+'</div>'; }
+  function renderX837(){
+    var s=SS(), c=document.getElementById("zoCeil258"); if(!s||!c) return;
+    var box=document.getElementById("zoCeilX837"); if(!box){ box=document.createElement("div"); box.id="zoCeilX837"; c.appendChild(box); }
+    var CHs=[2200,2300,2400,2500,2600], chO=function(v){ var L=CHs.map(function(x){ return [x, x.toLocaleString("ja-JP")]; }); if(CHs.indexOf(+v)<0) L.push([v, (+v).toLocaleString("ja-JP")]); return L; };
+    var h=row837(s.floors===2?"天井の高さ（1階）":"天井の高さ","ch",chO(s.ch||2400),s.ch||2400,"床から天井まで（mm）");
+    if(s.floors===2) h+=row837("天井の高さ（2階）","ch2",chO(s.ch2||2400),s.ch2||2400);
+    var lami=(s.rfCeilMat||"cloth")==="lami";
+    if(!lami) h+=row837("天井のボード","gbC",(typeof GBC!=="undefined"?GBC:["石膏ボード 9.5","石膏ボード 12.5"]).map(function(v){ return [v, v.replace("石膏ボード ","石膏 ").replace("強化石膏 ","強化 ")]; }),s.gbC||"石膏ボード 9.5");
+    else h+=row837("ラミテンの厚み","lamiT",[[2,"2mm"],[3.2,"3.2mm"],[5.5,"5.5mm"]],s.lamiT||5.5,"ラミテンは化粧してある石膏ボード。クロスは貼らない");
+    h+=row837("天井の断熱","danC",[[1,"入れる"],[0,"入れない"]],s.danC?1:0,"屋根のすぐ下の天井（グラスウール）");
+    h+=row837("回り縁","rfMawari",[[1,"回す"],[0,"回さない（突きつけ）"]],s.rfMawari?1:0,"天井と壁の取り合いに回す見切り");
+    if(exp837()){
+      h+=row837("天井下地の種類","ceilFrame",[["wood","木下地（野縁）"],["lgs","LGS（軽鉄）"]],s.ceilFrame==="lgs"?"lgs":"wood");
+      if(s.ceilFrame!=="lgs"){ h+=row837("野縁の材","tenjoSec",[[36,"36×45（標準）"],[30,"30×45"]],s.tenjoSec===30?30:36);
+        h+=row837("野縁の流し方","ceilKata",[["tante","短手に流す"],["chote","長手に流す"]],s.ceilKata==="chote"?"chote":"tante"); }
+    }
+    h+='<p class="hint" style="margin:10px 2px 0">部屋ごとに天井の商品（カタログの天井材・羽目板など）を選ぶ時は、図面で部屋を押して［仕上げ］から。</p>';
+    box.innerHTML=h;
+    [].forEach.call(box.querySelectorAll("[data-k837] button"),function(b){ b.onclick=function(){
+      var k=b.parentNode.getAttribute("data-k837"), v=b.getAttribute("data-v");
+      if(k==="danC"||k==="rfMawari") v=(v==="1"); else if(k==="ch"||k==="ch2"||k==="lamiT"||k==="tenjoSec") v=+v;
+      try{ if(typeof pushUndo==="function") pushUndo(); }catch(e){}
+      s[k]=v; if(k==="ceilKata"){ try{ localStorage.setItem("gosei-ceilkata-v1",v); }catch(e){} }
+      try{ save(); }catch(e){} try{ if((k==="ch"||k==="ch2")&&typeof drawSec==="function") drawSec(); }catch(e){} try{ if(typeof drawSpec==="function") drawSpec(); }catch(e){}
+      renderX837(); sync();
+    }; });
+  }
+  window.__ceilX837 = function(){ try{ renderX837(); }catch(e){} };
+  function sync(){ var s=SS(); if(!s) return; try{ renderX837(); }catch(e){}
     [["zoWM258",s.rfWallMat||"cloth"],["zoCM258",s.rfCeilMat||"cloth"]].forEach(function(a){ var el=document.getElementById(a[0]); if(!el) return;
       [].forEach.call(el.querySelectorAll("button"),function(b){ b.setAttribute("aria-pressed", b.getAttribute("data-v")===a[1]?"true":"false"); }); }); }
   function curTab(bar){ var b=bar&&bar.querySelector('button[aria-pressed="true"]'); return b?b.dataset.t254:""; }
@@ -27416,7 +27452,7 @@ body.nbtutRun #zUndoBtn,body.nbtutRun #zRedoBtn{display:none!important}
   var HIDE=["床の見切り","回り縁","左官の下地調整","塗り壁の下地は","耐力壁","モジュール","足場","構造材の積算","部材ごとの樹種","建具枠"];
   var PLASTER={"#rfWallMat":["diato","shikkui","juraku"],"#zoWM258":["diato","shikkui","juraku"]};
   function get(){ try{ return localStorage.getItem("exp259")==="1"; }catch(e){ return false; } }
-  function set(v){ try{ localStorage.setItem("exp259",v?"1":"0"); }catch(e){} }
+  function set(v){ try{ localStorage.setItem("exp259",v?"1":"0"); try{ if(window.__ceilX837) window.__ceilX837(); }catch(e){} }catch(e){} }
   var expert=get();
   function key(h){ return (h.getAttribute("data-uxk")||(h.firstChild?h.firstChild.textContent:h.textContent)).trim(); }
   function ensure(st){
@@ -34053,7 +34089,6 @@ body.mSel #rpBox365,body.mSel #rpOpen365,body.enclEdit185 #rpBox365,body.enclEdi
       "基礎の材料：生コンの量・鉄筋の長さと本数・型枠の面積は、まだ計算していません。",
       "桁と梁の太さ：設定の値で決まっています。スパンから自動では決めていません。",
       "筋かいの位置：本数だけです。どの壁に入れるかは決めていません。",
-      "回り縁：新築の見積には、まだ行がありません。",
       "垂木（寄棟の時）：1本ごとの長さではなく、4m材の本数で持っています。"
     ].forEach(function(t){ h += "<div class='cM'>" + esc368(t) + "</div>"; });
     box.innerHTML = h;
