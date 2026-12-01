@@ -59448,7 +59448,8 @@ window.AREA816 = { get: function(){
    ・GitHub版（お客さん・販売用）では window.claude が無いので、何もしない。 */
 (function(){
   if (!window.claude || !window.claude.use) return;
-  var SMP = null, LOG = [], BAK = [], busy = false, el = null;
+  var SMP = null, LOG = [], BAK = [], busy = false, el = null, SPK = false; try { SPK = localStorage.getItem("ai864spk") === "1"; } catch(e){}
+  function say864(t){ /* CAD-864：iPhoneに元からある読み上げで、AIの返事を声で読む */ try { if (!SPK || !window.speechSynthesis) return; speechSynthesis.cancel(); var u = new SpeechSynthesisUtterance(String(t).replace(/[{}\[\]"]/g, " ").slice(0, 600)); u.lang = "ja-JP"; u.rate = 1.05; speechSynthesis.speak(u); } catch(e){} }
   var MAP = [
     "あなたは大工の翔伍さん専用のアシスタント。今開いているアプリ『見積即答CAD』（住宅リフォームの図面と見積）を、道具を使って直接操作する。返事は日本語で短く。",
     "道具：read_house（今の家の一覧：部屋・壁・ドア窓・物。名札つき）、run_js（アプリの中でJavaScriptを動かす。最後の式の値か return の値が返る）、estimate（見積の合計と主な行）。",
@@ -59484,14 +59485,15 @@ window.AREA816 = { get: function(){
     if (!el) return; var lg = el.querySelector(".lg");
     lg.innerHTML = LOG.length ? LOG.map(function(m){ return '<div class="m ' + m.k + '">' + esc(m.t) + "</div>"; }).join("") : '<div class="m w">例：「洋室②の窓を1690にして右に寄せて」「今の見積いくら？一番高いのは？」「LDKの床をフローリングにして」</div>';
     lg.scrollTop = lg.scrollHeight;
-    el.querySelector(".ud").disabled = !BAK.length || busy; el.querySelector(".go").disabled = busy; el.querySelector(".go").textContent = busy ? "考え中…" : "頼む";
+    el.querySelector(".ud").disabled = !BAK.length || busy; el.querySelector(".go").disabled = busy; el.querySelector(".go").textContent = busy ? "考え中…" : "頼む"; var sb = el.querySelector(".sp"); if (sb){ sb.textContent = SPK ? "読み上げ 入" : "読み上げ 切"; sb.style.borderColor = SPK ? "#2563EB" : ""; sb.style.color = SPK ? "#2563EB" : ""; }
   }
   function open(){
     css(); if (el){ el.hidden = false; return; }
     el = document.createElement("div"); el.id = "ai863p";
-    el.innerHTML = '<div class="lg"></div><textarea placeholder="AIに頼む事を書く"></textarea><div class="bt"><button type="button" class="go">頼む</button><button type="button" class="ud">AIの前に戻す</button><button type="button" class="cl">閉じる</button></div>';
+    el.innerHTML = '<div class="lg"></div><textarea placeholder="AIに頼む事を書く（キーボードの🎤で話してもOK）"></textarea><div class="bt"><button type="button" class="go">頼む</button><button type="button" class="ud">AIの前に戻す</button><button type="button" class="sp">読み上げ</button><button type="button" class="cl">閉じる</button></div>';
     document.body.appendChild(el);
-    el.querySelector(".cl").onclick = function(){ el.hidden = true; };
+    el.querySelector(".cl").onclick = function(){ el.hidden = true; try { speechSynthesis.cancel(); } catch(e){} };
+    el.querySelector(".sp").onclick = function(){ SPK = !SPK; try { localStorage.setItem("ai864spk", SPK ? "1" : ""); } catch(e){} if (!SPK){ try { speechSynthesis.cancel(); } catch(e){} } else say864("読み上げを入れました"); draw(); };
     el.querySelector(".go").onclick = send;
     el.querySelector(".ud").onclick = function(){ var b = BAK.pop(); if (!b) return; try { S = JSON.parse(b); if (typeof save === "function") save(); redraw(); addMsg("w", "AIが変える前に戻しました"); } catch(e){ addMsg("w", "戻せませんでした"); } };
     draw();
@@ -59506,7 +59508,7 @@ window.AREA816 = { get: function(){
     var before = BAK[BAK.length - 1];
     try {
       var r = await SMP(hist, { tools: TOOLS, modelTier: "default", cache: false });
-      addMsg("a", (r && r.text) || "（返事がありませんでした）");
+      addMsg("a", (r && r.text) || "（返事がありませんでした）"); say864((r && r.text) || "");
     } catch(e){
       addMsg("w", e && e.code === "rate_limited" ? "今は混んでいます。少し待ってから" : e && e.code === "not_granted" ? "AIを使う許可がありません" : "うまくいきませんでした：" + ((e && e.message) || e));
     } finally {
@@ -59527,7 +59529,7 @@ window.AREA816 = { get: function(){
 <script id="upd855">
 /* CAD-855：新しい版へ自動で切り替える。公開のたびに、この番号と version.json の番号をそろえる */
 (function(){
-  var V = "CAD-863", K = "cadUpd855";
+  var V = "CAD-864", K = "cadUpd855";
   window.APP_VER = V;
   function num(v){ var m = String(v || "").match(/(\d+)/); return m ? +m[1] : 0; }
   function go(v){ try { if (typeof save === "function") save(); } catch(e){} try { sessionStorage.setItem(K, v); } catch(e){} var c = ""; try { c = new URLSearchParams(location.search).get("cat") || ""; } catch(e){} location.replace(location.pathname + "?v=" + encodeURIComponent(v) + (c ? "&cat=" + encodeURIComponent(c) : "") + location.hash); }
