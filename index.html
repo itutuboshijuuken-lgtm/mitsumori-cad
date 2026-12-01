@@ -48328,7 +48328,7 @@ body #st2 #zRow button:is(#zUndoBtn,#zRedoBtn):disabled{opacity:.6}
       if (q.mkp){ x.fillStyle = q.col; x.strokeStyle = "#ffffff"; x.lineWidth = 1.5; x.fillRect(X(q.mkp[0]) - 4, Y(q.mkp[1]) - 4, 8, 8); x.strokeRect(X(q.mkp[0]) - 4, Y(q.mkp[1]) - 4, 8, 8); } });   /* CAD-847：相手が指している所 */
   }
   /* CAD-843：一緒に歩いている人の人形（体・頭・鼻＝向き・名札）。list＝[{id, x, y, h（目の高さ・mm）, yaw（ラジアン）, n（名前）, col}]。null で全部消す */
-  var PEER843 = Object.create(null), MARKP = null;
+  var PEER843 = Object.create(null), MARKP = null, MYCOL869 = null;
   function peerMark847(q, mk){   /* CAD-847：相手が指している所（相手の青い印）を、相手の名札の色で出す */
     if (q.mko && scene){ scene.remove(q.mko); q.mko = null; }
     if (!mk || !Array.isArray(mk) || mk.length < 7 || !T || !scene) return;
@@ -48654,7 +48654,9 @@ body #st2 #zRow button:is(#zUndoBtn,#zRedoBtn):disabled{opacity:.6}
       px = hit.x; py = hit.y; pz = hit.kind === "ceil" ? (fin(hit.ch) ? hit.ch : MODEL.ch) - 6 : lvOf(MODEL, hit.x, hit.y) + 16;
       rx = hit.kind === "ceil" ? Math.PI / 2 : -Math.PI / 2;
     } else return null;
-    var m = new T.Mesh(new T.PlaneGeometry(w * K, hh * K), mat("mark3"));
+    var m;
+    if (MYCOL869){ var c869 = new T.Color(MYCOL869.c); m = new T.Group(); m.add(new T.Mesh(new T.PlaneGeometry(w * K, hh * K), new T.MeshBasicMaterial({ color: c869, transparent: true, opacity: .35, side: T.DoubleSide, depthWrite: false }))); m.add(new T.LineSegments(new T.EdgesGeometry(new T.PlaneGeometry(w * K * 1.08, hh * K * 1.08)), new T.LineBasicMaterial({ color: c869 }))); }   /* CAD-869：一緒に歩く間は、自分の色の印（相手のスマホと同じ色・同じ形） */
+    else m = new T.Mesh(new T.PlaneGeometry(w * K, hh * K), mat("mark3"));
     m.rotation.set(rx, ry, 0); m.position.set(px * K, pz * K, py * K); m.renderOrder = 5; MARKO = m; scene.add(m); ask();
     MARKP = [Math.round(px), Math.round(py), Math.round(pz), Math.round(rx * 1000) / 1000, Math.round(ry * 1000) / 1000, Math.round(w), Math.round(hh)];
     return { x: Math.round(px), y: Math.round(py), z: Math.round(pz), w: w, h: hh };
@@ -49394,7 +49396,8 @@ body #st2 #zRow button:is(#zUndoBtn,#zRedoBtn):disabled{opacity:.6}
   }
   window.RITTAI = {
     peers: function(list){ try { return peers843(list); } catch(e){ return -1; } },   /* CAD-843 */
-    myMark: function(){ return MARKO && MARKP ? MARKP.slice() : null; },   /* CAD-847：自分の青い印（相手に見せる指さし） */
+    myMark: function(){ return MARKO && MARKP ? MARKP.slice() : null; },
+    myCol: function(c, n){ if (arguments.length){ MYCOL869 = c ? { c: c, n: n || "" } : null; } return MYCOL869; },   /* CAD-869：一緒に歩く間の自分の色（印の色）。null で青に戻す */   /* CAD-847：自分の青い印（相手に見せる指さし） */
     me: function(){ if (!fp || !V || !V.open) return null; return { x: fp.x / K, y: fp.z / K, h: fp.y / K, yaw: fp.yaw }; },
     tsuke841: function(){ try { return tsukeCount841(); } catch(e){ return 0; } },
     v: VER, stage: STAGE,
@@ -54662,7 +54665,7 @@ body #st2 #zRow button:is(#zUndoBtn,#zRedoBtn):disabled{opacity:.6}
       try { var vw = RITTAI.view(); if (where === "floor" && h.room && vw && vw !== "eye"){ var r0 = mk("div", "display:flex;gap:6px"); btn(r0, "ここへ降りる（部屋の中を見る）", BTN.replace("flex:1 1 0", "flex:1 1 auto") + ";background:#2563B0;color:#fff", function(){ closeBand(); try { RITTAI.view("eye"); setTimeout(function(){ try { RITTAI.jump(h.room); } catch(e){} }, 850); } catch(e){} }); b.appendChild(r0); } } catch(e){}   /* CAD-727 */
       var top = window.KOHO ? KOHO.cands({ where: where, room: h.name || "", mode: isRf() ? "rf" : "zo" }) : [];
       if (tray){
-        b.appendChild(mk("div", "font-size:11px;font-weight:700;color:var(--sub,#5B6673)", "押すと青い印の所に付きます。引っぱると、離した所に付きます"));
+        b.appendChild(mk("div", "font-size:11px;font-weight:700;color:var(--sub,#5B6673)", (function(){ var mc = window.RITTAI && RITTAI.myCol ? RITTAI.myCol() : null; return "押すと" + (mc ? mc.n : "青い") + "印の所に付きます。引っぱると、離した所に付きます"; })()));
         var r = mk("div", ""); r.className = "p847tray";
         top.forEach(function(it){ var bb = document.createElement("button"); bb.type = "button"; bb.textContent = it[2].replace(/（.*?）/g, ""); drag3d847(bb, it, h); r.appendChild(bb); });
         var sub = function(label, fn){ var bb = document.createElement("button"); bb.type = "button"; bb.className = "sub"; bb.textContent = label; bb.onclick = fn; r.appendChild(bb); };
@@ -54674,7 +54677,7 @@ body #st2 #zRow button:is(#zUndoBtn,#zRedoBtn):disabled{opacity:.6}
         b.appendChild(r); return;
       }
       b.appendChild(mk("div", "font-size:11px;font-weight:700;color:var(--sub,#5B6673)", "この" + nm + "に付ける"));
-      var pb = document.createElement("button"); pb.type = "button"; pb.className = "p847put"; pb.innerHTML = '＋ 付ける<span style="font-size:11.5px;font-weight:700;color:#2563B0;margin-left:6px">■ 青い印の所</span>'; pb.onclick = function(){ cands(h, true); }; b.appendChild(pb);
+      var pb = document.createElement("button"); pb.type = "button"; pb.className = "p847put"; var mc869 = window.RITTAI && RITTAI.myCol ? RITTAI.myCol() : null; pb.innerHTML = '＋ 付ける<span style="font-size:11.5px;font-weight:700;color:' + (mc869 ? mc869.c : "#2563B0") + ';margin-left:6px">■ ' + (mc869 ? mc869.n + "の" : "青い") + '印の所</span>'; pb.onclick = function(){ cands(h, true); }; b.appendChild(pb);
       var fx = mk("div", "display:flex;gap:6px;align-items:center;width:100%"), nfx = 0;
       if (where === "ceil" && window.WCAT828 && WCAT828.pick){ nfx++; btn(fx, "仕上げ", GRY + ";flex:1 1 0", function(){ var pt = ptOf(h); closeBand(); ceilFin839(pt, h.name || ""); }); }   /* CAD-839：天井の仕上げ */
       if ((where === "wall" || where === "floor") && window.KAKU3 && KAKU3.fin){ nfx++; btn(fx, where === "wall" ? "この面の仕上げ" : "仕上げ", GRY + ";flex:1 1 0", function(){ var pt = ptOf(h); closeBand(); if (where === "wall") KAKU3.fin.wall(pt, { from3d: true }); else KAKU3.fin.floor3d(pt, h.name || ""); watchSync(); }); }   /* CAD-744 */
@@ -58409,7 +58412,7 @@ body.k2z #modal .mbox button[aria-pressed="true"]{
   "use strict";
   if (window.WALK843) return;
   var DB_DEFAULT = "https://mitsumori-cad-5cdb8-default-rtdb.asia-southeast1.firebasedatabase.app";   /* 翔伍さんの Realtime Database の住所（https://〜.firebasedatabase.app）をここに入れる */
-  var COLS = ["#16a34a", "#ea580c", "#9333ea", "#0891b2"];
+  var COLS = ["#16a34a", "#ea580c", "#9333ea", "#0891b2"], CN869 = { "#16a34a": "緑", "#ea580c": "オレンジ", "#9333ea": "紫", "#0891b2": "水色" };
   var KEEP = ["share722", "est776", "genba"];
   var W = null;   /* { room, me, name, host, es, tree, lastV, sentStr, applying, timer, posT, bar, seen{} } */
   function db(){ try { return (localStorage.getItem("gosei-walk843-db") || DB_DEFAULT || "").replace(/\/+$/, ""); } catch(e){ return DB_DEFAULT; } }
@@ -58487,7 +58490,7 @@ body.k2z #modal .mbox button[aria-pressed="true"]{
         if (a === "go") goTo(); else if (a === "link") shareLink(); else if (a === "end") stop(); else if (a === "open") openWalk(); }); }
     var open3 = false; try { open3 = !!(window.RITTAI && RITTAI.isOpen()); } catch(e){}
     var L = W.others || [], who = L.map(function(q){ return '<i style="background:' + q.col + '"></i>' + String(q.n).replace(/</g, "&lt;"); }).join("　");
-    var h = '<div class="t">' + (W.err ? "つながりを待っています…" : L.length ? who + " と歩いています" : (W.host ? (open3 ? "相手を待っています" : "相手を待っています（リンクを送ってください）") : "伍星住建さんを待っています")) + "</div>";
+    var h = '<div class="t">' + (open3 ? '<i style="background:' + W.col + '"></i>あなた　' : "") + (W.err ? "つながりを待っています…" : L.length ? who + " と歩いています" : (W.host ? (open3 ? "相手を待っています" : "相手を待っています（リンクを送ってください）") : "伍星住建さんを待っています")) + "</div>";
     if (!open3) h += '<button type="button" data-a="open">立体へ</button>';
     else if (L.length) h += '<button type="button" data-a="go">相手の所へ</button>';
     else if (W.host) h += '<button type="button" data-a="link">リンク</button>';
@@ -58517,6 +58520,7 @@ body.k2z #modal .mbox button[aria-pressed="true"]{
   function begin(room, host, name, col){
     stop(true);
     W = { room: room, me: rid(10), name: name, col: col, host: host, tree: {}, lastV: 0, sentStr: "", seen: {}, others: [], posT: 0, posK: "" };
+    try { RITTAI.myCol(col, CN869[col] || "自分の色"); } catch(e){}   /* CAD-869：自分の印は、相手から見えるのと同じ色 */
     listen(); bar();
     W.iv = setInterval(function(){ sendPos(); peersNow(); }, 250);
   }
@@ -58525,6 +58529,7 @@ body.k2z #modal .mbox button[aria-pressed="true"]{
     try { clearInterval(w.iv); clearTimeout(w.timer); clearTimeout(w.retry); if (w.es) w.es.close(); } catch(e){}
     try { fetch(db() + "/walk/" + w.room + "/peers/" + w.me + ".json", { method: "DELETE", keepalive: true }).catch(function(){}); } catch(e){}
     try { if (window.RITTAI && RITTAI.peers) RITTAI.peers(null); } catch(e){}
+    try { RITTAI.myCol(null); RITTAI.mark(null); } catch(e){}
     bar(); if (!quiet) say("一緒に歩くのを終わりました");
   }
   function host(){
@@ -59620,7 +59625,7 @@ window.AREA816 = { get: function(){
 <script id="upd855">
 /* CAD-855：新しい版へ自動で切り替える。公開のたびに、この番号と version.json の番号をそろえる */
 (function(){
-  var V = "CAD-870", K = "cadUpd855";
+  var V = "CAD-871", K = "cadUpd855";
   window.APP_VER = V;
   function num(v){ var m = String(v || "").match(/(\d+)/); return m ? +m[1] : 0; }
   function go(v){ try { if (typeof save === "function") save(); } catch(e){} try { sessionStorage.setItem(K, v); } catch(e){} var c = ""; try { c = new URLSearchParams(location.search).get("cat") || ""; } catch(e){} location.replace(location.pathname + "?v=" + encodeURIComponent(v) + (c ? "&cat=" + encodeURIComponent(c) : "") + location.hash); }
