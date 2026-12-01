@@ -59442,10 +59442,92 @@ window.AREA816 = { get: function(){
   document.head.appendChild(st);
 })();
 </script>
+<script id="ai863">
+/* CAD-863（翔伍 12/1「俺専用にAIボタン」）：Claudeの中（Claude版）でだけ出る［AI］。言葉で頼むと、AIがアプリの中を直接操作して答える。
+   ・AIが何かする前に毎回、家のデータ（S）の控えを取る。［AIの前に戻す］で元に戻る。
+   ・GitHub版（お客さん・販売用）では window.claude が無いので、何もしない。 */
+(function(){
+  if (!window.claude || !window.claude.use) return;
+  var SMP = null, LOG = [], BAK = [], busy = false, el = null;
+  var MAP = [
+    "あなたは大工の翔伍さん専用のアシスタント。今開いているアプリ『見積即答CAD』（住宅リフォームの図面と見積）を、道具を使って直接操作する。返事は日本語で短く。",
+    "道具：read_house（今の家の一覧：部屋・壁・ドア窓・物。名札つき）、run_js（アプリの中でJavaScriptを動かす。最後の式の値か return の値が返る）、estimate（見積の合計と主な行）。",
+    "アプリの中の主な物（run_js から使える）：",
+    "・S：今の階の家のデータ。S.edges 外周（d:R/L/U/D/A, v:mm）、S.sashes ドア・窓（cat種類, name, w幅mm, h高さmm, host{t:'e'外周|'p'間仕切り, i番号}, pos 壁の始まりからの位置mm, drawn）、S.parts2D 間仕切り、S.fx 壁に付く物、S.lights 照明、S.fl 階の一覧、S.fi 今の階、S.ch 天井高。",
+    "・MADO.read()：名札つきの一覧（読むだけ）。MADO.write([{op:'set'|'add'|'remove', id:'名札', ...}])：名札で指して動かす・消す・置く。通らない時は {ok:false, why} が返る。成功すると保存と画面の更新まで自動。できるだけこちらを使う。",
+    "・S を直接書き換えた時は、必ず最後に save(); drawPlan(); を呼ぶ。",
+    "・calc()：見積の計算（rows, mitsu 見積金額, genka 原価）。EST721.open() 見積画面、SPEC730.open() 仕様画面、CATV849.open() カタログ、CATV849.openFile('lixil/ridea-h.json') その商品、toast('文') 画面に一言。",
+    "決まり：1) まず read_house か run_js で今の状態を確かめてから変える。2) 寸法はmm。3) 家を丸ごと消す・現場を消す・保存の一覧を消す事はしない。4) できない事・分からない事は正直に言い、手でやる時の押す場所を教える。5) 変えたら、何をどう変えたかを1〜3行で言う（数字つき）。6) 外のサイトには通信しない。"
+  ].join("\n");
+  function esc(s){ return String(s == null ? "" : s).replace(/[&<>"']/g, function(c){ return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]; }); }
+  function cut(v, n){ var t; try { t = typeof v === "string" ? v : JSON.stringify(v); } catch(e){ t = String(v); } if (t == null) t = "undefined"; return t.length > n ? t.slice(0, n) + "…（長いので省略）" : t; }
+  function snap(){ try { BAK.push(JSON.stringify(S)); if (BAK.length > 8) BAK.shift(); } catch(e){} }
+  function redraw(){ try { if (typeof drawPlan === "function") drawPlan(); } catch(e){} try { window.dispatchEvent(new CustomEvent("mado-change", { detail: { src: "ai863" } })); } catch(e){} }
+  var TOOLS = [
+    { name: "read_house", description: "今の家の一覧（部屋・壁・ドア窓・物、名札つき）を返す。読むだけ。", inputSchema: { type: "object", properties: {} },
+      execute: function(){ try { if (window.MADO && MADO.ready && MADO.ready()) return cut(MADO.read(), 14000); } catch(e){} return cut({ edges: S.edges, sashes: S.sashes, parts2D: S.parts2D, fx: S.fx, lights: S.lights, ch: S.ch, fi: S.fi }, 14000); } },
+    { name: "run_js", description: "アプリの中でJavaScriptを動かす。値を返したい時は return を書く。await も使える。", inputSchema: { type: "object", properties: { code: { type: "string" } }, required: ["code"] },
+      execute: async function(inp){ var code = String(inp && inp.code || ""); if (/localStorage\.clear|indexedDB\.deleteDatabase|location\.(href|replace|reload)/.test(code)) throw new Error("その操作はできません"); var AF = Object.getPrototypeOf(async function(){}).constructor; var r = await (new AF(code))(); redraw(); return cut(r === undefined ? "（終わりました）" : r, 6000); } },
+    { name: "estimate", description: "今の見積の合計と主な行を返す。", inputSchema: { type: "object", properties: {} },
+      execute: function(){ var r = calc(); return cut({ 見積金額: r.mitsu, 原価: r.genka, 行: (r.rows || []).filter(function(x){ return x && x.name; }).slice(0, 60).map(function(x){ return [x.grp, x.name, x.qty, x.unit, x.price, x.amt]; }) }, 9000); } }
+  ];
+  function css(){
+    if (document.getElementById("ai863css")) return; var st = document.createElement("style"); st.id = "ai863css";
+    st.textContent = "#ai863btn{flex:0 0 auto;height:58px;min-width:58px;padding:0 10px;border-radius:12px;border:2px solid #2563EB;background:#fff;color:#2563EB;font:inherit;font-weight:900;font-size:18px;display:flex;flex-direction:column;align-items:center;justify-content:center;line-height:1.1;margin-right:auto}#ai863btn small{font-size:11px;font-weight:800}"
+      + "#ai863p{position:fixed;left:0;right:0;bottom:0;z-index:2147483200;background:#fff;border-top:1px solid #DCE3EB;border-radius:16px 16px 0 0;box-shadow:0 -6px 24px rgba(0,0,0,.15);display:flex;flex-direction:column;max-height:62vh;padding:10px 12px calc(env(safe-area-inset-bottom,0px) + 10px);color:#18202A;font-family:inherit}"
+      + "#ai863p .lg{overflow:auto;flex:1 1 auto;min-height:60px;font-size:15px;line-height:1.55}#ai863p .m{margin:6px 0;padding:8px 10px;border-radius:10px;white-space:pre-wrap;word-break:break-word}#ai863p .u{background:#E6EFFA;margin-left:30px}#ai863p .a{background:#F4F6F8;margin-right:30px}#ai863p .w{color:#5B6673;font-size:13px}"
+      + "#ai863p textarea{width:100%;min-height:52px;font:inherit;font-size:16px;padding:8px 10px;border:1px solid #CBD3DC;border-radius:10px;resize:none}#ai863p .bt{display:flex;gap:8px;margin-top:8px}#ai863p .bt button{min-height:44px;padding:0 14px;border-radius:10px;border:1px solid #CBD3DC;background:#fff;font:inherit;font-size:15px;font-weight:800;color:#18202A}#ai863p .bt .go{background:#2563EB;border-color:#2563EB;color:#fff;flex:1}";
+    document.head.appendChild(st);
+  }
+  function addMsg(k, t){ LOG.push({ k: k, t: t }); if (LOG.length > 40) LOG.shift(); draw(); }
+  function draw(){
+    if (!el) return; var lg = el.querySelector(".lg");
+    lg.innerHTML = LOG.length ? LOG.map(function(m){ return '<div class="m ' + m.k + '">' + esc(m.t) + "</div>"; }).join("") : '<div class="m w">例：「洋室②の窓を1690にして右に寄せて」「今の見積いくら？一番高いのは？」「LDKの床をフローリングにして」</div>';
+    lg.scrollTop = lg.scrollHeight;
+    el.querySelector(".ud").disabled = !BAK.length || busy; el.querySelector(".go").disabled = busy; el.querySelector(".go").textContent = busy ? "考え中…" : "頼む";
+  }
+  function open(){
+    css(); if (el){ el.hidden = false; return; }
+    el = document.createElement("div"); el.id = "ai863p";
+    el.innerHTML = '<div class="lg"></div><textarea placeholder="AIに頼む事を書く"></textarea><div class="bt"><button type="button" class="go">頼む</button><button type="button" class="ud">AIの前に戻す</button><button type="button" class="cl">閉じる</button></div>';
+    document.body.appendChild(el);
+    el.querySelector(".cl").onclick = function(){ el.hidden = true; };
+    el.querySelector(".go").onclick = send;
+    el.querySelector(".ud").onclick = function(){ var b = BAK.pop(); if (!b) return; try { S = JSON.parse(b); if (typeof save === "function") save(); redraw(); addMsg("w", "AIが変える前に戻しました"); } catch(e){ addMsg("w", "戻せませんでした"); } };
+    draw();
+  }
+  async function send(){
+    if (busy || !el) return; var ta = el.querySelector("textarea"), q = ta.value.trim(); if (!q) return;
+    if (!SMP){ addMsg("w", "AIが使えません（Claudeのアプリの中で開いてください）"); return; }
+    ta.value = ""; addMsg("u", q); snap(); busy = true; draw();
+    var hist = LOG.filter(function(m){ return m.k === "u" || m.k === "a"; }).slice(-8).map(function(m){ return { role: m.k === "u" ? "user" : "assistant", content: m.t }; });
+    if (hist.length && hist[0].role !== "user") hist.shift();
+    hist[0] = { role: "user", content: MAP + "\n\n---\n" + hist[0].content };
+    var before = BAK[BAK.length - 1];
+    try {
+      var r = await SMP(hist, { tools: TOOLS, modelTier: "default", cache: false });
+      addMsg("a", (r && r.text) || "（返事がありませんでした）");
+    } catch(e){
+      addMsg("w", e && e.code === "rate_limited" ? "今は混んでいます。少し待ってから" : e && e.code === "not_granted" ? "AIを使う許可がありません" : "うまくいきませんでした：" + ((e && e.message) || e));
+    } finally {
+      try { if (before === JSON.stringify(S)) BAK.pop(); } catch(e){}   /* 何も変わらなかった時は控えを捨てる */
+      busy = false; draw();
+    }
+  }
+  function btn(){
+    var row = document.getElementById("pin855row"); if (!row || !row.parentNode) return;
+    var b = document.getElementById("ai863btn");
+    if (!b){ css(); b = document.createElement("button"); b.type = "button"; b.id = "ai863btn"; b.innerHTML = "AI<small>頼む</small>"; b.onclick = function(e){ e.stopPropagation(); open(); }; }
+    if (b.parentNode !== row.parentNode || b.nextSibling !== row) row.parentNode.insertBefore(b, row);
+  }
+  window.claude.use("sample").then(function(s){ if (!s) return; SMP = s; setInterval(btn, 800); btn(); }).catch(function(){});
+  window.AI863 = { open: open };
+})();
+</script>
 <script id="upd855">
 /* CAD-855：新しい版へ自動で切り替える。公開のたびに、この番号と version.json の番号をそろえる */
 (function(){
-  var V = "CAD-862", K = "cadUpd855";
+  var V = "CAD-863", K = "cadUpd855";
   window.APP_VER = V;
   function num(v){ var m = String(v || "").match(/(\d+)/); return m ? +m[1] : 0; }
   function go(v){ try { if (typeof save === "function") save(); } catch(e){} try { sessionStorage.setItem(K, v); } catch(e){} var c = ""; try { c = new URLSearchParams(location.search).get("cat") || ""; } catch(e){} location.replace(location.pathname + "?v=" + encodeURIComponent(v) + (c ? "&cat=" + encodeURIComponent(c) : "") + location.hash); }
