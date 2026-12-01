@@ -54129,9 +54129,13 @@ body #st2 #zRow button:is(#zUndoBtn,#zRedoBtn):disabled{opacity:.6}
   function shortV(v){ var o = +v.outW || +v.outH; return o > 0 ? { id: v.id, name: o.toLocaleString("ja-JP") + "（" + v.id + "）" } : v; }
   function matchId(a, sel){ return Array.isArray(a.match) ? a.match.map(function(k){ return sel[k] || ""; }).join("") : null; }   /* CAD-715：網戸など、呼称（幅＋高さ）ごとの値段 */
   function addDefault(a){ return a.included != null ? a.included : (a.id === "handle" && a.values[0] ? a.values[0].id : ""); }
+  /* CAD-853：オプションの値に「開き方(open)・色(color)」など選ぶ項目と同じ名前の印があれば、今の選びに合う物だけ出す（片開き用・親子用の被りを消す） */
+  function fitSel852(d, v, sel){ var ps = d.pick || []; for (var i = 0; i < ps.length; i++){ var k = ps[i].id; if (!v || v[k] == null || sel[k] == null) continue; var a = Array.isArray(v[k]) ? v[k].map(String) : String(v[k]).split("|"); if (a.indexOf(String(sel[k])) < 0) return false; } return true; }
+  function remap852(d, a, vid, sel){ if (!vid) return vid; var vs = a.values || [], v = vs.filter(function(x){ return x.id === vid; })[0]; if (!v) return ""; if (fitSel852(d, v, sel)) return vid; var w = vs.filter(function(x){ return x.name && x.name === v.name && fitSel852(d, x, sel); })[0]; return w ? w.id : ""; }
+  function noneOf852(vs){ return vs.some(function(v){ return v.id === "none" || v.name === "なし"; }); }
   function total(d, sel, ad){ var R = rowsFor(d, sel); var r = R.length === 1 ? R[0] : null; if (!r) return null; var t = +r.teika || 0, miss = [];
     (d.adds || []).forEach(function(a){ if (ad.keyset === "face" && (a.id === "handle" || a.id === "cylinder")) return;   /* CAD-740：顔認証はハンドル・シリンダー込み */
-      if (a.always && Array.isArray(a.match)){ var mv = alwaysV(a, sel); if (mv) t += +mv.teika || 0; else miss.push(a.name); return; } if (ad[a.id]) t += addDiff(a, ad[a.id]); });
+      if (a.always && Array.isArray(a.match)){ var mv = alwaysV(a, sel); if (mv) t += +mv.teika || 0; else miss.push(a.name); return; } var aid = remap852(d, a, ad[a.id], sel); if (aid) t += addDiff(a, aid); });
     return { teika: t, row: r, miss: miss }; }
   /* CAD-728：部材を足して1つの品にする（玄関ドアの枠など）。always の adds は選んだ組に合う値を必ず足す */
   function alwaysV(a, sel){ var mid = matchId(a, sel); return (a.values || []).filter(function(x){ return x.id === mid; })[0] || null; }
@@ -54212,7 +54216,9 @@ body #st2 #zRow button:is(#zUndoBtn,#zRedoBtn):disabled{opacity:.6}
     P.forEach(function(p, i){ if ((p.values || []).length < 2) return; var R = rowsFor(d, st.sel, i), ok = {}; R.forEach(function(r){ ok[r[p.id]] = 1; }); h += chips(p.id, shortP(p), p.values.filter(function(v){ return ok[v.id]; }).map(shortV), st.sel[p.id], null); });
     (d.adds || []).forEach(function(a){ if (a.always && Array.isArray(a.match)){ var av = alwaysV(a, st.sel); h += '<div style="margin:6px 2px;font-size:12.5px;font-weight:700;color:' + (av ? "var(--sub,#5B6673)" : "#B91C1C") + '">＋' + esc(a.name) + "：" + (av ? (+av.teika || 0).toLocaleString("ja-JP") + "円（自動で足す）" : "この組み合わせの値段がありません") + "</div>"; return; }
       if (Array.isArray(a.match)){ var mid = matchId(a, st.sel), mv = (a.values || []).filter(function(x){ return x.id === mid; })[0]; if (st.ad[a.id] && (!mv || st.ad[a.id] !== mv.id)) st.ad[a.id] = mv ? mv.id : ""; h += chips("__add:" + a.id, a.name, [{ id: "", name: "なし" }].concat(mv ? [{ id: mv.id, name: "あり（+" + (+mv.teika || 0).toLocaleString("ja-JP") + "）" }] : []), st.ad[a.id] || "", null); return; }
-      h += chips("__add:" + a.id, a.name, (a.included != null || a.id === "handle" ? [] : [{ id: "", name: "なし" }]).concat((a.values || []).map(function(v){ var df = addDiff(a, v.id); return { id: v.id, name: v.name + (df ? "（" + (df > 0 ? "+" : "−") + Math.abs(df).toLocaleString("ja-JP") + "）" : "") }; })), st.ad[a.id] || "", null); });
+      var vs852 = (a.values || []).filter(function(v){ return fitSel852(d, v, st.sel); }); if (st.ad[a.id]) st.ad[a.id] = remap852(d, a, st.ad[a.id], st.sel);
+      var nid852 = (vs852.filter(function(v){ return v.id === "none" || v.name === "なし"; })[0] || {}).id;
+      h += chips("__add:" + a.id, a.name, (a.included != null || a.id === "handle" || nid852 ? [] : [{ id: "", name: "なし" }]).concat(vs852.map(function(v){ var df = addDiff(a, v.id); return { id: v.id, name: (v.name || v.hinban || v.id) + (df ? "（" + (df > 0 ? "+" : "−") + Math.abs(df).toLocaleString("ja-JP") + "）" : "") }; })), st.ad[a.id] || nid852 || "", null); });
     (d.pick || []).forEach(function(p){ if (P.indexOf(p) < 0 && (p.values || []).length > 1) h += chips(p.id, p.name + (p.price === false ? "（値段は同じ）" : ""), p.values, st.sel[p.id], null); });
     var T = total(d, st.sel, st.ad), mk = mkName(d.maker), rt = rate(mk);
     h += "<div style='margin-top:12px;padding:10px;border-radius:10px;background:#F3F7FC;font-size:14px;line-height:1.6'>" + (T ? "定価 <b>" + T.teika.toLocaleString("ja-JP") + "円</b> × 掛率 " + rt + "%（" + esc(mk) + "）＝ <b>" + Math.round(T.teika * rt / 100).toLocaleString("ja-JP") + "円</b>" : "この組み合わせはカタログにありません") + "<div style='font-size:11px;color:var(--sub,#5B6673)'>" + esc(d.src || "") + "（" + esc(d.year || "") + "・" + esc(d.tax || "") + "）　掛率は単価表の「掛率の設定」で変えられます</div></div>";
@@ -54335,8 +54341,9 @@ body #st2 #zRow button:is(#zUndoBtn,#zRedoBtn):disabled{opacity:.6}
   }
   function reqAdd740(a){ return a.id === "handle" && !a.always; }   /* 引戸のハンドルは必ず要る（なしは出さない） */
   function addVals740(a){
-    var vs = (a.values || []).filter(function(v){ return !(a.id === "keyset" && v.id === "face" && st.sel.entry !== "ac100v") && fitDesign740(v) && fitSize741(v) && !(reqAdd740(a) && v.id === "none"); });
-    var hasNone = vs.some(function(v){ return v.id === "none"; });
+    var vs = (a.values || []).filter(function(v){ return !(a.id === "keyset" && v.id === "face" && st.sel.entry !== "ac100v") && fitDesign740(v) && fitSize741(v) && fitSel852(st.d, v, st.sel) && !(reqAdd740(a) && v.id === "none"); });
+    if (st.ad && st.ad[a.id]) st.ad[a.id] = remap852(st.d, a, st.ad[a.id], st.sel);
+    var hasNone = noneOf852(vs);
     return (a.included != null || a.id === "handle" || hasNone ? [] : [{ id: "", name: "なし" }]).concat(vs);
   }
   /* 段の一覧（毎回作り直す） */
@@ -54489,7 +54496,7 @@ body #st2 #zRow button:is(#zUndoBtn,#zRedoBtn):disabled{opacity:.6}
     }).catch(function(x){ try { console.warn("[CAT705] 浴室", x); } catch(y){} $("mbox").innerHTML = "<h3>カタログから選ぶ</h3><p class='hint'>カタログを読み込めませんでした（電波を確かめてください）。</p><div class='row'><button type='button' class='btn' id='c705x' style='width:100%;min-height:46px'>閉じる</button></div>"; $("c705x").onclick = function(){ $("modal").hidden = true; }; });
   }
   /* CAD-849：カタログの画面（値段を見るだけ）が使う道具 */
-  var H849 = { priced: priced, rowsFor: rowsFor, total: total, addDefault: addDefault, fix: fix, label: label, addDiff: addDiff, mkName: mkName, rate: rate,
+  var H849 = { fitSel: fitSel852, remap: remap852, noneOf: noneOf852, priced: priced, rowsFor: rowsFor, total: total, addDefault: addDefault, fix: fix, label: label, addDiff: addDiff, mkName: mkName, rate: rate,
     entries: function(){ var L = (idx || []).slice(); Object.keys(EQG848).forEach(function(k){ L = L.concat(tkList848({ k: k }, L.filter(function(e){ return EQG848[k].indexOf(e.group) >= 0; }))); }); return L; },
     eqOf: function(group){ for (var k in EQG848){ if (EQG848[k].indexOf(group) >= 0) return k; } return null; } };
   window.CAT705 = { v: 1, h849: H849, eqKinds: function(){ return Object.keys(EQG848); }, openExtra: openExtra, base: function(){ return BASE; }, setBase: function(b){ BASE = b; idx = null; files = Object.create(null); }, groupOf: groupOf, open: open, loadIndex: loadIndex, loadFile: loadFile, makers: function(){ var m = seenMakers.slice(); (S && S.sashes || []).forEach(function(sa){ if (sa.cat705 && m.indexOf(sa.cat705.maker) < 0) m.push(sa.cat705.maker); }); return m; }, _total: total, _fix: fix };
@@ -59235,9 +59242,11 @@ window.AREA816 = { get: function(){
         var vs = p.values.filter(function(v){ return ok[v.id]; }); if (vs.length < 2) return;
         x += '<div style="font-size:13px;font-weight:800;margin-top:6px">' + esc(p.name) + '</div><div class="ch">' + vs.map(function(v){ var hx = /^#[0-9a-f]{3,8}$/i.test(String(v.colHex || "")) ? v.colHex : (/^(color|colour|iro)$/.test(p.id) || /色|カラー/.test(p.name || "") ? colGuess851(v) : "");   /* CAD-851：色は色見本つき（データに色が無い時は名前から近い色） */
           return '<button type="button" data-p="' + esc(p.id) + '" data-v="' + esc(v.id) + '" aria-pressed="' + (V.sel[p.id] === v.id) + '"' + (hx ? ' style="padding-left:6px"' : "") + ">" + (hx ? '<span style="display:inline-block;width:22px;height:22px;border-radius:6px;border:1px solid #CBD3DC;background:' + hx + ';vertical-align:middle;margin-right:6px"></span>' : "") + (function(n){ var m = n.match(/^(.*?)（(.*)）$/); return m && m[1] ? esc(m[1]) + '<small style="font-size:11px;font-weight:700;opacity:.75;margin-left:3px">' + esc(m[2]) + "</small>" : esc(n); })(String(v.name)) + "</button>"; }).join("") + "</div>"; });
-      (d.pick || []).forEach(function(p){ if (P.indexOf(p) >= 0 || (p.values || []).length < 2 || p.price !== false) return; if (V.sel[p.id] == null) V.sel[p.id] = p.values[0].id;   /* CAD-851：色など、値段の変わらない選び方も見せる（色は色見本つき） */
+      (d.pick || []).forEach(function(p){ var am = (d.adds || []).some(function(a){ return a.always && Array.isArray(a.match) && a.match.indexOf(p.id) >= 0; });   /* CAD-853：開き方・鍵など、枠や子扉の値段で変わる選び方も出す */
+        if (P.indexOf(p) >= 0 || (p.values || []).length < 2 || (p.price !== false && !am)) return; if (V.sel[p.id] == null) V.sel[p.id] = p.values[0].id;   /* CAD-851：色など、値段の変わらない選び方も見せる（色は色見本つき） */
+        var pv = am ? p.values.filter(function(v){ var s2 = Object.assign({}, V.sel); s2[p.id] = v.id; var t = h.total(d, s2, {}); return t && !t.miss.length; }) : p.values; if (pv.length < 2) return; if (pv.every(function(v){ return v.id !== V.sel[p.id]; })) V.sel[p.id] = pv[0].id;
         var cs = /^(color|colour|iro)$/.test(p.id) || /色|カラー/.test(p.name || "");
-        x += '<div style="font-size:13px;font-weight:800;margin-top:6px">' + esc(p.name) + '<small style="font-weight:700;color:var(--sub,#5B6673);margin-left:6px">値段は同じ</small></div><div class="ch">' + p.values.map(function(v){ var hx = /^#[0-9a-f]{3,8}$/i.test(String(v.colHex || "")) ? v.colHex : (cs ? colGuess851(v) : "");
+        x += '<div style="font-size:13px;font-weight:800;margin-top:6px">' + esc(p.name) + (am ? "" : '<small style="font-weight:700;color:var(--sub,#5B6673);margin-left:6px">値段は同じ</small>') + '</div><div class="ch">' + pv.map(function(v){ var hx = /^#[0-9a-f]{3,8}$/i.test(String(v.colHex || "")) ? v.colHex : (cs ? colGuess851(v) : "");
           return '<button type="button" data-p="' + esc(p.id) + '" data-v="' + esc(v.id) + '" aria-pressed="' + (V.sel[p.id] === v.id) + '"' + (hx ? ' style="padding-left:6px"' : "") + ">" + (hx ? '<span style="display:inline-block;width:22px;height:22px;border-radius:6px;border:1px solid #CBD3DC;background:' + hx + ';vertical-align:middle;margin-right:6px"></span>' : "") + esc(String(v.name)) + "</button>"; }).join("") + "</div>"; });
       var RR = h.rowsFor(d, V.sel), mat = RR.length > 1 && RR.some(function(r){ return r.name || r.hinban; });
       if (mat){   /* CAD-850：材料（床・壁・天井など）は、品ごとの一覧（お客さんに出す値段は 1㎡・1枚あたりの材料だけ） */
@@ -59263,8 +59272,9 @@ window.AREA816 = { get: function(){
       } else x += '<div class="pb">この組み合わせの値段は、カタログにありません。</div>';
       var AD = (d.adds || []).filter(function(a){ return !a.always && !Array.isArray(a.match) && (a.values || []).length; });
       if (AD.length){ x += "<details" + (V.opn ? " open" : "") + "><summary>オプション（" + AD.length + "）</summary>";
-        AD.forEach(function(a){ x += '<div style="font-size:13px;font-weight:800;margin-top:6px">' + esc(a.name) + '</div><div class="ch">' + (a.included != null ? [] : [{ id: "", name: "なし" }]).concat(a.values).map(function(v){ var df = v.id ? h.addDiff(a, v.id) : 0, c = df ? Math.round(custOf(df * rt / 100, { fix: { kind: "teika379", maker: mkn } })) : 0;
-          return '<button type="button" data-a="' + esc(a.id) + '" data-v="' + esc(v.id) + '" aria-pressed="' + ((V.ad[a.id] || "") === v.id) + '">' + esc(String(v.name).slice(0, 26)) + (c ? "（" + (c > 0 ? "+" : "−") + man(Math.abs(c)) + "）" : "") + "</button>"; }).join("") + "</div>"; });
+        AD.forEach(function(a){ var vs = a.values.filter(function(v){ return h.fitSel(d, v, V.sel); }); if (V.ad[a.id]) V.ad[a.id] = h.remap(d, a, V.ad[a.id], V.sel); if (!vs.length) return;
+          x += '<div style="font-size:13px;font-weight:800;margin-top:6px">' + esc(a.name) + '</div><div class="ch">' + (a.included != null || h.noneOf(vs) ? [] : [{ id: "", name: "なし" }]).concat(vs).map(function(v){ var df = v.id ? h.addDiff(a, v.id) : 0, c = df ? Math.round(custOf(df * rt / 100, { fix: { kind: "teika379", maker: mkn } })) : 0;
+          return '<button type="button" data-a="' + esc(a.id) + '" data-v="' + esc(v.id) + '" aria-pressed="' + ((V.ad[a.id] || "") === v.id || (!V.ad[a.id] && (v.id === "none" || v.name === "なし"))) + '">' + esc(String(v.name || v.hinban || v.id).slice(0, 26)) + (c ? "（" + (c > 0 ? "+" : "−") + man(Math.abs(c)) + "）" : "") + "</button>"; }).join("") + "</div>"; });
         x += "</details>"; }
       var fav = MEM.fav.indexOf(e.file) >= 0, pg = T && T.row && T.row.page ? T.row.page : null;
       x += '<div class="bt"><button type="button" data-k="fav" class="' + (fav ? "m" : "") + '">' + (fav ? "★ よく見るから外す" : "☆ よく見るに入れる") + '</button><button type="button" data-k="cost">' + (MEM.cost ? "仕入れを隠す" : "仕入れを見る") + "</button></div>";
