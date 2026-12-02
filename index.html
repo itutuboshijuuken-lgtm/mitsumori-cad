@@ -1055,7 +1055,7 @@ async function cloudRestore(silent){
   LSs("zochiku-projects-v1", PJ); LSs("zochiku-cloud-v1", clLast);
   if (n && PJ.list.some(x => x.id === PJ.cur)) loadProject(PJ.cur);
   const putPrice = () => { try { PR = JSON.parse(d.price); localStorage.setItem("zochiku-price-v1", d.price); } catch(e){} };
-  if (d.price){ if (silent){ if (!localStorage.getItem("zochiku-price-v1")) putPrice(); } else setTimeout(() => askOK("単価表もクラウドに保存した内容に戻しますか？\n（この端末の単価表は上書きされます）", "戻す", () => { putPrice(); toast("単価表も戻しました"); }), 400); }
+  if (d.price){ if (silent){ let lp873 = null, cp873 = null; try { lp873 = JSON.parse(localStorage.getItem("zochiku-price-v1") || "null"); } catch(e){} try { cp873 = JSON.parse(d.price); } catch(e){} if (!lp873 || (cp873 && (cp873.upd || 0) > (lp873.upd || 0))){ putPrice(); try { apply873(); if (typeof drawPrice === "function") drawPrice(); } catch(e){} } }   /* CAD-873：クラウドの方が新しい時も戻す */ else setTimeout(() => askOK("単価表もクラウドに保存した内容に戻しますか？\n（この端末の単価表は上書きされます）", "戻す", () => { putPrice(); toast("単価表も戻しました"); }), 400); }
   if (silent){ if (n){ toast(`${n}件の現場をクラウドから戻しました`); go(S.mode === "pt" ? 4 : S.edges ? 2 : 1); } try { window.__cl873 = d.last || null; } catch(e){} return; }   /* CAD-873：戻した現場に合う画面へ（前は step のまま＝最初の新築の画面に戻っていた）。前回の画面は d.last から CAD873 が開く */
   toast(n ? `${n}件の現場をクラウドから戻しました` : "この端末の方が新しいので、戻す現場はありませんでした");
   projectSheet(); go(step);
@@ -1783,7 +1783,7 @@ function saveP(){
   /* ===== 段階1・周辺一本化：saveP（旧連鎖 blk45 → 本体 を畳み込み） =====
      有料ゲート（旧 blk45）は IIFE 局所の状態 snap（blk45 評価時に読み取った保存済み単価）と isPro／inTut／say を使うため、実体は blk45 の旧位置に HB.__savePGate45 として登録だけ残し、本体の実処理は core として渡す（drawToolsUICore と同じ作法）。
      ゲートの分岐条件・巻き戻し・snap の更新は blk45 側に verbatim のまま置き、1文字も変えていない。blk45 評価前はゲートが無かった元の姿通り core だけが走る。戻り値は全段とも実質 undefined で一致。 */
-  const __savePCore = () => { try { localStorage.setItem("zochiku-price-v1", JSON.stringify(PR)); } catch(e){} schedCloud(); };
+  const __savePCore = () => { PR.upd = Date.now(); try { localStorage.setItem("zochiku-price-v1", JSON.stringify(PR)); } catch(e){} schedCloud(); };   /* CAD-873：upd＝クラウドの単価と新しさを比べる */
   if (HB.__savePGate45) return HB.__savePGate45(__savePCore);
   __savePCore();
 }
@@ -11502,13 +11502,76 @@ function itemSpec(it){
   if (/合板|ボード/.test(it.cat)) return `${it.t}mm・${it.w}×${it.len}`;
   return it.cat === "釘" && it.qty > 1 ? `1${it.unit}${fmt(it.qty)}本` : it.unit;
 }
+/* ---------- CAD-873（翔伍 12/2「木材は立米単価も適用させて」「おれのはこれに合わせて」）----------
+   ・木材は 立米単価 から1本の値段を出す。材木屋（新宮 山口市場）の見積と同じ計算：
+       材積＝長さ×厚×幅（㎥・小数4桁で四捨五入）、1本＝材積×立米単価（円未満四捨五入）。束で買う物は1束の値段のまま。
+   ・樹種・等級・太さの区分（小割＝60mm以下、板＝厚20mm未満）ごとに立米単価を1つ持ち（PR.m3）、変えると同じ区分の材が全部変わる。
+   ・翔伍の単価（新宮 山口市場 2026/7/9 の見積・iPhoneのメモ・三和の掛率）を1回だけ入れる（PR.my873）。どれも原価。
+   ・販売する時は、初期の単価をこの値の2割増しにする（翔伍 12/2「販売時は2割り増しにする。それまでは俺の単価」）。SALE873 を true に。 */
+const SALE873 = false;
+const SHIN873 = { src: "新宮 山口市場の見積（2026/7/9）", rows: [
+  ["メルクシパイン集成 AP 30×500 4.2m（カウンター）", "集成材", "AP", 4200, 30, 500, 143000],
+  ["タモ集成 FJL 30×500 4.2m（カウンター）", "集成材", "FJL", 4200, 30, 500, 320000],
+  ["檜KD 105角 4m（柱・土台）", "ヒノキ", "KD", 4000, 105, 105, 100000], ["檜KD 105角 3m（柱・土台）", "ヒノキ", "KD", 3000, 105, 105, 100000],
+  ["杉KD 105角 4m（柱）", "スギ", "KD", 4000, 105, 105, 85000], ["杉KD 105角 3m（柱）", "スギ", "KD", 3000, 105, 105, 85000],
+  ["杉KD 45×105 3m（間柱）", "スギ", "KD", 3000, 45, 105, 85000], ["杉KD 30×105 3m（間柱）", "スギ", "KD", 3000, 30, 105, 85000],
+  ["米松KD 45×45 4m", "米松", "KD", 4000, 45, 45, 130000], ["米松KD 45×45 3m", "米松", "KD", 3000, 45, 45, 130000],
+  ["米松KD 45×60 4m", "米松", "KD", 4000, 45, 60, 130000], ["米松KD 45×60 3m", "米松", "KD", 3000, 45, 60, 130000],
+  ["杉KD 36×45 4m（胴縁・野縁）", "スギ", "KD", 4000, 36, 45, 90000], ["杉KD 30×45 4m（胴縁・野縁）", "スギ", "KD", 4000, 30, 45, 90000],
+  ["杉 1等GR 15×105 4m（貫・板）", "スギ", "1等GR", 4000, 15, 105, 60000]
+], taba: [["杉 12×75 2m（24枚束）", "スギ", "", 2000, 12, 75, 1700, 24]] };
+function zai4_873(it){ return Math.round((+it.len || 0) * (+it.t || 0) * (+it.w || 0) / 100000); }   /* 材積（1万分の1㎥） */
+function m3price873(it){ return Math.round(zai4_873(it) * (+it.m3 || 0) / 10000); }
+function key873(it){ const t = Math.min(+it.t || 0, +it.w || 0), w = Math.max(+it.t || 0, +it.w || 0), g = it.g || (/KD/i.test(it.name || "") ? "KD" : "");
+  return normSp(it.sp) + "|" + g + "|" + (t && t < 20 ? "板" : w && w <= 60 ? "小割" : ""); }
+function label873(k){ const a = k.split("|"); return (a[0] || "") + (a[1] ? " " + a[1] : "") + (a[2] ? "（" + a[2] + "）" : ""); }
+function woodOk873(it){ return it && (it.cat === "木材" || it.cat === "集成材" || it.sp) && it.unit === "本" && +it.t > 0 && +it.w > 0 && +it.len > 0; }
+function m3Group873(k, v){ PR.m3 = PR.m3 || {}; PR.m3[k] = v; let n = 0;
+  PR.items.forEach(it => { if (woodOk873(it) && key873(it) === k){ it.m3 = v; it.price = m3price873(it); it.my = 1; delete it.kari; n++; } }); return n; }
+function apply873(){
+  if (!PR || PR.my873) return; const up = SALE873 ? 1.2 : 1;
+  PR.m3 = PR.m3 || {};
+  SHIN873.rows.forEach(r => {
+    const nv = { name: r[0], cat: "木材", sp: r[1], g: r[2], t: r[4], w: r[5], len: r[3], unit: "本", qty: 1, m3: Math.round(r[6] * up), my: 1, src: SHIN873.src };
+    nv.price = m3price873(nv);
+    const ex = PR.items.find(it => woodOk873(it) && normSp(it.sp) === normSp(nv.sp) && secEq(it, nv.t, nv.w) && Math.abs((+it.len || 0) - nv.len) < 50);
+    if (ex){ Object.assign(ex, { g: ex.g || nv.g, m3: nv.m3, price: nv.price, my: 1, src: nv.src }); delete ex.kari; } else PR.items.push(nv);
+    PR.m3[key873(nv)] = nv.m3;
+  });
+  SHIN873.taba.forEach(r => { const ex = PR.items.find(it => normSp(it.sp) === "スギ" && secEq(it, r[4], r[5]) && /束/.test(it.unit || ""));
+    const nv = { name: r[0], cat: "木材", sp: r[1], t: r[4], w: r[5], len: r[3], unit: "束", qty: r[7], price: Math.round(r[6] * up), my: 1, src: SHIN873.src };
+    if (ex){ Object.assign(ex, { price: nv.price, qty: nv.qty, my: 1, src: nv.src }); delete ex.kari; } else PR.items.push(nv); });
+  /* 同じ樹種・等級・区分の材は、見積書に無い長さ・太さも同じ立米単価で出す */
+  PR.items.forEach(it => { if (woodOk873(it) && !it.m3 && PR.m3[key873(it)]){ it.m3 = PR.m3[key873(it)]; it.price = m3price873(it); it.my = 1; delete it.kari; } });
+  /* 手間・外注の原価（iPhoneのメモ） */
+  const W = { ninku: 25000, siding: 8000, namakon: 20000, kuuzumi: 5000, cloth: 1400, clothNew: 1400, floorFin: 5000, ashiba: 1300, caulkM: 550 };
+  PR.myw = PR.myw || {}; Object.keys(W).forEach(k => { if (WORK.some(x => x[0] === k)){ PR.work[k] = Math.round(W[k] * up); PR.myw[k] = 1; } });
+  PR.my873 = 1; try { localStorage.setItem("zochiku-price-v1", JSON.stringify(PR)); } catch(e){} try { schedCloud(); } catch(e){}
+}
+function live873(){   /* 材料を直す画面：立米単価を入れたら、その場で1本の値段を出す */
+  const f = id => document.getElementById(id); if (!f("fM3")) return;
+  const up = () => { const it = { t: +f("fT").value || 0, w: +f("fW").value || 0, len: +f("fL").value || 0, m3: +f("fM3").value || 0 }, c = f("m3calc873");
+    if (it.m3 > 0 && it.t && it.w && it.len){ const z = zai4_873(it), pr = m3price873(it); c.textContent = "材積 " + (z / 10000).toFixed(4) + "㎥ × " + fmt(it.m3) + "円 ＝ " + fmt(pr) + "円/本"; f("fP").value = pr; f("fP").readOnly = true; }
+    else { c.textContent = "木材は「立米単価」を入れると、厚さ×幅×長さから1本の値段を自動で出します（材木屋の見積と同じ計算）。"; f("fP").readOnly = false; } };
+  ["fT", "fW", "fL", "fM3"].forEach(k => { if (f(k)) f(k).addEventListener("input", up); }); up();
+}
+try { apply873(); } catch(e){ try { console.warn("[CAD-873] 単価", e); } catch(x){} }
 function drawPrice(){
   $("priceList").innerHTML = (PR.src ? `<p class="hint">いまの単価：${esc(PR.src)}</p>` : "") + (PR.items.some(it => it.kari) ? `<p class="hint">「仮」の材料は、見積で使っているのに値段が分からない物です。仕入れ先などで確かめた値段を入れると「仮」が消えます。</p>` : "") + CATS.map(cat => {
     const list = PR.items.map((it, i) => [it, i]).filter(([it]) => it.cat === cat);
     if (!list.length) return "";
-    return `<div class="pgrp">${cat}</div>` + list.map(([it, i]) => `<button class="prow" data-it="${i}" type="button"><span>${it.kari ? `<span class="kari">仮</span> ` : ""}${esc(it.name)}<small>${esc(itemSpec(it))}</small></span><b>${fmt(it.price)}円/${esc(it.unit)}</b></button>`).join("");
+    return `<div class="pgrp">${cat}</div>` + list.map(([it, i]) => `<button class="prow" data-it="${i}" type="button"><span>${it.kari ? `<span class="kari">仮</span> ` : it.my ? `<span class="my873">自分</span> ` : ""}${esc(it.name)}<small>${esc(itemSpec(it))}${it.m3 ? `・立米 ${fmt(it.m3)}円` : ""}</small></span><b>${fmt(it.price)}円/${esc(it.unit)}<i class="chg873">変える ›</i></b></button>`).join("");
   }).join("");
   $("priceList").querySelectorAll("[data-it]").forEach(b => b.onclick = () => editItem(+b.dataset.it, null, drawPrice));
+  try {   /* CAD-873：木材の立米単価（樹種・等級・区分ごと）。1つ変えると同じ区分の材が全部変わる */
+    const ks = Object.keys(PR.m3 || {}).filter(k => PR.items.some(it => woodOk873(it) && key873(it) === k));
+    if (ks.length){
+      const bx = document.createElement("div"); bx.className = "m3box873";
+      bx.innerHTML = `<div class="pgrp">木材の立米単価（ここを変えると、同じ区分の材が全部変わります）</div>` + ks.map(k => `<button class="prow" data-m3k="${esc(k)}" type="button"><span><span class="my873">自分</span> ${esc(label873(k))}<small>${PR.items.filter(it => woodOk873(it) && key873(it) === k).length}種類の材に使用</small></span><b>${fmt(PR.m3[k])}円/㎥<i class="chg873">変える ›</i></b></button>`).join("");
+      $("priceList").insertBefore(bx, $("priceList").querySelector(".pgrp") || null);
+      bx.querySelectorAll("[data-m3k]").forEach(b => b.onclick = () => { const k = b.dataset.m3k; openPad({ title: label873(k) + " の立米単価", sub: "同じ区分の材の1本の値段が、全部この立米単価で計算し直されます", unit: "円/㎥", value: PR.m3[k], done: v => { if (v != null && v > 0){ const n = m3Group873(k, Math.round(v)); saveP(); drawPrice(); toast(n + "種類の材の値段を計算し直しました"); } } }); });
+    }
+  } catch(e){}
   $("workList").innerHTML = WORK.map(([k, n, u]) => `<button class="set" data-wk="${k}" type="button"><span>${n}<small>${u}</small></span><b>${k === "daikuTsubo" ? fmt(PR.work[k] || WORK.find(x => x[0] === k)[4]) : PR.work[k] ? fmt(PR.work[k]) : `<span class="kari">仮</span> ${fmt(WORK.find(x => x[0] === k)[4])}`}</b></button>`).join("") + `<p class="hint">「仮」は全国の目安です。自分の単価を入れると置き換わります。</p><p class="hint">「大工手間 基本坪単価」には初期値（坪${fmt(WORK.find(x => x[0] === "daikuTsubo")[4])}円・棟上げ込み）が入っています。自分の単価に変えられます（新築・増築の大工手間の基本になります）。階段の取付手間は段あたりの単価です。</p>`;   /* CAD-391 */
   $("workList").querySelectorAll("[data-wk]").forEach(b => b.onclick = () => { const w = WORK.find(x => x[0] === b.dataset.wk); openPad({title: w[1], sub: w[0] === "daikuTsubo" ? (PR.work[w[0]] ? "原価の単価（空のまま決定で初期値に戻ります）" : `初期値 ${fmt(w[4])}円/坪（棟上げ込み）で計算しています。自分の単価に変えられます`) : PR.work[w[0]] ? "原価の単価" : `今は平均 ${fmt(w[4])}（仮）`, unit: w[2], value: PR.work[w[0]] || (w[0] === "daikuTsubo" ? w[4] : ""), done: v => { PR.work[w[0]] = v || 0; saveP(); drawPrice(); }}); });   /* CAD-391：基本坪単価の案内 */
   if (window.__drawKake379) window.__drawKake379();
@@ -11521,17 +11584,22 @@ function editItem(i, preset, after){
     <div><label>樹種</label><select id="fSp"><option value="">—</option>${SPECIES.map(s => `<option ${normSp(it.sp) === s && it.sp ? "selected" : ""}>${s}</option>`).join("")}</select></div>
     <div><label>単位</label><input id="fUnit" value="${esc(it.unit || "本")}"></div></div>
     <div class="g2"><div><label>厚さ（mm）</label><input id="fT" inputmode="decimal" value="${it.t || ""}"></div><div><label>幅（mm）</label><input id="fW" inputmode="decimal" value="${it.w || ""}"></div><div><label>長さ（mm）</label><input id="fL" inputmode="decimal" value="${it.len || ""}"></div></div>
+    <div class="g2"><div><label>等級</label><input id="fG" value="${esc(it.g || "")}" placeholder="KD・1等GR"></div><div style="grid-column:2/4"><label>立米単価（円/㎥）木材だけ</label><input id="fM3" inputmode="decimal" value="${it.m3 || ""}" placeholder="例：85000"></div></div><p class="hint" id="m3calc873" style="font-size:12px;margin:2px 0 4px"></p><label style="display:flex;gap:6px;align-items:center;font-size:13px;margin:0 0 6px"><input type="checkbox" id="fAll873" checked style="width:auto;margin:0">同じ樹種・等級の材にも、この立米単価を入れる</label>
     <div class="g2"><div style="grid-column:1/3"><label>値段（円・1単位あたり）</label><input id="fP" inputmode="decimal" value="${it.price ?? ""}"></div><div><label>1単位の本数</label><input id="fQ" inputmode="decimal" value="${it.qty || 1}"></div></div>
     <p class="hint" style="font-size:12px">束で買う物は「1単位の本数」に入り数を（例：24枚束→24）。釘は1箱の本数を入れると箱数で出ます。</p>
     <div class="row">${i >= 0 ? `<button class="btn sub" id="fDel" type="button" style="color:var(--ng)">消す</button>` : `<button class="btn sub" id="fCancel" type="button">×</button>`}<button class="btn pri" id="fOk" type="button">保存</button></div>`;
   $("modal").hidden = false;
+  try { live873(); } catch(e){}
   const close = () => { $("modal").hidden = true; };
   if ($("fCancel")) $("fCancel").onclick = close;
   if ($("fDel")) $("fDel").onclick = () => askOK("この材料を消しますか？", "消す", () => { PR.items.splice(i, 1); saveP(); close(); after && after(); });
   $("fOk").onclick = () => {
     const nv = {name: $("fName").value.trim() || "名前なし", cat: $("fCat").value, sp: $("fSp").value, t: +$("fT").value || 0, w: +$("fW").value || 0, len: +$("fL").value || 0, unit: $("fUnit").value.trim() || "本", price: evalExpr($("fP").value) || 0, qty: +$("fQ").value || 1};
+    nv.g = (($("fG") || {}).value || "").trim(); const m3v = +(($("fM3") || {}).value || 0); nv.my = 1;   /* CAD-873：自分で入れた値段 */
+    if (m3v > 0 && woodOk873(nv)){ nv.m3 = Math.round(m3v); nv.price = m3price873(nv); }
     if (i >= 0) PR.items[i] = nv; else PR.items.push(nv);
-    saveP(); close(); toast("保存しました"); after && after();
+    let n873 = 0; if (nv.m3 && $("fAll873") && $("fAll873").checked) n873 = m3Group873(key873(nv), nv.m3) - 1;
+    saveP(); close(); toast(n873 > 0 ? "保存しました（同じ区分の材 " + n873 + "種類も計算し直しました）" : "保存しました"); after && after();
   };
 }
 $("modal").addEventListener("click", e => { if (e.target === $("modal")) $("modal").hidden = true; });
@@ -35126,6 +35194,7 @@ const TEIKA379 = [
 var KAKE379 = {all: 65, by: {}};   /* 掛率（%）。初期値：全体65%・メーカー別なし */
 try { const k379 = JSON.parse(localStorage.getItem("gosei-kakeritsu-v1") || "null"); if (k379 && k379.all > 0) KAKE379 = {all: +k379.all, by: k379.by || {}}; } catch (e) {}
 function saveKake379(){ try { localStorage.setItem("gosei-kakeritsu-v1", JSON.stringify(KAKE379)); } catch (e) {} }
+try { if (!localStorage.getItem("kake873")){ if (KAKE379.all === 65) KAKE379.all = 31; saveKake379(); localStorage.setItem("kake873", "1"); } } catch (e) {}   /* CAD-873：翔伍が三和から買う掛率（定価の30〜32%）。初期の65%のままなら31%に */
 function tkEntry379(id){ return TEIKA379.find(t => t.id === id) || null; }
 function cat705Tk(e){ const c = e && e.cat705; return (c && c.teika > 0) ? {id: "cat705", price: c.teika, maker: c.maker, name: c.label, from: false} : null; }   /* CAD-848：設備をカタログから選んだ時は、その定価を使う */
 function tkRatePct379(maker){ const b = KAKE379.by[maker]; return (b > 0 ? b : KAKE379.all); }
@@ -55354,6 +55423,12 @@ body #st2 #zRow button:is(#zUndoBtn,#zRedoBtn):disabled{opacity:.6}
     PR807.querySelectorAll(".p807pane .pgrp").forEach(function(g){ var n = g.nextElementSibling, any = false; while (n && !n.classList.contains("pgrp")){ if (n.style.display !== "none") any = true; n = n.nextElementSibling; } g.style.display = any ? "" : "none"; });
   }
   function prTabSet807(t){ prTab807 = t; PR807.querySelectorAll("[data-pt]").forEach(function(b){ b.setAttribute("aria-pressed", String(b.dataset.pt === t)); }); PR807.querySelectorAll(".p807pane").forEach(function(p){ p.style.display = p.dataset.pane === t ? "" : "none"; }); PR807.querySelector(".p807body").scrollTop = 0; }
+  function note873(){   /* CAD-873：お知らせは今の状態（自分の単価が何件・仮が何件）と［仮だけ見る］ */
+    var nb = PR807 && PR807.querySelector(".p807note"); if (!nb) return;
+    var my = 0, kr = 0; try { PR.items.forEach(function(it){ if (it.kari) kr++; else if (it.my) my++; }); WORK.forEach(function(w){ if (!PR.work[w[0]]) kr++; else if (PR.myw && PR.myw[w[0]]) my++; }); } catch(e){}
+    nb.innerHTML = '<b style="font-size:15px">単価はここで変えます</b><br>自分の単価：' + my + '件　／　<span class="kari">仮</span>（相場の目安）：' + kr + '件<br><span style="font-size:12px">行を押すと変えられます。木材は「立米単価」を入れると1本の値段を自動で出します。</span><div style="margin-top:6px"><button type="button" class="kr873" aria-pressed="' + (PR807.classList.contains("kari873") ? "true" : "false") + '">仮だけ見る</button></div>';
+    nb.querySelector(".kr873").onclick = function(e){ e.stopPropagation(); PR807.classList.toggle("kari873"); note873(); };
+  }
   window.price807 = function(){
     if (!PR807){ PR807 = document.createElement("div"); PR807.id = "price807";
       PR807.innerHTML = '<div class="p807top"><div class="p807note">このアプリの単価は、すべて仮の値段です。ネットで調べた全国の相場をもとにした目安で、正確な値段ではありません。ご自分の単価に変えてお使いください。</div>'
@@ -55368,6 +55443,7 @@ body #st2 #zRow button:is(#zUndoBtn,#zRedoBtn):disabled{opacity:.6}
     [["mat", "priceList"], ["mat", "itemAdd"], ["kake", "kakeList379"], ["work", "workList"]].forEach(function(x){ var el = document.getElementById(x[1]); if (el && el.parentNode !== P(x[0])) P(x[0]).appendChild(el); });
     try { drawPrice(); } catch(e){}
     var hb = 0; try { hb = Math.max(0, Math.round(document.querySelector("header.top").getBoundingClientRect().bottom)); } catch(e){}
+    try { note873(); } catch(e){}
     PR807.style.top = hb + "px"; PR807.style.display = "flex"; prTabSet807(prTab807); prFilter807();
   };
   (function(){   /* 古い単価表が出た瞬間に、新しい単価表へ（新しい図面の時） */
@@ -58802,6 +58878,11 @@ body.sub801 #st6.fsRoom,body.sub801 #st6[style*="fixed"]{bottom:calc(env(safe-ar
 #price807 .p807seg button[aria-pressed="true"]{background:#5A3F2B;color:#F7EEDD;border-color:#C9A961}
 #price807 .p807body{flex:1 1 0;min-height:0;overflow-y:auto;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;padding:4px 8px 12px}
 #price807 #priceList,#price807 #workList,#price807 #kakeList379{display:block!important}
+#price807 .p807note{border:2px solid #D9A93A!important;background:#FFF6DC!important;font-size:13px}#price807 .p807note .kr873{min-height:36px;padding:0 14px;border-radius:999px;border:1px solid #B8923F;background:#fff;font:inherit;font-weight:800;color:#5A3F25}#price807 .p807note .kr873[aria-pressed="true"]{background:#5A3F25;color:#fff}
+#price807 .my873{display:inline-block;padding:0 6px;border-radius:6px;background:#E3F4E8;color:#1E7A3C;font-size:12px;font-weight:800}
+#price807 .chg873{display:block;font-style:normal;font-size:11px;font-weight:800;color:#2563EB;text-align:right;margin-top:2px}
+#price807 #workList .set b::after,#price807 #kakeList379 .set b::after{content:"変える ›";display:block;font-size:11px;font-weight:800;color:#2563EB;text-align:right;margin-top:2px}
+#price807.kari873 .p807pane .prow:not(:has(.kari)),#price807.kari873 #workList .set:not(:has(.kari)){display:none!important}#price807.kari873 .m3box873{display:none}
 #price807 .pgrp{position:sticky;top:-4px;z-index:1;margin:8px 0 2px;padding:4px 8px;border-radius:4px;background:#EFE4CF;font:700 13px/1.3 serif;color:#5A3F2B}
 #price807 .m798foot{flex:0 0 auto;padding:5px 8px calc(env(safe-area-inset-bottom,0px) + 6px);background-color:#43301d;background-image:linear-gradient(rgba(36,26,19,.32),rgba(36,26,19,.32)),var(--oak556)}
 #price807 .m798foot button{width:100%;min-height:46px;margin:0;border-radius:4px;border:1px solid #AB9479;background:#FFFAF0;color:#382E24;font:700 16px/1 serif}
@@ -59439,10 +59520,11 @@ window.AREA816 = { get: function(){
 <script id="pin856">
 /* CAD-856（翔伍 12/1）：図面の上の列に出す物。基本は見積・カタログ・仕様。メニューの［図面の上に出す物を選ぶ］で、自分が使う物に変えられる（4つまで） */
 (function(){
-  var KEY = "gosei-pin856", DEF = ["est", "cat849", "spec"], MAX = 4;
+  var KEY = "gosei-pin856", DEF = ["est", "cat849", "spec", "tanka"], MAX = 4;
   var IT = { est: ["genka", "見積"], cat849: ["catalog", "カタログ"], spec: ["shiage", "仕様"], dz: ["plan", "図面集"], kansei: ["iso", "完成図"], roof: ["kiri", "屋根"],
     save: ["hozon", "保存"], list: ["genba", "開く"], share: ["send", "送る"], walk: ["iso", "一緒に歩く"], print: ["pdf", "印刷"], photo: ["photo", "写真"], doc: ["shorui", "書類"],
-    shitae: ["kaku", "下絵"], redraw: ["redraw", "描き直す"] };
+    shitae: ["kaku", "下絵"], redraw: ["redraw", "描き直す"], tanka: ["genka", "単価"] };   /* CAD-873：単価（大事な所なので上の列に） */
+  try { if (!localStorage.getItem("pin873")){ var a873 = JSON.parse(localStorage.getItem(KEY) || "null"); if (Array.isArray(a873) && a873.indexOf("tanka") < 0 && a873.length < MAX){ a873.push("tanka"); localStorage.setItem(KEY, JSON.stringify(a873)); } localStorage.setItem("pin873", "1"); } } catch(e){}
   var CUSTOK = { kansei: 1, save: 1, list: 1, share: 1, print: 1, photo: 1 };
   function get(){ try { var a = JSON.parse(localStorage.getItem(KEY) || "null"); if (Array.isArray(a)) return a.filter(function(k){ return IT[k]; }).slice(0, MAX); } catch(e){} return DEF.slice(); }
   function set(a){ try { localStorage.setItem(KEY, JSON.stringify(a)); } catch(e){} try { window.dispatchEvent(new Event("pin855")); } catch(e){} }
@@ -59461,6 +59543,7 @@ window.AREA816 = { get: function(){
       else if (k === "roof"){ if (window.roof805) roof805(); }
       else if (k === "redraw"){ var r = document.getElementById("kakuRedraw"); if (r) r.click(); }
       else if (k === "shitae"){ var sb = document.getElementById("sh786Btn"); if (sb) sb.click(); }
+      else if (k === "tanka"){ if (window.price807) price807(); }
       else if (window.RUN798) RUN798(k);
     } catch(e){ try { console.warn("[CAD-856] 上の列", e); } catch(x){} }
   }
@@ -59727,7 +59810,7 @@ window.AREA816 = { get: function(){
 <script id="upd855">
 /* CAD-855：新しい版へ自動で切り替える。公開のたびに、この番号と version.json の番号をそろえる */
 (function(){
-  var V = "CAD-873", K = "cadUpd855";
+  var V = "CAD-874", K = "cadUpd855";
   window.APP_VER = V;
   function num(v){ var m = String(v || "").match(/(\d+)/); return m ? +m[1] : 0; }
   function go(v){ try { if (typeof save === "function") save(); } catch(e){} try { sessionStorage.setItem(K, v); } catch(e){} var c = ""; try { c = new URLSearchParams(location.search).get("cat") || ""; } catch(e){} location.replace(location.pathname + "?v=" + encodeURIComponent(v) + (c ? "&cat=" + encodeURIComponent(c) : "") + location.hash); }
