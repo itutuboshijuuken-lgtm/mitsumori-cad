@@ -1853,6 +1853,21 @@ function sheetPrice(cat, t, w, l){
   const it = c.find(x => x.w > 0 && x.len > 0); if (!it) return {p: unitP(c[0]), conv: true, avg: !!c[0].kari};
   return {p: unitP(it) / (it.w * it.len) * (w * l), conv: true, avg: !!it.kari};
 }
+if ((PR.fixVer || 0) < 6){
+  /* CAD-882（翔伍 12/2 店の棚の写真）：連結N釘・ロール連結ビス（WAKAI・税込の店頭価格）。自分が買う店の値段なので「自分」 */
+  const src882 = "ホームセンター店頭（2026/12/2 写真）";
+  [ {name: "ワイヤー連結N釘 N50（250本×10巻）WN50001", cat: "釘", len: 50, unit: "箱", qty: 2500, price: 1580},
+    {name: "ワイヤー連結N釘 N65（250本×10巻）WN65001", cat: "釘", len: 65, unit: "箱", qty: 2500, price: 2380},
+    {name: "ワイヤー連結 スクリュー釘 ノミ先 2.5×65（300本×10巻）", cat: "釘", len: 65, unit: "箱", qty: 3000, price: 2680},
+    {name: "ロール連結ビス ハイ&ロー 3.8×25（100本×20巻）RV25GWH", cat: "ビス", len: 25, unit: "箱", qty: 2000, price: 2613},
+    {name: "ロール連結ビス ハイ&ロー 3.8×28（100本×20巻）RV28GWH", cat: "ビス", len: 28, unit: "箱", qty: 2000, price: 2380},
+    {name: "ロール連結ビス ハイ&ロー 3.8×32（100本×20巻）RV32GWH", cat: "ビス", len: 32, unit: "箱", qty: 2000, price: 2580},
+    {name: "ロール連結ビス ハイ&ロー 3.8×41（100本×20巻）RV41GWH", cat: "ビス", len: 41, unit: "箱", qty: 2000, price: 3480},
+    {name: "ロール連結ビス シルバーコース 3.8×28 GW28", cat: "ビス", len: 28, unit: "箱", qty: 2000, price: 2480},
+    {name: "ロール連結ビス シルバーコース 3.8×32 GW32", cat: "ビス", len: 32, unit: "箱", qty: 2000, price: 2680}
+  ].forEach(n => { if (!PR.items.some(it => it.name === n.name)) PR.items.push(Object.assign({sp: "", t: 0, w: 0, my: 1, src: src882}, n)); });
+  PR.fixVer = 6; try { localStorage.setItem("zochiku-price-v1", JSON.stringify(PR)); } catch(e){}
+}
 function simplePrice(cat){ const it = PR.items.find(x => x.cat === cat && !x.kari) || PR.items.find(x => x.cat === cat); return it ? {p: unitP(it), it, avg: !!it.kari} : AVG_SIMPLE[cat] ? {p: AVG_SIMPLE[cat], it: {qty: 1, price: AVG_SIMPLE[cat]}, avg: true} : null; }
 /* ===== CAD-266：断熱の厚さは地域区分で変わる（翔伍の承認 2026-11-15。根拠：国交省告示266号の仕様基準＝~/workspace/knowledge/断熱材-地域区分と厚さ-2026-11-15.md） =====
    ・地域区分は端末に覚える（localStorage gosei-region-v1、初期値6＝山口・宇部）。
@@ -9009,7 +9024,7 @@ if (cut198 > 0){ const fo198 = Math.min(clOld, cut198); clOld -= fo198; clNew = 
       nails += cnt * (3 * (Math.ceil(sl / 150) + 1) + 2 * (Math.ceil(910 / 150) - 1));
     });
     if (kata && S.parapet && paraEffH > 0){ const cntP = Math.ceil((D + 2 * W) / 910); sheet("構造用合板", 9, "パラペット 耐力面材 構造用合板 9mm", 910, paraEffH, cntP, `桁から天端まで・3方 ${fmt((D + 2 * W) / 1000, 1)}m`); nails += cntP * (3 * (Math.ceil(paraEffH / 150) + 1) + 2 * (Math.ceil(910 / 150) - 1)); }
-    const np = simplePrice("釘"), per1 = np && !np.avg && np.it.qty > 1 ? np.it.qty : 0, boxes = per1 ? Math.ceil(nails / per1) : 0;
+    const np = (() => { const it = PR.items.find(x => x.cat === "釘" && /N50/.test(x.name || "")); return it ? {p: unitP(it), it, avg: !!it.kari} : simplePrice("釘"); })(),   /* CAD-882：合板の釘はN50の箱で */ per1 = np && !np.avg && np.it.qty > 1 ? np.it.qty : 0, boxes = per1 ? Math.ceil(nails / per1) : 0;
     rows.push({name: "釘 N50", spec: `150間隔`, qty: `${fmt(nails)}本${boxes ? `（${boxes}箱）` : ""}`, cost: np ? (per1 ? boxes * np.it.price : np.p * nails) : null, miss: !np, avg: np && np.avg, fix: {kind: "simple", cat: "釘", name: "釘 N50"}});
   }
   sheet("構造用合板", 12, "野地合板 12mm", 910, 1820, Math.ceil(roofA / 1.6562 * 1.05), `屋根 ${fmt(roofA, 1)}㎡`);
@@ -59868,7 +59883,7 @@ window.AREA816 = { get: function(){
 <script id="upd855">
 /* CAD-855：新しい版へ自動で切り替える。公開のたびに、この番号と version.json の番号をそろえる */
 (function(){
-  var V = "CAD-881", K = "cadUpd855";
+  var V = "CAD-882", K = "cadUpd855";
   window.APP_VER = V;
   function num(v){ var m = String(v || "").match(/(\d+)/); return m ? +m[1] : 0; }
   function go(v){ try { if (typeof save === "function") save(); } catch(e){} try { sessionStorage.setItem(K, v); } catch(e){} var c = ""; try { c = new URLSearchParams(location.search).get("cat") || ""; } catch(e){} location.replace(location.pathname + "?v=" + encodeURIComponent(v) + (c ? "&cat=" + encodeURIComponent(c) : "") + location.hash); }
