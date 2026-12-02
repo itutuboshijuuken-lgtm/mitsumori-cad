@@ -1830,9 +1830,14 @@ if ((PR.fixVer || 0) < 5){
   if (!PR.items.some(it => it.cat === "断熱受けピン")) PR.items.push({name: "断熱受けピン（オメガピン）", cat: "断熱受けピン", sp: "", t: 0, w: 0, len: 0, unit: "本", qty: 1, price: 35, kari: true});
   PR.fixVer = 5; try { localStorage.setItem("zochiku-price-v1", JSON.stringify(PR)); } catch(e){}
 }
+function beam881(a, b){ return Math.min(a, b) >= 90 && Math.max(a, b) > 120; }   /* 梁・桁などの平角（105×150 など） */
 function lumberPrice(sp, a, b, len){
   const c0 = PR.items.filter(it => it.cat === "木材" && normSp(it.sp) === sp && secEq(it, a, b) && it.len > 0);
-  if (!c0.length) return {p: (AVG_M3[sp] || 100000) * a * b * len / 1e9, avg: true};
+  if (!c0.length){   /* CAD-881（翔伍 12/2「梁とかはやめて他は入れて」）：表に無い寸法は、同じ樹種・区分の新宮の立米単価で出す（仮）。梁・桁の平角は今まで通り平均 */
+    const it881 = { sp: sp, g: "KD", t: a, w: b, len: len }, m881 = typeof key873 === "function" && PR.m3 && !beam881(a, b) ? PR.m3[key873(it881)] : 0;
+    if (m881) return {p: Math.round(Math.round(len * a * b / 100000) * m881 / 10000), avg: true};
+    return {p: (AVG_M3[sp] || 100000) * a * b * len / 1e9, avg: true};
+  }
   const real = c0.filter(it => !it.kari), c = real.length ? real : c0;     // 自分で入れた値段を優先
   const ex = c.find(it => Math.abs(it.len - len) < 60);
   if (ex) return {p: unitP(ex), conv: false, avg: !!ex.kari};
@@ -11549,7 +11554,7 @@ function apply873(){
     const nv = { name: r[0], cat: "木材", sp: r[1], t: r[4], w: r[5], len: r[3], unit: "束", qty: r[7], price: Math.round(r[6] * up), my: 1, src: SHIN873.src };
     if (ex){ Object.assign(ex, { price: nv.price, qty: nv.qty, my: 1, src: nv.src }); delete ex.kari; } else PR.items.push(nv); });
   /* 同じ樹種・等級・区分の材は、見積書に無い長さ・太さも同じ立米単価で出す */
-  PR.items.forEach(it => { if (woodOk873(it) && !it.m3 && PR.m3[key873(it)]){ it.m3 = PR.m3[key873(it)]; it.price = m3price873(it); it.kari = true; delete it.my; } });   /* CAD-880：見積書に無い材は予測（仮） */
+  PR.items.forEach(it => { if (woodOk873(it) && !it.m3 && !beam881(+it.t, +it.w) && PR.m3[key873(it)]){ it.m3 = PR.m3[key873(it)]; it.price = m3price873(it); it.kari = true; delete it.my; } });   /* CAD-880：見積書に無い材は予測（仮） */
   /* 手間・外注の原価（iPhoneのメモ） */
   const W = { ninku: 25000, siding: 8000, namakon: 20000, kuuzumi: 5000, cloth: 1400, clothNew: 1400, floorFin: 5000, ashiba: 1300, caulkM: 550 };
   PR.myw = PR.myw || {}; Object.keys(W).forEach(k => { if (WORK.some(x => x[0] === k)){ PR.work[k] = Math.round(W[k] * up); PR.myw[k] = 1; } });
@@ -59863,7 +59868,7 @@ window.AREA816 = { get: function(){
 <script id="upd855">
 /* CAD-855：新しい版へ自動で切り替える。公開のたびに、この番号と version.json の番号をそろえる */
 (function(){
-  var V = "CAD-880", K = "cadUpd855";
+  var V = "CAD-881", K = "cadUpd855";
   window.APP_VER = V;
   function num(v){ var m = String(v || "").match(/(\d+)/); return m ? +m[1] : 0; }
   function go(v){ try { if (typeof save === "function") save(); } catch(e){} try { sessionStorage.setItem(K, v); } catch(e){} var c = ""; try { c = new URLSearchParams(location.search).get("cat") || ""; } catch(e){} location.replace(location.pathname + "?v=" + encodeURIComponent(v) + (c ? "&cat=" + encodeURIComponent(c) : "") + location.hash); }
