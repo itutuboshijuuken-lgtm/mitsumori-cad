@@ -7651,7 +7651,35 @@ function calc(){
         if (last >= 0) C.rows.splice(last + 1, 0, row); else C.rows.unshift({grp: "ご注意"}, row);
       }
     } catch(e){}
+  try { kana884(C); } catch(e){}
   return C;
+}
+/* CAD-884（翔伍 12/2「見積の金物代は一式でいい」「使いそうなものと数量予測して」）：
+   釘・ビス・金物の行を1行「金物代（釘・ビス・金物）一式」にまとめる。金額は、使いそうな物と数量を予測して足した合計（内訳は小さく残す）。
+   ・ケミカルアンカー（土台と基礎の緊結）はお客さんに説明する所なので、まとめずに残す。通気金物・笠木は材料なので残す。
+   ・ボードのビスは、ボードの枚数×25本（3.8×28 ロールビス）。床・壁の合板は、N50の釘が無い時だけ 枚数×30本（3.8×41）。 */
+function kana884(C){
+  if (!C || !Array.isArray(C.rows)) return;
+  const RX = /釘|ビス|ステープル|タッカー|ピン/, NO = /金物|ボルト|アンカー|緊結|プレート/;   /* 翔伍「金物代は釘とかビス、タッカー関係」。構造の金物（筋交い金物・ホールダウン等）はまとめない */
+  const hit = [], keep = [];
+  let first = -1;
+  C.rows.forEach((r, i) => { if (!r.grp && r.name && RX.test(r.name) && !NO.test(r.name) && !r.kana884){ if (first < 0) first = keep.length; hit.push(r); } else keep.push(r); });
+  const per = (re, def) => { const it = PR.items.find(x => x.cat === "ビス" && re.test(x.name || "")); return it ? unitP(it) : def; };
+  const sheets = re => C.rows.filter(r => !r.grp && r.name && re.test(r.name) && !RX.test(r.name)).reduce((a, r) => { const m = String(r.qty || "").match(/([\d,]+)\s*枚/); return a + (m ? +m[1].replace(/,/g, "") : 0); }, 0);
+  const add = [];
+  const nb = sheets(/石膏ボード|ボード/);
+  if (nb > 0){ const n = nb * 25, u = per(/3\.8×28/, 1.2); add.push({name: "ボード用ビス 3.8×28", qty: n, cost: Math.round(n * u)}); }
+  if (!hit.some(r => /N50/.test(r.name))){ const ng = sheets(/合板/); if (ng > 0){ const n = ng * 30, u = per(/3\.8×41/, 1.75); add.push({name: "合板用ビス 3.8×41", qty: n, cost: Math.round(n * u)}); } }
+  { const sa = C.rows.filter(r => !r.grp && r.name && /透湿|防水シート|ルーフィング|防湿|断熱/.test(r.name)).reduce((a, r) => { const m = String(r.qty || "").match(/([\d,.]+)\s*㎡/); return a + (m ? +m[1].replace(/,/g, "") : 0); }, 0);
+    if (sa > 0){ const n = Math.max(1, Math.ceil(sa / 50)); add.push({name: "タッカーの針（ステープル）", qty: n, unit: "箱", cost: n * 900}); } }   /* シート・断熱 50㎡に1箱（仮 900円） */
+  if (!hit.length && !add.length) return;
+  const sum0 = hit.reduce((a, r) => a + (r.cost || 0), 0), sumA = add.reduce((a, r) => a + r.cost, 0);
+  const parts = hit.map(r => r.name + (r.qty ? " " + r.qty : "")).concat(add.map(r => r.name + " " + fmt(r.qty) + (r.unit || "本")));
+  const row = {name: "金物代（釘・ビス・タッカー）", spec: "一式（" + parts.join("・") + "）", qty: "一式", cost: sum0 + sumA, kana884: true, avg: hit.some(r => r.avg)};
+  if (first < 0) first = keep.length;
+  keep.splice(first, 0, row);
+  C.rows = keep;
+  if (sumA && typeof C.genka === "number"){ C.genka += sumA; if (typeof C.mitsu === "number") C.mitsu += sumA / (1 - (S.margin || 0) / 100); }
 }
 function calcFloor(extra){
 const C = calc0(); if (extra){ Object.assign(C, extra.fields); C.rows = extra.rows; } S.shokei = S.shokei || {mode: "pct", v: 5};
@@ -59899,7 +59927,7 @@ window.AREA816 = { get: function(){
 <script id="upd855">
 /* CAD-855：新しい版へ自動で切り替える。公開のたびに、この番号と version.json の番号をそろえる */
 (function(){
-  var V = "CAD-883", K = "cadUpd855";
+  var V = "CAD-884", K = "cadUpd855";
   window.APP_VER = V;
   function num(v){ var m = String(v || "").match(/(\d+)/); return m ? +m[1] : 0; }
   function go(v){ try { if (typeof save === "function") save(); } catch(e){} try { sessionStorage.setItem(K, v); } catch(e){} var c = ""; try { c = new URLSearchParams(location.search).get("cat") || ""; } catch(e){} location.replace(location.pathname + "?v=" + encodeURIComponent(v) + (c ? "&cat=" + encodeURIComponent(c) : "") + location.hash); }
