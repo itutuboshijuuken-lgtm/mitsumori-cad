@@ -60575,17 +60575,17 @@ window.AREA816 = { get: function(){
 <style id="w889css">
 #w889bar{position:fixed;top:calc(56px + env(safe-area-inset-top));left:8px;right:8px;z-index:9000;background:#C62828;color:#fff;border-radius:10px;padding:10px 46px 10px 12px;font-size:14px;line-height:1.55;box-shadow:0 4px 14px rgba(0,0,0,.3)}
 #w889bar button{position:absolute;top:6px;right:6px;width:32px;height:32px;border-radius:50%;border:2px solid #fff;background:transparent;color:#fff;font-size:15px;font-weight:900;line-height:1}
+/* CAD-890：今持っている道具の印は、JS側で直接スタイルを付けて緑に点滅させる（w889js 内）。
+   アプリのテーマ規則が !important のため、CSSアニメーションでは勝てない事を実測で確認した。 */
 </style>
 <script id="w889js">
-/* ===== CAD-889（じゅうちゃん）：ありえない収まり対策（翔伍の指示 2026-12-03）
-   1) 壁の重なり防止：間仕切りを動かして（ドラッグ・矢印・旧ドラッグ）他の壁（間仕切り・外壁）と
-      同じ線上で重なったら、元の位置に戻す。見積は parts2D を全部足す作りなので、重なれば二重取りになる。
-      endPdrag 側は「動いていない」と判定して「そこへは動かせません」と出す（既存の動き）。
-   2) 描いた壁の重なり防止：描画直後の確認（HB.__gap430）の前段で重なりを見て、重なっていたら取り消す。
-   3) 狭さ・重なりの警告：向かい合う壁の内法が600mm以下（人が正面で通れる目安）の所と、
-      既に重なってしまっている壁を、図面の表示のたびに調べて赤い警告を出す。
-      ❌で閉じるまで出し続ける（閉じた印は localStorage の新しいキー w889-dismiss-v1 に保存。
-      別の場所が新しく狭くなったら、また出す）。 */
+/* ===== CAD-889/890（じゅうちゃん）：ありえない収まり対策＋道具の表示（翔伍の指示 2026-12-03）
+   1) 壁の重なり防止：間仕切りを動かして他の壁（間仕切り・外壁）と同一直線上で重なったら元の位置に戻す。
+   2) 描いた壁が既存の壁と重なっていたら取り消す。
+   3) 狭さ・重なりの警告：内法600mm以下の所と重なった壁を赤い警告で出す（❌で閉じるまで出しっぱなし）。
+      CAD-890で物差しを修正：間仕切りは継ぎ目で小さい記録に分かれているため、そのまま測ると
+      向かい合う長さが450mm未満に割れて見落とす。同じ線上でつながる記録を1本に寄せてから測る
+      （古い方の確認 HB.__gap430 は描いたままの長い線で測っていた）。 */
 (function(){
   "use strict";
   var WALL = 130, LSKEY = "w889-dismiss-v1", lastSig = "__init__";
@@ -60602,7 +60602,6 @@ window.AREA816 = { get: function(){
     for (var i = 0; i < L.length; i++){ if (overlapLen(q, L[i]) > 2) return true; }
     return false;
   }
-  /* 1) 移動のガード */
   function wrapMove(name){
     var orig = window[name]; if (typeof orig !== "function" || orig.__w889) return;
     var w = function(q, dx, dy){
@@ -60613,7 +60612,6 @@ window.AREA816 = { get: function(){
     w.__w889 = true;
     try { window[name] = w; } catch(e){}
   }
-  /* 2) 描画のガード */
   function wrapGap(){
     if (!window.HB || typeof HB.__gap430 !== "function" || HB.__gap430.__w889) return;
     var g0 = HB.__gap430;
@@ -60625,30 +60623,57 @@ window.AREA816 = { get: function(){
     };
     gw.__w889 = true; HB.__gap430 = gw;
   }
-  wrapGap();
-  /* 3) 警告バナー */
+  /* 同じ線上でつながる記録を1本に寄せる（継ぎ目で割れた間仕切りを、描いた姿に戻して測るため） */
+  function runs(list){
+    var groups = {};
+    list.forEach(function(z){
+      var h = Math.abs(z.y1 - z.y2) < 1, v = Math.abs(z.x1 - z.x2) < 1; if (!h && !v) return;
+      var at = h ? Math.round(z.y1) : Math.round(z.x1);
+      var key = (h ? "h" : "v") + ":" + at;
+      var lo = h ? Math.min(z.x1, z.x2) : Math.min(z.y1, z.y2), hi = h ? Math.max(z.x1, z.x2) : Math.max(z.y1, z.y2);
+      (groups[key] = groups[key] || []).push({lo: lo, hi: hi, at: at, h: h});
+    });
+    var out = [];
+    Object.keys(groups).forEach(function(k){
+      var arr = groups[k].sort(function(a, b){ return a.lo - b.lo; }), cur = null;
+      arr.forEach(function(s){
+        if (cur && s.lo <= cur.hi + 2) cur.hi = Math.max(cur.hi, s.hi);
+        else { cur = {lo: s.lo, hi: s.hi, at: s.at, h: s.h}; out.push(cur); }
+      });
+    });
+    return out.map(function(r){ return r.h ? {x1: r.lo, y1: r.at, x2: r.hi, y2: r.at} : {x1: r.at, y1: r.lo, x2: r.at, y2: r.hi}; });
+  }
   function dismissed(){ try { return JSON.parse(localStorage.getItem(LSKEY) || "[]"); } catch(e){ return []; } }
   function scan(){
     var spots = [], seen = {};
-    var parts = (S.parts2D || []).filter(function(z){ return !isRemove(z); });
-    var L = outerSegs().concat(parts);
-    parts.forEach(function(q){
-      var h = Math.abs(q.y1 - q.y2) < 1, v = Math.abs(q.x1 - q.x2) < 1; if (!h && !v) return;
+    var raw = (S.parts2D || []).filter(function(z){ return !isRemove(z); });
+    /* 重なりは生の記録同士で見る（寄せると消えてしまうため） */
+    raw.forEach(function(q){
+      for (var i = 0; i < raw.length; i++){
+        var z = raw[i]; if (z === q) continue;
+        if (overlapLen(q, z) > 2){
+          var ck = "c:" + Math.round(Math.min(q.x1, q.x2)) + "," + Math.round(Math.min(q.y1, q.y2)) + "," + Math.round(Math.max(q.x1, q.x2)) + "," + Math.round(Math.max(q.y1, q.y2));
+          if (!seen[ck]){ seen[ck] = 1; spots.push({k: ck, coinc: true}); }
+          break;
+        }
+      }
+    });
+    /* 狭さは寄せた1本同士で見る */
+    var merged = runs(raw);
+    var L = outerSegs().concat(merged);
+    merged.forEach(function(q){
+      var h = Math.abs(q.y1 - q.y2) < 1;
       var lo = h ? Math.min(q.x1, q.x2) : Math.min(q.y1, q.y2), hi = h ? Math.max(q.x1, q.x2) : Math.max(q.y1, q.y2), at = h ? q.y1 : q.x1;
-      var best = null, bestAt = 0, bestOv = 0, coinc = false;
+      var best = null, bestAt = 0, bestOv = 0;
       L.forEach(function(z){
         if (z === q) return;
         var zh = Math.abs(z.y1 - z.y2) < 1, zv = Math.abs(z.x1 - z.x2) < 1; if (h ? !zh : !zv) return;
         var zlo = h ? Math.min(z.x1, z.x2) : Math.min(z.y1, z.y2), zhi = h ? Math.max(z.x1, z.x2) : Math.max(z.y1, z.y2);
         var ov = Math.min(hi, zhi) - Math.max(lo, zlo);
         var zat = h ? z.y1 : z.x1, d = Math.abs(zat - at);
-        if (d <= 2 && ov > 2) coinc = true;
         if (ov >= 450 && d > 2 && (best === null || d < best)){ best = d; bestAt = zat; bestOv = Math.max(lo, zlo); }
       });
-      if (coinc){
-        var ck = "c:" + Math.round(q.x1) + "," + Math.round(q.y1) + "," + Math.round(q.x2) + "," + Math.round(q.y2);
-        if (!seen[ck]){ seen[ck] = 1; spots.push({k: ck, coinc: true}); }
-      } else if (best !== null){
+      if (best !== null){
         var inner = best - WALL;
         if (inner <= 600){
           var nk = "n:" + Math.round((at + bestAt) / 2) + ":" + Math.round(bestOv) + ":" + Math.round(best);
@@ -60694,11 +60719,36 @@ window.AREA816 = { get: function(){
     dpw.__w889 = true;
     try { drawPlan = dpw; } catch(e){}
   }
-  /* 画面の切り替えで関数が差し替わっても効き続けるよう、1秒ごとに見直して付け直す */
   function arm(){ wrapMove("movePart"); wrapMove("movePart476"); wrapGap(); wrapDraw(); }
   arm();
   setInterval(function(){ arm(); render(); }, 1000);
   setTimeout(render, 1200);
+  /* 今持っている道具を色で点滅させる（翔伍の色ルール 2026-12-03：描く＝緑、消す＝赤。ゴールドは床と同化して見えにくいので使わない） */
+  var pulsePhase = false;
+  function toolCols(b){
+    var id = b.id || "", tx = (b.textContent || "");
+    if (id === "k2Era" || /消/.test(tx)) return pulsePhase ? ["#D32F2F", "rgba(211,47,47,.55)"] : ["#EF5350", "rgba(211,47,47,.55)"];
+    return pulsePhase ? ["#1F9D63", "rgba(31,157,99,.55)"] : ["#3ECF8A", "rgba(31,157,99,.55)"];
+  }
+  setInterval(function(){
+    try {
+      pulsePhase = !pulsePhase;
+      var sel = "#kakuRow>button[aria-pressed='true'],#planBar button[aria-pressed='true']";
+      document.querySelectorAll(sel).forEach(function(b){
+        var cc = toolCols(b), col = cc[0];
+        b.setAttribute("data-t890", "1");
+        b.style.setProperty("outline", "3px solid " + col, "important");
+        b.style.setProperty("outline-offset", "2px", "important");
+        b.style.setProperty("box-shadow", "0 0 0 3px " + col + ",0 0 14px 3px " + cc[1], "important");
+      });
+      document.querySelectorAll("#kakuRow>button[data-t890],#planBar button[data-t890]").forEach(function(b){
+        if (b.getAttribute("aria-pressed") !== "true"){
+          b.style.removeProperty("outline"); b.style.removeProperty("outline-offset"); b.style.removeProperty("box-shadow");
+          b.removeAttribute("data-t890");
+        }
+      });
+    } catch(e){}
+  }, 900);
   window.W889 = { render: render, scan: scan };
 })();
 </script>
