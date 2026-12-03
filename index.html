@@ -59546,13 +59546,18 @@ window.AREA816 = { get: function(){
     body.innerHTML = R.length ? "<h4>" + R.length + "件</h4>" + R.slice(0, 60).map(function(e){ return item(e, gname(e.group)); }).join("") : '<p style="font-size:14px">見つかりませんでした。言葉を短くしてみてください（例：「サザナ」「トイレ」）。</p>';
     prices(R.slice(0, 20));
   }
-  /* 並びの右に「お客さんに出す値段（いちばん安い組み合わせ）〜」 */
+  /* 並びの右に「お客さんに出す値段〜」。CAD-886(J)：stdSel（標準構成）があればその価格、無ければいちばん安い組み合わせ */
   function prices(E){
     var h = H(); if (!h) return;
     E.forEach(function(e){ CAT705.loadFile(e.file).then(function(d){
-      var mn = null; (d.base || []).forEach(function(r){ var t = +r.teika || 0; if (t > 0 && (mn === null || t < mn)) mn = t; }); if (mn === null) return;
+      var mn = null;
+      /* CAD-886(J)：stdSel（標準構成の選択値）があれば、その行の定価を一覧価格にする。無ければ従来の最小 */
+      var stdHit = false;
+      if (d.stdSel){ (d.base || []).forEach(function(r){ var ok = true; for (var k in d.stdSel){ if (String(r[k]) !== String(d.stdSel[k])){ ok = false; break; } } if (ok){ var t2 = +r.teika || 0; if (t2 > 0){ mn = t2; stdHit = true; } } }); }
+      if (mn === null){ (d.base || []).forEach(function(r){ var t = +r.teika || 0; if (t > 0 && (mn === null || t < mn)) mn = t; }); }
+      if (mn === null) return;
       var c = custOf(mn * h.rate(mk(e)) / 100, { fix: { kind: "teika379", maker: mk(e) } });
-      var el = body && body.querySelector('[data-pf="' + (window.CSS && CSS.escape ? CSS.escape(e.file) : e.file) + '"]'); if (el) el.innerHTML = man(c) + "〜<small>お客さんへ（商品）</small>";
+      var el = body && body.querySelector('[data-pf="' + (window.CSS && CSS.escape ? CSS.escape(e.file) : e.file) + '"]'); if (el) el.innerHTML = man(c) + "〜<small>お客さんへ（商品）</small>" + (stdHit && d.stdLabel ? "<small>標準：" + esc(d.stdLabel) + "</small>" : "");
     }).catch(function(){}); });
   }
   function detail(L){
