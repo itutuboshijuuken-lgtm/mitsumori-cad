@@ -53168,7 +53168,7 @@ body #st2 #zRow button:is(#zUndoBtn,#zRedoBtn):disabled{opacity:.6}
      凡例の床を押す → その床を持つ（金の枠）。部屋をトン＝部屋ぜんぶ（部屋の床を選ぶのと同じ setFloor）、なぞる＝その所だけ（床の一部分と同じ）。
      続けて何部屋でも。もう一度同じ凡例を押すか［やめる］で終わる。［ほかの床］で凡例に無い床も持てる */
   var arm810 = null, tapRoom810 = false;
-  function nm810(fk){ try { return (window.FLPAT789 && FLPAT789.names && FLPAT789.names[fk]) || fk; } catch(e){ return fk; } }
+  function nm810(fk){ var X893 = { flOki: "置き床", flAge: "座上げ（小上がり）", flSheet: "フローリング" }; try { return (window.FLPAT789 && FLPAT789.names && FLPAT789.names[fk]) || X893[fk] || fk; } catch(e){ return X893[fk] || fk; } }   /* CAD-893：置き床・座上げの名前 */
   function arm810Set(fk){
     if (arm810 && arm810.fk === fk) fk = null;
     arm810 = fk ? { fk: fk, nm: nm810(fk) } : null; window.FLARM810 = fk || null;
@@ -53841,7 +53841,7 @@ body #st2 #zRow button:is(#zUndoBtn,#zRedoBtn):disabled{opacity:.6}
     state: function(){ return { attached: !!A, usable: usable(), editing: editing, pad: padOpen(), edge: (typeof HB !== "undefined" && HB) ? HB.__edgeSel : null, unknown: unk() }; },
     open: open, edgeAt: function(x, y){ return A ? edgeAt([x, y]) : -1; }, dimEdgeAt: function(x, y){ return A ? dimEdgeAt([x, y]) : -1; },
     sashSize: function(i){ var sa = (S.sashes || [])[i]; if (!sa) return false; sashObj = sa; sizeSheet(); return true; },   /* CAD-723：立体から大きさ */
-    room: function(cid){ return openRoom(cid); }, roomClose: closeRoom, thing: function(kind, i){ return openThing(kind, i); }, thingClose: closeThing, sash: function(i){ return openSash(i); }, sashClose: closeSash, sashAt: function(x, y){ return A ? sashAt([x, y]) : -1; },
+    room: function(cid){ return openRoom(cid); }, roomNow: function(){ return roomCid; } /* CAD-893 */, roomClose: closeRoom, thing: function(kind, i){ return openThing(kind, i); }, thingClose: closeThing, sash: function(i){ return openSash(i); }, sashClose: closeSash, sashAt: function(x, y){ return A ? sashAt([x, y]) : -1; },
     part: function(i){ return openPart(i); }, partState: function(st){ return setSt(st); }, partClose: closePart, partSel: function(){ return partSel; },
     floor: function(fk){ return setFloor(fk); }, domaDz: function(v){ return setDz(v); }, roomDims: function(){ return roomDims(roomObj(roomCid)).map(function(en){ return { dim: en.dim, cur: en.cur, side: en.side }; }); }, roomDim: function(dim, v){ var en = roomDims(roomObj(roomCid)).filter(function(x){ return x.dim === dim; })[0]; return en ? applyDim(en, v) : null; }, acc: function(k, v){ return setAcc(k, v); }, tare: function(i){ return openTare(i); }   /* CAD-687・688 */
   };
@@ -60290,13 +60290,22 @@ window.AREA816 = { get: function(){
   }
   function oki888(){
     var h = "<h3>置き床</h3>" +
-      "<button type='button' class='btn fl888std' data-std888='1'>標準でいい（FL+100）</button>" +
+      "<button type='button' class='btn fl888std' data-std888='1'>高さは標準でいい（FL+100）</button>" +
       "<p class='hint' style='margin:0 0 8px'>こだわる人は、上の仕上げから選んでください。最後に高さを決めます。</p>" +
       "<div class='fl888grid'>" + AGE_FINS.map(function(f){ return picBtn(f[0], f[1], "", "data-agefin888='" + f[0] + "'"); }).join("") + "</div>" +
       foot(home888);
     sheet(h); wireFoot(home888);
-    mbox().querySelector("[data-std888]").onclick = function(){ decide({ fk: "flOki", fin: "none", h: 100, std: 1 }); };
+    mbox().querySelector("[data-std888]").onclick = function(){ okiFin893(); };
     mbox().querySelectorAll("[data-agefin888]").forEach(function(b){ b.onclick = function(){ height888("flOki", b.getAttribute("data-agefin888"), oki888); }; });
+  }
+  /* CAD-893：置き床の［標準］は高さだけ FL+100 に決めて、上の仕上げは必ず聞く */
+  function okiFin893(){
+    var h = "<h3>置き床（FL+100）：上の仕上げ</h3>" +
+      "<p class='hint' style='margin:0 0 8px'>置き床の上に張る仕上げを選んでください。</p>" +
+      "<div class='fl888grid'>" + AGE_FINS.map(function(f){ return picBtn(f[0], f[1], "", "data-okifin893='" + f[0] + "'"); }).join("") + "</div>" +
+      foot(oki888);
+    sheet(h); wireFoot(oki888);
+    mbox().querySelectorAll("[data-okifin893]").forEach(function(b){ b.onclick = function(){ decide({ fk: "flOki", fin: b.getAttribute("data-okifin893"), h: 100 }); }; });
   }
   function height888(fk, fin, backFn){
     var presets = fk === "flAge" ? [150, 300, 350, 450] : [50, 100, 150, 200];
@@ -60415,8 +60424,41 @@ window.AREA816 = { get: function(){
   function showRoomBar(){
     document.querySelectorAll("[data-fl888hidden]").forEach(function(d){ d.style.display = ""; d.removeAttribute("data-fl888hidden"); });
   }
+  /* CAD-893（Claude・金曜検査）：置く段階は、凡例で床を持つのと同じ仕組み（KAKU3.fin.arm）に任せる。
+     トン＝部屋ぜんぶ／なぞる＝その所だけ（描きながら直線・戻ると消える・壁を越えない）。平面・立体と同じ操作にそろえる。
+     決めた中身（商品・模様・高さ・上の仕上げ）は、持っている間に新しくできた床の記録へ付ける。
+     新しい記録かどうかは「種類＋四角」で見る（戻すで記録が作り直されても、前からある床には付けない） */
+  var watch893 = null;
+  function key893(o){ return [o.fk, Math.round(o.x0), Math.round(o.y0), Math.round(o.x1), Math.round(o.y1)].join(","); }
+  function stopWatch893(){ if (watch893){ clearInterval(watch893.t); watch893 = null; } }
+  function armPlace893(d, spec){
+    var F = window.KAKU3 && KAKU3.fin;
+    if (!F || typeof F.arm !== "function" || typeof F.armed !== "function") return false;
+    stopWatch893();
+    try { if (F.armed() !== d.fk) F.arm(d.fk); } catch(e){ return false; }
+    var on0 = null; try { on0 = F.armed(); } catch(e){}
+    if (on0 !== d.fk) return false;
+    var seen = {}; (S.tatami || []).forEach(function(o){ if (o) seen[key893(o)] = 1; });
+    watch893 = { fk: d.fk, t: setInterval(function(){
+      var on = null; try { on = F.armed(); } catch(e){}
+      if (on !== d.fk){ stopWatch893(); return; }
+      var ch = false;
+      (S.tatami || []).forEach(function(o){
+        if (!o) return; var k = key893(o); if (seen[k]) return; seen[k] = 1;
+        if (o.fk !== d.fk || !spec) return;
+        if (spec.tk) o.tk388 = spec.tk; else if (spec.clearTk) delete o.tk388;
+        if (spec.pat) o.pat888 = spec.pat;
+        if (spec.h != null){ o.h = spec.h; if (o.det) o.det.h = spec.h; }
+        if (spec.fin){ o.fin = spec.fin; if (o.det) o.det.fin = spec.fin; }
+        ch = true;
+      });
+      if (ch){ try { save(); } catch(e){} try { if (typeof drawPlan === "function") drawPlan(); } catch(e){} try { if (window.ZUMEN) ZUMEN.redraw(); } catch(e){} }
+    }, 250) };
+    return true;
+  }
   function startPlace(d, spec){
     stopPlace();
+    if (armPlace893(d, spec)) return;
     var bar = document.createElement("div"); bar.id = "fl888Bar";
     bar.innerHTML = "<div class='fl888sw'>" + swOf(d.fk, 40, 28) + "</div>" +
       "<div class='fl888tx'><div class='fl888t1'>" + esc(nmOf(d.fk)) + (d.h != null ? "・FL+" + d.h : "") + "を持っています</div>" +
@@ -60565,8 +60607,11 @@ window.AREA816 = { get: function(){
     setTimeout(function(){ b.classList.remove("fl888flash"); }, 1800);
   }
   function open888(){
-    stopPlace();
-    cur = { room: lastRoom };
+    stopPlace(); stopWatch893();
+    /* CAD-893（Claude・金曜検査）：前にタップした部屋を覚えたままだと、押しただけで別の部屋の床が変わる。
+       今選んでいる部屋（部屋の帯が出ている部屋）の時だけ、その部屋から始める */
+    var now893 = null; try { now893 = (window.KAKU3 && KAKU3.roomNow) ? KAKU3.roomNow() : null; } catch(e){}
+    cur = { room: (lastRoom && now893 != null && String(now893) === String(lastRoom.cid)) ? lastRoom : null };
     home888();
   }
   function mountBtn(){
@@ -60665,7 +60710,7 @@ window.AREA816 = { get: function(){
         var z = raw[i]; if (z === q) continue;
         if (overlapLen(q, z) > 2){
           var ck = "c:" + Math.round(Math.min(q.x1, q.x2)) + "," + Math.round(Math.min(q.y1, q.y2)) + "," + Math.round(Math.max(q.x1, q.x2)) + "," + Math.round(Math.max(q.y1, q.y2));
-          if (!seen[ck]){ seen[ck] = 1; spots.push({k: ck, coinc: true}); }
+          if (!seen[ck]){ seen[ck] = 1; spots.push({k: ck, coinc: true, b: [Math.min(q.x1, q.x2), Math.min(q.y1, q.y2), Math.max(q.x1, q.x2), Math.max(q.y1, q.y2)]}); }
           break;
         }
       }
@@ -60676,52 +60721,104 @@ window.AREA816 = { get: function(){
     merged.forEach(function(q){
       var h = Math.abs(q.y1 - q.y2) < 1;
       var lo = h ? Math.min(q.x1, q.x2) : Math.min(q.y1, q.y2), hi = h ? Math.max(q.x1, q.x2) : Math.max(q.y1, q.y2), at = h ? q.y1 : q.x1;
-      var best = null, bestAt = 0, bestOv = 0;
+      var best = null, bestAt = 0, bestOv = 0, bestHi = 0;
       L.forEach(function(z){
         if (z === q) return;
         var zh = Math.abs(z.y1 - z.y2) < 1, zv = Math.abs(z.x1 - z.x2) < 1; if (h ? !zh : !zv) return;
         var zlo = h ? Math.min(z.x1, z.x2) : Math.min(z.y1, z.y2), zhi = h ? Math.max(z.x1, z.x2) : Math.max(z.y1, z.y2);
         var ov = Math.min(hi, zhi) - Math.max(lo, zlo);
         var zat = h ? z.y1 : z.x1, d = Math.abs(zat - at);
-        if (ov >= 450 && d > 2 && (best === null || d < best)){ best = d; bestAt = zat; bestOv = Math.max(lo, zlo); }
+        if (ov >= 450 && d > 2 && (best === null || d < best)){ best = d; bestAt = zat; bestOv = Math.max(lo, zlo); bestHi = Math.min(hi, zhi); }
       });
       if (best !== null){
         var inner = best - WALL;
         if (inner <= 600){
           var nk = "n:" + Math.round((at + bestAt) / 2) + ":" + Math.round(bestOv) + ":" + Math.round(best);
-          if (!seen[nk]){ seen[nk] = 1; spots.push({k: nk, inner: Math.max(0, Math.round(inner))}); }
+          if (!seen[nk]){ seen[nk] = 1; spots.push({k: nk, inner: Math.max(0, Math.round(inner)), b: h ? [bestOv, Math.min(at, bestAt), bestHi, Math.max(at, bestAt)] : [Math.min(at, bestAt), bestOv, Math.max(at, bestAt), bestHi]}); }
         }
       }
     });
     return spots;
   }
+  /* CAD-893（Claude・金曜検査）：赤い帯は図面に被っていた（翔伍の決まり「パネルは図面に被らない」）。
+     警告は上の題の札（見積即答CAD の所）に赤い札で出し、図面には場所を赤い枠（実線）で囲む。札を押すと説明と［この警告を消す］ */
+  function svg893(){ return document.querySelector('#zumenRoot svg[aria-label="平面図"]'); }
+  function mark893(show){
+    var sv = svg893(); if (!sv) return;
+    var g = sv.querySelector("#w889mk"), sig = show.map(function(s){ return s.k; }).join("|");
+    if (g && g.getAttribute("data-sig") === sig && g.parentNode === sv && sv.lastChild === g) return;
+    if (g) g.remove();
+    if (!show.length) return;
+    var NS = "http://www.w3.org/2000/svg";
+    g = document.createElementNS(NS, "g"); g.id = "w889mk"; g.setAttribute("data-sig", sig); g.setAttribute("pointer-events", "none");
+    show.forEach(function(sp){
+      if (!sp.b) return;
+      var pad = 120, r = document.createElementNS(NS, "rect");
+      r.setAttribute("x", sp.b[0] - pad); r.setAttribute("y", sp.b[1] - pad);
+      r.setAttribute("width", Math.max(0, sp.b[2] - sp.b[0]) + pad * 2); r.setAttribute("height", Math.max(0, sp.b[3] - sp.b[1]) + pad * 2);
+      r.setAttribute("rx", 60); r.setAttribute("fill", "rgba(198,40,40,.10)"); r.setAttribute("stroke", "#C62828");
+      r.setAttribute("stroke-width", "3"); r.setAttribute("vector-effect", "non-scaling-stroke");   /* 点線は「撤去」の印と同じになるので、実線にする */
+      g.appendChild(r);
+    });
+    sv.appendChild(g);
+  }
+  function title893(){ var L = document.querySelectorAll(".bar h1"); for (var i = 0; i < L.length; i++){ if (/見積即答CAD/.test(L[i].textContent || "") && L[i].getClientRects().length) return L[i]; } for (i = 0; i < L.length; i++){ if (L[i].getAttribute("data-w893")) return L[i]; } return null; }
+  function pill893(show){
+    var pill = document.getElementById("w893pill"), h1 = title893();
+    if (!show || !show.length){ if (pill) pill.remove(); if (h1 && h1.getAttribute("data-w893")){ h1.style.display = ""; h1.removeAttribute("data-w893"); } return; }
+    if (!h1) return;
+    var coinc = show.filter(function(s){ return s.coinc; }).length;
+    var txt = coinc ? "⚠ 壁が重なっています" : "⚠ 狭い所" + (show.length > 1 ? " " + show.length + "か所" : "があります");
+    if (!pill || pill.parentNode !== h1.parentNode){
+      if (pill) pill.remove();
+      pill = document.createElement("button"); pill.type = "button"; pill.id = "w893pill";
+      pill.style.cssText = "flex:0 1 auto;min-width:0;min-height:40px;padding:0 12px;border-radius:999px;font:inherit;font-size:14px;font-weight:900;white-space:nowrap;overflow:hidden;text-overflow:ellipsis";
+      pill.style.setProperty("background", "#C62828", "important"); pill.style.setProperty("color", "#fff", "important"); pill.style.setProperty("border", "2px solid #C62828", "important");
+      h1.parentNode.insertBefore(pill, h1.nextSibling);
+      pill.onclick = function(){ sheet893(); };
+    }
+    pill.textContent = txt;
+    try { pill.style.order = getComputedStyle(h1).order; } catch(e){}
+    h1.style.display = "none"; h1.setAttribute("data-w893", "1");
+  }
+  var cur893 = [];
+  function sheet893(){
+    var show = cur893; if (!show.length) return;
+    var m = document.getElementById("modal"), mb = document.getElementById("mbox"); if (!m || !mb) return;
+    var coinc = show.filter(function(s){ return s.coinc; });
+    var msg;
+    if (coinc.length) msg = "<b>壁が重なっています。</b>このままだと見積が二重になります。図面の赤い枠の所で、どちらか1本を消してください。";
+    else { var w = 1e9; show.forEach(function(s){ if (s.inner < w) w = s.inner; });
+      msg = "<b>狭い所があります。</b>向かい合う壁との間が <b>内法 約" + fmt(w) + "mm</b> です（図面の赤い枠の所）。人が正面で通るには <b>60cm（600mm）以上</b>が目安です。"; }
+    mb.innerHTML = "<h3>" + (coinc.length ? "壁の重なり" : "狭い所") + "</h3><p style='font-size:15px;line-height:1.6'>" + msg + "</p>" +
+      (coinc.length ? "" : "<p class='hint'>収納など、わざと狭くしている時は［この警告を消す］を押してください。</p>") +
+      "<div style='display:flex;gap:8px;margin-top:10px'>" +
+      (coinc.length ? "" : "<button type='button' class='btn' id='w893dis' style='flex:1;min-height:48px'>この警告を消す</button>") +
+      "<button type='button' class='btn' id='w893x' style='flex:1;min-height:48px'>閉じる</button></div>";
+    m.hidden = false;
+    document.getElementById("w893x").onclick = function(){ m.hidden = true; };
+    var dz = document.getElementById("w893dis");
+    if (dz) dz.onclick = function(){
+      var d = dismissed(); show.forEach(function(s){ if (!s.coinc && d.indexOf(s.k) < 0) d.push(s.k); });
+      try { localStorage.setItem(LSKEY, JSON.stringify(d.slice(-200))); } catch(e){}
+      m.hidden = true; lastSig = "__init__"; render();
+    };
+  }
   function render(){
     try {
+      var old = document.getElementById("w889bar"); if (old) old.remove();
+      var zo = false; try { zo = !!(window.ZUMEN && ZUMEN.isOpen && ZUMEN.isOpen()); } catch(e){}
       var plan = document.getElementById("plan");
-      var bar = document.getElementById("w889bar");
-      if (!plan || !plan.getClientRects().length){ if (bar) bar.remove(); lastSig = "__init__"; return; }
+      if (!zo && !(plan && plan.getClientRects().length)){ pill893(null); cur893 = []; lastSig = "__init__"; return; }
       var spots = scan();
       var dis = dismissed();
-      var show = spots.filter(function(s){ return dis.indexOf(s.k) < 0; });
+      var show = spots.filter(function(s){ return s.coinc || dis.indexOf(s.k) < 0; });   /* 重なりは見積が二重になるので消せない */
+      cur893 = show;
+      mark893(show);
       var sig = show.map(function(s){ return s.k; }).join("|");
-      if (sig === lastSig) return;
+      if (sig === lastSig && (!show.length || document.getElementById("w893pill"))) return;
       lastSig = sig;
-      if (!show.length){ if (bar) bar.remove(); return; }
-      if (!bar){ bar = document.createElement("div"); bar.id = "w889bar"; document.body.appendChild(bar); }
-      var coinc = show.filter(function(s){ return s.coinc; });
-      var msg;
-      if (coinc.length) msg = "<b>壁が重なっています。</b>このままだと見積が二重になります。どちらか1本を消してください。";
-      else {
-        var w = 1e9; show.forEach(function(s){ if (s.inner < w) w = s.inner; });
-        msg = "<b>狭い所があります。</b>向かい合う壁との間が <b>内法 約" + fmt(w) + "mm</b> です。人が正面で通るには<b>60cm（600mm）以上</b>が目安です。収納など意図した狭さなら ❌ で閉じてください。" + (show.length > 1 ? "（全" + show.length + "か所）" : "");
-      }
-      bar.innerHTML = msg + "<button type='button' id='w889x' aria-label='警告を閉じる'>✕</button>";
-      document.getElementById("w889x").onclick = function(){
-        var d = dismissed();
-        show.forEach(function(s){ if (d.indexOf(s.k) < 0) d.push(s.k); });
-        try { localStorage.setItem(LSKEY, JSON.stringify(d.slice(-200))); } catch(e){}
-        lastSig = "__init__"; render();
-      };
+      pill893(show);
     } catch(e){}
   }
   function wrapDraw(){
