@@ -1208,7 +1208,9 @@ const WORK = [
   ["expJ490", "エキスパンションジョイント（壁・屋根のカバー金物・取付）（仮）", "円/m", 0, 12000], ["anc490", "既存基礎との緊結 差し筋（ケミカルアンカー）（仮）", "円/本", 0, 1500],
   ["kisoBase", "基礎（ベース）", "円/㎡", 0, 18000],
   ["kisoRise", "基礎（立ち上がり）", "円/m", 0, 15000],
-  ["kisoPump", "基礎 生コン・ポンプ最低料金", "円/式", 0, 30000],   /* CAD-248：少量の生コン・ポンプの最低料金（新設。案の幅30,000〜50,000の下限） */
+  ["kisoPump", "基礎 生コン・ポンプ最低料金", "円/式", 0, 30000],
+  ["kisoBarKg", "基礎 鉄筋の増し（材工）（仮）", "円/kg", 0, 200],   /* CAD-901（Fable）：底盤の鉄筋が標準（D13@200）より多い分。単価は仮 */
+  ["kisoConM3", "基礎 コンクリートの増し（材工）（仮）", "円/㎥", 0, 28000],   /* CAD-248：少量の生コン・ポンプの最低料金（新設。案の幅30,000〜50,000の下限） */
   ["domaCon", "土間コンクリート", "円/㎡", 0, 7000],
   ["domaFin", "土間仕上げ（金ゴテ等）", "円/㎡", 0, 2500],
   ["floorFin", "床 フロアタイル", "円/㎡", 0, 6000],
@@ -7050,6 +7052,7 @@ segBind("[data-rfcc]", "rfCeilCur", v => v, drawSpec);
       + row("断熱等級（新築・増築）", "dannetsuGrade", [["__u", "等級4"], ["5", "等級5"], ["6", "等級6"]])
       + `<details style="margin-top:8px"><summary class="hint">細かい設定（地盤・風）</summary>`
       + row("地盤", "softGround", [["__u", "ふつう"], ["true", "軟弱（役所の指定）"]])
+      + row("地盤の強さ（地盤調査の結果・kN/㎡）", "jitai", [["__u", "まだ"], ["10", "20未満"], ["20", "20〜30"], ["30", "30〜50"], ["50", "50〜70"], ["70", "70以上"]])   /* CAD-901（Fable）：基礎の種類の判定に使う（告示1347号）。入れていない家は今まで通り */
       + row("風の強さ", "windC", [["__u", "ふつう"], ["60", "強い"], ["75", "とても強い"]]) + `</details>`
       + `<p class="hint" style="margin-top:6px">筋交い・面材の位置は「完成図→伏図→耐力壁」でタップして変えられます。</p>`;
     $("trBox").appendChild(box);
@@ -9207,7 +9210,9 @@ if (cut198 > 0){ const fo198 = Math.min(clOld, cut198); clOld -= fo198; clNew = 
     const perK = (S.house >= 0 && S.edges[S.house] && S.join490 !== "betsu") ? per - S.edges[S.house].v : per;   /* CAD-491：別棟は母屋側にも自分の基礎を立てる */   // CAD-232: 母屋側の辺は基礎の立ち上がりを拾わない（ベタ基礎・内部の基礎は今までどおり。本人の決定 2026-11-14）
     if (S.kisoType === "nuno"){ const wN = workP("kisoNuno"), wB = workP("kisoBoshitsu"); rows.push({name: `基礎（布基礎・立ち上がり${fmt(S.kiso)}）`, spec: `外周 ${fmt(perK / 1000, 1)}m×${fmt(wN.p)} ＋ 床下の防湿コンクリート ${fmt(area, 1)}㎡×${fmt(wB.p)}${KF775 && KF775.anchors ? `・アンカーボルトM12 ${KF775.anchors}本 込み` : ""}`, qty: "", cost: wN.p * perK / 1000 + wB.p * area, avg: wN.avg || wB.avg, fix: {kind: "work", key: "kisoNuno"}}); } else
     rows.push({name: `基礎（ベタ基礎・立ち上がり${fmt(S.kiso)}）`, spec: `ベース ${fmt(area, 1)}㎡×${fmt(w1.p)} ＋ 立上り ${fmt(perK / 1000, 1)}m×${fmt(w2.p)}${S.kiso !== 400 && w2.avg ? `×${fmt(k, 2)}` : ""}${KF775 && KF775.anchors ? `・アンカーボルトM12 ${KF775.anchors}本 込み` : ""}`, qty: "", cost: w1.p * area + w2.p * (w2.avg ? k : 1) * perK / 1000, avg: w1.avg || w2.avg, fix: {kind: "work", key: w1.avg ? "kisoBase" : "kisoRise"}});
-    { const mo410 = Math.max(1, Math.ceil(area * (two ? 2 : 1) / 3.3058 / 12));   /* CAD-410：仮設トイレの月数＝延床12坪で1か月の目安（新築・増築だけ） */
+    { const KQ901 = (() => { try { return (S.kisoType !== "nuno" && window.KOZO && KOZO.kisoQty) ? KOZO.kisoQty(area) : null; } catch(e){ return null; } })();   /* CAD-901（Fable）：底盤の鉄筋・厚みが、標準（t150・D13@200）より多い分。ますが広いと鉄筋が増えるのに、金額が同じだった */
+        if (KQ901){ const wb901 = workP("kisoBarKg"), wc901 = workP("kisoConM3"), c901 = KQ901.dKg * wb901.p + KQ901.dM3 * wc901.p; if (c901 > 0) rows.push({name: "基礎 底盤の鉄筋・厚みの増し", spec: `底盤 ${KQ901.slab}（${KQ901.row}）。標準の t150・D13@200 より多い分：鉄筋 ${fmt(KQ901.dKg)}kg × ${fmt(wb901.p)}円${KQ901.dM3 ? ` ＋ コンクリート ${fmt(KQ901.dM3, 1)}㎥ × ${fmt(wc901.p)}円` : ""}`, qty: "", cost: c901, avg: wb901.avg || wc901.avg, fix: {kind: "work", key: "kisoBarKg"}}); } }
+      { const mo410 = Math.max(1, Math.ceil(area * (two ? 2 : 1) / 3.3058 / 12));   /* CAD-410：仮設トイレの月数＝延床12坪で1か月の目安（新築・増築だけ） */
       work("kasetsuToilet", `仮設トイレ（${mo410}か月）`, mo410, "月"); work("kasetsuToiletSet", "仮設トイレ 設置・撤去", 1, "回"); }
     { const w3 = workP("kisoPump"); rows.push({name: "基礎 生コン・ポンプ最低料金", spec: `少量の割増 ${fmt(w3.p)}円`, qty: "1式", cost: w3.p, avg: w3.avg, fix: {kind: "work", key: "kisoPump"}}); }   /* CAD-248：生コン・ポンプの最低料金（新設） */
     if (KF775){ if (KF775.riseM > 0){ const wN7 = workP("kisoNuno"), nuno7 = S.kisoType === "nuno";   /* CAD-775：内部の基礎は KOZO の線（耐力壁の下・重い柱の下・浴室と土間のふち・1ますを割る線） */
@@ -14464,7 +14469,9 @@ function drw415(kind){
     info = {title: "壁量計算表", fit: true};
   }
   else if (kind === "kisoD"){
-    const sc = 0.32, nuno = S.kisoType === "nuno", kiso = +S.kiso || 400; W = 400; H = 380; const ox = 130, oy = 190, X = x => ox + x * sc, Z = z => oy - z * sc;
+    const r901 = (() => { try { return (window.KOZO && KOZO.kisoDan) ? KOZO.kisoDan({ln: ln415, tx: tx415, table: table415}) : null; } catch(e){ return null; } })();   /* CAD-901（Fable）：外まわり・内部・人通口の補強・仕様表 */
+      if (r901){ g += r901.g; W = r901.W; H = r901.H; info = r901.info; } else {
+      const sc = 0.32, nuno = S.kisoType === "nuno", kiso = +S.kiso || 400; W = 400; H = 380; const ox = 130, oy = 190, X = x => ox + x * sc, Z = z => oy - z * sc;
     const box = (x0, z0, x1, z1, fill, sw) => `<rect x="${X(x0).toFixed(1)}" y="${Z(z1).toFixed(1)}" width="${((x1 - x0) * sc).toFixed(1)}" height="${((z1 - z0) * sc).toFixed(1)}" fill="${fill || "#fff"}" stroke="#111" stroke-width="${sw || 1}"/>`;
     const lead = (x, z, tx2, t0) => { const a = [X(x), Z(z)], b2 = [X(tx2), Z(z)]; return `<circle cx="${a[0].toFixed(1)}" cy="${a[1].toFixed(1)}" r="1.4" fill="#111"/>` + ln415(a[0], a[1], b2[0], b2[1], 0.5) + tx415(b2[0] + (tx2 > x ? 3 : -3), b2[1] + 3, t0, 7, tx2 > x ? "start" : "end"); };
     const dim = (z0, z1, x, t0) => ln415(X(x), Z(z0), X(x), Z(z1), 0.5) + ln415(X(x) - 3, Z(z0) + 3, X(x) + 3, Z(z0) - 3, 0.6) + ln415(X(x) - 3, Z(z1) + 3, X(x) + 3, Z(z1) - 3, 0.6) + `<text x="${(X(x) - 4).toFixed(1)}" y="${((Z(z0) + Z(z1)) / 2).toFixed(1)}" transform="rotate(-90 ${(X(x) - 4).toFixed(1)} ${((Z(z0) + Z(z1)) / 2).toFixed(1)})" text-anchor="middle" style="font-size:7px;fill:#111">${t0}</text>`;
@@ -14494,7 +14501,7 @@ function drw415(kind){
       g += dim(0, kiso, -200, "GL+" + kiso) + dim(fB, 0, -200, "根入れ" + (-fB)) + ln415(X(-300), Z(0), X(1050), Z(0), 1.2) + tx415(X(-305), Z(0) + 3, "GL", 7, "end");
       info = {title: "基礎断面詳細図（布基礎）", scale: "", s: sc};
     }
-    g += tx415(4, H - 6, "標準の目安。配筋・寸法・根入れは構造計算・設計者の確認・地盤調査の結果で決める。", 7, "start");
+    g += tx415(4, H - 6, "標準の目安。配筋・寸法・根入れは構造計算・設計者の確認・地盤調査の結果で決める。", 7, "start"); }
   }
   } catch(e){ g = tx415(180, 120, "この図面は描けませんでした：" + e, 8); info = {title: "図面", fit: true}; }
   svg.setAttribute("viewBox", `0 0 ${W} ${H}`); svg.innerHTML = g; sheetInfo409 = info; sheetFinish409(svg);
@@ -14589,7 +14596,7 @@ function dzOpen411(){
     ["E-01", "電灯コンセント図", () => drw415("denki"), ["照明・コンセント・スイッチは室内図・間取りで置いた所。配線はスイッチから一番近い照明への目安。", "回路・分電盤は電気工事の業者の設計による。"]],
     ["A-09", "建具納まり図", () => drw415("osamari"), ["内部の建具（WD）の種類ごと（2種類まで）。枠30・扉厚36・アンダーカット10の目安。", "実際の寸法は採用するメーカーの納まり図による。単位はmm。"]],
     ["A-08", "求積図", () => drw415("kyuseki"), ["外形を長方形に分けて計算。面積は小数点以下4位を切り捨て、合計は2位を切り捨て。"]],
-    ["S-11", "基礎断面詳細図", () => drw415("kisoD"), ["標準の目安。配筋・寸法・根入れは構造計算・設計者の確認・地盤調査で決める。", "コンクリート 設計基準強度21N/㎟以上・鉄筋SD295。かぶり厚さ：立ち上がり40以上・底盤60以上。継手・定着は40d以上。", "ベタ基礎は地盤の長期許容応力度20kN/㎡以上の時（平12建告1347号）。地盤調査の結果で確かめる。"]],   /* CAD-775 */
+    ["S-11", "基礎断面詳細図", () => drw415("kisoD"), ((() => { try { return (window.KOZO && KOZO.kisoDanNotes && KOZO.kisoDanNotes()) || null; } catch(e){ return null; } })() || ["標準の目安。配筋・寸法・根入れは構造計算・設計者の確認・地盤調査で決める。", "コンクリート 設計基準強度21N/㎟以上・鉄筋SD295。かぶり厚さ：立ち上がり40以上・底盤60以上。継手・定着は40d以上。", "ベタ基礎は地盤の長期許容応力度20kN/㎡以上の時（平12建告1347号）。地盤調査の結果で確かめる。"])],   /* CAD-775 */
     ["A-03", "矩計図", () => HBx.__knRender410(), ["部材の寸法・間隔・高さは仕様の設定による。", "窓・建具と基礎の配筋は描いていない。単位はmm。"]]
   ].filter(Boolean);
   let box = document.getElementById("dz411");
@@ -47032,11 +47039,33 @@ body #st2 #zRow button:is(#zUndoBtn,#zRedoBtn):disabled{opacity:.6}
     acc.quad(mk, [[x0 * K, zz, y0 * K], [x1 * K, zz, y0 * K], [x1 * K, zz, y1 * K], [x0 * K, zz, y1 * K]], [0, 1, 0], rot ? [[y0 * K, x0 * K], [y0 * K, x1 * K], [y1 * K, x1 * K], [y1 * K, x0 * K]] : [[x0 * K, y0 * K], [x1 * K, y0 * K], [x1 * K, y1 * K], [x0 * K, y1 * K]], tag);
   }
   /* 畳の敷き方：半畳のます目 nx×ny に畳を並べる。返す＝[左, 上, 右, 下]（ます目の数え）の並び。4畳半・6畳・8畳・4畳は祝儀敷き、ほかは同じ向きに並べる */
+  /* CAD-901（Fable）：祝儀敷きを探す。半畳のます目 nx×ny に、畳（2ます）を「4枚の角が1点に集まらない」ように敷きつめる。ますの数が奇数の時は半畳を1枚（なるべく真ん中）。
+     4畳半・6畳・8畳は、昔からの形と同じ物が出る。見つからない時は null（今までの並べ方に戻る） */
+  function tatamiShugi901(nx, ny){
+    if (nx < 2 || ny < 2 || nx * ny > 96) return null;
+    var N = nx * ny, G = [], out = [], id = 0, nodes = 0, LIM = 150000, i;
+    function okAt(vx, vy){ if (vx <= 0 || vy <= 0 || vx >= nx || vy >= ny) return true; var a = G[(vy - 1) * nx + vx - 1], b = G[(vy - 1) * nx + vx], c = G[vy * nx + vx - 1], d = G[vy * nx + vx]; if (!a || !b || !c || !d) return true; return !(a !== b && a !== c && a !== d && b !== c && b !== d && c !== d); }
+    function chk(x0, y0, x1, y1){ for (var y = y0; y <= y1; y++) for (var x = x0; x <= x1; x++) if (!okAt(x, y)) return false; return true; }
+    function put(x0, y0, x1, y1, v){ for (var y = y0; y < y1; y++) for (var x = x0; x < x1; x++) G[y * nx + x] = v; }
+    function go(){ if (++nodes > LIM) return false; var k = G.indexOf(0); if (k < 0) return true; var x = k % nx, y = (k - x) / nx, t, tries = (y % 2 === 0) ? [[2, 1], [1, 2]] : [[1, 2], [2, 1]];
+      for (t = 0; t < 2; t++){ var w = tries[t][0], hh = tries[t][1]; if (x + w > nx || y + hh > ny) continue; if (w === 2 && G[k + 1]) continue; if (hh === 2 && G[k + nx]) continue;
+        var me = ++id; put(x, y, x + w, y + hh, me); out.push([x, y, x + w, y + hh]);
+        if (chk(x, y, x + w, y + hh) && go()) return true;
+        put(x, y, x + w, y + hh, 0); out.pop(); }
+      return false; }
+    function start(mono){ G = []; for (var q = 0; q < N; q++) G.push(0); out = []; id = 0; nodes = 0; if (mono){ put(mono[0], mono[1], mono[0] + 1, mono[1] + 1, ++id); out.push([mono[0], mono[1], mono[0] + 1, mono[1] + 1]); } return go(); }
+    if (N % 2 === 0) return start(null) ? out : null;
+    var cs = []; for (var y = 0; y < ny; y++) for (var x = 0; x < nx; x++) cs.push([x, y, Math.abs(x - (nx - 1) / 2) + Math.abs(y - (ny - 1) / 2)]);
+    cs.sort(function(a, b){ return a[2] - b[2]; });
+    for (i = 0; i < cs.length; i++) if (start(cs[i])) return out;
+    return null;
+  }
   function tatamiCells(nx, ny){
     var P = { "3x3": [[0, 0, 2, 1], [2, 0, 3, 2], [1, 2, 3, 3], [0, 1, 1, 3], [1, 1, 2, 2]], "3x4": [[0, 0, 2, 1], [2, 0, 3, 2], [0, 1, 1, 3], [1, 1, 2, 3], [2, 2, 3, 4], [0, 3, 2, 4]],
       "4x4": [[0, 0, 2, 1], [2, 0, 4, 1], [0, 1, 1, 3], [1, 1, 3, 2], [1, 2, 3, 3], [3, 1, 4, 3], [0, 3, 2, 4], [2, 3, 4, 4]], "2x4": [[0, 0, 2, 1], [0, 1, 1, 3], [1, 1, 2, 3], [0, 3, 2, 4]] }, out = [], i, j;
     if (P[nx + "x" + ny]) return P[nx + "x" + ny];
     if (P[ny + "x" + nx]) return P[ny + "x" + nx].map(function(m){ return [m[1], m[0], m[3], m[2]]; });
+    if (nx > 2 && ny > 2){ var sg901 = null; try { sg901 = tatamiShugi901(nx, ny); } catch(e){ sg901 = null; } if (sg901) return sg901; }   /* CAD-901：幅が2ます（畳1枚ぶん）の細長い部屋は、今まで通り同じ向きに並べる（十字にならない） */
     if (ny % 2 === 0){ for (j = 0; j < ny; j += 2) for (i = 0; i < nx; i++) out.push([i, j, i + 1, j + 2]); }
     else if (nx % 2 === 0){ for (j = 0; j < ny; j++) for (i = 0; i < nx; i += 2) out.push([i, j, i + 2, j + 1]); }
     else { for (j = 0; j < ny - 1; j += 2) for (i = 0; i < nx; i++) out.push([i, j, i + 1, j + 2]); for (i = 0; i < nx - 1; i += 2) out.push([i, ny - 1, i + 2, ny]); out.push([nx - 1, ny - 1, nx, ny]); }
@@ -49658,6 +49687,7 @@ body #st2 #zRow button:is(#zUndoBtn,#zRedoBtn):disabled{opacity:.6}
     return n;
   }
   window.RITTAI = {
+    tatamiCells: function(nx, ny){ try { return tatamiCells(nx, ny).map(function(m){ return m.slice(); }); } catch(e){ return null; } },   /* CAD-901：畳の割り付け（半畳のます目の [左,上,右,下]）。平面図も同じ形で描けるように */
     peers: function(list){ try { return peers843(list); } catch(e){ return -1; } },   /* CAD-843 */
     myMark: function(){ return MARKO && MARKP ? MARKP.slice() : null; },
     myCol: function(c, n){ if (arguments.length){ MYCOL869 = c ? { c: c, n: n || "" } : null; } return MYCOL869; },   /* CAD-869：一緒に歩く間の自分の色（印の色）。null で青に戻す */   /* CAD-847：自分の青い印（相手に見せる指さし） */
@@ -56879,7 +56909,7 @@ window.WHY724 = function(why){
   }
   var SIGK = ["edges", "po", "house", "noWall", "parts2D", "sashes", "wallLines"];
   function sig(){ try { var f = function(fl){ var sn = pure(fl) || S, o = {}; SIGK.forEach(function(k){ o[k] = sn[k]; }); return o; }, multi = Array.isArray(S.fl) && S.fl.length > 1;
-      return JSON.stringify([f(1), multi ? f(2) : 0, S.hariMat || "", S.hariGrade || "", S.sp && S.sp.keta, S.sp && S.sp.yukabari, S.roofW || "", S.gaiheki || "", S.roof || "", S.k || 0, S.noki || 0, S.kobariDir || "", S.mode, S.colP, S.colPe, S.colPi, S.modul, S.floors, S.ch, S.ch2, S.fuko, S.tr || "", S.suji || "", S.sujiN == null ? "" : S.sujiN, S.braces406 || 0, S.braces406f2 || 0, S.dosa || 0, S.shoene458, S.solar, S.softGround, S.windC, S.join490 || "", S.kisoNew, S.kisoType || "", S.floor || "", S.floorKoho || "", S.obikiDir || "", (function(){ var sn = pure(1) || S; return [sn.zones || 0, (sn.tatami || []).filter(function(t){ return t && t.fk === "flDoma"; }), (sn.roomNames || []).map(function(q){ return q && [q.name, q.p]; }), (sn.tenken || []).filter(function(o){ return o && /^(yukaten|floor|yukashu|senmen|senpan|kitchen)$/.test(o.k); }).map(function(o){ return [o.k, o.x, o.y]; })]; })()]); } catch(e){ return "ERR" + Math.random(); } }
+      return JSON.stringify([f(1), multi ? f(2) : 0, S.hariMat || "", S.hariGrade || "", S.sp && S.sp.keta, S.sp && S.sp.yukabari, S.roofW || "", S.gaiheki || "", S.roof || "", S.k || 0, S.noki || 0, S.kobariDir || "", S.mode, S.colP, S.colPe, S.colPi, S.modul, S.floors, S.ch, S.ch2, S.fuko, S.tr || "", S.suji || "", S.sujiN == null ? "" : S.sujiN, S.braces406 || 0, S.braces406f2 || 0, S.dosa || 0, S.shoene458, S.solar, S.softGround, S.gaiheki || "", S.jitai || 0, S.windC, S.join490 || "", S.kisoNew, S.kisoType || "", S.floor || "", S.floorKoho || "", S.obikiDir || "", (function(){ var sn = pure(1) || S; return [sn.zones || 0, (sn.tatami || []).filter(function(t){ return t && t.fk === "flDoma"; }), (sn.roomNames || []).map(function(q){ return q && [q.name, q.p]; }), (sn.tenken || []).filter(function(o){ return o && /^(yukaten|floor|yukashu|senmen|senpan|kitchen)$/.test(o.k); }).map(function(o){ return [o.k, o.x, o.y]; })]; })()]); } catch(e){ return "ERR" + Math.random(); } }
   function score(r){ if (!r.ok) return [9, 0, 0, 0, 0]; var mh = 0, vol = 0; r.lines.forEach(function(L){ L.spans.forEach(function(sp){ mh = Math.max(mh, sp.h); vol += sp.len * sp.h; }); }); r.joists.forEach(function(q){ mh = Math.max(mh, q.h); vol += q.len * q.h; });
     return [0, r.warn.filter(function(w){ return w.lv === 2; }).length, r.joint.filter(function(j){ return j.kind === "col"; }).length, mh, Math.round(vol / 1e4)]; }
   /* CAD-897：1方向ぶんを解く。
@@ -57134,6 +57164,7 @@ window.WHY724 = function(why){
   function checks(){
     var o = []; try { if (naname()) o.push({lv: 1, t: "斜めの壁・斜めの外形がある家は、構造の計算（基礎・土台・大引・梁・柱の位置と本数）が、まだあてになりません：斜めの所は、四角い家の決まりで数えています。構造は設計士に確かめてください", p: null, k769: 6}); } catch(e){}
     try { var Q = kiso(); if (Q && Q.ok) Q.warn.forEach(function(w){ o.push({lv: w.lv, t: w.t, p: w.p, k769: 3}); }); } catch(e){}
+    try { var KS = kisoSpec(); if (KS && KS.ok) KS.warn.forEach(function(w){ o.push({lv: w.lv, t: w.t, p: null, k769: 3}); }); } catch(e){}
     try { var CC = colCheck(); if (CC && CC.over.length) o.push({lv: 2, t: "1階の柱 " + CC.over.length + "本：" + CC.d + "角（" + CC.sp + "）では、乗る重さ（いちばん重い柱 約" + Math.round(CC.maxN) + "kN）に足りません（座屈の強さ 約" + Math.round(CC.cap) + "kN）：その柱を太くするか、近くに柱を足してください", p: CC.at, k769: 5}); } catch(e){}
     try { var KY = koyaOn(); if (KY) KY.warn.forEach(function(w){ o.push({lv: w.lv, t: w.t, p: w.p, k769: 4}); }); } catch(e){}
     var K = build(); if (!K || !K.two) return o; if (!K.ok){ o.push({lv: 1, t: "2階の床の骨組みを組めませんでした（斜めの壁など）。構造の確認が要ります", p: null}); return o; }
@@ -57155,7 +57186,7 @@ window.WHY724 = function(why){
       zz.door = {ax: hz ? "x" : "y", c: hz ? (d.side === 0 ? zz.y0 : zz.y1) : (d.side === 3 ? zz.x0 : zz.x1), t: (hz ? zz.x0 : zz.y0) + pos, w: w}; }); (sn.tatami || []).forEach(function(t){ if (t && t.fk === "flDoma") rc("doma", t); }); return z; }
   function kiso(){
     var sn1 = null; try { sn1 = pure(1) || S; } catch(e){ sn1 = S; }
-    var key = ""; try { key = sig() + "|" + JSON.stringify([sn1.zones || 0, (sn1.tatami || []).filter(function(t){ return t && t.fk === "flDoma"; }), S.braces406 || 0, S.kisoType || "", S.kisoNew, sn1.house, S.join490 || "", S.floor || "", S.floorKoho || "", S.obikiDir || "", S.tr || "", S.suji || "", S.sujiN == null ? "" : S.sujiN, S.kiso || 0, S.shoene458, S.solar, S.softGround, S.windC, (sn1.roomNames || []).map(function(q){ return q && [q.name, q.p]; }), (sn1.tenken || []).filter(function(o){ return o && /^(yukaten|floor|yukashu|senmen|senpan|kitchen)$/.test(o.k); }).map(function(o){ return [o.k, o.x, o.y]; })]); } catch(e){ key = "E" + Math.random(); }
+    var key = ""; try { key = sig() + "|" + JSON.stringify([sn1.zones || 0, (sn1.tatami || []).filter(function(t){ return t && t.fk === "flDoma"; }), S.braces406 || 0, S.kisoType || "", S.kisoNew, sn1.house, S.join490 || "", S.floor || "", S.floorKoho || "", S.obikiDir || "", S.tr || "", S.suji || "", S.sujiN == null ? "" : S.sujiN, S.kiso || 0, S.shoene458, S.solar, S.softGround, S.gaiheki || "", S.jitai || 0, S.windC, (sn1.roomNames || []).map(function(q){ return q && [q.name, q.p]; }), (sn1.tenken || []).filter(function(o){ return o && /^(yukaten|floor|yukashu|senmen|senpan|kitchen)$/.test(o.k); }).map(function(o){ return [o.k, o.x, o.y]; })]); } catch(e){ key = "E" + Math.random(); }
     if (KC && KC.key === key) return KC.val;
     var val; try { val = kiso1(sn1); } catch(e){ val = {ok: false, err: String(e && e.stack || e)}; }
     KC = {key: key, val: val}; return val;
@@ -57288,9 +57319,9 @@ window.WHY724 = function(why){
     out.jinGroups = lost + 1;
     if (lost) out.warn.push({lv: 1, t: "床下で、人通口でつながらない所が " + lost + " か所あります（耐力壁や重い柱の下しか無く、人通口を開けられない）：その部屋に床下点検口を付けてください", p: null});
     /* 底盤（スラブ）の配筋：いちばん大きいますの短い辺（内のり）と屋根の重さから（保険の設計施工基準の配筋表・一般の地域） */
-    var maxShort = 0; CG.regs.forEach(function(r){ maxShort = Math.max(maxShort, r.short - 150); }); var hv = !(S.roofW === "light" || S.roofW === "slate"), ms = maxShort / 1000;
+    var maxShort = 0; CG.regs.forEach(function(r){ maxShort = Math.max(maxShort, r.short - 150); }); var hv = !(S.roofW === "light" || S.roofW === "slate") || S.gaiheki === "nuri", ms = maxShort / 1000;   /* CAD-901：重い住宅＝瓦屋根（900N/㎡）か モルタルの外壁（1000N/㎡）。配筋表の荷重の条件 */
     out.slab = ms <= 3.0 ? {t: 150, bar: "D13", pitch: 250, layer: "シングル"} : ms <= 4.0 ? {t: 150, bar: "D13", pitch: hv ? 150 : 200, layer: "シングル"} : ms <= 5.0 ? {t: 200, bar: "D13", pitch: hv ? 150 : 250, layer: "ダブル"} : {t: 200, bar: "D13", pitch: 150, layer: "ダブル", over: true};
-    out.slab.maxShort = maxShort; out.slab.heavy = hv; out.slab.txt = "t" + out.slab.t + " " + out.slab.bar + " @" + out.slab.pitch + "（" + out.slab.layer + "）";
+    out.slab.row = "一般地・" + (hv ? "重い住宅" : "軽い住宅") + "・短辺" + (ms <= 3.0 ? "3.0m以下" : ms <= 4.0 ? "3.0m超〜4.0m" : ms <= 5.0 ? "4.0m超〜5.0m" : "5.0m超（表の範囲外）"); out.slab.maxShort = maxShort; out.slab.heavy = hv; out.slab.txt = "t" + out.slab.t + " " + out.slab.bar + " @" + out.slab.pitch + "（" + out.slab.layer + "）";
     if (out.slab.over) out.warn.push({lv: 2, t: "基礎の1ますの短い辺が5mを超えます：配筋は構造計算で決めてください", p: null});
     /* 土台：外まわり（母屋側を除く）＋内部の立ち上がり */
     out.perim.forEach(function(e){ out.dodai.push({ax: e.ax, c: e.c, a: e.a, b: e.b, ext: true}); }); out.rises.forEach(function(r){ out.dodai.push({ax: r.ax, c: r.c, a: r.a, b: r.b, ext: false}); });
@@ -57415,7 +57446,7 @@ window.WHY724 = function(why){
   function kisoNotes(){ var Q = kiso(); if (!Q || !Q.ok) return [];
     var sup = Q.rises.some(function(r){ return r.why.indexOf("屋根の梁") >= 0; });
     return ["内部の立ち上がりは、耐力壁の下・" + (sup ? "屋根の梁を受ける通り" : "重さを受ける柱の下（令42条）") + "・浴室と土間のふち。1ますは短い辺3.64m・20㎡まで。",
-      "●はアンカーボルトM12（耐力壁の両端の柱の近く・土台の端と継手・2.7m以内）。" + (Q.nuno ? "" : "底盤 " + Q.slab.txt + "（保険の設計施工基準の表）。")].concat(Q.jin.length ? ["点線は人通口（幅600・まわりはD13で補強）。床下点検口（" + (Q.hatch && Q.hatch.how !== "床下点検口" ? Q.hatch.how : "図の位置") + "）から床下の全部へ行ける向き。土間には開けない。"] : []); }
+      "●はアンカーボルトM12（耐力壁の両端の柱の近く・土台の端と継手・2.7m以内）。" + (Q.nuno ? "" : "底盤 " + Q.slab.txt + "（べた基礎配筋表により決定）。")].concat(Q.jin.length ? ["点線は人通口（幅600・まわりはD13で補強）。床下点検口（" + (Q.hatch && Q.hatch.how !== "床下点検口" ? Q.hatch.how : "図の位置") + "）から床下の全部へ行ける向き。土間には開けない。"] : []); }
   /* 図面：1階床伏図 */
   function fsYuka(fr, b, H){
     var Q = kiso(); if (!Q || !Q.ok) return null; var F = framePos(), g = "", pt = function(ax, c, t){ return ax === "x" ? [t, c] : [c, t]; };
@@ -57434,7 +57465,112 @@ window.WHY724 = function(why){
     return {g: g, legend: "1階床伏図：土台は外まわりと内部の基礎の上。大引は、基礎で囲まれた1ますごとに土台から土台まで（4m以内・継がない向き）910間隔で、浴室と土間には入れていません。" + (Q.goushou ? "小つなぎ・鋼製束" : "根太・鋼製束") + "・柱は見積と同じ本数です。" + ((Q.lightCols && Q.lightCols.length) ? "梁や屋根・2階を受ける柱（☒）は、すべて土台（基礎の上）に立てています。□は重さを受けない間仕切りの柱で、大引の上です（梁はこの柱なしで持つ大きさ）。" : "")};
   }
   watch(); install897();
-  window.KOZO = {ver: 3, naname: naname, nanameNote: nanameNote, colCheck: colCheck, checksAll: checksAll, koya: koya, koyaRows: koyaRows, koyaSz: koyaSz, koyaLbl: koyaLbl, koyaLblOut: koyaLblOut, koyaNote: koyaNote, _koya1: koya1, kiso: kiso, floorLumber: floorLumber, fsKiso: fsKiso, fsYuka: fsYuka, kisoLegend: kisoLegend, yukaLegend: yukaLegend, kisoNotes: kisoNotes, build: build, extraFor: extraFor, lumber: lumber, checks: checks, fs2: fs2, legendRows: legendRows, notes: notes, pure: pure, watch: watch, _T: T, _build1: function(d, bm){ FORCE = d; BM = bm || null; TWC = null; try { return build1(); } finally { FORCE = null; BM = null; TWC = null; } }, _solveDir: function(d){ TWC = null; INB++; try { return solveDir(d); } finally { TWC = null; INB--; } }, _kiso1: kiso1, MATS: MATS, mat: mat, loads: loads, _raw: raw, _walls: walls, _wallAt: wallAt, _beamCalc: beamCalc, _needH: needH, _inPoly: inPoly, STD: STD, TOL: TOL};
+  
+  /* ---- CAD-901（Fable）：基礎の仕様。根拠＝平12建告1347号（基礎の種類・立ち上がり・根入れ・鉄筋の最小）、保険の設計施工基準（立ち上がり300以上・べた基礎配筋表）、フラット35（立ち上がり400以上） ---- */
+  var JT901 = {10: "20未満", 20: "20〜30", 30: "30〜50", 50: "50〜70", 70: "70以上"};
+  function kisoSpec(){
+    var Q = null; try { Q = kiso(); } catch(e){ Q = null; }
+    var nuno = S.kisoType === "nuno", two = (S.floors || 1) >= 2, jt = +S.jitai || 0, H = +S.kiso || 400;
+    var sp = {ok: !!(Q && Q.ok), nuno: nuno, two: two, jitai: jt, jitaiTxt: jt ? JT901[jt] + "kN/㎡" : "", H: H, riseW: 150, neire: nuno ? 390 : 270, slab: (Q && Q.ok && Q.slab) || null, warn: []};
+    /* 布基礎の底盤の幅（告示の表・木造）：地耐力30〜50＝平家300・2階450／50〜70＝240・360／70以上＝180・240。図面は450で描く（表より狭くしない） */
+    sp.footMin = jt >= 70 ? (two ? 240 : 180) : jt >= 50 ? (two ? 360 : 240) : (two ? 450 : 300); sp.footW = Math.max(450, sp.footMin);
+    if (!jt) sp.warn.push({lv: 1, t: "地盤調査の結果（地盤の強さ）がまだ入っていません：ベタ基礎は 20kN/㎡以上、布基礎は 30kN/㎡以上の地盤でないと使えません（告示1347号）。分かったら［仕様］の「細かい設定」→「地盤の強さ」で入れてください"});
+    else if (jt < 20) sp.warn.push({lv: 2, t: "地盤の強さが 20kN/㎡ 未満です：ベタ基礎・布基礎のままでは建てられません。杭か地盤改良が要ります（告示1347号）。見積に地盤改良を入れてください"});
+    else if (jt < 30 && nuno) sp.warn.push({lv: 2, t: "地盤の強さが 20〜30kN/㎡ です：布基礎は使えません。ベタ基礎か杭にしてください（告示1347号）"});
+    if (H < 300) sp.warn.push({lv: 2, t: "基礎の立ち上がりが地面から " + H + "mm です：300mm 以上が決まりです（告示1347号・保険の設計施工基準）"});
+    else if (H < 400) sp.warn.push({lv: 1, t: "基礎の立ち上がりが地面から " + H + "mm です：フラット35・長期優良住宅では 400mm 以上が要ります"});
+    return sp;
+  }
+  /* 見積：底盤の鉄筋・厚みが「標準（t150・D13@200 シングル）」より多い分の数量。area＝底盤の面積（㎡）。D13＝0.995kg/m、縦横に入る */
+  function kisoQty(area){
+    var Q = kiso(); if (!Q || !Q.ok || Q.nuno || !Q.slab || !(area > 0)) return null;
+    var s = Q.slab, per = function(pit, lay){ return 2 * (1000 / pit) * 0.995 * (lay === "ダブル" ? 2 : 1); }, kg = per(s.pitch, s.layer), base = per(200, "シングル");
+    var dKg = Math.max(0, Math.round((kg - base) * area)), dM3 = Math.max(0, Math.round((s.t - 150) / 1000 * area * 10) / 10);
+    if (!dKg && !dM3) return null;
+    return {dKg: dKg, dM3: dM3, kg: Math.round(kg * 10) / 10, base: Math.round(base * 10) / 10, slab: s.txt, row: s.row};
+  }
+  function kisoDanNotes(){
+    var sp = kisoSpec(), n = [];
+    if (sp.nuno) n.push("布基礎。底盤の幅 " + sp.footW + "（告示1347号の表：地耐力" + (sp.jitai >= 30 ? sp.jitaiTxt : "30〜50kN/㎡") + "・" + (sp.two ? "2階建て" : "平家") + "は " + sp.footMin + " 以上）。根入れ240以上・底盤の厚さ150以上。");
+    else n.push("底盤の配筋は、保険の設計施工基準の「べた基礎配筋表」により決定（" + (sp.slab ? sp.slab.row : "一般地") + "）。");
+    n.push("立ち上がり・根入れ・鉄筋の最小は、平12建告1347号による。立ち上がりの高さは地上300以上（フラット35は400以上）。");
+    n.push("コンクリート 設計基準強度21N/㎟以上・スランプ18・鉄筋SD295。かぶり厚さ：立ち上がり40以上・底盤60以上。継手・定着は40d以上。");
+    n.push(sp.jitai ? "地盤：地耐力 " + sp.jitaiTxt + "（地盤調査の結果）。" + (sp.jitai < 20 ? "杭か地盤改良が要る。" : sp.jitai < 30 ? "べた基礎は可・布基礎は不可。" : "べた基礎・布基礎とも可。") : "地盤調査がまだ。べた基礎は地耐力20kN/㎡以上、布基礎は30kN/㎡以上を確かめてから着工する。");
+    n.push("一般地の表による。多雪区域・表の範囲を超える区画は構造計算による。人通口の補強は標準の納まりの例。");
+    return n;
+  }
+  /* 基礎断面詳細図（S-11）：外まわり・内部の立ち上がり・人通口の補強・仕様表。h＝{ln, tx, table}（図面集の線・字・表の道具）。1/10 で描く */
+  function kisoDan(h){
+    var sp = kisoSpec(), sc = 0.32, g = "", ln = h.ln, tx = h.tx, H = sp.H, nuno = sp.nuno, slab = sp.slab || {t: 150, bar: "D13", pitch: 200, layer: "シングル", txt: "t150 D13 @200（シングル）", row: "一般地"};
+    var sB = 30 - slab.t, sT = 30, bB = -sp.neire, fB = -390, fT = -240, fw = sp.footW, f2 = function(v){ return (+v).toFixed(1); };
+    function mk(ox, oy){ return {X: function(x){ return ox + x * sc; }, Z: function(z){ return oy - z * sc; }}; }
+    function box(o, x0, z0, x1, z1, fill, sw){ return '<rect x="' + f2(o.X(x0)) + '" y="' + f2(o.Z(z1)) + '" width="' + f2((x1 - x0) * sc) + '" height="' + f2((z1 - z0) * sc) + '" fill="' + (fill || "#fff") + '" stroke="#111" stroke-width="' + (sw || 1) + '"/>'; }
+    function dot(o, x, z, r){ return '<circle cx="' + f2(o.X(x)) + '" cy="' + f2(o.Z(z)) + '" r="' + (r || 2.2) + '" fill="#111"/>'; }
+    function seg(o, x0, z0, x1, z1, w, dash, col){ return ln(o.X(x0), o.Z(z0), o.X(x1), o.Z(z1), w, dash, col); }
+    function lead(o, x, z, tx2, t){ var a = [o.X(x), o.Z(z)], b = [o.X(tx2), o.Z(z)]; return '<circle cx="' + f2(a[0]) + '" cy="' + f2(a[1]) + '" r="1.4" fill="#111"/>' + ln(a[0], a[1], b[0], b[1], 0.5) + tx(b[0] + (tx2 > x ? 3 : -3), b[1] + 2.5, t, 7, tx2 > x ? "start" : "end"); }
+    function rt(x, y, t){ return '<text x="' + f2(x) + '" y="' + f2(y) + '" transform="rotate(-90 ' + f2(x) + ' ' + f2(y) + ')" text-anchor="middle" style="font-size:7px;fill:#111">' + t + '</text>'; }
+    function vdim(o, z0, z1, x, t){ var X = o.X(x), a = o.Z(z0), b = o.Z(z1); return ln(X, a, X, b, 0.5) + ln(X - 3, a + 3, X + 3, a - 3, 0.6) + ln(X - 3, b + 3, X + 3, b - 3, 0.6) + rt(X - 4, (a + b) / 2, t); }
+    function hdim(o, x0, x1, z, t){ var Y = o.Z(z), a = o.X(x0), b = o.X(x1); return ln(a, Y, b, Y, 0.5) + ln(a - 3, Y + 3, a + 3, Y - 3, 0.6) + ln(b - 3, Y + 3, b + 3, Y - 3, 0.6) + tx((a + b) / 2, Y - 3, t, 7, "middle"); }
+    function ttl(x, y, t, sub){ return tx(x, y, t, 9.5, "start", ";font-weight:700") + (sub ? tx(x, y + 10, sub, 6.5, "start", ";fill:#444") : ""); }
+    var HC = "url(#hc901)", GR = "url(#gr901)";
+    g += '<defs><pattern id="hc901" width="5" height="5" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><line x1="0" y1="0" x2="0" y2="5" stroke="#999" stroke-width="0.6"/></pattern><pattern id="gr901" width="6" height="6" patternUnits="userSpaceOnUse"><circle cx="2" cy="2" r="0.9" fill="#999"/><circle cx="5" cy="5" r="0.6" fill="#bbb"/></pattern></defs>';
+    function sill(o, x0){ return seg(o, x0 + 75, H + 100, x0 + 75, H - 250, 1.4) + box(o, x0 - 10, H + 20, x0 + 160, H + 125, "#f4ead9", 0.8) + box(o, x0, H, x0 + 150, H + 20, "#bbb", 0.5); }
+    function slabBars(o, x0, x1){ var s = seg(o, x0, sB + 62, x1, sB + 62, 0.8, "4 2"); for (var x = x0 + 40; x < x1 - 10; x += slab.pitch) s += dot(o, x, sB + 74, 1.6); if (slab.layer === "ダブル"){ s += seg(o, x0, sT - 50, x1, sT - 50, 0.8, "4 2"); for (var x2 = x0 + 40; x2 < x1 - 10; x2 += slab.pitch) s += dot(o, x2, sT - 62, 1.6); } return s; }
+    /* ---- A：外まわりの立ち上がり ---- */
+    var A = mk(215, 205);
+    g += ttl(12, 16, "A　外まわりの立ち上がり", nuno ? "布基礎" : "ベタ基礎");
+    if (!nuno){
+      g += box(A, -150, bB - 150, 300, bB - 50, GR, 0.4) + box(A, -100, bB - 50, 250, bB, "#ddd", 0.4) + box(A, 250, sB - 150, 900, sB - 50, GR, 0.4) + box(A, 150, sB - 50, 900, sB, "#ddd", 0.4);
+      g += box(A, 0, bB, 150, sT, HC) + box(A, 150, sB, 900, sT, HC) + box(A, 0, sT, 150, H, HC) + seg(A, 150, sB - 2, 900, sB - 2, 1, "", "#06c");
+      g += dot(A, 60, H - 50) + dot(A, 60, bB + 70) + seg(A, 75, H - 40, 75, bB + 60, 0.8, "4 2") + seg(A, 75, bB + 60, 110, bB + 60, 0.8, "4 2") + slabBars(A, 30, 890) + sill(A, 0);
+      g += lead(A, 75, H + 70, -260, "土台 105×105・基礎パッキン t20") + lead(A, 60, H - 50, -260, "主筋 1-D13（上端）") + lead(A, 75, 170, -260, "縦筋 D10 @200") + lead(A, 60, bB + 70, -260, "主筋 1-D13（下端）")
+        + lead(A, 75, H - 210, 420, "アンカーボルト M12（埋込み250以上）") + lead(A, 760, sB + 62, 1000, "底盤 " + slab.txt) + lead(A, 800, sB - 2, 1000, "防湿シート t0.15") + lead(A, 800, sB - 100, 1000, "捨てコン t50・砕石 t100");
+      g += vdim(A, 0, H, -90, "GL+" + H) + vdim(A, bB, 0, -90, "根入れ" + sp.neire) + vdim(A, sB, sT, 950, String(slab.t)) + hdim(A, 0, 150, H + 190, "150");
+      g += seg(A, -200, 0, 930, 0, 1.2) + tx(A.X(-205), A.Z(0) + 3, "GL", 7, "end") + tx(A.X(330), A.Z(bB - 110), "かぶり厚さ：立ち上がり40以上・底盤（下）60以上", 6.5, "start", ";fill:#444");
+    } else {
+      g += box(A, -250, fB - 150, fw - 50, fB - 50, GR, 0.4) + box(A, -200, fB - 50, fw - 100, fB, "#ddd", 0.4) + box(A, 75 - fw / 2, fB, 75 + fw / 2, fT, HC) + box(A, 0, fT, 150, H, HC) + box(A, 150, 0, 900, 60, "#e8e8e8", 0.6) + seg(A, 150, -2, 900, -2, 1, "", "#06c");
+      g += dot(A, 60, H - 50) + dot(A, 60, fT + 40) + seg(A, 75, H - 40, 75, fB + 60, 0.8, "4 2") + seg(A, 75 - fw / 2 + 40, fB + 60, 75 + fw / 2 - 40, fB + 60, 0.8, "4 2") + dot(A, 75 - fw / 2 + 50, fB + 72, 1.6) + dot(A, 75 + fw / 2 - 50, fB + 72, 1.6) + sill(A, 0);
+      g += lead(A, 75, H + 70, -260, "土台 105×105・基礎パッキン t20") + lead(A, 60, H - 50, -260, "主筋 1-D13（上端）") + lead(A, 75, 100, -260, "縦筋 D10 @300") + lead(A, 60, fT + 40, -260, "主筋 1-D13（下端）")
+        + lead(A, 75, H - 210, 420, "アンカーボルト M12（埋込み250以上）") + lead(A, 200, fB + 60, 560, "底盤 幅" + fw + "・厚150 D10 @300") + lead(A, 800, 30, 1000, "防湿コンクリート t60・防湿シート") + lead(A, 250, fB - 100, 560, "捨てコン t50・砕石 t100");
+      g += vdim(A, 0, H, -230, "GL+" + H) + vdim(A, fB, 0, -230, "根入れ390") + hdim(A, 0, 150, H + 190, "150");
+      g += seg(A, -300, 0, 930, 0, 1.2) + tx(A.X(-305), A.Z(0) + 3, "GL", 7, "end");
+    }
+    /* ---- B：内部の立ち上がり ---- */
+    var B = mk(880, 205);
+    g += ttl(690, 16, "B　内部の立ち上がり", "耐力壁の下・重さを受ける柱の下・浴室と土間のふち");
+    if (!nuno){
+      g += box(B, -600, sB - 150, 600, sB - 50, GR, 0.4) + box(B, -600, sB - 50, 600, sB, "#ddd", 0.4) + box(B, -600, sB, 600, sT, HC) + box(B, 0, sT, 150, H, HC) + seg(B, -600, sB - 2, 600, sB - 2, 1, "", "#06c");
+      g += dot(B, 60, H - 50) + dot(B, 60, sB + 50) + seg(B, 75, H - 40, 75, sB + 50, 0.8, "4 2") + seg(B, 75, sB + 50, 110, sB + 50, 0.8, "4 2") + slabBars(B, -590, 590) + sill(B, 0);
+      g += lead(B, 60, H - 50, 420, "主筋 1-D13（上端）") + lead(B, 75, 200, 420, "縦筋 D10 @200（底盤に定着）") + lead(B, 60, sB + 50, 640, "主筋 1-D13（下端）");
+      g += vdim(B, sT, H, -90, String(H - sT)) + hdim(B, 0, 150, H + 190, "150") + tx(B.X(-600), B.Z(sB - 190), "内部は、底盤の上に立ち上げる。人通口のほかは切らない", 6.5, "start", ";fill:#444");
+    } else {
+      g += box(B, -250, fB - 150, fw - 50, fB - 50, GR, 0.4) + box(B, -200, fB - 50, fw - 100, fB, "#ddd", 0.4) + box(B, 75 - fw / 2, fB, 75 + fw / 2, fT, HC) + box(B, 0, fT, 150, H, HC) + box(B, -600, 0, 0, 60, "#e8e8e8", 0.6) + box(B, 150, 0, 600, 60, "#e8e8e8", 0.6);
+      g += dot(B, 60, H - 50) + dot(B, 60, fT + 40) + seg(B, 75, H - 40, 75, fB + 60, 0.8, "4 2") + seg(B, 75 - fw / 2 + 40, fB + 60, 75 + fw / 2 - 40, fB + 60, 0.8, "4 2") + sill(B, 0);
+      g += lead(B, 60, H - 50, 420, "主筋 1-D13（上端）") + lead(B, 75, 150, 420, "縦筋 D10 @300") + lead(B, 60, fT + 40, 420, "主筋 1-D13（下端）") + lead(B, 200, fB + 60, 420, "底盤 幅" + fw + "・厚150 D10 @300") + seg(B, -600, 0, 620, 0, 1.2);
+    }
+    /* ---- C：人通口の補強（立ち上がりを横から見た図） ---- */
+    var C = mk(200, 590), zb = nuno ? 0 : sT, zl = nuno ? -150 : sB;   /* 布基礎は、地面から下の立ち上がりを帯で描く（底盤は省く） */
+    g += ttl(12, 392, "C　人通口の補強", "立ち上がりを横から見た図・標準の納まりの例");
+    g += box(C, -250, zl, 1200, zb, HC) + box(C, -250, zb, 300, H, HC) + box(C, 900, zb, 1200, H, HC) + box(C, -260, H + 20, 1210, H + 125, "#f4ead9", 0.8);
+    g += seg(C, -100, zb - 50, 1200, zb - 50, 1.6, "5 2") + seg(C, -100, zb - 70, 1200, zb - 70, 1.6, "5 2") + seg(C, 260, zl + 40, 260, H - 40, 1.6, "5 2") + seg(C, 940, zl + 40, 940, H - 40, 1.6, "5 2");
+    g += seg(C, 60, zb + 190, 420, zb - 100, 1.1, "3 2") + seg(C, 1140, zb + 190, 780, zb - 100, 1.1, "3 2") + seg(C, -250, H - 50, 300, H - 50, 0.8, "4 2") + seg(C, 900, H - 50, 1200, H - 50, 0.8, "4 2");
+    g += hdim(C, 300, 900, zb + 150, "人通口 600") + hdim(C, -100, 300, zl - 60, "400以上") + lead(C, 600, H + 70, 1250, "土台（切らない）") + lead(C, 1100, zb - 60, 1250, "横の補強筋 2-D13") + lead(C, 940, zb + 220, 1250, "両わきの縦筋 D13") + lead(C, 1010, zb + 90, 1250, "斜めの補強筋 D10");
+    g += tx(C.X(-250), C.Z(zl - 130), "人通口は幅600。柱と耐力壁の下、アンカーボルトの所を避ける（告示：開口のまわりに径9以上の補強筋）", 6.5, "start", ";fill:#444");
+    /* ---- 仕様表 ---- */
+    var rows = [["部位", "寸法・鉄筋", "根拠"],
+      ["立ち上がり", "幅150・地上" + H, "告示1347号：幅120以上・地上300以上"],
+      ["　主筋・縦筋", "上下 各1-D13・縦筋 D10@" + (nuno ? 300 : 200), "告示1347号：主筋 径12以上・縦筋 径9以上@300以下"],
+      nuno ? ["底盤（フーチング）", "幅" + fw + "・厚150・D10@300", "告示1347号の表：" + (sp.two ? "2階建て" : "平家") + "は幅" + sp.footMin + "以上"] : ["底盤", "t" + slab.t + "・" + slab.bar + "@" + slab.pitch + " " + slab.layer, "べた基礎配筋表（" + slab.row + "）"],
+      ["根入れ", String(sp.neire), "告示1347号：" + (nuno ? "布基礎240以上" : "べた基礎120以上") + "・凍結深度より深く"],
+      ["人通口", "幅600・まわり D13", "告示1347号：開口のまわりに径9以上の補強筋"],
+      ["アンカーボルト", "M12・埋込み250以上・2.7m以内", "フラット35の仕様書"],
+      ["かぶり", "立ち上がり40・底盤60 以上", "施行令79条"],
+      ["コンクリート", "設計基準強度21以上・スランプ18", "配筋表の前提は 設計基準強度18以上"],
+      ["地盤", sp.jitai ? "地耐力 " + sp.jitaiTxt : "地盤調査がまだ", "告示1347号：べた20kN/㎡以上・布30kN/㎡以上"]];
+    g += ttl(700, 392, "基礎の仕様と根拠") + h.table(rows, [80, 170, 226], 700, 400, 13.5);
+    return {g: g, W: 1180, H: 700, info: {title: "基礎断面詳細図（" + (nuno ? "布基礎" : "ベタ基礎") + "）", scale: "", s: sc}};
+  }
+  window.KOZO = {ver: 4, kisoSpec: kisoSpec, kisoQty: kisoQty, kisoDan: kisoDan, kisoDanNotes: kisoDanNotes, naname: naname, nanameNote: nanameNote, colCheck: colCheck, checksAll: checksAll, koya: koya, koyaRows: koyaRows, koyaSz: koyaSz, koyaLbl: koyaLbl, koyaLblOut: koyaLblOut, koyaNote: koyaNote, _koya1: koya1, kiso: kiso, floorLumber: floorLumber, fsKiso: fsKiso, fsYuka: fsYuka, kisoLegend: kisoLegend, yukaLegend: yukaLegend, kisoNotes: kisoNotes, build: build, extraFor: extraFor, lumber: lumber, checks: checks, fs2: fs2, legendRows: legendRows, notes: notes, pure: pure, watch: watch, _T: T, _build1: function(d, bm){ FORCE = d; BM = bm || null; TWC = null; try { return build1(); } finally { FORCE = null; BM = null; TWC = null; } }, _solveDir: function(d){ TWC = null; INB++; try { return solveDir(d); } finally { TWC = null; INB--; } }, _kiso1: kiso1, MATS: MATS, mat: mat, loads: loads, _raw: raw, _walls: walls, _wallAt: wallAt, _beamCalc: beamCalc, _needH: needH, _inPoly: inPoly, STD: STD, TOL: TOL};
 })();
 
 (function(){
