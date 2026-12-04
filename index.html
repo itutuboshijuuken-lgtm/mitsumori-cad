@@ -14475,6 +14475,10 @@ function drw415(kind){
     W = 720; H = Math.round(Math.max(yL, yR) + 8);
     info = {title: "壁量計算表", fit: true};
   }
+  else if (kind === "ancT"){   /* CAD-907（Fable） */
+    const r907 = (() => { try { return (window.KOZO && KOZO.ancSheet) ? KOZO.ancSheet({ln: ln415, tx: tx415, table: table415}) : null; } catch(e){ return null; } })();
+    if (r907){ g += r907.g; W = r907.W; H = r907.H; info = r907.info; } else { g = tx415(180, 120, "この家では、アンカーボルトの表を作れません", 8); info = {title: "アンカーボルト位置表", fit: true}; }
+  }
   else if (kind === "kisoD"){
     const r901 = (() => { try { return (window.KOZO && KOZO.kisoDan) ? KOZO.kisoDan({ln: ln415, tx: tx415, table: table415}) : null; } catch(e){ return null; } })();   /* CAD-901（Fable）：外まわり・内部・人通口の補強・仕様表 */
       if (r901){ g += r901.g; W = r901.W; H = r901.H; info = r901.info; } else {
@@ -14586,6 +14590,7 @@ function dzOpen411(){
     ["A-02", "軸組図（柱・間柱・筋交い）", () => HBx.__pvRender410(true), ["柱・間柱の位置と本数は見積と同じ。☒は柱。", "▶筋交い：尖った方が下（柱脚）、広い方が上（柱頭）、置いた側が入る面（外周は外壁側）。たすきは⋈。太線は面材。"]],
     ["S-01", "基礎伏図", () => HBx.__fsRender410("kiso"), stN.slice(1).concat([S.kisoType === "nuno" ? "基礎は布基礎（床下は防湿コンクリート）。" : "基礎はベタ基礎。立ち上がり幅150。"], (() => { try { return KOZO.kisoNotes(); } catch(e){ return []; } })())],   /* CAD-775 */
     (() => { try { return !!(window.KOZO && KOZO.haikinNotes && S.kisoNew && KOZO.kiso().ok); } catch(e){ return false; } })() && ["S-15", "基礎配筋図", () => { window.__hk906 = 1; try { HBx.__fsRender410("kiso"); } finally { window.__hk906 = 0; } }, (() => { try { return KOZO.haikinNotes(); } catch(e){ return []; } })()],   /* CAD-906（Fable）：底盤の鉄筋・立ち上がりの種類・人通口の補強 */
+    (() => { try { return !!(window.KOZO && KOZO.ancSheet && S.kisoNew && KOZO.kiso().ok && KOZO.kiso().anchors.length); } catch(e){ return false; } })() && ["S-16", "アンカーボルト位置表", () => drw415("ancT"), (() => { try { return KOZO.ancNotes(); } catch(e){ return []; } })()],   /* CAD-907（Fable）：通りごとの追い出し寸法・ホールダウンの位置（基礎・プレカットに出す用） */
     ["S-02", two ? "1階床伏図" : "床伏図", () => HBx.__fsRender410("yuka"), stN],
     two && window.KOZO && ["S-14", "2階床伏図", () => HBx.__fsRender410("yuka2"), stN.slice(1).concat((() => { try { return KOZO.notes(); } catch(e){ return []; } })())],   /* CAD-769（Fable） */
     ["S-03", "小屋伏図", () => HBx.__fsRender410("koya"), stN.concat(["□は柱か壁を入れる所（提案）。"])],
@@ -57348,16 +57353,24 @@ window.WHY724 = function(why){
        ③そのほかは2.7m以内。人通口の所には置かない */
     var jinNear = function(d, t){ return out.jin.filter(function(j){ return j.ax === d.ax && Math.abs(j.c - d.c) <= 2 && Math.abs(j.t - t) < j.w / 2 + 100; })[0] || null; };
     out.ancNeed = [];
+    /* CAD-907：アンカーの位置は、通り芯（モジュールの格子・建物の端の線）から 200。プレカット・基礎屋に寸法で伝えられる数字にする */
+    var ANC_E = 200, GPIT = (S.modul === "1000") ? 1000 : 910;
+    var snapA = function(d, t, used){ var o = d.ax === "x" ? bb.x0 : bb.y0, far = o + (d.ax === "x" ? bb.w : bb.h), k0 = Math.floor((t - o) / GPIT), best = null; if (!isFinite(far)) far = Infinity;
+      for (var gk = k0 - 1; gk <= k0 + 2; gk++){ var gl = Math.min(far, o + gk * GPIT); [gl + 200, gl - 200].forEach(function(c){ if (c <= d.a + 50 || c >= d.b - 50 || jinNear(d, c)) return; if ((used || []).some(function(v){ return Math.abs(v - c) < 300; })) return; if (best === null || Math.abs(c - t) < Math.abs(best - t)) best = c; }); }
+      return best === null ? t : best; };
+    var awayA = function(d, c, sg){ var o = d.ax === "x" ? bb.x0 : bb.y0, far = o + (d.ax === "x" ? bb.w : bb.h), k0 = Math.floor((c - o) / GPIT), best = null; if (!isFinite(far)) far = Infinity;
+      for (var gk = k0 - 1; gk <= k0 + 2; gk++){ var gl = Math.min(far, o + gk * GPIT); [gl + 200, gl - 200].forEach(function(v){ if ((v - c) * sg < -0.5 || Math.abs(v - c) > 700 || v <= d.a + 50 || v >= d.b - 50 || jinNear(d, v)) return; if (best === null || Math.abs(v - c) < Math.abs(best - c)) best = v; }); }
+      return best === null ? c : best; };
     out.dodai.forEach(function(d){ var L = d.b - d.a; if (L < 300) return; var okT = function(t){ return t > d.a + 100 && t < d.b - 100 && !jinNear(d, t); }, fix = [];
-      var shift = function(t){ var J = jinNear(d, t); if (!J) return t; var sg = t >= J.t ? 1 : -1, c1 = J.t + sg * (J.w / 2 + 150), c2 = J.t - sg * (J.w / 2 + 150); return (c1 > d.a + 50 && c1 < d.b - 50) ? c1 : c2; };
-      [d.a + 150, d.b - 150].forEach(function(t){ fix.push(shift(t)); });
+      var shift = function(t){ var J = jinNear(d, t); if (!J) return t; var sg = t >= J.t ? 1 : -1, c1 = awayA(d, J.t + sg * (J.w / 2 + 150), sg), c2 = awayA(d, J.t - sg * (J.w / 2 + 150), -sg); return (c1 > d.a + 50 && c1 < d.b - 50) ? c1 : c2; };
+      [d.a + ANC_E, d.b - ANC_E].forEach(function(t){ fix.push(shift(t)); });
       var req = [], run = [];
       TW.filter(function(w){ return w.ax === d.ax && Math.abs(w.c - d.c) <= 2 && w.b > d.a - 1 && w.a < d.b + 1; }).sort(function(u, v){ return u.a - v.a; }).forEach(function(w){ if (w.kind && w.kind !== "menzai"){ req.push([w.a, 1], [w.b, -1]); return; } var last = run[run.length - 1]; if (last && w.a <= last[1] + 1) last[1] = Math.max(last[1], w.b); else run.push([w.a, w.b]); });
       run.forEach(function(v){ req.push([v[0], 1], [v[1], -1]); });
       req.forEach(function(q){ var col = q[0], c1 = col + q[1] * 200, c2 = col - q[1] * 200; if (col < d.a - 1 || col > d.b + 1) return; var t = okT(c1) ? c1 : okT(c2) ? c2 : null; if (t === null){ var s2 = shift(c1); if (s2 > d.a + 50 && s2 < d.b - 50) t = s2; } if (t !== null) fix.push(t); out.ancNeed.push({ax: d.ax, c: d.c, t: col}); });
       fix = fix.filter(function(t){ return t > d.a + 50 && t < d.b - 50; }).sort(function(a, b){ return a - b; }); var u = []; fix.forEach(function(t){ if (!u.length || t - u[u.length - 1] >= 450) u.push(t); });
-      for (var pass = 0; pass < 4; pass++){ var add = [], f = [d.a].concat(u, [d.b]); for (var i = 0; i + 1 < f.length; i++){ var gap = f[i + 1] - f[i], lim = (i === 0 || i + 2 === f.length) ? 2700 + 150 : 2700; if (gap > lim + 1){ var n = Math.ceil(gap / 2700); for (var k = 1; k < n; k++){ var t2 = shift(f[i] + gap * k / n); if (t2 > d.a + 50 && t2 < d.b - 50) add.push(t2); } } } if (!add.length) break; u = u.concat(add).sort(function(a, b){ return a - b; }); }
-      u.forEach(function(t){ out.anchors.push(d.ax === "x" ? {x: t, y: d.c} : {x: d.c, y: t}); }); });
+      for (var pass = 0; pass < 4; pass++){ var add = [], f = [d.a].concat(u, [d.b]); for (var i = 0; i + 1 < f.length; i++){ var gap = f[i + 1] - f[i], lim = (i === 0 || i + 2 === f.length) ? 2700 + ANC_E : 2700; if (gap > lim + 1){ var n = Math.ceil(gap / 2700); for (var k = 1; k < n; k++){ var t2 = shift(snapA(d, f[i] + gap * k / n, u.concat(add))); if (t2 > d.a + 50 && t2 < d.b - 50 && !u.concat(add).some(function(v){ return Math.abs(v - t2) < 300; })) add.push(t2); } } } if (!add.length) break; u = u.concat(add).sort(function(a, b){ return a - b; }); }
+      u.forEach(function(t){ var o = d.ax === "x" ? bb.x0 : bb.y0, tr = o + Math.round((t - o) / 5) * 5; out.anchors.push(d.ax === "x" ? {x: tr, y: d.c, ax: "x", t: tr} : {x: d.c, y: tr, ax: "y", t: tr}); }); });
     /* 図面と見積に出ている「内部の柱・柱か壁の提案」（1階）。基礎の上に無い物は、下に大引を1本通して束で受ける */
     var OLDP = []; try { OLDP = withSnap(pure(1), function(){ return (intPostList().list || []).concat(intGirderH().prop || []).map(function(q){ return {x: q.x, y: q.y}; }); }); } catch(e){ OLDP = []; }
     /* 大引・束・小つなぎ：床のますごと */
@@ -57436,6 +57449,11 @@ window.WHY724 = function(why){
       for (var k = 0; k < cands.length; k++){ var b = bx(cands[k][0], cands[k][1], hz ? (jb905 ? 34 : 21) : 8, hz ? 8 : (jb905 ? 34 : 21)); if (!hitB(b)){ pick = cands[k]; BX.push(b); break; } }
       if (!pick){ pick = cands[0]; BX.push(bx(pick[0], pick[1], hz ? (jb905 ? 34 : 21) : 8, hz ? 8 : (jb905 ? 34 : 21))); }
       g += tx(pick[0], pick[1], jb905 ? "人通口（梁）" : "人通口", 6, !hz); });
+    /* CAD-907：通り芯から200でないアンカー（人通口をよけた物など）は、いちばん近い通り芯からの寸法を横に書く */
+    try { var T907 = tori(); if (T907) Q.anchors.forEach(function(a){ var o = ancOff(a, T907); if (o.std) return; var hz7 = a.ax === "x", d7 = 5.4 / fr.s, cs = hz7 ? [[a.x, a.y - d7], [a.x, a.y + d7], [a.x, a.y - d7 * 2], [a.x, a.y + d7 * 2]] : [[a.x + d7, a.y], [a.x - d7, a.y], [a.x + d7 * 2, a.y], [a.x - d7 * 2, a.y]], pk = null;
+        for (var k7 = 0; k7 < cs.length && !pk; k7++){ var b7 = bx(cs[k7][0], cs[k7][1], hz7 ? 11 : 6, hz7 ? 6 : 11); if (!hitB(b7)){ pk = cs[k7]; BX.push(b7); } }
+        if (!pk) pk = cs[0];
+        var c7 = fr.P(pk); g += "<text class=\"fsAncDim907\" x=\"" + r2(c7[0]) + "\" y=\"" + r2(c7[1]) + "\" text-anchor=\"middle\" dominant-baseline=\"central\" style=\"font-size:4.6px;fill:#111;paint-order:stroke;stroke:#fff;stroke-width:1.6px\"" + (hz7 ? "" : " transform=\"rotate(-90 " + r2(c7[0]) + " " + r2(c7[1]) + ")\"") + ">" + Math.abs(o.off) + "</text>"; }); } catch(e){}
     if (Q.hatch && Q.jin.length){ var hc = fr.P([Q.hatch.x, Q.hatch.y]), hw = Math.max(7, 560 * fr.s), hh = Math.max(5.5, 410 * fr.s), hx = hc[0] - hw / 2, hy = hc[1] - hh / 2, hs = "stroke=\"#111\" stroke-width=\"0.6\"";
       g += "<g class=\"fsHatch775\"><rect x=\"" + r2(hx) + "\" y=\"" + r2(hy) + "\" width=\"" + r2(hw) + "\" height=\"" + r2(hh) + "\" fill=\"#fff\" " + hs + (Q.hatch.placed ? "" : " stroke-dasharray=\"2 1.4\"") + "/><line x1=\"" + r2(hx) + "\" y1=\"" + r2(hy) + "\" x2=\"" + r2(hx + hw) + "\" y2=\"" + r2(hy + hh) + "\" " + hs + "/><line x1=\"" + r2(hx) + "\" y1=\"" + r2(hy + hh) + "\" x2=\"" + r2(hx + hw) + "\" y2=\"" + r2(hy) + "\" " + hs + "/></g>";
       g += tx(Q.hatch.x, Q.hatch.y + (hh / 2 + 5) / fr.s, "床下点検口" + (Q.hatch.placed ? "" : "（想定）"), 6, false); }
@@ -57518,6 +57536,56 @@ window.WHY724 = function(why){
     n.push("標準の目安。配筋は構造計算・設計者の確認で決める。単位はmm。");
     return n;
   }
+
+  /* ---- CAD-907（Fable）：通り芯（図面の番付と同じ並び）。xs＝いろはの通り（縦の線）、ys＝数字の通り（横の線） ---- */
+  /* ホールダウンのアンカー（M16）：柱のどちら側に付けるか・柱芯からの寄りは、採用する金物と筋交いの向きで決まる。アプリは決めない（図面には書き入れる欄を出す）。
+     S.hdOff（柱芯からの寄り mm）が入っている家だけ、その数字を書く（今は入れる画面が無い。翔伍さんのいつもの寸法が分かったら足す） */
+  function hdOff(){ var v = +S.hdOff; return (v >= 30 && v <= 300) ? Math.round(v) : 0; }
+  function tori(){
+    var Q = kiso(); if (!Q || !Q.ok || !Q.bb) return null; var bb = Q.bb, P = (S.modul === "1000") ? 1000 : 910;
+    var ax = function(o, len){ var a = [o]; for (var d = P; d < len - 1; d += P) a.push(o + d); if (len > 1 && a[a.length - 1] < o + len - 1) a.push(o + len); return a; }, xs = ax(bb.x0, bb.w), ys = ax(bb.y0, bb.h);
+    var IRO = (typeof IROHA345 === "string" && IROHA345) || "いろはにほへとちりぬるをわかよたれそつねならむうのおくやまけふこえてあさきゆめみしひもせす";
+    var lab = function(isX, k){ return isX ? (IRO.charAt(k) || ("X" + (k + 1))) : String(k + 1); };
+    var nm = function(isX, v){ var a = isX ? xs : ys, j = 0; for (var k = 0; k < a.length; k++){ if (Math.abs(a[k] - v) <= 2) return lab(isX, k); if (a[k] < v) j = k; } return lab(isX, j) + "+" + Math.round(v - a[j]); };
+    var near = function(isX, v){ var a = isX ? xs : ys, b = a[0]; a.forEach(function(g){ if (Math.abs(g - v) < Math.abs(b - v) - 0.5) b = g; }); return b; };
+    var next = function(isX, v, dir){ var a = isX ? xs : ys, r = null; a.forEach(function(g){ if (dir > 0 ? g > v + 2 : g < v - 2){ if (r === null || Math.abs(g - v) < Math.abs(r - v)) r = g; } }); return r === null ? "" : nm(isX, r); };
+    return {xs: xs, ys: ys, nm: nm, near: near, next: next, fmt: function(v){ return String(Math.round(v)).replace(/(\d)(?=(\d{3})+$)/g, "$1,"); }};
+  }
+  /* アンカー1本ずつ：いちばん近い通り芯からの寄り（off）。200 なら決まり通り（図面に数字を書かない） */
+  function ancOff(a, T){ var isX = a.ax === "x", t = isX ? a.x : a.y, g = T.near(isX, t); return {g: g, off: Math.round(t - g), std: Math.abs(Math.abs(t - g) - 200) <= 1}; }
+  /* ホールダウン（1階の柱脚）：柱の位置・金物の名前・柱芯からの寄り（S.hdOff が入っている時だけ） */
+  function hdList(){
+    var Q = kiso(); if (!Q || !Q.ok) return []; var cols = []; try { cols = nValue406().cols.filter(function(c){ return c.t1 >= 5; }); } catch(e){ cols = []; }
+    return cols.map(function(c){ var nm = "HD"; try { nm = String(NTYPES406[c.t1][2]).replace("ホールダウン", "HD").replace("kN", ""); } catch(e){}
+      return {x: c.x, y: c.y, nm: nm, off: hdOff()}; });
+  }
+  /* 通りごとの表の中身（図面の紙 S-16 と試験で使う）。rows＝[{nm:"1", isX:false…, list:[追い出し寸法…]}] */
+  function ancTable(){
+    var Q = kiso(), T = tori(); if (!Q || !Q.ok || !T) return null; var L = {};
+    Q.anchors.forEach(function(a){ var horiz = a.ax === "x", c = horiz ? a.y : a.x, k = a.ax + "|" + Math.round(c); (L[k] = L[k] || {horiz: horiz, c: c, list: []}).list.push(horiz ? a.x - T.xs[0] : a.y - T.ys[0]); });
+    var rows = Object.keys(L).map(function(k){ var r = L[k]; r.list.sort(function(a, b){ return a - b; }); r.nm = T.nm(!r.horiz, r.c); return r; }).sort(function(a, b){ return (a.horiz === b.horiz) ? a.c - b.c : (a.horiz ? -1 : 1); });
+    var hd = hdList().map(function(h){ return {pos: T.nm(true, h.x) + "-" + T.nm(false, h.y), nm: h.nm, off: h.off, txt: "柱の（　　　　）側　・　柱芯から（　" + (h.off ? " " + h.off + " " : "　　　") + "　）mm"}; });
+    return {rows: rows, hd: hd, n: Q.anchors.length, T: T};
+  }
+  function ancNotes(){ return ["アンカーボルトM12は、通り芯から200の位置（柱・間柱をよける）。半端な位置の柱のそばと、人通口をよけた所は、表に＊。埋込み250以上。",
+    "表の寸法は、数字の通り（横の線）は「い」通りから、いろはの通り（縦の線）は「1」通りからの寸法（通り芯＝柱の芯）。単位はmm。",
+    "ホールダウンのアンカーM16は、柱のどちら側か・柱芯からの寄りが、金物と筋交いの向きで決まる。金物を決めて、表に書き入れてから出す。",
+    "土台の継手の位置はプレカット図で決まる。継手がアンカーに当たる時は、継手の方を動かす（上木の端から150内外に1本要る）。",
+    "アンカーは、耐力壁の両端の柱の近く・土台の端・そのほか2.7m以内。構造計算・設計者の確認で変わることがある。"]; }
+  /* 紙 S-16：アンカーボルト位置表。h＝{ln, tx, table}（図面集の道具） */
+  function ancSheet(h){
+    var A = ancTable(); if (!A) return null; var T = A.T, g = "", W = 720, y = 16, per = 13;
+    g += h.tx(12, y, "アンカーボルト M12 の位置（通りごと・" + A.n + "本）", 11, "start", ";font-weight:700"); y += 13;
+    g += h.tx(12, y, "数字の通り（横の線）は「い」通りからの寸法、いろはの通り（縦の線）は「1」通りからの寸法。通り芯から200の位置が決まり（＊＝200でない物。半端な位置の柱のそば・人通口をよけた所）", 7.5, "start", ";fill:#333"); y += 8;
+    var rows = [["通り", "位置（mm）", "本数"]];
+    A.rows.forEach(function(r){ var isX = r.horiz, vs = r.list.map(function(v){ var abs = v + (isX ? T.xs[0] : T.ys[0]), off = Math.abs(abs - T.near(isX, abs)); return T.fmt(v) + (Math.abs(off - 200) <= 1 ? "" : "＊"); });
+      for (var i = 0; i < vs.length; i += per) rows.push([i ? "" : "「" + r.nm + "」通り", vs.slice(i, i + per).join("　"), i ? "" : String(vs.length)]); });
+    g += h.table(rows, [78, 584, 46], 6, y, 12.5); y += rows.length * 12.5 + 18;
+    if (A.hd.length){ g += h.tx(12, y, "ホールダウン（1階の柱脚・" + A.hd.length + "か所）と、そのアンカーボルト M16 の位置（金物を決めてから書き入れる）", 11, "start", ";font-weight:700"); y += 8;
+      var hr = [["柱の位置（通り）", "金物", "アンカーボルト M16 の位置（採用する金物の指定の寸法）"]]; A.hd.forEach(function(o){ hr.push([o.pos, o.nm, o.txt]); });
+      g += h.table(hr, [120, 70, 518], 6, y, 12.5); y += hr.length * 12.5 + 10; }
+    return {g: g, W: W, H: Math.round(y + 6), info: {title: "アンカーボルト位置表", fit: true}};
+  }
   function kisoLegend(){
     if (hkOn()){ var hl906 = null; try { hl906 = haikinLegend(); } catch(e){ hl906 = null; } if (hl906) return hl906; }
     var Q = kiso(); if (!Q || !Q.ok) return null; var rows = [{sw: "band", nm: "立ち上がり", sz: "幅150"}];
@@ -57525,9 +57593,9 @@ window.WHY724 = function(why){
     if (Q.jin.length) rows.push({sw: "dash", nm: "人通口（点線）", sz: "幅600・" + Q.jin.length + "か所"});
     try { var kj905 = kisoJin(); if (kj905 && kj905.nB) rows.push({sw: "dash", nm: "人通口（梁）", sz: "地中梁で補強・" + kj905.nB + "か所"}); } catch(e){}
     if (Q.hatch && Q.jin.length) rows.push({sw: "hatch", nm: "床下点検口" + (Q.hatch.placed ? "" : "（想定）"), sz: Q.hatch.how === "床下点検口" ? "人通口の起点" : Q.hatch.how + "（起点）"});
-    rows.push({sw: "dot", nm: "アンカーボルト", sz: "M12・" + Q.anchors.length + "本"});
-    try { if (nValue406().cols.some(function(c){ return c.t1 >= 5; })) rows.push({sw: "hd", nm: "ホールダウン", sz: "HD10〜25kN"}); } catch(e){}
-    rows.push({sw: "", nm: Q.nuno ? "床下" : "底盤", sz: Q.nuno ? "防湿コンクリート" : "t" + Q.slab.t + " " + Q.slab.bar + "@" + Q.slab.pitch}); return rows;
+    rows.push({sw: "dot", nm: "アンカーボルト", sz: "M12・" + Q.anchors.length + "本・通り芯から200"});
+    try { var hd907 = hdList(); if (hd907.length) rows.push({sw: "hd", nm: "ホールダウン", sz: "M16・" + hd907.length + "か所・寄りは金物の指定による"}); } catch(e){}
+    rows.push({sw: "", nm: Q.nuno ? "床下" : "底盤", sz: Q.nuno ? "防湿コンクリート" : "t" + Q.slab.t + " " + Q.slab.bar + "@" + Q.slab.pitch}); rows.wide906 = true; return rows;
   }
   function yukaLegend(){
     var Q = kiso(); if (!Q || !Q.ok) return null; var rows = [{sw: "bandG", nm: "土台（基礎の上）", sz: "105×105"}];
@@ -57542,7 +57610,7 @@ window.WHY724 = function(why){
   function kisoNotes(){ var Q = kiso(); if (!Q || !Q.ok) return [];
     var sup = Q.rises.some(function(r){ return r.why.indexOf("屋根の梁") >= 0; });
     return ["内部の立ち上がりは、耐力壁の下・" + (sup ? "屋根の梁を受ける通り" : "重さを受ける柱の下（令42条）") + "・浴室と土間のふち。1ますは短い辺3.64m・20㎡まで。",
-      "●はアンカーボルトM12（耐力壁の両端の柱の近く・土台の端と継手・2.7m以内）。" + (Q.nuno ? "" : "底盤 " + Q.slab.txt + "（べた基礎配筋表により決定）。")].concat(Q.jin.length ? ["点線は人通口（幅600・まわりはD13で補強）。床下点検口（" + (Q.hatch && Q.hatch.how !== "床下点検口" ? Q.hatch.how : "図の位置") + "）から床下の全部へ行ける向き。土間には開けない。"].concat((function(){ try { var kj = kisoJin(); return (kj && kj.nB) ? ["「人通口（梁）」は、地中梁で補強する所（耐力壁・重さを受ける柱の通りを切る所）。基礎断面詳細図のC。"] : []; } catch(e){ return []; } })()) : []); }
+      "●はアンカーボルトM12（耐力壁の両端の柱の近く・土台の端・2.7m以内）。" + (Q.nuno ? "" : "底盤 " + Q.slab.txt + "（べた基礎配筋表により決定）。"), "●アンカーM12は通り芯から200（数字のある物はその寸法）。◉ホールダウンのM16の寄りは、金物の指定による。寸法の表は S-16。"].concat(Q.jin.length ? ["点線は人通口（幅600・まわりはD13で補強）。床下点検口（" + (Q.hatch && Q.hatch.how !== "床下点検口" ? Q.hatch.how : "図の位置") + "）から床下の全部へ行ける向き。土間には開けない。"].concat((function(){ try { var kj = kisoJin(); return (kj && kj.nB) ? ["「人通口（梁）」は、地中梁で補強する所（耐力壁・重さを受ける柱の通りを切る所）。基礎断面詳細図のC。"] : []; } catch(e){ return []; } })()) : []); }
   /* 図面：1階床伏図 */
   function fsYuka(fr, b, H){
     var Q = kiso(); if (!Q || !Q.ok) return null; var F = framePos(), g = "", pt = function(ax, c, t){ return ax === "x" ? [t, c] : [c, t]; };
@@ -57684,7 +57752,7 @@ window.WHY724 = function(why){
     g += ttl(700, 392, "基礎の仕様と根拠") + h.table(rows, [80, 170, 226], 700, 400, 13.5);
     return {g: g, W: 1180, H: 728, info: {title: "基礎断面詳細図（" + (nuno ? "布基礎" : "ベタ基礎") + "）", scale: "", s: sc}};
   }
-  window.KOZO = {ver: 6, fsHaikin: fsHaikin, haikinLegend: haikinLegend, haikinNotes: haikinNotes, kisoJin: kisoJin, kisoSpec: kisoSpec, kisoQty: kisoQty, kisoDan: kisoDan, kisoDanNotes: kisoDanNotes, naname: naname, nanameNote: nanameNote, colCheck: colCheck, checksAll: checksAll, koya: koya, koyaRows: koyaRows, koyaSz: koyaSz, koyaLbl: koyaLbl, koyaLblOut: koyaLblOut, koyaNote: koyaNote, _koya1: koya1, kiso: kiso, floorLumber: floorLumber, fsKiso: fsKiso, fsYuka: fsYuka, kisoLegend: kisoLegend, yukaLegend: yukaLegend, kisoNotes: kisoNotes, build: build, extraFor: extraFor, lumber: lumber, checks: checks, fs2: fs2, legendRows: legendRows, notes: notes, pure: pure, watch: watch, _T: T, _build1: function(d, bm){ FORCE = d; BM = bm || null; TWC = null; try { return build1(); } finally { FORCE = null; BM = null; TWC = null; } }, _solveDir: function(d){ TWC = null; INB++; try { return solveDir(d); } finally { TWC = null; INB--; } }, _kiso1: kiso1, MATS: MATS, mat: mat, loads: loads, _raw: raw, _walls: walls, _wallAt: wallAt, _beamCalc: beamCalc, _needH: needH, _inPoly: inPoly, STD: STD, TOL: TOL};
+  window.KOZO = {ver: 7, tori: tori, ancTable: ancTable, ancSheet: ancSheet, ancNotes: ancNotes, hdList: hdList, fsHaikin: fsHaikin, haikinLegend: haikinLegend, haikinNotes: haikinNotes, kisoJin: kisoJin, kisoSpec: kisoSpec, kisoQty: kisoQty, kisoDan: kisoDan, kisoDanNotes: kisoDanNotes, naname: naname, nanameNote: nanameNote, colCheck: colCheck, checksAll: checksAll, koya: koya, koyaRows: koyaRows, koyaSz: koyaSz, koyaLbl: koyaLbl, koyaLblOut: koyaLblOut, koyaNote: koyaNote, _koya1: koya1, kiso: kiso, floorLumber: floorLumber, fsKiso: fsKiso, fsYuka: fsYuka, kisoLegend: kisoLegend, yukaLegend: yukaLegend, kisoNotes: kisoNotes, build: build, extraFor: extraFor, lumber: lumber, checks: checks, fs2: fs2, legendRows: legendRows, notes: notes, pure: pure, watch: watch, _T: T, _build1: function(d, bm){ FORCE = d; BM = bm || null; TWC = null; try { return build1(); } finally { FORCE = null; BM = null; TWC = null; } }, _solveDir: function(d){ TWC = null; INB++; try { return solveDir(d); } finally { TWC = null; INB--; } }, _kiso1: kiso1, MATS: MATS, mat: mat, loads: loads, _raw: raw, _walls: walls, _wallAt: wallAt, _beamCalc: beamCalc, _needH: needH, _inPoly: inPoly, STD: STD, TOL: TOL};
 })();
 
 (function(){
@@ -60742,7 +60810,7 @@ window.AREA816 = { get: function(){
 <script id="upd855">
 /* CAD-855：新しい版へ自動で切り替える。公開のたびに、この番号と version.json の番号をそろえる */
 (function(){
-  var V = "CAD-906", K = "cadUpd855";
+  var V = "CAD-907", K = "cadUpd855";
   window.APP_VER = V;
   function num(v){ var m = String(v || "").match(/(\d+)/); return m ? +m[1] : 0; }
   function go(v){ try { if (typeof save === "function") save(); } catch(e){} try { sessionStorage.setItem(K, v); } catch(e){} var c = ""; try { c = new URLSearchParams(location.search).get("cat") || ""; } catch(e){} location.replace(location.pathname + "?v=" + encodeURIComponent(v) + (c ? "&cat=" + encodeURIComponent(c) : "") + location.hash); }
