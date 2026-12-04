@@ -59110,13 +59110,15 @@ body.k2z #modal .mbox button[aria-pressed="true"]{
   function liveJson(){ var d = window.SHARE722 && SHARE722.live ? SHARE722.live() : JSON.parse(JSON.stringify(S)); KEEP.forEach(function(k){ delete d[k]; }); return JSON.stringify(d); }   /* 自分の所だけの物（役目・見積の控え・現場名）は送らない */
   /* ---------- 家：送る・受け取る ---------- */
   function sendHouse(force){
-    if (!W || W.applying) return; var j = liveJson();
+    if (!W || W.applying) return; if (W.pid && PJ.cur !== W.pid) return;   /* CAD-904（Fable）：一緒に歩いている家でなければ送らない */
+    var j = liveJson();
     if (!force && j === W.baseJson) return; W.baseJson = j; var seq = W.seq = (W.seq || 0) + 1;
     SHARE722.pack(JSON.parse(j)).then(function(t){ if (!W || W.seq !== seq) return; W.sentStr = t; W.sentJson = j; return put("/house", { data: t, v: { ".sv": "timestamp" }, by: W.me }); });   /* 順番は伝言板の時計で決める（スマホの時計のずれに左右されない） */
   }
   function busy(){ try { if (window.WP841 && WP841.isOpen()) return true; } catch(e){} return false; }
   function applyHouse(h){
     if (!W || !h || !h.data || !(h.v > (W.lastV || 0))) return;
+    if (W.pid && PJ.cur !== W.pid) return;   /* CAD-904（Fable）：別の家を開いている間は入れない（開いている別の家を上書きしていた） */
     if (h.by === W.me && h.data === W.sentStr && W.baseJson === W.sentJson){ W.lastV = h.v; return; }   /* 自分が送った物が戻ってきただけ */
     if (busy()){ clearTimeout(W.retry); W.retry = setTimeout(function(){ applyHouse(h); }, 1000); return; }
     W.lastV = h.v;
@@ -59204,12 +59206,21 @@ body.k2z #modal .mbox button[aria-pressed="true"]{
     document.getElementById("w843sh").onclick = function(){ if (navigator.share) navigator.share({ title: S.genba || "お家", text: t, url: u }).catch(function(){}); else document.getElementById("w843cp").onclick(); };
   }
   /* ---------- 始める・終わる ---------- */
+  /* CAD-904（Fable）：一緒に歩いている家と、開いている家が違ってしまった時の番。
+     受け取る側は、入って20秒までなら一緒に歩く家に戻す（立ち上げの途中で別の家に替えられた時）。それより後と送る側は、別の家を開いたら一緒に歩くのを終える */
+  function guard904(){
+    if (!W || !W.pid || W.applying) return; var cur = ""; try { cur = PJ.cur; } catch(e){ return; } if (cur === W.pid) return;
+    if (!W.host && Date.now() - W.t0 < 20000 && PJ.list.some(function(x){ return x.id === W.pid; })){
+      try { PJ.cur = W.pid; localStorage.setItem("zochiku-projects-v1", JSON.stringify(PJ)); loadProject(W.pid); if (typeof go === "function") go(S.edges ? 2 : 1); W.baseJson = liveJson(); say("一緒に歩く家に戻しました"); setTimeout(openWalk, 600); } catch(e){}
+      return; }
+    say("別の家を開いたので、一緒に歩くのを終わりました"); stop(true);
+  }
   function begin(room, host, name, col){
     stop(true);
-    W = { room: room, me: rid(10), name: name, col: col, host: host, tree: {}, lastV: 0, sentStr: "", seen: {}, others: [], posT: 0, posK: "" };
+    W = { room: room, me: rid(10), name: name, col: col, host: host, tree: {}, lastV: 0, sentStr: "", seen: {}, others: [], posT: 0, posK: "", pid: (function(){ try { return PJ.cur; } catch(e){ return ""; } })(), t0: Date.now() };   /* CAD-904：pid＝一緒に歩いている家 */
     try { RITTAI.myCol(col, CN869[col] || "自分の色"); } catch(e){}   /* CAD-869：自分の印は、相手から見えるのと同じ色 */
     listen(); bar();
-    W.iv = setInterval(function(){ sendPos(); peersNow(); }, 250);
+    W.iv = setInterval(function(){ guard904(); sendPos(); peersNow(); }, 250);
   }
   function stop(quiet){
     if (!W) return; var w = W; W = null;
@@ -59244,6 +59255,7 @@ body.k2z #modal .mbox button[aria-pressed="true"]{
   }
   function fromHash(){
     var m = String(location.hash || "").match(/#w843=([a-z0-9]{20,40})(?:&n=([^&]*))?/); if (!m) return;
+    try { window.__w843join = Date.now(); } catch(e){}   /* CAD-904：リンクで入る印（前回の現場に戻さない） */
     try { history.replaceState(null, "", location.pathname + location.search); } catch(e){}
     var hn = ""; try { hn = decodeURIComponent(m[2] || ""); } catch(e){}
     try { var kb = document.getElementById("kindBox"); if (kb) kb.remove(); } catch(e){}
@@ -60204,7 +60216,7 @@ window.AREA816 = { get: function(){
   function ok(last){ try { return !!(last && last.pj && last.s && PJ.list.some(function(x){ return x.id === last.pj; })); } catch(e){ return false; } }
   function restore(last){
     if (done) return; done = true;
-    if (touched || !ok(last)) return;
+    if (touched || window.__w843join || /#w843=/.test(String(location.hash || "")) || !ok(last)) return;   /* CAD-904（Fable）：一緒に歩くリンクで入る時は、前回の現場に戻さない（入った家が別の家に替わっていた） */
     try {
       if (PJ.cur !== last.pj){ save(); PJ.cur = last.pj; LSs("zochiku-projects-v1", PJ); loadProject(last.pj); }
       go(S.mode === "pt" ? 4 : S.edges ? 2 : 1);
