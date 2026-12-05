@@ -48065,7 +48065,7 @@ body #st2 #zRow button:is(#zUndoBtn,#zRedoBtn):disabled{opacity:.6}
   }
   function renderNow(){
     if (!R || !V || !V.open) return;
-    var t0 = performance.now(); place(); if (SQ) sqDraw(); R.render(scene, cam);
+    var t0 = performance.now(); place(); selTag910(); if (SQ) sqDraw(); R.render(scene, cam);
     var t1 = performance.now(); last.renderMs = Math.round((t1 - t0) * 10) / 10;
     times.push(t1); while (times.length && t1 - times[0] > 1000) times.shift();
     if (isMoving) last.fps = times.length;
@@ -48500,6 +48500,7 @@ body #st2 #zRow button:is(#zUndoBtn,#zRedoBtn):disabled{opacity:.6}
     if (doorsStep(dt)) act = true;
     if (ringStep(dt)) act = true;
     if (peerStep869()) act = true;   /* CAD-869：相手が歩いている間も、こまを回す */
+    if (selStep910(dt)) act = true;   /* CAD-910：枠が縮んで収まる間 */
     LOOPACT = act; mv();
     if (act){ renderNow(); LOOP = requestAnimationFrame(loop); } else renderNow();
   }
@@ -48635,10 +48636,89 @@ body #st2 #zRow button:is(#zUndoBtn,#zRedoBtn):disabled{opacity:.6}
     Object.keys(PEER843).forEach(function(id){ var q = PEER843[id]; if (!q || !isFinite(q.x)) return; var qx = X(q.x), qy = Y(q.y);   /* CAD-843：一緒に歩いている人 */
       x.fillStyle = q.col + "55"; x.beginPath(); x.moveTo(qx, qy); x.arc(qx, qy, 20, q.yaw - Math.PI / 2 - .5, q.yaw - Math.PI / 2 + .5); x.closePath(); x.fill();
       x.fillStyle = q.col; x.strokeStyle = "#ffffff"; x.lineWidth = 1.5; x.beginPath(); x.arc(qx, qy, 4.6, 0, 6.2832); x.fill(); x.stroke();
-      if (q.mkp){ x.fillStyle = q.col; x.strokeStyle = "#ffffff"; x.lineWidth = 1.5; x.fillRect(X(q.mkp[0]) - 4, Y(q.mkp[1]) - 4, 8, 8); x.strokeRect(X(q.mkp[0]) - 4, Y(q.mkp[1]) - 4, 8, 8); } });   /* CAD-847：相手が指している所 */
+      if (q.mkp){ x.fillStyle = q.col; x.strokeStyle = "#ffffff"; x.lineWidth = 1.5; x.fillRect(X(q.mkp[0]) - 4, Y(q.mkp[1]) - 4, 8, 8); x.strokeRect(X(q.mkp[0]) - 4, Y(q.mkp[1]) - 4, 8, 8); } if (q.slb){ x.strokeStyle = "#ffffff"; x.lineWidth = 4.5; x.strokeRect(X(q.slb[0]) - 6, Y(q.slb[1]) - 6, 12, 12); x.strokeStyle = q.col; x.lineWidth = 2.5; x.strokeRect(X(q.slb[0]) - 6, Y(q.slb[1]) - 6, 12, 12); }   /* CAD-910 */ });   /* CAD-847：相手が指している所 */
   }
   /* CAD-843：一緒に歩いている人の人形（体・頭・鼻＝向き・名札）。list＝[{id, x, y, h（目の高さ・mm）, yaw（ラジアン）, n（名前）, col}]。null で全部消す */
   var PEER843 = Object.create(null), MARKP = null, MYCOL869 = null;
+  /* ===== CAD-910（Fable。翔伍 12/1「一緒に歩く」で見つかった山①）：触った窓・物を、触った人の色の枠で囲む =====
+     ・自分：RITTAI.select(触った所の知らせ) で、その窓・物を自分の色（1人の時は青）の枠で囲む。壁・床・天井の印（RITTAI.mark）を出した時と、帯を閉じた時（mark(null)）に消える。
+     ・相手：一緒に歩くの位置の知らせに sl＝"list|id" を足す（古い版は読み飛ばすだけ）。受け取った側は、自分の家の同じ物を、相手の色の枠で囲み、相手の名札を付ける。
+     ・枠は見た目だけ（scene に直に置く＝タップ・歩く計算・保存・見積には入らない）。相手の名札は、壁の向こうでも見える（どこの話か探せるように。大きさは、遠くても同じ）。 */
+  var SEL910 = null;   /* 自分が触っている物：{ list, id, sig, o（枠の部品）, b（外形） } */
+  function selBox910(list, id){   /* その窓・物の外形（mm）：{ x, y, z＝真ん中、sx＝幅（壁の物は壁に沿う向き）、sy＝奥行、sz＝高さ、ry＝向き }。この家に無ければ null */
+    if (!MODEL || !T || id == null) return null;
+    id = String(id); list = String(list || "");
+    var sash = list === "sashes", keys = list === "fx" ? ["f:" + id] : sash ? ["d:" + id] : ["t:" + id, "f:" + id, "d:" + id], u = null, key = null, op = null, wu = null, d, g, bb, W, mid;
+    keys.forEach(function(k){ if (!u) MODEL.units.forEach(function(q){ if (!u && q.key === k){ u = q; key = k; } }); });
+    if (!u && (sash || !list)) MODEL.units.forEach(function(q){ if (q.kind === "wall" && q.d && !q.d.ghost) arr(q.d.ops).forEach(function(c){ if (!op && String(c.id) === id && !c.gone){ op = c; wu = q.d; } }); });   /* 窓：壁の部品の中の開口 */
+    if (!u && !op) return null;
+    d = u ? u.d : null;
+    if (op || u.kind === "door"){
+      g = op ? { s0: op.s0, s1: op.s1, z0: op.v0 !== undefined ? op.v0 : op.z0, z1: op.v1 !== undefined ? op.v1 : op.z1 } : { s0: d.s0, s1: d.s1, z0: d.z0 || 0, z1: d.z1 || 0 };
+      if (!op) MODEL.units.forEach(function(q){ if (q.kind === "wall" && q.d && q.d.a === d.a) wu = q.d; });
+      W = wu || d; if (!W || !W.a || !fin(W.ux) || !fin(W.uy) || !fin(g.s0) || !(g.s1 > g.s0) || !fin(g.z0) || !fin(g.z1)) return null;
+      mid = (g.s0 + g.s1) / 2;
+      return { x: W.a[0] + W.ux * mid, y: W.a[1] + W.uy * mid, z: (g.z0 + g.z1) / 2, sx: g.s1 - g.s0, sy: (fin(W.th) ? W.th : 130) + 40, sz: Math.abs(g.z1 - g.z0), ry: Math.atan2(-W.uy, W.ux) };
+    }
+    if (!UNITS[key] || !UNITS[key].obj) return null;
+    bb = boxOf(key); if (!bb) return null;
+    return { x: (bb.x0 + bb.x1) / 2, y: (bb.y0 + bb.y1) / 2, z: (bb.z0 + bb.z1) / 2, sx: bb.x1 - bb.x0, sy: bb.y1 - bb.y0, sz: bb.z1 - bb.z0, ry: 0 };
+  }
+  function tex910(cv){ var t = new T.CanvasTexture(cv); try { if (T.SRGBColorSpace) t.colorSpace = T.SRGBColorSpace; } catch(e){} return t; }   /* 名札の絵：色をそのまま出す（前は白っぽくなっていた） */
+  function selMesh910(b, col, name){   /* 枠の部品：うすい色の箱＋太い枠＋名札（相手の時だけ） */
+    var g = new T.Group(), c = new T.Color(col), pad = Math.max(b.sx, b.sy, b.sz) < 300 ? 45 : 28, X = (Math.max(b.sx, 30) + pad * 2) * K, Y = (Math.max(b.sz, 30) + pad * 2) * K, Z = (Math.max(b.sy, 30) + pad * 2) * K, t = clamp(Math.max(X, Y, Z) * .018, .012, .026);
+    var mf = new T.MeshBasicMaterial({ color: c, transparent: true, opacity: .16, depthWrite: false, side: T.DoubleSide }), mb = new T.MeshBasicMaterial({ color: c });
+    var fill = new T.Mesh(new T.BoxGeometry(X, Y, Z), mf), sp = null; fill.renderOrder = 6; g.add(fill);
+    [-1, 1].forEach(function(p){ [-1, 1].forEach(function(q){
+      [[X + t, t, t, 0, p * Y / 2, q * Z / 2], [t, Y + t, t, p * X / 2, 0, q * Z / 2], [t, t, Z + t, p * X / 2, q * Y / 2, 0]].forEach(function(r){
+        var m1 = new T.Mesh(new T.BoxGeometry(r[0], r[1], r[2]), mb); m1.position.set(r[3], r[4], r[5]); m1.renderOrder = 7; g.add(m1); });
+    }); });
+    if (name){   /* 相手の名札（下向きの矢つき＝「この物」） */
+      var cv = document.createElement("canvas"); cv.width = 256; cv.height = 96; var c2 = cv.getContext("2d");
+      c2.fillStyle = col; c2.beginPath(); if (c2.roundRect) c2.roundRect(4, 4, 248, 56, 28); else c2.rect(4, 4, 248, 56); c2.fill();
+      c2.beginPath(); c2.moveTo(104, 58); c2.lineTo(152, 58); c2.lineTo(128, 92); c2.closePath(); c2.fill();
+      c2.fillStyle = "#fff"; c2.font = "bold 30px sans-serif"; c2.textAlign = "center"; c2.textBaseline = "middle"; c2.fillText(String(name).slice(0, 8), 128, 33);
+      sp = new T.Sprite(new T.SpriteMaterial({ map: tex910(cv), depthTest: false, sizeAttenuation: false, toneMapped: false })); sp.center.set(.5, 0); sp.scale.set(.2, .075, 1); sp.position.y = Y / 2 + .02; sp.renderOrder = 9; g.add(sp);
+    }
+    g.position.set(b.x * K, b.z * K, b.y * K); g.rotation.y = b.ry || 0; g.userData.sel910 = { fill: mf, u: 1, tag: sp };
+    return g;
+  }
+  function selDrop910(o){ if (!o) return; if (o.parent) o.parent.remove(o); o.traverse(function(c){ try { if (c.geometry) c.geometry.dispose(); var m = c.material; if (m){ if (m.map) m.map.dispose(); m.dispose(); } } catch(e){} }); }
+  function selPose910(o){ var s = o && o.userData.sel910; if (!s) return; var r = 1 - s.u, k = 1 + .14 * r * r; o.scale.set(k, k, k); s.fill.opacity = .16 + .34 * r; }
+  function selTag910(){   /* 描く直前：相手の名札を、画面の上でいつも同じ大きさ（横 約112px）にする。見る角度の広さ（目線・上から）と画面の高さ（縦・横）に合わせる */
+    var H = 0, sx = 0; Object.keys(PEER843).forEach(function(id){ var q = PEER843[id], o = q && q.slo, sp = o && o.userData.sel910.tag; if (!sp || !cam || !V || !V.cvs) return;
+      if (!H){ H = V.cvs.clientHeight || 600; sx = 112 * 2 * Math.tan(cam.fov * Math.PI / 360) / H; }
+      var sc = o.scale.x || 1; sp.scale.set(sx / sc, sx * .375 / sc, 1); });
+  }
+  function selStep910(dt){   /* 触った時、枠が少し大きい所から縮んで収まる（0.6秒。目を引くため）。動いている間は true */
+    var on = false, f = function(o){ var s = o && o.userData.sel910; if (!s || s.u >= 1) return; s.u = Math.min(1, s.u + dt / .6); selPose910(o); on = true; };
+    if (SEL910) f(SEL910.o); Object.keys(PEER843).forEach(function(id){ var q = PEER843[id]; if (q && q.slo) f(q.slo); });
+    return on;
+  }
+  function selSet910(sel, quiet){   /* 自分の枠を付ける・外す（sel＝{ kind:"sash", id }／{ list, id }／null）。quiet＝縮む動きなし（家が描き直された時の取り直し） */
+    var list = sel ? (sel.kind === "sash" ? "sashes" : String(sel.list || "")) : "", id = (sel && sel.id != null) ? String(sel.id) : "", b = id ? selBox910(list, id) : null, col = MYCOL869 ? MYCOL869.c : "#2563b0";
+    var sig = b ? col + "|" + JSON.stringify(b) : "", same = !!(SEL910 && b && SEL910.list === list && SEL910.id === id);
+    if (same && SEL910.sig === sig && SEL910.o.parent === scene) return true;
+    if (SEL910){ selDrop910(SEL910.o); SEL910 = null; ask(); }
+    if (!b || !scene) return false;
+    var o = selMesh910(b, col, ""); o.userData.sel910.u = (same || quiet) ? 1 : 0; selPose910(o); scene.add(o);
+    SEL910 = { list: list, id: id, sig: sig, o: o, b: b };
+    if (o.userData.sel910.u < 1) kick(); ask();
+    return true;
+  }
+  function peerSel910(q, quiet){   /* 相手が触っている物（q.sls＝"list|id"）を、相手の色の枠で囲む。自分の家にその物がまだ無い時は出さない（家が届いて描き直された時に、もう一度見る） */
+    if (q.slo){ selDrop910(q.slo); q.slo = null; } q.slb = null;
+    var s = q.sls || "", i = s.indexOf("|"), b = (i >= 0 && scene && T) ? selBox910(s.slice(0, i), s.slice(i + 1)) : null; if (!b) return;
+    q.slo = selMesh910(b, q.col, q.n || "相手"); q.slo.userData.sel910.u = quiet ? 1 : 0; selPose910(q.slo); q.slb = [b.x, b.y]; scene.add(q.slo);
+  }
+  function selSync910(){   /* 家が描き直された時：枠を取り直す（動かした・大きさを変えた・消えた） */
+    if (SEL910) selSet910({ list: SEL910.list, id: SEL910.id }, true);
+    Object.keys(PEER843).forEach(function(id){ var q = PEER843[id]; if (q && q.sls) peerSel910(q, true); });
+  }
+  function selState910(){   /* 検査用 */
+    return { me: SEL910 ? { list: SEL910.list, id: SEL910.id, b: SEL910.b, on: SEL910.o.parent === scene, u: SEL910.o.userData.sel910.u } : null,
+      peers: Object.keys(PEER843).map(function(id){ var q = PEER843[id]; return { id: id, n: q.n, col: q.col, sls: q.sls || "", on: !!(q.slo && q.slo.parent === scene), b: q.slb || null }; }) };
+  }
   function peerMark847(q, mk){   /* CAD-847：相手が指している所（相手の青い印）を、相手の名札の色で出す */
     if (q.mko && scene){ scene.remove(q.mko); q.mko = null; }
     if (!mk || !Array.isArray(mk) || mk.length < 7 || !T || !scene) return;
@@ -48700,24 +48780,25 @@ body #st2 #zRow button:is(#zUndoBtn,#zRedoBtn):disabled{opacity:.6}
     }
     var cv = document.createElement("canvas"); cv.width = 256; cv.height = 64; var c2 = cv.getContext("2d"); c2.fillStyle = q.col; c2.beginPath(); if (c2.roundRect) c2.roundRect(4, 6, 248, 52, 26); else c2.rect(4, 6, 248, 52); c2.fill();
     c2.fillStyle = "#fff"; c2.font = "bold 30px sans-serif"; c2.textAlign = "center"; c2.textBaseline = "middle"; c2.fillText(String(q.n || "").slice(0, 8), 128, 33);
-    var sp = new T.Sprite(new T.SpriteMaterial({ map: new T.CanvasTexture(cv), depthTest: false })); sp.scale.set(.6, .15, 1); sp.position.y = pro ? 1.92 : 1.84; sp.renderOrder = 9; g.add(sp);
+    var sp = new T.Sprite(new T.SpriteMaterial({ map: tex910(cv), depthTest: false, toneMapped: false })); sp.scale.set(.6, .15, 1);   /* CAD-910：名札の色を、上の帯の丸と同じ色に */ sp.position.y = pro ? 1.92 : 1.84; sp.renderOrder = 9; g.add(sp);
     g.userData.peer843 = 1; return g;
   }
   function peers843(list){
-    if (!list){ Object.keys(PEER843).forEach(function(id){ var q = PEER843[id]; if (q && q.obj && scene) scene.remove(q.obj); if (q && q.mko && scene) scene.remove(q.mko); delete PEER843[id]; }); try { mapDraw(); } catch(e){} if (V && V.open) renderNow(); return 0; }
+    if (!list){ Object.keys(PEER843).forEach(function(id){ var q = PEER843[id]; if (q && q.obj && scene) scene.remove(q.obj); if (q && q.mko && scene) scene.remove(q.mko); if (q && q.slo){ selDrop910(q.slo); q.slo = null; } delete PEER843[id]; }); try { mapDraw(); } catch(e){} if (V && V.open) renderNow(); return 0; }
     var seen = {}, chg = false;   /* CAD-869：変わった時だけ描き直す（前は 0.25秒ごとに毎回1枚余分に描いていて、相手のスマホが重くなっていた） */
     list.forEach(function(p){ if (!p || !p.id || !isFinite(p.x) || !isFinite(p.y)) return; seen[p.id] = 1; var q = PEER843[p.id];
       if (q && !q.obj && T && scene){ q.obj = peerMesh843(q); scene.add(q.obj); }   /* 立体を開く前に来た人も、開いたら出す */
       var pk = p.k || (p.col === "#ea580c" ? "pro" : "cust");
-      if (!q || q.col !== p.col || q.n !== p.n || q.k !== pk){ if (q && q.obj && scene) scene.remove(q.obj); if (q && q.mko && scene) scene.remove(q.mko); q = PEER843[p.id] = { col: p.col || "#16a34a", n: p.n || "", k: pk }; q.obj = (T && scene) ? peerMesh843(q) : null; if (q.obj) scene.add(q.obj); }
+      if (!q || q.col !== p.col || q.n !== p.n || q.k !== pk){ if (q && q.obj && scene) scene.remove(q.obj); if (q && q.mko && scene) scene.remove(q.mko); if (q && q.slo){ selDrop910(q.slo); q.slo = null; } q = PEER843[p.id] = { col: p.col || "#16a34a", n: p.n || "", k: pk }; q.obj = (T && scene) ? peerMesh843(q) : null; if (q.obj) scene.add(q.obj); }
       q.x = p.x; q.y = p.y; q.yaw = isFinite(p.yaw) ? p.yaw : 0; q.h = isFinite(p.h) ? p.h : 1450;
       if (q.obj){ if (scene && q.obj.parent !== scene){ scene.add(q.obj); chg = true; }
         var pk869 = q.x + "," + q.y + "," + q.h + "," + q.yaw;
         if (q.cx == null || Math.hypot(q.x - q.cx, q.y - q.cy) > 4000){ q.cx = q.x; q.cy = q.y; q.ch = q.h; q.cyaw = q.yaw; q.u = 1; q.pk = pk869; peerPut869(q); chg = true; }   /* はじめて・4m以上とんだ時は、その場に出す */
         else if (pk869 !== q.pk){ var now = performance.now(); q.pk = pk869; q.sx = q.cx; q.sy = q.cy; q.sh = q.ch; q.syaw = q.cyaw; q.dyaw = ((q.yaw - q.cyaw) % 6.283185 + 9.424778) % 6.283185 - 3.141593; q.dur = Math.max(120, Math.min(450, now - (q.lt || now - 250))); q.lt = q.t0 = now; q.u = 0; chg = true; } }   /* 次の位置へ、届く間隔をかけてなめらかに歩かせる */
       q.mkp = Array.isArray(p.mk) ? p.mk : null; var mks = p.mk ? JSON.stringify(p.mk) : ""; if (mks !== q.mks || (q.mko && q.mko.parent !== scene)){ q.mks = mks; peerMark847(q, p.mk || null); chg = true; }
+      var sls910 = typeof p.sl === "string" ? p.sl : ""; if (sls910 !== (q.sls || "") || (q.slo && q.slo.parent !== scene)){ var nw910 = sls910 !== (q.sls || ""); q.sls = sls910; peerSel910(q, !nw910); chg = true; }   /* CAD-910：相手が触っている窓・物 */
     });
-    Object.keys(PEER843).forEach(function(id){ if (!seen[id]){ var q = PEER843[id]; if (q && q.obj && scene) scene.remove(q.obj); if (q && q.mko && scene) scene.remove(q.mko); delete PEER843[id]; chg = true; } });
+    Object.keys(PEER843).forEach(function(id){ if (!seen[id]){ var q = PEER843[id]; if (q && q.obj && scene) scene.remove(q.obj); if (q && q.mko && scene) scene.remove(q.mko); if (q && q.slo){ selDrop910(q.slo); q.slo = null; } delete PEER843[id]; chg = true; } });
     if (chg){ try { mapDraw(); } catch(e){} kick(); }
     return Object.keys(PEER843).length;
   }
@@ -48952,6 +49033,7 @@ body #st2 #zRow button:is(#zUndoBtn,#zRedoBtn):disabled{opacity:.6}
   function markAt(hit, w, hh){   /* 触った所に、青い印（置く前の目印）。w・hh＝印の大きさ（mm。置く物の大きさに合わせられる） */
     if (MARKO){ if (scene) scene.remove(MARKO); try { MARKO.geometry.dispose(); } catch(e){} MARKO = null; ask(); }
     MARKP = null;   /* CAD-847：一緒に歩く相手に見せる指さし（青い印の場所・向き・大きさ） */
+    if (SEL910) selSet910(null);   /* CAD-910：物の枠も外す */
     if (!hit || !MODEL || !scene || !T) return null;
     w = (fin(w) && w > 0) ? w : 240; hh = (fin(hh) && hh > 0) ? hh : 240;
     var wu, sd, t, px, py, pz, ry = 0, rx = 0;
@@ -49564,7 +49646,7 @@ body #st2 #zRow button:is(#zUndoBtn,#zRedoBtn):disabled{opacity:.6}
     Object.keys(res.parts).forEach(function(k){ var bb = res.parts[k]; ["x0", "x1", "y0", "y1", "z0", "z1"].forEach(function(f){ bb[f] = Math.round(bb[f] * 10) / 10; }); });
     return res;
   }
-  function afterModel(){ if (SQ) try { sqSync(); } catch(e){ warn("引っ張って決める道具の取り直しで、うまくいきませんでした", e); }   /* 家が変わった後：足あと・扉・小さい図面を作り直す */
+  function afterModel(){ if (SQ) try { sqSync(); } catch(e){ warn("引っ張って決める道具の取り直しで、うまくいきませんでした", e); } try { selSync910(); } catch(e){ warn("触った物の枠の取り直しで、うまくいきませんでした", e); }   /* 家が変わった後：足あと・扉・小さい図面を作り直す */
     NODES = MODEL ? MODEL.nodes : []; DOORS = []; hereNode = -1;
     try { outBuild(); } catch(e){ warn("外まわりを作れませんでした", e); }
     Object.keys(UNITS).forEach(function(k){ var o = UNITS[k].obj; if (o && o.userData.door) DOORS.push(o.userData.door); });
@@ -49708,6 +49790,9 @@ body #st2 #zRow button:is(#zUndoBtn,#zRedoBtn):disabled{opacity:.6}
     tatamiCells: function(nx, ny){ try { return tatamiCells(nx, ny).map(function(m){ return m.slice(); }); } catch(e){ return null; } },   /* CAD-901：畳の割り付け（半畳のます目の [左,上,右,下]）。平面図も同じ形で描けるように */
     peers: function(list){ try { return peers843(list); } catch(e){ return -1; } },   /* CAD-843 */
     myMark: function(){ return MARKO && MARKP ? MARKP.slice() : null; },
+    mySel: function(){ return SEL910 ? SEL910.list + "|" + SEL910.id : (SQ && SQ.mv && SQ.mv.id != null) ? String(SQ.mv.list || "") + "|" + SQ.mv.id : null; },   /* CAD-910：自分が触っている窓・物（"list|id"。動かしている最中の物も）。一緒に歩く相手に知らせる */
+    select: function(hit){ try { markAt(null); return hit ? selSet910(hit) : false; } catch(e){ warn("触った物を囲めませんでした", e); return false; } },   /* CAD-910：触った窓・物（触った所の知らせ）を、自分の色の枠で囲む。null で外す（RITTAI.mark を使った時も外れる） */
+    selState: function(){ return selState910(); },   /* 検査用（CAD-910） */
     myCol: function(c, n){ if (arguments.length){ MYCOL869 = c ? { c: c, n: n || "" } : null; } return MYCOL869; },   /* CAD-869：一緒に歩く間の自分の色（印の色）。null で青に戻す */   /* CAD-847：自分の青い印（相手に見せる指さし） */
     me: function(){ if (!fp || !V || !V.open) return null; return { x: fp.x / K, y: fp.z / K, h: fp.y / K, yaw: fp.yaw }; },
     tsuke841: function(){ try { return tsukeCount841(); } catch(e){ return 0; } },
@@ -55155,7 +55240,7 @@ body #st2 #zRow button:is(#zUndoBtn,#zRedoBtn):disabled{opacity:.6}
     if (list === "below"){ stairGo(h, -1); return; }   /* CAD-736：2階で下りていく段（記録は下の階の物なので直さない） */
     if (!o && window.UBD734 && /:in$/.test(String(id || ""))){ var uz = UBD734.zoneById(String(id).replace(/:in$/, "")); if (uz){ try { RITTAI.mark(h, 300, 300); } catch(e){} ubBand(uz); return; } }   /* CAD-734：浴室の入口（ユニットバスのドア）を触った時 */
     if (!o){ say("この物は、ここでは直せません"); return; }
-    try { RITTAI.mark(h, 300, 300); } catch(e){}
+    try { if (RITTAI.select) RITTAI.select(h); else RITTAI.mark(h, 300, 300); } catch(e){}   /* CAD-910（Fable）：触った窓・物を、触った人の色の枠で囲む（一緒に歩く相手にも同じ物が出る） */
     if (list === "sashes"){
       var ty = ""; try { ty = typeOf(o); } catch(e){}
       var B = [];
@@ -59729,9 +59814,10 @@ body.k2z #modal .mbox button[aria-pressed="true"]{
     if (!W) return; var m = null; try { m = window.RITTAI && RITTAI.me ? RITTAI.me() : null; } catch(e){}
     var now = Date.now(); if (!m){ return; }
     var mk = null; try { mk = RITTAI.myMark ? RITTAI.myMark() : null; } catch(e){}
-    var k = Math.round(m.x / 50) + "," + Math.round(m.y / 50) + "," + Math.round(m.h / 50) + "," + Math.round(m.yaw * 20) + "|" + (mk ? mk.join(",") : "");
+    var sl = null; try { sl = RITTAI.mySel ? RITTAI.mySel() : null; } catch(e){}   /* CAD-910（Fable）：触っている窓・物 */
+    var k = Math.round(m.x / 50) + "," + Math.round(m.y / 50) + "," + Math.round(m.h / 50) + "," + Math.round(m.yaw * 20) + "|" + (mk ? mk.join(",") : "") + "|" + (sl || "");
     if (k === W.posK && now - W.posT < 5000) return;
-    W.posK = k; W.posT = now; put("/peers/" + W.me, { x: Math.round(m.x), y: Math.round(m.y), h: Math.round(m.h), yaw: Math.round(m.yaw * 1000) / 1000, n: W.name, c: W.col, r: W.host ? "pro" : "cust", mk: mk || null, t: { ".sv": "timestamp" } }, "PATCH");
+    W.posK = k; W.posT = now; put("/peers/" + W.me, { x: Math.round(m.x), y: Math.round(m.y), h: Math.round(m.h), yaw: Math.round(m.yaw * 1000) / 1000, n: W.name, c: W.col, r: W.host ? "pro" : "cust", mk: mk || null, sl: sl || null, t: { ".sv": "timestamp" } }, "PATCH");
   }
   /* ---------- 受け取る（ストリーム） ---------- */
   function setAt(path, data, merge){
@@ -59750,7 +59836,7 @@ body.k2z #modal .mbox button[aria-pressed="true"]{
   }; }
   function peersNow(){
     if (!W) return; var P = W.tree.peers || {}, now = Date.now(), L = [];
-    Object.keys(P).forEach(function(id){ var q = P[id]; if (id === W.me || !q || !(now - (W.seen[id] || 0) < 20000)) return; L.push({ id: id, x: q.x, y: q.y, h: q.h, yaw: q.yaw, n: q.n || "相手", col: q.c || COLS[0], k: q.r || "", mk: q.mk || null }); });
+    Object.keys(P).forEach(function(id){ var q = P[id]; if (id === W.me || !q || !(now - (W.seen[id] || 0) < 20000)) return; L.push({ id: id, x: q.x, y: q.y, h: q.h, yaw: q.yaw, n: q.n || "相手", col: q.c || COLS[0], k: q.r || "", mk: q.mk || null, sl: q.sl || null }); });
     W.others = L; try { if (window.RITTAI && RITTAI.peers) RITTAI.peers(L); } catch(e){} bar();
   }
   function listen(){
@@ -61039,7 +61125,7 @@ window.AREA816 = { get: function(){
 <script id="upd855">
 /* CAD-855：新しい版へ自動で切り替える。公開のたびに、この番号と version.json の番号をそろえる */
 (function(){
-  var V = "CAD-909", K = "cadUpd855";
+  var V = "CAD-910", K = "cadUpd855";
   window.APP_VER = V;
   function num(v){ var m = String(v || "").match(/(\d+)/); return m ? +m[1] : 0; }
   function go(v){ try { if (typeof save === "function") save(); } catch(e){} try { sessionStorage.setItem(K, v); } catch(e){} var c = ""; try { c = new URLSearchParams(location.search).get("cat") || ""; } catch(e){} location.replace(location.pathname + "?v=" + encodeURIComponent(v) + (c ? "&cat=" + encodeURIComponent(c) : "") + location.hash); }
