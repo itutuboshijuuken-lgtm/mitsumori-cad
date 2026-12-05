@@ -1,0 +1,47 @@
+# アプリを配る（CAD-918 Opus 12/05）
+# main か data に入れたら、自動で：
+#   ① main の中身から、説明の書き込みをはがして読みにくくした完成品を作る（tools/protect.mjs）
+#   ② data 枝のカタログ・絵（data/）を一緒に入れる
+#   ③ アプリのページ（GitHub Pages）として配る
+# 作る側の物（src・tools・試験・説明）は配らない。置き場が非公開でも、アプリのページは開ける。
+# ※ data 枝にも同じファイルを置く（data に入れた時も動くように）。中身は必ず main の物を使う。
+name: 配る
+on:
+  push:
+    branches: [main, data]
+  workflow_dispatch:
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+concurrency:
+  group: pages
+  cancel-in-progress: true
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.d.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - uses: actions/checkout@v4
+        with:
+          ref: data
+          path: _data
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - run: npm i --no-save --no-package-lock html-minifier-terser@7 terser@5
+      - run: |
+          node tools/protect.mjs . _site
+          mkdir -p _site/data
+          cp -r _data/data/. _site/data/
+          touch _site/.nojekyll
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: _site
+      - id: d
+        uses: actions/deploy-pages@v4
