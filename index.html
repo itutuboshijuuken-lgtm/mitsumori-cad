@@ -48065,7 +48065,7 @@ body #st2 #zRow button:is(#zUndoBtn,#zRedoBtn):disabled{opacity:.6}
   }
   function renderNow(){
     if (!R || !V || !V.open) return;
-    var t0 = performance.now(); place(); selTag910(); if (SQ) sqDraw(); R.render(scene, cam);
+    var t0 = performance.now(); place(); selTag910(); if (SQ) sqDraw(); R.render(scene, cam); if (LP911 && LP911.on) lpDraw911();
     var t1 = performance.now(); last.renderMs = Math.round((t1 - t0) * 10) / 10;
     times.push(t1); while (times.length && t1 - times[0] > 1000) times.shift();
     if (isMoving) last.fps = times.length;
@@ -48079,10 +48079,28 @@ body #st2 #zRow button:is(#zUndoBtn,#zRedoBtn):disabled{opacity:.6}
   function noDrag(){ return CTL === "stick" && SHOWR && VIEW === "eye" && !POSE; }   /* 棒で歩いていて、向きの丸が出ている時（Fable 692） */
   function bind(cvs){
     var ps = Object.create(null), pinch = 0, cen = null, down = null;
+    var hold = 0;
+    function holdFire(){   /* CAD-911：窓・物の上で指を止めたまま → その物をつまんで、そのまま動かす */
+      hold = 0; var d = down, p = d ? ps[d.id] : null, h, f = TOUCH;
+      if (!d || !p || d.multi || NPTR !== 1 || SQ || POSE || !f || !MODEL || !fp || d.far >= (noDrag() ? 18 : 9)) return;
+      h = hitOf(p[0], p[1]); if (!h || (h.kind !== "thing" && h.kind !== "sash")) return;
+      if (h.kind === "thing" && (h.list === "tatami" || h.list === "zones" || h.list === "below")) return;   /* 床の範囲・下の階の段は、つままない */
+      if (VIEW === "top" && (h.kind === "sash" || h.list === "fx")) return;   /* 壁の物は、目線の時だけ（上からだと、目線に切り替わってしまう） */
+      HOLD911 = { set: 0, node: null };
+      try { f(h, "hold"); } catch(e){ warn("触った場所の知らせ先で、うまくいきませんでした", e); }
+      var pend = HOLD911; HOLD911 = null;
+      if (!SQ || SQ.mode !== "move" || SQ.ptr !== null || !SQ.hold911){ if (pend.set) barSet(pend.node); return; }   /* 知らせ先が、動かす道具を開いた時だけ、指を引き継ぐ */
+      SQ.pend911 = pend;
+      delete ps[d.id]; NPTR = ks().length; down = null; pinch = 0; cen = null;
+      SQ.ptr = d.id; SQ.dn = { x: p[0], y: p[1], lx: p[0], ly: p[1], t: performance.now(), far: 0, g: sqPick(p[0], p[1]), base: [SQ.s[0], SQ.s[1]], hist: [], hit: h };
+      if (HINT911 < 2){ HINT911++; say("つまみました。指を離した所に置きます。", 1800); }
+      lpShow911(p[0], p[1]); mv(); ask();
+    }
     function ks(){ return Object.keys(ps); }
     function dist(){ var k = ks(); return k.length < 2 ? 0 : Math.hypot(ps[k[0]][0] - ps[k[1]][0], ps[k[0]][1] - ps[k[1]][1]); }
     function mid(){ var k = ks(); return k.length < 2 ? null : [(ps[k[0]][0] + ps[k[1]][0]) / 2, (ps[k[0]][1] + ps[k[1]][1]) / 2]; }
     function up(e){
+      if (hold && down && down.id === e.pointerId){ clearTimeout(hold); hold = 0; }
       if (!ps[e.pointerId]) return;
       delete ps[e.pointerId]; NPTR = ks().length; pinch = 0; cen = null;
       var lax = noDrag(), isTap = down && down.id === e.pointerId && e.type === "pointerup" && !down.multi && down.far < (lax ? 18 : 9) && ((down.te > 0 && e.timeStamp > 0) ? e.timeStamp - down.te : performance.now() - down.t) < (lax ? 700 : 450);   /* 指が動いた時刻で測る（Fable 702） */
@@ -48094,6 +48112,7 @@ body #st2 #zRow button:is(#zUndoBtn,#zRedoBtn):disabled{opacity:.6}
       if (SQ){ sqDown(e); e.preventDefault(); return; }   /* 指で引っ張って決める道具（Fable 701）の間 */
       ps[e.pointerId] = [e.clientX, e.clientY]; NPTR = ks().length; try { cvs.setPointerCapture(e.pointerId); } catch(x){}
       if (NPTR === 1) down = { id: e.pointerId, x: e.clientX, y: e.clientY, t: performance.now(), te: e.timeStamp > 0 ? e.timeStamp : 0, far: 0, multi: false }; else if (down) down.multi = true;
+      clearTimeout(hold); hold = 0; if (NPTR === 1 && !POSE) hold = setTimeout(holdFire, 450);   /* CAD-911：つまむ */
       pinch = NPTR === 2 ? dist() : 0; cen = NPTR === 2 ? mid() : null; mv(); e.preventDefault();
     });
     cvs.addEventListener("pointermove", function(e){
@@ -48645,6 +48664,48 @@ body #st2 #zRow button:is(#zUndoBtn,#zRedoBtn):disabled{opacity:.6}
      ・相手：一緒に歩くの位置の知らせに sl＝"list|id" を足す（古い版は読み飛ばすだけ）。受け取った側は、自分の家の同じ物を、相手の色の枠で囲み、相手の名札を付ける。
      ・枠は見た目だけ（scene に直に置く＝タップ・歩く計算・保存・見積には入らない）。相手の名札は、壁の向こうでも見える（どこの話か探せるように。大きさは、遠くても同じ）。 */
   var SEL910 = null;   /* 自分が触っている物：{ list, id, sig, o（枠の部品）, b（外形） } */
+  /* ===== CAD-911（Fable。翔伍 12/1「一緒に歩く」の山②③）=====
+     ② 虫眼鏡：指で引っぱっている間、指の下は見えないので、指の先のまわりを2倍にして、指の少し上に丸く出す（iPhone の虫眼鏡と同じ考え）。真ん中の十字＝指の先。
+        動かす道具・範囲を引っぱる道具（RITTAI.adjust／rect）の間は自動で出る。並びから引っぱって置く時（触って候補）は RITTAI.loupe(x, y)／loupe(null)。
+     ③ つまんで動かす：置いてある窓・物の上で指を止めたまま 0.45秒 → 動かす道具が開いて、その指のまま引っぱれる → 指を離した所に置く（戻すで戻せる）。
+        動かしている間、床から・近くの壁（端）からの寸法が、絵の上に出る（動かす道具の線と数字のまま）。置いた後は、その物の帯が出る（細かい直しは帯の矢印・数字で）。
+        動かさずに離したら、タップと同じ（その物の帯）。知らせ先（RITTAI.touch）には わけ＝"hold" で知らせ、知らせ先が RITTAI.adjust を開いた時だけ、指を引き継ぐ。
+        つまんでいる間は、下の帯を出さない・今ある帯も動かさない（絵の大きさが変わると、物が指の下からずれるため）。 */
+  var LP911 = null, LPD911 = 124, HOLD911 = null, HINT911 = 0;   /* HOLD911＝つまんだ知らせを出している最中（この間に開いた道具は、帯を出さない・今の帯も動かさない） */
+  function lpMake911(){
+    var d = el("div", "position:fixed;left:0;top:0;width:" + LPD911 + "px;height:" + LPD911 + "px;border-radius:50%;overflow:hidden;pointer-events:none;z-index:2147483000;display:none;background:#dfe5ec;box-shadow:0 0 0 3px #fff,0 0 0 5px " + SQC + ",0 8px 20px rgba(0,0,0,.38)"), c = document.createElement("canvas");
+    c.style.cssText = "width:100%;height:100%;display:block"; d.appendChild(c); d.id = "rittaiLoupe"; document.body.appendChild(d);
+    return { node: d, cvs: c, on: false, x: 0, y: 0, n: 0 };
+  }
+  function lpShow911(cx, cy){
+    if (!V || !V.open || !R || !V.cvs || !fin(cx) || !fin(cy)){ lpHide911(); return; }
+    var rc = V.cvs.getBoundingClientRect(), D = LPD911, L, x, y;
+    if (cx < rc.left || cx > rc.right || cy < rc.top || cy > rc.bottom){ lpHide911(); return; }   /* 立体の絵の外（下の並びの上など）では出さない */
+    L = LP911 || (LP911 = lpMake911()); L.x = cx; L.y = cy;
+    x = clamp(cx, rc.left + D / 2 + 6, rc.right - D / 2 - 6); y = cy - D / 2 - 64;
+    if (y - D / 2 < rc.top + 6){ y = clamp(cy - 16, rc.top + D / 2 + 6, rc.bottom - D / 2 - 6); x = clamp(cx > (rc.left + rc.right) / 2 ? cx - D / 2 - 58 : cx + D / 2 + 58, rc.left + D / 2 + 6, rc.right - D / 2 - 6); }   /* 上に置く場所が無い時は、指の横 */
+    L.node.style.transform = "translate(" + Math.round(x - D / 2) + "px," + Math.round(y - D / 2) + "px)";
+    if (!L.on){ L.on = true; L.node.style.display = "block"; }
+    ask();
+  }
+  function lpHide911(){ var L = LP911; if (L && L.on){ L.on = false; L.node.style.display = "none"; } }
+  function lpDraw911(){   /* 立体を描いた直後に、その絵から写す（後から写すと、絵が消えている端末がある） */
+    var L = LP911; if (!L || !L.on || !V || !V.cvs) return;
+    var rc = V.cvs.getBoundingClientRect(); if (!(rc.width > 0) || !(rc.height > 0)) return;
+    var D = LPD911, Z = 2, dpr = Math.min(window.devicePixelRatio || 1, 2), w = Math.round(D * dpr), c = L.cvs, kx = V.cvs.width / rc.width, ky = V.cvs.height / rc.height, sw = D / Z * kx, sh = D / Z * ky, sx = (L.x - rc.left) * kx - sw / 2, sy = (L.y - rc.top) * ky - sh / 2, g, m = w / 2, r = 9 * dpr;
+    if (c.width !== w){ c.width = w; c.height = w; }
+    g = c.getContext("2d"); g.fillStyle = "#dfe5ec"; g.fillRect(0, 0, w, w);
+    try { g.drawImage(V.cvs, sx, sy, sw, sh, 0, 0, w, w); } catch(e){}
+    var P = (SQ && SQ.lpp) || [], fx = L.x - rc.left, fy = L.y - rc.top, k = Z * dpr, X = function(a){ return (a[0] - fx) * k + m; }, Y = function(a){ return (a[1] - fy) * k + m; }, tr = function(ps, close){ g.beginPath(); ps.forEach(function(a, i){ if (i) g.lineTo(X(a), Y(a)); else g.moveTo(X(a), Y(a)); }); if (close) g.closePath(); };
+    g.lineCap = "round"; g.lineJoin = "round";
+    P.forEach(function(q){   /* 動かす道具の線（立体の絵の上に重ねている線）も、同じ倍率で写す：外形の四角・寸法の点線・印 */
+      if (q[0] === 1){ tr(q[1], true); g.fillStyle = SQC; g.globalAlpha = q[2]; g.fill(); g.globalAlpha = 1; }
+      else if (q[0] === 0){ tr(q[1], false); g.setLineDash([]); g.strokeStyle = "rgba(255,255,255,.9)"; g.lineWidth = 5 * dpr; g.stroke(); g.strokeStyle = SQC; g.lineWidth = 2.4 * dpr; g.setLineDash(q[2] ? [7 * dpr, 5 * dpr] : []); g.stroke(); g.setLineDash([]); }
+      else if (q[0] === 2){ g.beginPath(); g.arc(X(q[1]), Y(q[1]), 13 * dpr, 0, 6.2832); g.strokeStyle = "rgba(255,255,255,.9)"; g.lineWidth = 6 * dpr; g.stroke(); g.strokeStyle = SQC; g.lineWidth = 3 * dpr; g.stroke(); }
+    });
+    [["#ffffff", 3.5 * dpr], [SQC, 1.6 * dpr]].forEach(function(q){ g.strokeStyle = q[0]; g.lineWidth = q[1]; g.beginPath(); g.moveTo(m - r, m); g.lineTo(m + r, m); g.moveTo(m, m - r); g.lineTo(m, m + r); g.stroke(); });   /* 真ん中の十字＝指の先 */
+    L.n++;
+  }
   function selBox910(list, id){   /* その窓・物の外形（mm）：{ x, y, z＝真ん中、sx＝幅（壁の物は壁に沿う向き）、sy＝奥行、sz＝高さ、ry＝向き }。この家に無ければ null */
     if (!MODEL || !T || id == null) return null;
     id = String(id); list = String(list || "");
@@ -49054,6 +49115,7 @@ body #st2 #zRow button:is(#zUndoBtn,#zRedoBtn):disabled{opacity:.6}
     return { x: Math.round(px), y: Math.round(py), z: Math.round(pz), w: w, h: hh };
   }
   function barSet(node){   /* 候補の帯などを、立体の下のボタンの列のすぐ上に差し込む（立体の絵はその分だけ縮む＝絵に被らない） */
+    if (HOLD911){ HOLD911.set = 1; HOLD911.node = (node && node.nodeType === 1) ? node : null; return !!HOLD911.node; }   /* CAD-911：つまんだ指を離すまで、帯は動かさない */
     var v = V || frame();
     if (BARE && BARE.parentNode === v.bot) v.bot.removeChild(BARE);
     BARE = null;
@@ -49353,6 +49415,7 @@ body #st2 #zRow button:is(#zUndoBtn,#zRedoBtn):disabled{opacity:.6}
   function sqDraw(){   /* 印・寸法の線・四角（立体の絵の上に重ねる線。毎コマ、今の見え方に合わせる） */
     if (!SQ || !SQ.svg || !R || !cam) return;
     var W = V.mid.clientWidth, H = V.mid.clientHeight, s = SQ.s, c = SQ.c, e = SQ.ext, F = SQ.fr, h = "", labs = [], NZ = -(cam.near * 1.05), i, m = SQ.mv;
+    var LPP911 = []; SQ.lpp = LPP911;   /* CAD-911：虫眼鏡に写す線の控え（画面の点） */
     if (!(W > 0) || !(H > 0)) return;
     if (m && m.obj){   /* 動かす物そのものを、指に付いて動かす（同じ面の上にいる間。記録は変えない＝終わる時に必ず元へ戻す） */
       var on = SQ.pkey === m.pkey, dp = on ? s[0] - m.s[0] : 0, dq = on ? s[1] - m.s[1] : 0;
@@ -49370,9 +49433,9 @@ body #st2 #zRow button:is(#zUndoBtn,#zRedoBtn):disabled{opacity:.6}
     }
     function path(pts, closed){ var vs = clip(pts.map(function(a){ return v3(a[0], a[1]); }), closed); return vs.length < 2 ? null : vs.map(sc); }
     function dOf(ps, closed){ return ps.map(function(a, k){ return (k ? "L" : "M") + a[0].toFixed(1) + " " + a[1].toFixed(1); }).join("") + (closed ? "Z" : ""); }
-    function line(a, b, dash){ var ps = path([a, b], false); if (!ps) return null; var dd = dOf(ps, false); h += '<path d="' + dd + '" fill="none" stroke="#fff" stroke-width="5" stroke-linecap="round" opacity=".9"/><path d="' + dd + '" fill="none" stroke="' + SQC + '" stroke-width="2.4" stroke-linecap="round"' + (dash ? ' stroke-dasharray="7 5"' : "") + "/>"; return [(ps[0][0] + ps[1][0]) / 2, (ps[0][1] + ps[1][1]) / 2]; }
+    function line(a, b, dash){ var ps = path([a, b], false); if (!ps) return null; LPP911.push([0, ps, dash ? 1 : 0]); var dd = dOf(ps, false); h += '<path d="' + dd + '" fill="none" stroke="#fff" stroke-width="5" stroke-linecap="round" opacity=".9"/><path d="' + dd + '" fill="none" stroke="' + SQC + '" stroke-width="2.4" stroke-linecap="round"' + (dash ? ' stroke-dasharray="7 5"' : "") + "/>"; return [(ps[0][0] + ps[1][0]) / 2, (ps[0][1] + ps[1][1]) / 2]; }
     function pt(a){ var v = v3(a[0], a[1]); return v.z <= NZ ? sc(v) : null; }
-    function quad(a, b, fill){ var poly = path([a, [b[0], a[1]], b, [a[0], b[1]]], true); if (poly && poly.length >= 3 && fill) h += '<path d="' + dOf(poly, true) + '" fill="' + SQC + '" fill-opacity="' + fill + '" stroke="none"/>'; line(a, [b[0], a[1]]); line(a, [a[0], b[1]]); return [line([a[0], b[1]], b), line([b[0], a[1]], b)]; }
+    function quad(a, b, fill){ var poly = path([a, [b[0], a[1]], b, [a[0], b[1]]], true); if (poly && poly.length >= 3 && fill) LPP911.push([1, poly, +fill]); if (poly && poly.length >= 3 && fill) h += '<path d="' + dOf(poly, true) + '" fill="' + SQC + '" fill-opacity="' + fill + '" stroke="none"/>'; line(a, [b[0], a[1]]); line(a, [a[0], b[1]]); return [line([a[0], b[1]], b), line([b[0], a[1]], b)]; }
     if (SQ.ph === "pt"){
       if (e[0] + e[1] > 1 || e[2] + e[3] > 1) quad([s[0] - e[0], s[1] - e[2]], [s[0] + e[1], s[1] + e[3]], ".14");   /* 動かす物の外形 */
       sqDims().forEach(function(it){
@@ -49389,6 +49452,7 @@ body #st2 #zRow button:is(#zUndoBtn,#zRedoBtn):disabled{opacity:.6}
     }
     var ps0 = pt(s);
     if (ps0){   /* 印（起点・物の基準の点） */
+      LPP911.push([2, [ps0[0], ps0[1]]]);
       var X = ps0[0].toFixed(1), Y = ps0[1].toFixed(1), x0 = ps0[0], y0 = ps0[1], cr = "M" + (x0 - 20).toFixed(1) + " " + Y + "H" + (x0 + 20).toFixed(1) + "M" + X + " " + (y0 - 20).toFixed(1) + "V" + (y0 + 20).toFixed(1);
       h += '<circle cx="' + X + '" cy="' + Y + '" r="13" fill="none" stroke="#fff" stroke-width="6" opacity=".9"/><circle cx="' + X + '" cy="' + Y + '" r="13" fill="' + SQC + '" fill-opacity=".18" stroke="' + SQC + '" stroke-width="3"/>';
       h += '<path d="' + cr + '" stroke="#fff" stroke-width="5" stroke-linecap="round" opacity=".9"/><path d="' + cr + '" stroke="' + SQC + '" stroke-width="2.2" stroke-linecap="round"/>';
@@ -49431,6 +49495,7 @@ body #st2 #zRow button:is(#zUndoBtn,#zRedoBtn):disabled{opacity:.6}
     g = sqPick(e.clientX, e.clientY); if (!g) return;
     if (!d.g || d.g.far || g.far) sqMoveTo(g.p, g.q); else sqMoveTo(d.base[0] + g.p - d.g.p, d.base[1] + g.q - d.g.q);
     cur = SQ.ph === "pt" ? SQ.s : SQ.c; d.hist.push([sqT(e), cur[0], cur[1], e.clientX, e.clientY, SQ.ph]); if (d.hist.length > 60) d.hist.shift();
+    lpShow911(e.clientX, e.clientY);   /* CAD-911：虫眼鏡 */
     ask();
   }
   function sqTap(cx, cy, g){   /* タップ（印を動かす時だけ）：同じ面ならそこへ。別の壁・別の部屋なら、その面（見えている側）へ移る */
@@ -49450,12 +49515,21 @@ body #st2 #zRow button:is(#zUndoBtn,#zRedoBtn):disabled{opacity:.6}
   function sqUp(e){
     if (!SQ || SQ.ptr !== e.pointerId) return;
     var d = SQ.dn, tu = sqT(e), i, h0 = null, last; SQ.ptr = null; SQ.dn = null; if (!d) return;
+    var hold911 = SQ.hold911; SQ.hold911 = 0; lpHide911();
+    if (hold911 && (e.type !== "pointerup" || d.far < 9)){   /* CAD-911：つまんだだけで動かさずに離した → タップと同じ（その物の帯）。指が外れた → やめる */
+      var f911 = TOUCH, h911 = d.hit; sqEnd("cancel");
+      if (e.type === "pointerup" && f911 && h911){ try { f911(h911, "tap"); } catch(x){ warn("触った場所の知らせ先で、うまくいきませんでした", x); } }
+      return; }
     if (e.type === "pointerup" && d.far < 9 && tu - d.t < 600){ if (SQ.ph === "pt") sqTap(e.clientX, e.clientY, d.g); }   /* 引っ張る時のタップでは、四角を動かさない */
     else if (d.hist.length){   /* 指を離す時のずれ：離す直前に指がほぼ止まっていたなら、少し前の位置に戻す */
       last = d.hist[d.hist.length - 1];
       for (i = d.hist.length - 1; i >= 0; i--) if (tu - d.hist[i][0] >= 90){ h0 = d.hist[i]; break; }
       if (h0 && h0[5] === SQ.ph && Math.hypot(last[3] - h0[3], last[4] - h0[4]) < 14){ if (SQ.ph === "pt"){ SQ.s = [h0[1], h0[2]]; SQ.c = [h0[1], h0[2]]; } else SQ.c = [h0[1], h0[2]]; }
     }
+    if (hold911){   /* CAD-911：つまんで動かした → 指を離した所に置く。置いた後、その物の帯をもう一度出す（細かい直しは帯の矢印で） */
+      var g911 = TOUCH, k911 = d.hit; sqOk();
+      if (g911 && k911 && !SQ){ try { g911(k911, "tap"); } catch(x){ warn("触った場所の知らせ先で、うまくいきませんでした", x); } }
+      return; }
     sqBandDraw(); ask();
   }
   function sqPlane(o, sp){   /* 動く面を決める（壁の面／部屋の床・天井）。o.s＝その面の上の点。だめなら false（o は変えない） */
@@ -49509,7 +49583,8 @@ body #st2 #zRow button:is(#zUndoBtn,#zRedoBtn):disabled{opacity:.6}
     var svg = document.createElementNS("http://www.w3.org/2000/svg", "svg"); svg.setAttribute("style", "position:absolute;left:0;top:0;width:100%;height:100%;pointer-events:none;overflow:hidden"); svg.id = "rittaiRectSvg";
     V.mid.insertBefore(svg, V.cvs.nextSibling); o.svg = svg;
     o.band = sqBand(); if (o.mode === "move") o.band.back.style.display = "none";
-    o.bare = BARE || null; if (o.bare) o.bare.style.display = "none";
+    if (HOLD911 && o.mode === "move"){ o.hold911 = 1; o.band.node.style.display = "none"; o.bare = null; }   /* CAD-911：つまんでいる間は、道具の帯を出さない・今の帯も隠さない（絵の大きさを変えない） */
+    else { o.bare = BARE || null; if (o.bare) o.bare.style.display = "none"; }
     V.bot.insertBefore(o.band.node, V.bot.firstChild);
     if (o.kind === "wall" && VIEW === "top"){ say("壁の物は、目線で動かします。", 2600); setView("eye", -1); }
     sqBandDraw(); joyShow(); resize(); renderNow();
@@ -49605,11 +49680,13 @@ body #st2 #zRow button:is(#zUndoBtn,#zRedoBtn):disabled{opacity:.6}
   function sqEnd(why, res){   /* 終える：重ねた線と帯を外し、動かして見せていた物を元へ戻してから、頼んだ側へ (結果, わけ) を1回知らせる。わけ＝"ok"／"cancel"／"close"／"gone" */
     var o = SQ; if (!o) return;
     SQ = null;
+    lpHide911();
     try { if (o.band) o.band.stop(); } catch(e){}
     try { if (o.mv && o.mv.obj && o.mv.pos) o.mv.obj.position.set(o.mv.pos[0], o.mv.pos[1], o.mv.pos[2]); } catch(e){}
     try { if (o.svg && o.svg.parentNode) o.svg.parentNode.removeChild(o.svg); } catch(e){}
     try { if (o.band && o.band.node.parentNode) o.band.node.parentNode.removeChild(o.band.node); } catch(e){}
     if (o.bare && o.bare === BARE) o.bare.style.display = "";
+    if (o.pend911 && o.pend911.set){ var pn911 = o.pend911; o.pend911 = null; try { barSet(pn911.node); } catch(e){} }   /* CAD-911 */
     if (o.ptr !== null) try { V.cvs.releasePointerCapture(o.ptr); } catch(e){}
     joyShow();
     if (V && V.open && R && why !== "close"){ footBuild(); resize(); }
@@ -49793,6 +49870,8 @@ body #st2 #zRow button:is(#zUndoBtn,#zRedoBtn):disabled{opacity:.6}
     mySel: function(){ return SEL910 ? SEL910.list + "|" + SEL910.id : (SQ && SQ.mv && SQ.mv.id != null) ? String(SQ.mv.list || "") + "|" + SQ.mv.id : null; },   /* CAD-910：自分が触っている窓・物（"list|id"。動かしている最中の物も）。一緒に歩く相手に知らせる */
     select: function(hit){ try { markAt(null); return hit ? selSet910(hit) : false; } catch(e){ warn("触った物を囲めませんでした", e); return false; } },   /* CAD-910：触った窓・物（触った所の知らせ）を、自分の色の枠で囲む。null で外す（RITTAI.mark を使った時も外れる） */
     selState: function(){ return selState910(); },   /* 検査用（CAD-910） */
+    loupe: function(cx, cy){ try { if (cx == null) lpHide911(); else lpShow911(+cx, +cy); } catch(e){} return !!(LP911 && LP911.on); },   /* CAD-911：虫眼鏡（画面の点。null で消す）。並びから引っぱって置く時に、つなぐ側が呼ぶ */
+    loupeState: function(){ var L = LP911; return L ? { on: L.on, x: L.x, y: L.y, n: L.n, tf: L.node.style.transform } : { on: false, n: 0 }; },   /* 検査用（CAD-911） */
     myCol: function(c, n){ if (arguments.length){ MYCOL869 = c ? { c: c, n: n || "" } : null; } return MYCOL869; },   /* CAD-869：一緒に歩く間の自分の色（印の色）。null で青に戻す */   /* CAD-847：自分の青い印（相手に見せる指さし） */
     me: function(){ if (!fp || !V || !V.open) return null; return { x: fp.x / K, y: fp.z / K, h: fp.y / K, yaw: fp.yaw }; },
     tsuke841: function(){ try { return tsukeCount841(); } catch(e){ return 0; } },
@@ -55119,9 +55198,9 @@ body #st2 #zRow button:is(#zUndoBtn,#zRedoBtn):disabled{opacity:.6}
     b.addEventListener("pointermove", function(e){ if (!st || e.pointerId !== st.id) return;
       if (!st.on){ if (Math.hypot(e.clientX - st.x, e.clientY - st.y) < 12) return; st.on = true; gh = document.createElement("div"); gh.id = "p847ghost"; gh.textContent = it[2].replace(/（.*?）/g, ""); document.body.appendChild(gh); }
       e.preventDefault(); gh.style.transform = "translate(" + Math.round(e.clientX + 14) + "px," + Math.round(e.clientY - 40) + "px)";
-      var cx = e.clientX, cy = e.clientY; if (!raf) raf = requestAnimationFrame(function(){ raf = 0; if (!st) return; var hh = null; try { hh = RITTAI.hit(cx, cy); } catch(x){} st.h = hh; try { RITTAI.mark(hh || null); } catch(x){} });
+      var cx = e.clientX, cy = e.clientY; if (!raf) raf = requestAnimationFrame(function(){ raf = 0; if (!st) return; var hh = null; try { hh = RITTAI.hit(cx, cy); } catch(x){} st.h = hh; try { RITTAI.mark(hh || null); } catch(x){} try { if (RITTAI.loupe) RITTAI.loupe(cx, cy); } catch(x){} });   /* CAD-911（Fable）：虫眼鏡 */
     });
-    var end = function(e){ if (!st || e.pointerId !== st.id) return; var s2 = st; st = null; try { b.releasePointerCapture(e.pointerId); } catch(x){} if (gh){ gh.remove(); gh = null; }
+    var end = function(e){ if (!st || e.pointerId !== st.id) return; var s2 = st; st = null; try { b.releasePointerCapture(e.pointerId); } catch(x){} if (gh){ gh.remove(); gh = null; } try { if (RITTAI.loupe) RITTAI.loupe(null); } catch(x){}
       if (!s2.on){ if (e.type === "pointerup") put(it, h0); return; }
       var hh = null; try { hh = RITTAI.hit(e.clientX, e.clientY); } catch(x){}
       if (e.type !== "pointerup" || !hh){ try { RITTAI.mark(null); } catch(x){} say("壁・床・天井の上で離すと、そこに付きます"); return; }
@@ -55191,6 +55270,7 @@ body #st2 #zRow button:is(#zUndoBtn,#zRedoBtn):disabled{opacity:.6}
   })();
   function onHit(h, why){
     if (why === "close"){ on = false; band = null; last = null; return; }
+    if (why === "hold"){ if (h && (h.kind === "thing" || h.kind === "sash") && !moving && !(window.REN839 && REN839.on())) pick(h, "move"); return; }   /* CAD-911（Fable）：物の上で指を止めた＝つまむ → その物の［動かす］をそのまま開く（立体が、その指を引き継ぐ） */
     if (h && moving && (h.kind === "floor" || h.kind === "wall" || h.kind === "ceil")){ moveTo(h); return; }
     if (h && window.REN839 && REN839.on() && (h.kind === "wall" || h.kind === "ceil" || h.kind === "floor" || h.kind === "thing")){ if (REN839.tap(h, ptOf(h))) return; }   /* CAD-839：続けて貼っている間は、触った所へ同じ物を貼る */
     if (h && (h.kind === "thing" || h.kind === "sash")){ pick(h); return; }   /* CAD-723：置いてある物・建具をタップ→その物の帯 */
@@ -55234,7 +55314,8 @@ body #st2 #zRow button:is(#zUndoBtn,#zRedoBtn):disabled{opacity:.6}
       b.appendChild(r);
     });
   }
-  function pick(h){
+  function pick(h, auto){
+    if (auto === "move"){ var l911 = h.kind === "sash" ? "sashes" : (h.list || ""), i911 = idx(l911, h.id), o911 = i911 >= 0 ? S[l911][i911] : null; if (!o911 || l911 === "below" || o911.k === "stair" || !window.RITTAI || typeof RITTAI.adjust !== "function") return; }   /* CAD-911：つまめるのは、ここで直せる物だけ（階段はつままない） */
     moving = null;
     var list = h.kind === "sash" ? "sashes" : (h.list || ""), id = h.id, i = idx(list, id), o = i >= 0 ? S[list][i] : null;
     if (list === "below"){ stairGo(h, -1); return; }   /* CAD-736：2階で下りていく段（記録は下の階の物なので直さない） */
@@ -55253,6 +55334,7 @@ body #st2 #zRow button:is(#zUndoBtn,#zRedoBtn):disabled{opacity:.6}
       if (window.CAT705 && CAT705.groupOf(o)) B.push(["カタログ", function(){ try { CAT705.open(idx("sashes", id)); } catch(e){} watchSync(); }]);
       if (window.RITTAI && typeof RITTAI.adjust === "function") B.splice(Math.max(0, B.length - 1), 0, ["動かす", function(){ closeBand(); RITTAI.adjust({ list: "sashes", id: id, name: nm(list, o) }, function(r){ if (!r || !r.moved) return; if (r.samePlace === false || r.du == null){ say("ドア・窓は、同じ壁の上で動かします"); return; } var q = moveSash753(o, Math.round(r.du)); if (q && q.ok === false && q.why) say("動かせません：" + q.why); else if (typeof r.dz === "number" && r.dz && o.sill != null){ edit(function(){ o.sill = Math.max(0, Math.round(o.sill + r.dz)); }); } after("動かしました（戻すで戻せます）"); }); }]);   /* CAD-755 */
       B.push(["消す", function(){ del("sashes", id); }, 1]);
+      if (auto === "move"){ var m911 = B.filter(function(x){ return x[0] === "動かす"; })[0]; if (m911) m911[1](); return; }   /* CAD-911 */
       bandFor(nm(list, o), B);
       try { adjRow753(h, "sashes", o); } catch(e){ try { console.warn("CAD-753", e); } catch(x){} }
       try { var w752 = ((ty === "door" || ty === "hiki") && window.doorWarn752) ? doorWarn752(o) : ""; if (w752 && band){ var wd = mk("div", "font-size:12.5px;line-height:1.45;color:#B91C1C;font-weight:700;background:#FDECEC;border-radius:8px;padding:6px 8px", "⚠ " + w752); band.insertBefore(wd, band.children[1] || null); } } catch(e){}
@@ -55272,6 +55354,7 @@ body #st2 #zRow button:is(#zUndoBtn,#zRedoBtn):disabled{opacity:.6}
     if (o.k === "stair" && typeof S !== "undefined" && Array.isArray(S.fl) && S.fl.length > (S.fi || 0) + 1) B2.unshift([(S.fi || 0) + 2 + "階へ", function(){ stairGo(h, 1); }]);   /* CAD-736 */
     if (o.k === "bath" && window.UBD734){ var uz2 = UBD734.zoneOf(o); if (uz2) B2.push(["入口（ドア）", function(){ ubBand(uz2); }]); }   /* CAD-734 */
     B2.push(["消す", function(){ del(list, id); }, 1]);
+    if (auto === "move"){ var n911 = B2.filter(function(x){ return x[0] === "動かす"; })[0]; if (n911) n911[1](); return; }   /* CAD-911 */
     bandFor(nm(list, o), B2);
     try { if (o.k !== "stair") adjRow753(h, list, o); } catch(e){ try { console.warn("CAD-753", e); } catch(x){} }
     if (o.k === "stair" && window.stairWarn748 && band){ var W749 = stairWarn748(o); if (W749.length){ var wd = document.createElement("div"); wd.innerHTML = stairWarnHtml748(W749); band.insertBefore(wd.firstChild, band.children[1] || null); } }   /* CAD-749 */
@@ -61125,7 +61208,7 @@ window.AREA816 = { get: function(){
 <script id="upd855">
 /* CAD-855：新しい版へ自動で切り替える。公開のたびに、この番号と version.json の番号をそろえる */
 (function(){
-  var V = "CAD-910", K = "cadUpd855";
+  var V = "CAD-911", K = "cadUpd855";
   window.APP_VER = V;
   function num(v){ var m = String(v || "").match(/(\d+)/); return m ? +m[1] : 0; }
   function go(v){ try { if (typeof save === "function") save(); } catch(e){} try { sessionStorage.setItem(K, v); } catch(e){} var c = ""; try { c = new URLSearchParams(location.search).get("cat") || ""; } catch(e){} location.replace(location.pathname + "?v=" + encodeURIComponent(v) + (c ? "&cat=" + encodeURIComponent(c) : "") + location.hash); }
