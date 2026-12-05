@@ -46369,9 +46369,11 @@ body #st2 #zRow button:is(#zUndoBtn,#zRedoBtn):disabled{opacity:.6}
        壁の無い線（開放・垂れ壁）と撤去する壁は見ない。壁が辺の6割より短い時は動かさない。立体の表示だけ（図面・見積が読む範囲は変えない） */
     (function(){ if (!LV.length) return; var WS897 = arr(rd.walls).filter(function(w){ return w && w.state !== "remove" && w.form !== "open" && w.form !== "tare" && Array.isArray(w.a) && Array.isArray(w.b) && fin(w.th); });
       LV.forEach(function(q){ [[0, 1, 3], [2, 1, 3], [1, 0, 2], [3, 0, 2]].forEach(function(e){   /* [動かす辺, その辺の始まり, 終わり]：0・2＝縦の辺（x）、1・3＝横の辺（y） */
-        var vx = e[0] % 2 === 0, v = q[e[0]], s0 = q[e[1]], s1 = q[e[2]], best = null;
+        var vx = e[0] % 2 === 0, v = q[e[0]], s0 = q[e[1]], s1 = q[e[2]], best = null, cs914 = [];
         WS897.forEach(function(w){ var c, a, b; if (vx){ if (Math.abs(w.a[0] - w.b[0]) > 1) return; c = w.a[0]; a = Math.min(w.a[1], w.b[1]); b = Math.max(w.a[1], w.b[1]); } else { if (Math.abs(w.a[1] - w.b[1]) > 1) return; c = w.a[1]; a = Math.min(w.a[0], w.b[0]); b = Math.max(w.a[0], w.b[0]); }
-          var d = Math.abs(v - c); if (d < .5 || d > w.th / 2 + 150) return; var ov = Math.min(s1, b + w.th / 2) - Math.max(s0, a - w.th / 2); if (ov < (s1 - s0) * .6) return; if (!best || d < best.d) best = { d: d, c: c }; });
+          var d = Math.abs(v - c); if (d > w.th / 2 + 150) return; var ov = Math.min(s1, b + w.th / 2) - Math.max(s0, a - w.th / 2); if (!(ov > 0)) return;
+          var g914 = null; cs914.forEach(function(k){ if (Math.abs(k.c - c) < 1) g914 = k; }); if (!g914){ g914 = { c: c, d: d, ov: 0 }; cs914.push(g914); } g914.ov += ov; });   /* CAD-914：同じ線の上の壁は、重なりを足す */
+        if (!cs914.some(function(g){ return g.d < .5 && g.ov >= (s1 - s0) * .6; })) cs914.forEach(function(g){ if (g.d < .5 || g.ov < (s1 - s0) * .6) return; if (!best || g.d < best.d) best = g; });   /* もう壁の芯にある辺は動かさない */
         if (best){ q[e[0]] = best.c; q.sn897 = 1; if (M.n) M.n.lvSnap = (M.n.lvSnap || 0) + 1; } }); });
       for (var i897 = LV.length - 1; i897 >= 0; i897--){ var q897 = LV[i897]; if (q897[2] - q897[0] < 1 || q897[3] - q897[1] < 1){ LV.splice(i897, 1); continue; } if (q897.sn897 && LVT897[i897]) SN897.set(LVT897[i897], q897); }   /* SN897＝動かした範囲。床の仕上げ（土間のコンクリートなど）も同じ範囲に敷く */
     })();
@@ -46631,6 +46633,17 @@ body #st2 #zRow button:is(#zUndoBtn,#zRedoBtn):disabled{opacity:.6}
         var rw2 = (t.raw && typeof t.raw === "object") ? t.raw : {};
         d = { id: id, list: "tatami", k: (t.kind === "flAge" || t.kind === "flOki") ? (FLOORS[rw2.fin] ? rw2.fin : (t.kind === "flAge" ? "tatami" : t.kind)) : t.kind /* CAD-895：置き床も上の仕上げで */, x0: t.x0, y0: t.y0, x1: t.x1, y1: t.y1 }; var sn897 = SN897.get(t); if (sn897){ d.x0 = sn897[0]; d.y0 = sn897[1]; d.x1 = sn897[2]; d.y1 = sn897[3]; }   /* CAD-897：壁まで届かせた土間・小上がりは、仕上げも壁まで */ try { var hx827b = window.tkHex827 && tkHex827(rw2.tk388); if (hx827b && d.k !== "tatami") d.hex = hx827b; } catch(e){}   /* CAD-827：カタログの床の色 */ if (rw2.mk){ var me = []; try { me = mkEdges(t, d); } catch(e){ me = []; } if (me.length) d.mke = me; }   /* 小上がりは、上の仕上げ（畳・フローリングなど）で張る */
         var tz2 = lvOf(M, (t.x0 + t.x1) / 2, (t.y0 + t.y1) / 2); if (tz2) d.z = tz2;
+        /* CAD-914（Fable）：土間・小上がりの範囲に重なる「ほかの床の仕上げ」は、重なった所を描かない。残りは、その場所の床の高さで張る。
+           今までは床の四角1枚を「真ん中の高さ」で平らに張っていたので、土間を置いた時に壁ぎわへ残った細い床（切り分けの残り）が、土間の上に浮いて見えていた（玄関ドアの足元の木の帯。翔伍 12/05）。
+           立体の表示だけ（図面・見積が読む範囲は変えない）。畳（敷き方がある）は今までどおり */
+        if (LV.length && LVT897.indexOf(t) < 0 && d.k !== "tatami"){
+          var pc914 = [[Math.min(d.x0, d.x1), Math.min(d.y0, d.y1), Math.max(d.x0, d.x1), Math.max(d.y0, d.y1)]], ch914 = 0;
+          LV.forEach(function(q){ var nx914 = []; pc914.forEach(function(p){ var ix0 = Math.max(p[0], q[0]), ix1 = Math.min(p[2], q[2]), iy0 = Math.max(p[1], q[1]), iy1 = Math.min(p[3], q[3]);
+            if (ix0 >= ix1 - .5 || iy0 >= iy1 - .5){ nx914.push(p); return; } ch914 = 1;
+            if (iy0 > p[1] + .5) nx914.push([p[0], p[1], p[2], iy0]); if (iy1 < p[3] - .5) nx914.push([p[0], iy1, p[2], p[3]]);
+            if (ix0 > p[0] + .5) nx914.push([p[0], iy0, ix0, iy1]); if (ix1 < p[2] - .5) nx914.push([ix1, iy0, p[2], iy1]); }); pc914 = nx914; });
+          if (ch914){ d.pcs = pc914.map(function(p){ return [p[0], p[1], p[2], p[3], lvOf(M, (p[0] + p[2]) / 2, (p[1] + p[3]) / 2) || 0]; }); if (M.n) M.n.lvCut = (M.n.lvCut || 0) + 1; }
+        }
         if (t.room ? RFR[t.room] : Math.abs(t.y1 - t.y0) > Math.abs(t.x1 - t.x0) * 1.05) d.fr = 1;   /* 部屋の中の物は部屋の向き。部屋の外の物は、その物の外形で（物差しと同じ 1.05 倍の決まり） */
         if (d.k === "tatami") d.ins = sideIns(Math.min(t.x0, t.x1), Math.min(t.y0, t.y1), Math.max(t.x0, t.x1), Math.max(t.y0, t.y1), tz2 || 0);
       } else if (t.list === "zones"){
@@ -47841,14 +47854,18 @@ body #st2 #zRow button:is(#zUndoBtn,#zRedoBtn):disabled{opacity:.6}
     } else {
       var fk = FLOORS[d.k] ? d.k : "floorFin";
       var fx0 = Math.min(d.x0, d.x1), fx1 = Math.max(d.x0, d.x1), fy0 = Math.min(d.y0, d.y1), fy1 = Math.max(d.y0, d.y1), ft = oz + (d.list === "zones" ? 2 : 3), ftag = { k: "floor", id: d.id, list: d.list };
-      if (d.fho){   /* 階段の穴をよけて、升目で張る（Fable 697） */
+      var pz914 = function(mx, my){ if (!d.pcs) return ft; for (var i914 = 0; i914 < d.pcs.length; i914++){ var p914 = d.pcs[i914]; if (mx > p914[0] && mx < p914[2] && my > p914[1] && my < p914[3]) return p914[4] + 3; } return null; };   /* CAD-914：切り分けた床は、その場所の高さ（無い所は張らない） */
+      if (d.pcs && !d.fho){ d.pcs.forEach(function(p){ quadF(acc, "fl:" + fk + (d.hex || ""), p[0], p[1], p[2], p[3], (p[4] + 3) * K, d.fr, ftag); }); }
+      else if (d.fho){   /* 階段の穴をよけて、升目で張る（Fable 697） */
         var gxs = [fx0, fx1], gys = [fy0, fy1], gi, gj;
+        if (d.pcs) d.pcs.forEach(function(p){ gxs.push(p[0], p[2]); gys.push(p[1], p[3]); });
         d.fho.forEach(function(c){ if (c[0] > fx0 && c[0] < fx1) gxs.push(c[0]); if (c[2] > fx0 && c[2] < fx1) gxs.push(c[2]); if (c[1] > fy0 && c[1] < fy1) gys.push(c[1]); if (c[3] > fy0 && c[3] < fy1) gys.push(c[3]); });
         gxs = uniq(gxs); gys = uniq(gys);
         for (gj = 0; gj + 1 < gys.length; gj++) for (gi = 0; gi + 1 < gxs.length; gi++){
           var mx2 = (gxs[gi] + gxs[gi + 1]) / 2, my2 = (gys[gj] + gys[gj + 1]) / 2;
           if (d.fho.some(function(c){ return mx2 > c[0] && mx2 < c[2] && my2 > c[1] && my2 < c[3]; })) continue;
-          quadF(acc, "fl:" + fk + (d.hex || ""), gxs[gi], gys[gj], gxs[gi + 1], gys[gj + 1], ft * K, d.fr, ftag);
+          var zc914 = pz914(mx2, my2); if (zc914 === null) continue;
+          quadF(acc, "fl:" + fk + (d.hex || ""), gxs[gi], gys[gj], gxs[gi + 1], gys[gj + 1], zc914 * K, d.fr, ftag);
         }
       } else if (!(fk === "tatami" && d.ins && tatamiDraw(acc, fx0, fy0, fx1, fy1, d.ins, ft, ftag))) quadF(acc, "fl:" + fk + (d.hex || ""), fx0, fy0, fx1, fy1, ft * K, d.fr, ftag);   /* 畳は敷き、板は部屋の向きに流す（Fable 690） */
     }
@@ -57770,23 +57787,71 @@ window.WHY724 = function(why){
   }
   /* アンカー1本ずつ：いちばん近い通り芯からの寄り（off）。200 なら決まり通り（図面に数字を書かない） */
   function ancOff(a, T){ var isX = a.ax === "x", t = isX ? a.x : a.y, g = T.near(isX, t); return {g: g, off: Math.round(t - g), std: Math.abs(Math.abs(t - g) - 200) <= 1}; }
-  /* ホールダウン（1階の柱脚）：柱の位置・金物の名前・柱芯からの寄り（S.hdOff が入っている時だけ） */
+  /* ホールダウン（1階の柱脚）：柱の位置・金物の名前・柱芯からの寄り（S.hdOff が入っている時だけ）。
+     CAD-914（Fable）：柱のどちら側に付けるかを決める（翔伍 12/05）。
+       ・筋交いの下の端（柱脚）が来る側には付けない（金物と、筋交い・筋かいプレートが当たる）。
+       ・床の近くまである開口（玄関・勝手口・掃き出し・ドア）の側には付けない（金物が開口に出る。玄関は土台も切れる）。
+       ・筋交いの下が両側とも来る柱は、壁の線の上でずらしても当たるので、部屋側（筋交いの入っていない面の側）へ寄せる。
+       ・どの側も開口で付けられない柱は、決めずにオレンジで知らせる。
+     柱芯から何ミリかは、使う金物で決まる（アプリは決めない）。
+     返す物（柱と同じ並び）：{ux, uy＝柱から付ける側へ, nm＝「は」通り側, in＝部屋側へ寄せる時 {ux, uy, nm}, why, warn, cand＝調べた側} */
+  function hdSides914(cols){
+    var out = cols.map(function(){ return null; });
+    try {
+      var Q = kiso(), T = tori(), WS = wallSegs406(1), KK = function(p){ return Math.round(p.x * 2) + "," + Math.round(p.y * 2); }, poly = Q.poly || [];
+      var inP = function(x, y){ var c = false; for (var i = 0, j = poly.length - 1; i < poly.length; j = i++){ var a = poly[i], b = poly[j]; if ((a[1] > y) !== (b[1] > y) && x < (b[0] - a[0]) * (y - a[1]) / (b[1] - a[1]) + a[0]) c = !c; } return c; };
+      /* 1階の建具：だいたいの真ん中と、下端の高さ。low＝床の近くまである（下端 700 未満）、ent＝土台が切れる出入口 */
+      var SA = withSnap(pure(1), function(){ var a = []; (S.sashes || []).forEach(function(o){ try { if (!o || (o.st || "new") === "remove") return; var sg = hostSeg(o.host || {t: "e", i: o.wall}); if (!sg) return;
+          var L = Math.hypot(sg[1][0] - sg[0][0], sg[1][1] - sg[0][1]) || 1, ux = (sg[1][0] - sg[0][0]) / L, uy = (sg[1][1] - sg[0][1]) / L, w = +o.w || 0, m = Math.max(0, Math.min(Math.max(0, L - w), +o.pos || 0)) + w / 2;
+          var cat = String(o.cat || ""), door = /玄関|勝手口|室内ドア|クローゼット|開口|掃き出し/.test(cat) || /掃き出し/.test(String(o.name || "")), sill = (o.sill != null && isFinite(+o.sill)) ? +o.sill : (door ? 0 : Math.max(0, 2030 - (+o.h || 0)));
+          a.push({x: sg[0][0] + ux * m, y: sg[0][1] + uy * m, low: sill < 700, ent: /玄関|勝手口/.test(cat)}); } catch(e){} }); return a; });
+      /* 構造が見ている開口の範囲（壁ごと）に、建具の種類を合わせる。合う建具が無い開口は、床まである物として扱う */
+      var OPS = []; (Q.w1 || []).forEach(function(w){ (w.ops || []).forEach(function(o){ var hz = w.ax === "x", hit = 0, low = 0, ent = 0;
+          SA.forEach(function(s){ var c = hz ? s.y : s.x, t = hz ? s.x : s.y; if (Math.abs(c - w.c) > 120 || t < o[0] - 100 || t > o[1] + 100) return; hit = 1; if (s.low) low = 1; if (s.ent) ent = 1; });
+          OPS.push({ax: w.ax, c: w.c, a: o[0], b: o[1], low: hit ? !!low : true, ent: !!ent}); }); });
+      cols.forEach(function(c, i){
+        var k = KK(c), cand = [];
+        WS.segs.forEach(function(sg){ var me = sg.a === k ? sg.A : sg.b === k ? sg.B : null; if (!me) return; var ot = me === sg.A ? sg.B : sg.A, L = Math.hypot(ot.x - me.x, ot.y - me.y); if (!(L > 1)) return;
+          var ux = (ot.x - me.x) / L, uy = (ot.y - me.y) / L, hz = Math.abs(ux) > Math.abs(uy), sgn = (hz ? ux : uy) > 0 ? 1 : -1;
+          var kata = sg.kind === "kata" || sg.kind === "menzaiKata", head = kata ? (sg.head || sg.a) : null, foot = sg.kind === "tasuki" || (kata && head !== k);
+          var t0 = hz ? c.x : c.y, lc = hz ? c.y : c.x, lo = sgn > 0 ? t0 : t0 - 300, hi = sgn > 0 ? t0 + 300 : t0, op = null;
+          OPS.forEach(function(o){ if (o.ax === (hz ? "x" : "y") && Math.abs(o.c - lc) <= 2 && o.low && o.b > lo + 1 && o.a < hi - 1) op = o; });
+          /* 筋交いの入る面（図面の三角と同じ決まり：外まわりは外側、間仕切りは A→B の左）。部屋側＝その反対 */
+          var nx = -(sg.B.y - sg.A.y) / L, ny = (sg.B.x - sg.A.x) / L, mx = (sg.A.x + sg.B.x) / 2, my = (sg.A.y + sg.B.y) / 2;
+          if (sg.ext && inP(mx + nx * 300, my + ny * 300)){ nx = -nx; ny = -ny; }
+          cand.push({ux: ux, uy: uy, hz: hz, sgn: sgn, L: L, foot: !!foot, top: !!(kata && head === k), bear: sg.kind !== "none", kind: sg.kind, ext: !!sg.ext, solid: !!sg.solid, op: op ? (op.ent ? "ent" : "low") : null, inx: -nx, iny: -ny});
+        });
+        var nameOf = function(q){ var nm = T ? T.next(q.hz, q.hz ? c.x : c.y, q.sgn) : ""; return nm ? "「" + nm + "」通り側" : (q.hz ? (q.sgn > 0 ? "図の右側" : "図の左側") : (q.sgn > 0 ? "図の下側" : "図の上側")); };
+        var rank = function(q){ return (q.solid ? 8 : 0) + (q.bear ? 4 : 0) + (q.ext ? 2 : 0) + Math.min(1, q.L / 10000); }, byRank = function(a, b){ return rank(b) - rank(a); };
+        var free = cand.filter(function(q){ return !q.foot && !q.op; }).sort(byRank), ft = cand.filter(function(q){ return q.foot && !q.op; }).sort(byRank), pick = null, inn = null, why = "", warn = null;
+        if (free.length){ pick = free[0]; why = cand.some(function(q){ return q.foot; }) ? "筋交いの下の端が無い側" : cand.some(function(q){ return q.op; }) ? "開口の無い側" : ""; }
+        else if (ft.length){ pick = ft[0]; why = cand.filter(function(q){ return q.foot; }).length > 1 ? "筋交いの下の端が両側に来る" : "反対の側は開口";
+          var n2 = pick.ext ? "" : (T ? T.next(!pick.hz, pick.hz ? c.y : c.x, (pick.hz ? pick.iny : pick.inx) > 0 ? 1 : -1) : "");
+          inn = {ux: pick.inx, uy: pick.iny, nm: pick.ext ? "部屋側" : (n2 ? "「" + n2 + "」通り側の面" : "筋交いと反対の面")}; }
+        else warn = cand.length ? "どの側も開口で、付ける側を決められません" : "壁の線が取れず、付ける側を決められません";
+        out[i] = pick ? {ux: pick.ux, uy: pick.uy, nm: nameOf(pick), in: inn, why: why, warn: null, cand: cand} : {ux: 0, uy: 0, nm: "", in: null, why: "", warn: warn, cand: cand};
+      });
+    } catch(e){ try { console.warn("hdSides914", e); } catch(e2){} }
+    return out;
+  }
   function hdList(){
     var Q = kiso(); if (!Q || !Q.ok) return []; var cols = []; try { cols = nValue406().cols.filter(function(c){ return c.t1 >= 5; }); } catch(e){ cols = []; }
-    return cols.map(function(c){ var nm = "HD"; try { nm = String(NTYPES406[c.t1][2]).replace("ホールダウン", "HD").replace("kN", ""); } catch(e){}
-      return {x: c.x, y: c.y, nm: nm, off: hdOff()}; });
+    var sd = hdSides914(cols);
+    return cols.map(function(c, i){ var nm = "HD"; try { nm = String(NTYPES406[c.t1][2]).replace("ホールダウン", "HD").replace("kN", ""); } catch(e){}
+      return {x: c.x, y: c.y, nm: nm, off: hdOff(), side: sd[i] || null}; });
   }
   /* 通りごとの表の中身（図面の紙 S-16 と試験で使う）。rows＝[{nm:"1", isX:false…, list:[追い出し寸法…]}] */
   function ancTable(){
     var Q = kiso(), T = tori(); if (!Q || !Q.ok || !T) return null; var L = {};
     Q.anchors.forEach(function(a){ var horiz = a.ax === "x", c = horiz ? a.y : a.x, k = a.ax + "|" + Math.round(c); (L[k] = L[k] || {horiz: horiz, c: c, list: []}).list.push(horiz ? a.x - T.xs[0] : a.y - T.ys[0]); });
     var rows = Object.keys(L).map(function(k){ var r = L[k]; r.list.sort(function(a, b){ return a - b; }); r.nm = T.nm(!r.horiz, r.c); return r; }).sort(function(a, b){ return (a.horiz === b.horiz) ? a.c - b.c : (a.horiz ? -1 : 1); });
-    var hd = hdList().map(function(h){ return {pos: T.nm(true, h.x) + "-" + T.nm(false, h.y), nm: h.nm, off: h.off, txt: "柱の（　　　　）側　・　柱芯から（　" + (h.off ? " " + h.off + " " : "　　　") + "　）mm"}; });
+    var hd = hdList().map(function(h){ var sd = h.side, wn = (sd && sd.warn) || null, s1 = (sd && !wn) ? "柱の" + sd.nm + (sd.in ? "・" + sd.in.nm + "へ寄せる" : "") : "柱の（　　　　）側";   /* CAD-914：付ける側は自動 */
+      return {pos: T.nm(true, h.x) + "-" + T.nm(false, h.y), nm: h.nm, off: h.off, side: sd || null, warn: wn, txt: wn ? "⚠ " + wn + "（設計者・現場で確認）" : s1 + "　・　柱芯から（　" + (h.off ? " " + h.off + " " : "　　　") + "　）mm" + ((sd && sd.in) ? "　※" + sd.why : "")}; });
     return {rows: rows, hd: hd, n: Q.anchors.length, T: T};
   }
   function ancNotes(){ return ["アンカーボルトM12は、通り芯から200の位置（柱・間柱をよける）。半端な位置の柱のそばと、人通口をよけた所は、表に＊。埋込み250以上。",
     "表の寸法は、数字の通り（横の線）は「い」通りから、いろはの通り（縦の線）は「1」通りからの寸法（通り芯＝柱の芯）。単位はmm。",
-    "ホールダウンのアンカーM16は、柱のどちら側か・柱芯からの寄りが、金物と筋交いの向きで決まる。金物を決めて、表に書き入れてから出す。",
+    "ホールダウンは、筋交いの下の端と、玄関など床までの開口の側をよけて付ける。両側とも当たる柱は部屋側へ寄せる。寸法は金物の指定。",
     "土台の継手の位置はプレカット図で決まる。継手がアンカーに当たる時は、継手の方を動かす（上木の端から150内外に1本要る）。",
     "アンカーは、耐力壁の両端の柱の近く・土台の端・そのほか2.7m以内。構造計算・設計者の確認で変わることがある。"]; }
   /* 紙 S-16：アンカーボルト位置表。h＝{ln, tx, table}（図面集の道具）。
@@ -57819,13 +57884,13 @@ window.WHY724 = function(why){
       if (r.n) g += h.tx(X0 + CW[0] + CW[1] + CW[2] / 2, base(yy), r.n, f, "middle"); });
     y = y0 + rh * n;
     if (A.hd.length){
-      y += 11; g += h.tx(X0, y, "ホールダウン（1階の柱脚・" + A.hd.length + "か所）と、そのアンカーボルト M16 の位置（金物を決めてから書き入れる）", 11, "start", ";font-weight:700"); y += 4;
+      y += 11; g += h.tx(X0, y, "ホールダウン（1階の柱脚・" + A.hd.length + "か所）と、そのアンカーボルト M16 の位置（柱芯からの寸法は、金物を決めてから書き入れる）", 11, "start", ";font-weight:700"); y += 4;
       var hn = A.hd.length + 1, hT = HW[0] + HW[1] + HW[2], hy = y;
       g += '<rect x="' + X0 + '" y="' + hy + '" width="' + hT + '" height="' + (rh * hn).toFixed(1) + '" fill="#fff" stroke="#111" stroke-width="0.5"/>';
       g += h.ln(X0 + HW[0], hy, X0 + HW[0], hy + rh * hn, 0.25) + h.ln(X0 + HW[0] + HW[1], hy, X0 + HW[0] + HW[1], hy + rh * hn, 0.25);
-      g += h.tx(X0 + HW[0] / 2, base(hy), "柱の位置（通り）", fh, "middle", ";font-weight:700") + h.tx(X0 + HW[0] + HW[1] / 2, base(hy), "金物", fh, "middle", ";font-weight:700") + h.tx(X0 + HW[0] + HW[1] + HW[2] / 2, base(hy), "アンカーボルト M16 の位置（採用する金物の指定の寸法）", fh, "middle", ";font-weight:700");
+      g += h.tx(X0 + HW[0] / 2, base(hy), "柱の位置（通り）", fh, "middle", ";font-weight:700") + h.tx(X0 + HW[0] + HW[1] / 2, base(hy), "金物", fh, "middle", ";font-weight:700") + h.tx(X0 + HW[0] + HW[1] + HW[2] / 2, base(hy), "付ける側　・　柱芯からの寸法（採用する金物の指定の寸法）", fh, "middle", ";font-weight:700");
       A.hd.forEach(function(o, k){ var yy = hy + rh * (k + 1); g += h.ln(X0, yy, X0 + hT, yy, k ? 0.2 : 0.45);
-        g += h.tx(X0 + HW[0] / 2, base(yy), o.pos, f, "middle") + h.tx(X0 + HW[0] + HW[1] / 2, base(yy), o.nm, f, "middle") + h.tx(X0 + HW[0] + HW[1] + 6, base(yy), o.txt, f, "start"); });
+        g += h.tx(X0 + HW[0] / 2, base(yy), o.pos, f, "middle") + h.tx(X0 + HW[0] + HW[1] / 2, base(yy), o.nm, f, "middle") + h.tx(X0 + HW[0] + HW[1] + 6, base(yy), o.txt, f, "start", o.warn ? ";fill:#ea580c;font-weight:700" : ""); });
       y = hy + rh * hn;
     }
     return {g: g, W: W, H: Math.round(y + 4), info: {title: "アンカーボルト位置表", fit: true}, rh: rh, f: f, per: Lq.per, lines: Lq.R.length};
@@ -57996,7 +58061,7 @@ window.WHY724 = function(why){
     g += ttl(700, 392, "基礎の仕様と根拠") + h.table(rows, [80, 170, 226], 700, 400, 13.5);
     return {g: g, W: 1180, H: 728, info: {title: "基礎断面詳細図（" + (nuno ? "布基礎" : "ベタ基礎") + "）", scale: "", s: sc}};
   }
-  window.KOZO = {ver: 8, tori: tori, ancTable: ancTable, ancSheet: ancSheet, ancNotes: ancNotes, hdList: hdList, fsHaikin: fsHaikin, haikinLegend: haikinLegend, haikinNotes: haikinNotes, kisoJin: kisoJin, kisoSpec: kisoSpec, kisoQty: kisoQty, kisoDan: kisoDan, kisoDanNotes: kisoDanNotes, naname: naname, nanameNote: nanameNote, colCheck: colCheck, checksAll: checksAll, koya: koya, koyaRows: koyaRows, koyaSz: koyaSz, koyaLbl: koyaLbl, koyaLblOut: koyaLblOut, koyaNote: koyaNote, _koya1: koya1, kiso: kiso, floorLumber: floorLumber, fsKiso: fsKiso, fsYuka: fsYuka, kisoLegend: kisoLegend, yukaLegend: yukaLegend, kisoNotes: kisoNotes, build: build, extraFor: extraFor, lumber: lumber, checks: checks, fs2: fs2, legendRows: legendRows, notes: notes, pure: pure, watch: watch, _T: T, _build1: function(d, bm){ FORCE = d; BM = bm || null; TWC = null; try { return build1(); } finally { FORCE = null; BM = null; TWC = null; } }, _solveDir: function(d){ TWC = null; INB++; try { return solveDir(d); } finally { TWC = null; INB--; } }, _kiso1: kiso1, MATS: MATS, mat: mat, loads: loads, _raw: raw, _walls: walls, _wallAt: wallAt, _beamCalc: beamCalc, _needH: needH, _inPoly: inPoly, STD: STD, TOL: TOL};
+  window.KOZO = {ver: 9, hdSides: function(){ return hdList(); }, tori: tori, ancTable: ancTable, ancSheet: ancSheet, ancNotes: ancNotes, hdList: hdList, fsHaikin: fsHaikin, haikinLegend: haikinLegend, haikinNotes: haikinNotes, kisoJin: kisoJin, kisoSpec: kisoSpec, kisoQty: kisoQty, kisoDan: kisoDan, kisoDanNotes: kisoDanNotes, naname: naname, nanameNote: nanameNote, colCheck: colCheck, checksAll: checksAll, koya: koya, koyaRows: koyaRows, koyaSz: koyaSz, koyaLbl: koyaLbl, koyaLblOut: koyaLblOut, koyaNote: koyaNote, _koya1: koya1, kiso: kiso, floorLumber: floorLumber, fsKiso: fsKiso, fsYuka: fsYuka, kisoLegend: kisoLegend, yukaLegend: yukaLegend, kisoNotes: kisoNotes, build: build, extraFor: extraFor, lumber: lumber, checks: checks, fs2: fs2, legendRows: legendRows, notes: notes, pure: pure, watch: watch, _T: T, _build1: function(d, bm){ FORCE = d; BM = bm || null; TWC = null; try { return build1(); } finally { FORCE = null; BM = null; TWC = null; } }, _solveDir: function(d){ TWC = null; INB++; try { return solveDir(d); } finally { TWC = null; INB--; } }, _kiso1: kiso1, MATS: MATS, mat: mat, loads: loads, _raw: raw, _walls: walls, _wallAt: wallAt, _beamCalc: beamCalc, _needH: needH, _inPoly: inPoly, STD: STD, TOL: TOL};
 })();
 
 (function(){
@@ -61283,7 +61348,7 @@ window.AREA816 = { get: function(){
 <script id="upd855">
 /* CAD-855：新しい版へ自動で切り替える。公開のたびに、この番号と version.json の番号をそろえる */
 (function(){
-  var V = "CAD-913", K = "cadUpd855";
+  var V = "CAD-914", K = "cadUpd855";
   window.APP_VER = V;
   function num(v){ var m = String(v || "").match(/(\d+)/); return m ? +m[1] : 0; }
   function go(v){ try { if (typeof save === "function") save(); } catch(e){} try { sessionStorage.setItem(K, v); } catch(e){} var c = ""; try { c = new URLSearchParams(location.search).get("cat") || ""; } catch(e){} location.replace(location.pathname + "?v=" + encodeURIComponent(v) + (c ? "&cat=" + encodeURIComponent(c) : "") + location.hash); }
