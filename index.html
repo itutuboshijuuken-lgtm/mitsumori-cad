@@ -57789,19 +57789,46 @@ window.WHY724 = function(why){
     "ホールダウンのアンカーM16は、柱のどちら側か・柱芯からの寄りが、金物と筋交いの向きで決まる。金物を決めて、表に書き入れてから出す。",
     "土台の継手の位置はプレカット図で決まる。継手がアンカーに当たる時は、継手の方を動かす（上木の端から150内外に1本要る）。",
     "アンカーは、耐力壁の両端の柱の近く・土台の端・そのほか2.7m以内。構造計算・設計者の確認で変わることがある。"]; }
-  /* 紙 S-16：アンカーボルト位置表。h＝{ln, tx, table}（図面集の道具） */
+  /* 紙 S-16：アンカーボルト位置表。h＝{ln, tx, table}（図面集の道具）。
+     CAD-913（Opus 12/04「細長い帯になって、字がとても小さく見える」）：紙（A3 横）の図の枠 386×228mm いっぱいの幅に作る。1px＝紙の1mm。
+     行の高さは、表が枠に収まる中でいちばん大きく（11〜6.5mm）。字もそれに合わせる（3.6〜2.2mm）。位置の欄は、通りごとに折り返す。ホールダウンの表も同じ紙。 */
   function ancSheet(h){
-    var A = ancTable(); if (!A) return null; var T = A.T, g = "", W = 720, y = 16, per = 13;
-    g += h.tx(12, y, "アンカーボルト M12 の位置（通りごと・" + A.n + "本）", 11, "start", ";font-weight:700"); y += 13;
-    g += h.tx(12, y, "数字の通り（横の線）は「い」通りからの寸法、いろはの通り（縦の線）は「1」通りからの寸法。通り芯から200の位置が決まり（＊＝200でない物。半端な位置の柱のそば・人通口をよけた所）", 7.5, "start", ";fill:#333"); y += 8;
-    var rows = [["通り", "位置（mm）", "本数"]];
-    A.rows.forEach(function(r){ var isX = r.horiz, vs = r.list.map(function(v){ var abs = v + (isX ? T.xs[0] : T.ys[0]), off = Math.abs(abs - T.near(isX, abs)); return T.fmt(v) + (Math.abs(off - 200) <= 1 ? "" : "＊"); });
-      for (var i = 0; i < vs.length; i += per) rows.push([i ? "" : "「" + r.nm + "」通り", vs.slice(i, i + per).join("　"), i ? "" : String(vs.length)]); });
-    g += h.table(rows, [78, 584, 46], 6, y, 12.5); y += rows.length * 12.5 + 18;
-    if (A.hd.length){ g += h.tx(12, y, "ホールダウン（1階の柱脚・" + A.hd.length + "か所）と、そのアンカーボルト M16 の位置（金物を決めてから書き入れる）", 11, "start", ";font-weight:700"); y += 8;
-      var hr = [["柱の位置（通り）", "金物", "アンカーボルト M16 の位置（採用する金物の指定の寸法）"]]; A.hd.forEach(function(o){ hr.push([o.pos, o.nm, o.txt]); });
-      g += h.table(hr, [120, 70, 518], 6, y, 12.5); y += hr.length * 12.5 + 10; }
-    return {g: g, W: W, H: Math.round(y + 6), info: {title: "アンカーボルト位置表", fit: true}};
+    var A = ancTable(); if (!A) return null; var T = A.T, W = 386, X0 = 3, CW = [46, 304, 30], HW = [72, 46, 262], g = "", rh, Lq, y, i;
+    var lay = function(r0){   /* その行の高さで組んでみる：字の大きさ・1行に入る数・行の並び・全体の高さ */
+      var f = Math.max(7.4, Math.min(12, r0 * 1.15)), mx = 1, R = [];
+      A.rows.forEach(function(r){ r.list.forEach(function(v){ mx = Math.max(mx, T.fmt(v).length + 1); }); });
+      var per = Math.max(4, Math.floor((CW[1] - 8) / ((mx * .64 + 1.3) * f * .3)));
+      A.rows.forEach(function(r){ var isX = r.horiz, vs = r.list.map(function(v){ var abs = v + (isX ? T.xs[0] : T.ys[0]), off = Math.abs(abs - T.near(isX, abs)); return T.fmt(v) + (Math.abs(off - 200) <= 1 ? "" : "＊"); });
+        for (var k = 0; k < vs.length; k += per) R.push({nm: k ? "" : "「" + r.nm + "」通り", vs: vs.slice(k, k + per), n: k ? "" : String(vs.length), top: !k}); });
+      return {f: f, per: per, R: R, H: 24 + (R.length + 1) * r0 + (A.hd.length ? 15 + (A.hd.length + 1) * r0 : 0) + 4};
+    };
+    for (rh = 11; rh > 6.5; rh -= .5){ if (lay(rh).H <= 228) break; }
+    Lq = lay(rh); var f = Lq.f, fh = Math.min(f, 10.5), base = function(top){ return top + rh / 2 + f * .3 * .36; }, wT = CW[0] + CW[1] + CW[2];
+    g += h.tx(X0, 8.5, "アンカーボルト M12 の位置（通りごと・" + A.n + "本）", 13, "start", ";font-weight:700");
+    g += h.tx(X0, 16, "数字の通り（横の線）は「い」通りから、いろはの通り（縦の線）は「1」通りからの寸法（mm）。通り芯から200が決まり。＊＝200でない物（半端な位置の柱のそば・人通口をよけた所）", 8, "start", ";fill:#333");
+    y = 20;
+    var mxN = 1; Lq.R.forEach(function(r){ mxN = Math.max(mxN, r.vs.length); });
+    var y0 = y, n = Lq.R.length + 1, pit = Math.min(34, (CW[1] - 8) / Math.min(Lq.per, mxN));   /* 数が少ない時は、間をあけて読みやすく（あけすぎない） */
+    g += '<rect x="' + X0 + '" y="' + y0 + '" width="' + wT + '" height="' + (rh * n).toFixed(1) + '" fill="#fff" stroke="#111" stroke-width="0.5"/>';
+    g += h.ln(X0 + CW[0], y0, X0 + CW[0], y0 + rh * n, 0.25) + h.ln(X0 + CW[0] + CW[1], y0, X0 + CW[0] + CW[1], y0 + rh * n, 0.25);
+    g += h.tx(X0 + CW[0] / 2, base(y0), "通り", fh, "middle", ";font-weight:700") + h.tx(X0 + CW[0] + CW[1] / 2, base(y0), "位置（mm）", fh, "middle", ";font-weight:700") + h.tx(X0 + CW[0] + CW[1] + CW[2] / 2, base(y0), "本数", fh, "middle", ";font-weight:700");
+    Lq.R.forEach(function(r, k){ var yy = y0 + rh * (k + 1);
+      if (r.top) g += h.ln(X0, yy, X0 + wT, yy, k ? 0.2 : 0.45); else g += h.ln(X0 + CW[0], yy, X0 + CW[0] + CW[1], yy, 0.1, "1 1.2");   /* 折り返しの行は、位置の欄だけ点線 */
+      if (r.nm) g += h.tx(X0 + CW[0] / 2, base(yy), r.nm, f, "middle", ";font-weight:700");
+      r.vs.forEach(function(v, j){ g += h.tx(X0 + CW[0] + 4 + pit * (j + .5), base(yy), v, f, "middle"); });
+      if (r.n) g += h.tx(X0 + CW[0] + CW[1] + CW[2] / 2, base(yy), r.n, f, "middle"); });
+    y = y0 + rh * n;
+    if (A.hd.length){
+      y += 11; g += h.tx(X0, y, "ホールダウン（1階の柱脚・" + A.hd.length + "か所）と、そのアンカーボルト M16 の位置（金物を決めてから書き入れる）", 11, "start", ";font-weight:700"); y += 4;
+      var hn = A.hd.length + 1, hT = HW[0] + HW[1] + HW[2], hy = y;
+      g += '<rect x="' + X0 + '" y="' + hy + '" width="' + hT + '" height="' + (rh * hn).toFixed(1) + '" fill="#fff" stroke="#111" stroke-width="0.5"/>';
+      g += h.ln(X0 + HW[0], hy, X0 + HW[0], hy + rh * hn, 0.25) + h.ln(X0 + HW[0] + HW[1], hy, X0 + HW[0] + HW[1], hy + rh * hn, 0.25);
+      g += h.tx(X0 + HW[0] / 2, base(hy), "柱の位置（通り）", fh, "middle", ";font-weight:700") + h.tx(X0 + HW[0] + HW[1] / 2, base(hy), "金物", fh, "middle", ";font-weight:700") + h.tx(X0 + HW[0] + HW[1] + HW[2] / 2, base(hy), "アンカーボルト M16 の位置（採用する金物の指定の寸法）", fh, "middle", ";font-weight:700");
+      A.hd.forEach(function(o, k){ var yy = hy + rh * (k + 1); g += h.ln(X0, yy, X0 + hT, yy, k ? 0.2 : 0.45);
+        g += h.tx(X0 + HW[0] / 2, base(yy), o.pos, f, "middle") + h.tx(X0 + HW[0] + HW[1] / 2, base(yy), o.nm, f, "middle") + h.tx(X0 + HW[0] + HW[1] + 6, base(yy), o.txt, f, "start"); });
+      y = hy + rh * hn;
+    }
+    return {g: g, W: W, H: Math.round(y + 4), info: {title: "アンカーボルト位置表", fit: true}, rh: rh, f: f, per: Lq.per, lines: Lq.R.length};
   }
   function kisoLegend(){
     if (hkOn()){ var hl906 = null; try { hl906 = haikinLegend(); } catch(e){ hl906 = null; } if (hl906) return hl906; }
@@ -57969,7 +57996,7 @@ window.WHY724 = function(why){
     g += ttl(700, 392, "基礎の仕様と根拠") + h.table(rows, [80, 170, 226], 700, 400, 13.5);
     return {g: g, W: 1180, H: 728, info: {title: "基礎断面詳細図（" + (nuno ? "布基礎" : "ベタ基礎") + "）", scale: "", s: sc}};
   }
-  window.KOZO = {ver: 7, tori: tori, ancTable: ancTable, ancSheet: ancSheet, ancNotes: ancNotes, hdList: hdList, fsHaikin: fsHaikin, haikinLegend: haikinLegend, haikinNotes: haikinNotes, kisoJin: kisoJin, kisoSpec: kisoSpec, kisoQty: kisoQty, kisoDan: kisoDan, kisoDanNotes: kisoDanNotes, naname: naname, nanameNote: nanameNote, colCheck: colCheck, checksAll: checksAll, koya: koya, koyaRows: koyaRows, koyaSz: koyaSz, koyaLbl: koyaLbl, koyaLblOut: koyaLblOut, koyaNote: koyaNote, _koya1: koya1, kiso: kiso, floorLumber: floorLumber, fsKiso: fsKiso, fsYuka: fsYuka, kisoLegend: kisoLegend, yukaLegend: yukaLegend, kisoNotes: kisoNotes, build: build, extraFor: extraFor, lumber: lumber, checks: checks, fs2: fs2, legendRows: legendRows, notes: notes, pure: pure, watch: watch, _T: T, _build1: function(d, bm){ FORCE = d; BM = bm || null; TWC = null; try { return build1(); } finally { FORCE = null; BM = null; TWC = null; } }, _solveDir: function(d){ TWC = null; INB++; try { return solveDir(d); } finally { TWC = null; INB--; } }, _kiso1: kiso1, MATS: MATS, mat: mat, loads: loads, _raw: raw, _walls: walls, _wallAt: wallAt, _beamCalc: beamCalc, _needH: needH, _inPoly: inPoly, STD: STD, TOL: TOL};
+  window.KOZO = {ver: 8, tori: tori, ancTable: ancTable, ancSheet: ancSheet, ancNotes: ancNotes, hdList: hdList, fsHaikin: fsHaikin, haikinLegend: haikinLegend, haikinNotes: haikinNotes, kisoJin: kisoJin, kisoSpec: kisoSpec, kisoQty: kisoQty, kisoDan: kisoDan, kisoDanNotes: kisoDanNotes, naname: naname, nanameNote: nanameNote, colCheck: colCheck, checksAll: checksAll, koya: koya, koyaRows: koyaRows, koyaSz: koyaSz, koyaLbl: koyaLbl, koyaLblOut: koyaLblOut, koyaNote: koyaNote, _koya1: koya1, kiso: kiso, floorLumber: floorLumber, fsKiso: fsKiso, fsYuka: fsYuka, kisoLegend: kisoLegend, yukaLegend: yukaLegend, kisoNotes: kisoNotes, build: build, extraFor: extraFor, lumber: lumber, checks: checks, fs2: fs2, legendRows: legendRows, notes: notes, pure: pure, watch: watch, _T: T, _build1: function(d, bm){ FORCE = d; BM = bm || null; TWC = null; try { return build1(); } finally { FORCE = null; BM = null; TWC = null; } }, _solveDir: function(d){ TWC = null; INB++; try { return solveDir(d); } finally { TWC = null; INB--; } }, _kiso1: kiso1, MATS: MATS, mat: mat, loads: loads, _raw: raw, _walls: walls, _wallAt: wallAt, _beamCalc: beamCalc, _needH: needH, _inPoly: inPoly, STD: STD, TOL: TOL};
 })();
 
 (function(){
@@ -61256,7 +61283,7 @@ window.AREA816 = { get: function(){
 <script id="upd855">
 /* CAD-855：新しい版へ自動で切り替える。公開のたびに、この番号と version.json の番号をそろえる */
 (function(){
-  var V = "CAD-912", K = "cadUpd855";
+  var V = "CAD-913", K = "cadUpd855";
   window.APP_VER = V;
   function num(v){ var m = String(v || "").match(/(\d+)/); return m ? +m[1] : 0; }
   function go(v){ try { if (typeof save === "function") save(); } catch(e){} try { sessionStorage.setItem(K, v); } catch(e){} var c = ""; try { c = new URLSearchParams(location.search).get("cat") || ""; } catch(e){} location.replace(location.pathname + "?v=" + encodeURIComponent(v) + (c ? "&cat=" + encodeURIComponent(c) : "") + location.hash); }
