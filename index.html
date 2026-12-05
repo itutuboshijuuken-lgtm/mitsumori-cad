@@ -7099,6 +7099,8 @@ segBind("[data-rfcc]", "rfCeilCur", v => v, drawSpec);
     box.innerHTML = row("梁の材", "hariMat", [["__u", "製材（樹種の設定どおり）"], ["glu", "集成材"]])
       + row("梁の等級（製材の強さの区分・CAD-769）", "hariGrade", [["__u", "無等級"], ["E70", "E70"], ["E90", "E90"], ["E110", "E110"]])
       + row("基礎の種類", "kisoType", [["__u", "ベタ基礎"], ["nuno", "布基礎"]])
+      + row("ホールダウン金物（柱を基礎に引きつける金物）", "hdMk", [["__u", "タナカ（標準）"], ["other", "ほかのメーカー"]])   /* CAD-914 */
+      + (S.hdMk === "other" ? `<div class="seg" style="margin-top:4px"><button type="button" id="hdOffBtn914">柱芯からの寄り：${(+S.hdOff >= 30 && +S.hdOff <= 300) ? Math.round(S.hdOff) + "mm" : "未入力（押して入れる）"}</button></div>` : "")
       + row("太陽光パネル", "solar", [["__u", "なし"], ["true", "あり"]])
       + row("断熱等級（新築・増築）", "dannetsuGrade", [["__u", "等級4"], ["5", "等級5"], ["6", "等級6"]])
       + `<details style="margin-top:8px"><summary class="hint">細かい設定（地盤・風）</summary>`
@@ -7107,6 +7109,7 @@ segBind("[data-rfcc]", "rfCeilCur", v => v, drawSpec);
       + row("風の強さ", "windC", [["__u", "ふつう"], ["60", "強い"], ["75", "とても強い"]]) + `</details>`
       + `<p class="hint" style="margin-top:6px">筋交い・面材の位置は「完成図→伏図→耐力壁」でタップして変えられます。</p>`;
     $("trBox").appendChild(box);
+    { const hb = box.querySelector("#hdOffBtn914"); if (hb) hb.onclick = () => openPad({title: "ホールダウンのアンカー 柱芯からの寄り", unit: "mm", value: +S.hdOff || 90, done: v => { if (v >= 30 && v <= 300){ S.hdOff = Math.round(v); save(); drawSpec(); } else if (v) alert("30〜300mmの間で入れてください（金物のカタログの寸法）"); }}); }
     box.querySelectorAll("[data-k409]").forEach(b => b.onclick = () => { const k = b.dataset.k409, v = b.dataset.v; if (v === "__u") delete S[k]; else S[k] = v === "true" ? true : (isNaN(+v) ? v : +v); save(); drawSpec(); });
   } catch(e){}
   /* CAD-427：建て方の目安の設定（翔伍の追加指示 2026-11-20） */
@@ -57757,7 +57760,11 @@ window.WHY724 = function(why){
   /* ---- CAD-907（Fable）：通り芯（図面の番付と同じ並び）。xs＝いろはの通り（縦の線）、ys＝数字の通り（横の線） ---- */
   /* ホールダウンのアンカー（M16）：柱のどちら側に付けるか・柱芯からの寄りは、採用する金物と筋交いの向きで決まる。アプリは決めない（図面には書き入れる欄を出す）。
      S.hdOff（柱芯からの寄り mm）が入っている家だけ、その数字を書く（今は入れる画面が無い。翔伍さんのいつもの寸法が分かったら足す） */
-  function hdOff(){ var v = +S.hdOff; return (v >= 30 && v <= 300) ? Math.round(v) : 0; }
+  /* CAD-914（Opus）：翔伍さん（12/05）「タナカを標準にして、お客さんも選べる様に。わかりやすく」
+     標準＝タナカのホールダウン（柱芯から HD_TANAKA914 mm・仮。実物で確かめたら直す）。ほかのメーカー＝構造の設定で寸法を入れる（S.hdOff） */
+  var HD_TANAKA914 = 90;
+  function hdMk(){ return S.hdMk === "other" ? "ほかのメーカー" : "タナカ"; }
+  function hdOff(){ if (S.hdMk !== "other") return HD_TANAKA914; var v = +S.hdOff; return (v >= 30 && v <= 300) ? Math.round(v) : 0; }
   function tori(){
     var Q = kiso(); if (!Q || !Q.ok || !Q.bb) return null; var bb = Q.bb, P = (S.modul === "1000") ? 1000 : 910;
     var ax = function(o, len){ var a = [o]; for (var d = P; d < len - 1; d += P) a.push(o + d); if (len > 1 && a[a.length - 1] < o + len - 1) a.push(o + len); return a; }, xs = ax(bb.x0, bb.w), ys = ax(bb.y0, bb.h);
@@ -57781,12 +57788,12 @@ window.WHY724 = function(why){
     var Q = kiso(), T = tori(); if (!Q || !Q.ok || !T) return null; var L = {};
     Q.anchors.forEach(function(a){ var horiz = a.ax === "x", c = horiz ? a.y : a.x, k = a.ax + "|" + Math.round(c); (L[k] = L[k] || {horiz: horiz, c: c, list: []}).list.push(horiz ? a.x - T.xs[0] : a.y - T.ys[0]); });
     var rows = Object.keys(L).map(function(k){ var r = L[k]; r.list.sort(function(a, b){ return a - b; }); r.nm = T.nm(!r.horiz, r.c); return r; }).sort(function(a, b){ return (a.horiz === b.horiz) ? a.c - b.c : (a.horiz ? -1 : 1); });
-    var hd = hdList().map(function(h){ return {pos: T.nm(true, h.x) + "-" + T.nm(false, h.y), nm: h.nm, off: h.off, txt: "柱の（　　　　）側　・　柱芯から（　" + (h.off ? " " + h.off + " " : "　　　") + "　）mm"}; });
+    var hd = hdList().map(function(h){ return {pos: T.nm(true, h.x) + "-" + T.nm(false, h.y), nm: h.nm, off: h.off, txt: hdMk() + "　柱の（　　　　）側　・　柱芯から（　" + (h.off ? " " + h.off + " " : "　　　") + "　）mm"}; });
     return {rows: rows, hd: hd, n: Q.anchors.length, T: T};
   }
   function ancNotes(){ return ["アンカーボルトM12は、通り芯から200の位置（柱・間柱をよける）。半端な位置の柱のそばと、人通口をよけた所は、表に＊。埋込み250以上。",
     "表の寸法は、数字の通り（横の線）は「い」通りから、いろはの通り（縦の線）は「1」通りからの寸法（通り芯＝柱の芯）。単位はmm。",
-    "ホールダウンのアンカーM16は、柱のどちら側か・柱芯からの寄りが、金物と筋交いの向きで決まる。金物を決めて、表に書き入れてから出す。",
+    "ホールダウンのアンカーM16：標準はタナカの金物で、柱芯から" + HD_TANAKA914 + "。ほかのメーカーの時は、構造の設定で寸法を入れる。柱のどちら側かは筋交いの向きで決まるので、書き入れてから出す。",
     "土台の継手の位置はプレカット図で決まる。継手がアンカーに当たる時は、継手の方を動かす（上木の端から150内外に1本要る）。",
     "アンカーは、耐力壁の両端の柱の近く・土台の端・そのほか2.7m以内。構造計算・設計者の確認で変わることがある。"]; }
   /* 紙 S-16：アンカーボルト位置表。h＝{ln, tx, table}（図面集の道具）。
@@ -61283,7 +61290,7 @@ window.AREA816 = { get: function(){
 <script id="upd855">
 /* CAD-855：新しい版へ自動で切り替える。公開のたびに、この番号と version.json の番号をそろえる */
 (function(){
-  var V = "CAD-914", K = "cadUpd855";
+  var V = "CAD-915", K = "cadUpd855";
   window.APP_VER = V;
   function num(v){ var m = String(v || "").match(/(\d+)/); return m ? +m[1] : 0; }
   function go(v){ try { if (typeof save === "function") save(); } catch(e){} try { sessionStorage.setItem(K, v); } catch(e){} var c = ""; try { c = new URLSearchParams(location.search).get("cat") || ""; } catch(e){} location.replace(location.pathname + "?v=" + encodeURIComponent(v) + (c ? "&cat=" + encodeURIComponent(c) : "") + location.hash); }
