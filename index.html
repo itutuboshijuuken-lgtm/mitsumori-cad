@@ -1608,6 +1608,7 @@ const WORK = [
   ["pWashitsuDoor", "和室 追加ドア", "円/セット", 0, 14400],
   ["pKamachi", "永大 リフォーム框", "円/本", 0, 7350],
   ["kamachiWork", "上り框 取付手間（長さから）", "円/m", 0, 5000],   /* CAD-914：翔伍が決めた（12/05）5,000円/m */
+  ["genHabaWork", "玄関巾木 取付手間（長さから）（仮）", "円/m", 0, 2500],   /* CAD-925：仮の単価。翔伍が決めたら直す */
   ["urethaneBond", "ウレタンボンド（框・玄関巾木の接着）760ml", "円/本", 0, 1715],   /* CAD-924：翔伍 12/07「ウレタンボンド一本も見積もりに」。単価はコニシ KU928C-X 760ml（ミスミ 税別1,715円） */
   ["diagCorner", "斜めの外壁の角の納まり（土台・桁・垂木・外壁役物の斜め加工）（仮）", "円/か所", 0, 12000],   /* CAD-784 */
   /* CAD-804：じゅうちゃん 11/30 調べ＝框・見切りの隅切り・R の既製品はどのメーカーにも無い（DAIKEN・ノダ・ウッドワン・朝日ウッドテック・Panasonic・LIXIL・永大）。定価ではなく現場加工の手間として置く */
@@ -8282,7 +8283,7 @@ function calc00(){
     GCAT.forEach(([k, nm, key]) => { const g = gomi[k]; if (g.m3 > 0) work(key, nm, g.m3, "立米", `約${fmt(g.m3, 2)}立米・約${fmt(Math.round(g.kg))}kg × ${fmt(workP(key).p)}円/立米`); });
   }
   function bisouRow(a){
-    kcut781(); kdiag784(); kam900(); bond924();
+    kcut781(); kdiag784(); kam900(); genHaba925(); bond924();
     if (S.bisou === false || !(a > 0)) return;
     const w = workP("bisou"), m = workP("bisouMin"), c = Math.max(w.p * a, m.p);
     rows.push({name: "完了清掃（美装）", spec: `${fmt(a, 1)}㎡ × ${fmt(w.p)}円${w.p * a < m.p ? `（最低${fmt(m.p)}円）` : ""}`, qty: "", cost: c, avg: w.avg, fix: {kind: "work", key: "bisou"}, q: 1});
@@ -8294,6 +8295,43 @@ function calc00(){
      材は定尺（今はノダ FA12R の 1,950・2,950。4m以内）から、切って組み合わせて本数が一番少なくなる取り方（大きい順に詰めて、最後に1本ずつ一番短い定尺に替える）。
      1か所が定尺より長い時は継ぐ（継ぎ目1か所150を見込む＝翔伍の決まり）。切り代は1本につき20。
      部品で［永大 リフォーム框］を手で数えている時は、二重にならないよう自動では入れない */
+  /* CAD-925（翔伍 12/07）：玄関巾木を土間の壁ぎわの長さで拾う。框（kam900）が付かない側＝壁の面から150以内のふち。
+     玄関ドアなど床まである開口（窓台150以下）の所は抜く。材はノダ 付け框 FHS（150×30。框と同じノダ）の定尺から、框と同じく切って組み合わせて一番少ない本数 */
+  function genHaba925(){
+    if (!window.MADO) return; let R; try { R = MADO.read(); } catch(e){ return; } if (!R || !R.ok) return;
+    const dm = (R.things || []).filter(t => t && t.list === "tatami" && t.kind === "flDoma" && t.state !== "remove" && [t.x0, t.y0, t.x1, t.y1].every(isFinite)).map(t => ({x0: Math.min(t.x0, t.x1), y0: Math.min(t.y0, t.y1), x1: Math.max(t.x0, t.x1), y1: Math.max(t.y0, t.y1)}));
+    if (!dm.length) return;
+    const W = (R.walls || []).filter(w => w && w.state !== "remove" && w.form !== "open" && w.form !== "tare" && Array.isArray(w.a) && Array.isArray(w.b));
+    const op = {}; (R.things || []).forEach(t => { if (t && t.list === "sashes" && t.wall && t.state !== "remove" && isFinite(t.u) && t.w > 0 && !((+t.sill || 0) > 150)) (op[t.wall] = op[t.wall] || []).push([t.u, t.u + t.w]); });
+    const near = (x, y, ex, ey) => { let best = null; W.forEach(w => { const vx = w.b[0] - w.a[0], vy = w.b[1] - w.a[1], L = Math.hypot(vx, vy) || 1; if (Math.abs(vx * ex + vy * ey) / (L * (Math.hypot(ex, ey) || 1)) < .9) return; const u = ((x - w.a[0]) * vx + (y - w.a[1]) * vy) / L, uc = Math.max(0, Math.min(L, u)), d = Math.hypot(x - w.a[0] - vx * uc / L, y - w.a[1] - vy * uc / L); if (d <= (w.th || 120) / 2 + 150 && (!best || d < best.d)) best = {w, u, d}; }); return best; };
+    const inDoma = (x, y) => dm.some(d => x > d.x0 + 1 && x < d.x1 - 1 && y > d.y0 + 1 && y < d.y1 - 1);
+    const STEP = 20, runs = [];
+    dm.forEach(d => {
+      [[d.x0, d.y0, d.x1, d.y0, 0, -1], [d.x0, d.y1, d.x1, d.y1, 0, 1], [d.x0, d.y0, d.x0, d.y1, -1, 0], [d.x1, d.y0, d.x1, d.y1, 1, 0]].forEach(([ax, ay, bx, by, nx, ny]) => {
+        const L = Math.hypot(bx - ax, by - ay), n = Math.max(1, Math.round(L / STEP)); let on = 0;
+        const flush = () => { if (on * (L / n) >= 100) runs.push(Math.round(on * (L / n))); on = 0; };
+        for (let i = 0; i < n; i++){ const f = (i + .5) / n, x = ax + (bx - ax) * f, y = ay + (by - ay) * f, h = near(x, y, bx - ax, by - ay);   /* ふちと平行な壁だけ（框の端が壁に近い所を玄関巾木と数えない） */
+          if (h && !inDoma(x + nx * 40, y + ny * 40) && !(op[h.w.id] || []).some(([a, b]) => h.u > a && h.u < b)) on++; else flush(); }
+        flush();
+      });
+    });
+    if (!runs.length) return;
+    const fam = TEIKA388A.filter(t => /付け框 FHS/.test(t.name) && /×150×30/.test(t.name)).map(t => ({t, L: +((t.name.match(/（([\d,]+)×/) || [])[1] || "0").replace(/,/g, "")})).filter(o => o.L > 0 && o.L <= 4000).sort((a, b) => a.L - b.L);
+    if (!fam.length) return;
+    const MAX = fam[fam.length - 1].L, CUT = 20, JOINT = 150, pieces = [];
+    runs.forEach(L => { if (L + CUT <= MAX){ pieces.push(L + CUT); return; } let k = 2; while ((L + JOINT * (k - 1)) / k + CUT > MAX) k++; for (let i = 0; i < k; i++) pieces.push(Math.ceil((L + JOINT * (k - 1)) / k) + CUT); });
+    pieces.sort((a, b) => b - a);
+    const bins = [];
+    pieces.forEach(p => { let best = null; bins.forEach(b => { const r = MAX - b.used - p; if (r >= 0 && (!best || r < MAX - best.used - p)) best = b; }); if (!best){ best = {used: 0, cut: []}; bins.push(best); } best.used += p; best.cut.push(p); });
+    bins.forEach(b => { b.st = fam.find(o => o.L >= b.used) || fam[fam.length - 1]; });
+    const cnt = {}; bins.forEach(b => { cnt[b.st.L] = (cnt[b.st.L] || 0) + 1; });
+    const m = runs.reduce((a, b) => a + b, 0) / 1000;
+    let cost = 0; const parts = Object.keys(cnt).sort((a, b) => b - a).map(L => { const o = fam.find(x => x.L === +L), u = tkUnit379(o.t); cost += u * cnt[L]; return `${fmt(+L)}×${cnt[L]}本`; });
+    const t0 = fam[0].t;
+    try { window.__gh925 = {runs: runs.slice(), bins: bins.map(b => ({st: b.st.L, cut: b.cut.slice()}))}; } catch(e){}
+    rows.push({name: `玄関巾木 ${t0.maker} 付け框 FHS（150×30）`, spec: `土間の壁ぎわ ${fmt(m, 2)}m（${runs.length}か所・玄関ドアの所は抜く）→ ${parts.join("・")}（切って組み合わせて一番少ない本数・継ぎ目150・切り代20）・定価×掛率${fmt(tkRatePct379(t0.maker), 1)}%`, qty: "", cost: cost, avg: false, fix: {kind: "teika379", maker: t0.maker}, q: bins.length});
+    work("genHabaWork", "玄関巾木 取付手間", Math.round(m * 100) / 100, "m", `${fmt(m, 2)}m × ${fmt(workP("genHabaWork").p)}円（仮の単価）`);
+  }
   /* CAD-924（翔伍 12/07）：土間（框・玄関巾木）がある時は、接着用のウレタンボンドを1本入れる */
   function bond924(){
     let has = (S.extras || []).some(e => e && e.k === "parts" && e.key === "pKamachi" && e.q > 0);
@@ -8307,7 +8345,7 @@ function calc00(){
     if (!dm.length) return;
     const W = (R.walls || []).filter(w => w && w.state !== "remove" && w.form !== "open" && w.form !== "tare" && Array.isArray(w.a) && Array.isArray(w.b));
     const sd = (x, y, w) => { const vx = w.b[0] - w.a[0], vy = w.b[1] - w.a[1], L2 = vx * vx + vy * vy || 1; let t = ((x - w.a[0]) * vx + (y - w.a[1]) * vy) / L2; t = Math.max(0, Math.min(1, t)); return Math.hypot(x - w.a[0] - t * vx, y - w.a[1] - t * vy); };
-    const byWall = (x, y) => W.some(w => sd(x, y, w) <= (w.th || 120) / 2 + 150);
+    const byWall = (x, y, ex, ey) => W.some(w => { const vx = w.b[0] - w.a[0], vy = w.b[1] - w.a[1]; if (Math.abs(vx * ex + vy * ey) / ((Math.hypot(vx, vy) || 1) * (Math.hypot(ex, ey) || 1)) < .9) return false; return sd(x, y, w) <= (w.th || 120) / 2 + 150; });   /* CAD-925：ふちと平行な壁だけ（前は框の端が壁から210以内の所も「壁ぎわ」として框を数えていなかった） */
     const OL = Array.isArray(R.outline) && R.outline.length > 2 ? R.outline : null;
     const inHouse = (x, y) => { if (!OL) return true; let c = false; for (let i = 0, j = OL.length - 1; i < OL.length; j = i++){ const a = OL[i], d = OL[j]; if (((a[1] > y) !== (d[1] > y)) && (x < (d[0] - a[0]) * (y - a[1]) / ((d[1] - a[1]) || 1e-9) + a[0])) c = !c; } return c; };
     const inDoma = (x, y) => dm.some(d => x > d.x0 + 1 && x < d.x1 - 1 && y > d.y0 + 1 && y < d.y1 - 1);
@@ -8317,7 +8355,7 @@ function calc00(){
         const L = Math.hypot(bx - ax, by - ay), n = Math.max(1, Math.round(L / STEP)); let on = 0;
         const flush = () => { if (on * (L / n) >= 100) runs.push(Math.round(on * (L / n))); on = 0; };
         for (let i = 0; i < n; i++){ const f = (i + .5) / n, x = ax + (bx - ax) * f, y = ay + (by - ay) * f, ox = x + nx * 40, oy = y + ny * 40;
-          if (inHouse(ox, oy) && !inDoma(ox, oy) && !byWall(x, y)) on++; else flush(); }
+          if (inHouse(ox, oy) && !inDoma(ox, oy) && !byWall(x, y, bx - ax, by - ay)) on++; else flush(); }
         flush();
       });
     });
@@ -61481,7 +61519,7 @@ window.AREA816 = { get: function(){
 <script id="upd855">
 /* CAD-855：新しい版へ自動で切り替える。公開のたびに、この番号と version.json の番号をそろえる */
 (function(){
-  var V = "CAD-924", K = "cadUpd855";
+  var V = "CAD-925", K = "cadUpd855";
   window.APP_VER = V;
   function num(v){ var m = String(v || "").match(/(\d+)/); return m ? +m[1] : 0; }
   function go(v){ try { if (typeof save === "function") save(); } catch(e){} try { sessionStorage.setItem(K, v); } catch(e){} var c = ""; try { c = new URLSearchParams(location.search).get("cat") || ""; } catch(e){} location.replace(location.pathname + "?v=" + encodeURIComponent(v) + (c ? "&cat=" + encodeURIComponent(c) : "") + location.hash); }
