@@ -8295,6 +8295,23 @@ function calc00(){
      材は定尺（今はノダ FA12R の 1,950・2,950。4m以内）から、切って組み合わせて本数が一番少なくなる取り方（大きい順に詰めて、最後に1本ずつ一番短い定尺に替える）。
      1か所が定尺より長い時は継ぐ（継ぎ目1か所150を見込む＝翔伍の決まり）。切り代は1本につき20。
      部品で［永大 リフォーム框］を手で数えている時は、二重にならないよう自動では入れない */
+  /* CAD-926（翔伍 12/07「見積もりは大体フロアの色に合わせるので、選ばれたフロアメーカーに大体合わせます」）
+     框・玄関巾木のメーカー＝床で選んだ定価（範囲ごとの r.tk388、無ければ全体の S.tk388）のうち、いちばん広い面積のメーカー。
+     そのメーカーの定価データ（TEIKA388A）がまだ無い時はノダで仮に出し、行に書く */
+  function mk926(m){ m = String(m || "").toLowerCase(); return /大建|daiken/.test(m) ? "daiken" : /ノダ|noda/.test(m) ? "noda" : /朝日|asahi/.test(m) ? "asahi" : /panasonic|パナソニック/.test(m) ? "panasonic" : /永大|eidai/.test(m) ? "eidai" : /ウッドワン|woodone/.test(m) ? "woodone" : m; }   /* 関数にして先に呼べるように */
+  function flMaker926(){
+    const a = {}; let ar = 0;
+    (S.tatami || []).forEach(r => { if (!r || !r.tk388 || typeof tkEntry388 !== "function") return; const e = tkEntry388(r.tk388); if (!e || !e.maker) return; const q = Math.abs((r.x1 - r.x0) * (r.y1 - r.y0)) / 1e6; a[e.maker] = (a[e.maker] || 0) + q; ar += q; });
+    let best = null; Object.keys(a).forEach(k => { if (!best || a[k] > a[best]) best = k; });
+    if (!best && S.tk388 && typeof tkEntry388 === "function"){ const e = tkEntry388(S.tk388); if (e && e.maker) best = e.maker; }
+    return best;
+  }
+  function famPick926(test){   /* test(t)＝その種類か。床のメーカーの物が無ければノダ */
+    const fm = flMaker926(), want = fm ? mk926(fm) : "noda";
+    let L = TEIKA388A.filter(t => test(t) && mk926(t.maker) === want), kari = "";
+    if (!L.length){ L = TEIKA388A.filter(t => test(t) && mk926(t.maker) === "noda"); if (fm && want !== "noda") kari = `（床は${fm}。${fm}の定価データがまだ無いのでノダで仮）`; }
+    return {fam: L.map(t => ({t, L: +((t.name.match(/（([\d,]+)×/) || [])[1] || "0").replace(/,/g, "")})).filter(o => o.L > 0 && o.L <= 4000).sort((x, y) => x.L - y.L), kari};
+  }
   /* CAD-925（翔伍 12/07）：玄関巾木を土間の壁ぎわの長さで拾う。框（kam900）が付かない側＝壁の面から150以内のふち。
      玄関ドアなど床まである開口（窓台150以下）の所は抜く。材はノダ 付け框 FHS（150×30。框と同じノダ）の定尺から、框と同じく切って組み合わせて一番少ない本数 */
   function genHaba925(){
@@ -8316,7 +8333,7 @@ function calc00(){
       });
     });
     if (!runs.length) return;
-    const fam = TEIKA388A.filter(t => /付け框 FHS/.test(t.name) && /×150×30/.test(t.name)).map(t => ({t, L: +((t.name.match(/（([\d,]+)×/) || [])[1] || "0").replace(/,/g, "")})).filter(o => o.L > 0 && o.L <= 4000).sort((a, b) => a.L - b.L);
+    const pk = famPick926(t => /玄関巾木/.test(t.name) || (/付け框/.test(t.name) && /×150×30/.test(t.name))), fam = pk.fam;
     if (!fam.length) return;
     const MAX = fam[fam.length - 1].L, CUT = 20, JOINT = 150, pieces = [];
     runs.forEach(L => { if (L + CUT <= MAX){ pieces.push(L + CUT); return; } let k = 2; while ((L + JOINT * (k - 1)) / k + CUT > MAX) k++; for (let i = 0; i < k; i++) pieces.push(Math.ceil((L + JOINT * (k - 1)) / k) + CUT); });
@@ -8329,7 +8346,7 @@ function calc00(){
     let cost = 0; const parts = Object.keys(cnt).sort((a, b) => b - a).map(L => { const o = fam.find(x => x.L === +L), u = tkUnit379(o.t); cost += u * cnt[L]; return `${fmt(+L)}×${cnt[L]}本`; });
     const t0 = fam[0].t;
     try { window.__gh925 = {runs: runs.slice(), bins: bins.map(b => ({st: b.st.L, cut: b.cut.slice()}))}; } catch(e){}
-    rows.push({name: `玄関巾木 ${t0.maker} 付け框 FHS（150×30）`, spec: `土間の壁ぎわ ${fmt(m, 2)}m（${runs.length}か所・玄関ドアの所は抜く）→ ${parts.join("・")}（切って組み合わせて一番少ない本数・継ぎ目150・切り代20）・定価×掛率${fmt(tkRatePct379(t0.maker), 1)}%`, qty: "", cost: cost, avg: false, fix: {kind: "teika379", maker: t0.maker}, q: bins.length});
+    rows.push({name: `玄関巾木 ${t0.maker} ${t0.name.replace(/-\d+（/, "（").replace(/（[\d,]+×/, "（")}`, spec: `土間の壁ぎわ ${fmt(m, 2)}m（${runs.length}か所・玄関ドアの所は抜く）→ ${parts.join("・")}（切って組み合わせて一番少ない本数・継ぎ目150・切り代20）・定価×掛率${fmt(tkRatePct379(t0.maker), 1)}%${pk.kari}`, qty: "", cost: cost, avg: false, fix: {kind: "teika379", maker: t0.maker}, q: bins.length});
     work("genHabaWork", "玄関巾木 取付手間", Math.round(m * 100) / 100, "m", `${fmt(m, 2)}m × ${fmt(workP("genHabaWork").p)}円（仮の単価）`);
   }
   /* CAD-924（翔伍 12/07）：土間（框・玄関巾木）がある時は、接着用のウレタンボンドを1本入れる */
@@ -8360,7 +8377,7 @@ function calc00(){
       });
     });
     if (!runs.length) return;
-    const fam = TEIKA388A.filter(t => t.kind === "kamachi" && /FA12R/.test(t.name) && /138×80/.test(t.name)).map(t => ({t, L: +((t.name.match(/（([\d,]+)×/) || [])[1] || "0").replace(/,/g, "")})).filter(o => o.L > 0 && o.L <= 4000).sort((a, b) => a.L - b.L);
+    const pk = famPick926(t => t.kind === "kamachi" && /上り框/.test(t.name) && (mk926(t.maker) !== "noda" || (/FA12R/.test(t.name) && /138×80/.test(t.name)))), fam = pk.fam;   /* CAD-926：床のメーカーに合わせる（ノダは今まで通り FA12R 138×80） */
     if (!fam.length) return;
     const MAX = fam[fam.length - 1].L, CUT = 20, JOINT = 150, pieces = [];
     runs.forEach(L => { if (L + CUT <= MAX){ pieces.push(L + CUT); return; } let k = 2; while ((L + JOINT * (k - 1)) / k + CUT > MAX) k++; for (let i = 0; i < k; i++) pieces.push(Math.ceil((L + JOINT * (k - 1)) / k) + CUT); });
@@ -8373,7 +8390,7 @@ function calc00(){
     let cost = 0; const parts = Object.keys(cnt).sort((a, b) => b - a).map(L => { const o = fam.find(x => x.L === +L), u = tkUnit379(o.t); cost += u * cnt[L]; return `${fmt(+L)}×${cnt[L]}本`; });
     const t0 = fam[0].t, nb = bins.length;
     try { window.__kam900 = {runs: runs.slice(), bins: bins.map(b => ({st: b.st.L, cut: b.cut.slice()}))}; } catch(e){}
-    rows.push({name: `上り框 ${t0.maker} FA12R（138×80）`, spec: `土間のふち ${fmt(m, 2)}m（${runs.length}か所）→ ${parts.join("・")}（切って組み合わせて一番少ない本数・継ぎ目150・切り代20）・定価×掛率${fmt(tkRatePct379(t0.maker), 1)}%`, qty: "", cost: cost, avg: false, fix: {kind: "teika379", maker: t0.maker}, q: nb});
+    rows.push({name: `上り框 ${t0.maker} ${t0.name.replace(/^上り框\s*/, "").replace(/-\d+（/, "（").replace(/（[\d,]+×/, "（")}`, spec: `土間のふち ${fmt(m, 2)}m（${runs.length}か所）→ ${parts.join("・")}（切って組み合わせて一番少ない本数・継ぎ目150・切り代20）・定価×掛率${fmt(tkRatePct379(t0.maker), 1)}%${pk.kari}`, qty: "", cost: cost, avg: false, fix: {kind: "teika379", maker: t0.maker}, q: nb});
     work("kamachiWork", "上り框 取付手間", Math.round(m * 100) / 100, "m", `${fmt(m, 2)}m × ${fmt(workP("kamachiWork").p)}円`);
   }
   /* CAD-781：土間の角を斜め（隅切り）にした数＝上り框の斜め加工の数 */
@@ -61519,7 +61536,7 @@ window.AREA816 = { get: function(){
 <script id="upd855">
 /* CAD-855：新しい版へ自動で切り替える。公開のたびに、この番号と version.json の番号をそろえる */
 (function(){
-  var V = "CAD-925", K = "cadUpd855";
+  var V = "CAD-926", K = "cadUpd855";
   window.APP_VER = V;
   function num(v){ var m = String(v || "").match(/(\d+)/); return m ? +m[1] : 0; }
   function go(v){ try { if (typeof save === "function") save(); } catch(e){} try { sessionStorage.setItem(K, v); } catch(e){} var c = ""; try { c = new URLSearchParams(location.search).get("cat") || ""; } catch(e){} location.replace(location.pathname + "?v=" + encodeURIComponent(v) + (c ? "&cat=" + encodeURIComponent(c) : "") + location.hash); }
