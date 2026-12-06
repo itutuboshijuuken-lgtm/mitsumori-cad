@@ -8296,12 +8296,20 @@ function calc00(){
      1か所が定尺より長い時は継ぐ（継ぎ目1か所150を見込む＝翔伍の決まり）。切り代は1本につき20。
      部品で［永大 リフォーム框］を手で数えている時は、二重にならないよう自動では入れない */
   /* CAD-926（翔伍 12/07「見積もりは大体フロアの色に合わせるので、選ばれたフロアメーカーに大体合わせます」）
-     框・玄関巾木のメーカー＝床で選んだ定価（範囲ごとの r.tk388、無ければ全体の S.tk388）のうち、いちばん広い面積のメーカー。
+     框・玄関巾木のメーカー＝玄関の床（土間の框の側にとなり合う床の範囲 r.tk388、無ければ全体の S.tk388）で選んだメーカー（翔伍 12/07「一番多いフロアじゃなくて、玄関に貼られたフロアに合わせて」）。
      そのメーカーの定価データ（TEIKA388A）がまだ無い時はノダで仮に出し、行に書く */
   function mk926(m){ m = String(m || "").toLowerCase(); return /大建|daiken/.test(m) ? "daiken" : /ノダ|noda/.test(m) ? "noda" : /朝日|asahi/.test(m) ? "asahi" : /panasonic|パナソニック/.test(m) ? "panasonic" : /永大|eidai/.test(m) ? "eidai" : /ウッドワン|woodone/.test(m) ? "woodone" : m; }   /* 関数にして先に呼べるように */
-  function flMaker926(){
-    const a = {}; let ar = 0;
-    (S.tatami || []).forEach(r => { if (!r || !r.tk388 || typeof tkEntry388 !== "function") return; const e = tkEntry388(r.tk388); if (!e || !e.maker) return; const q = Math.abs((r.x1 - r.x0) * (r.y1 - r.y0)) / 1e6; a[e.maker] = (a[e.maker] || 0) + q; ar += q; });
+  function flMaker926(){   /* 玄関の床（土間の框の側にとなり合う床）で選んだ定価のメーカー。無ければ全体の床（S.tk388） */
+    const kind = r => r.fk || (String(r.st || "").indexOf("fl:") === 0 ? String(r.st).slice(3) : "tatami");
+    const box = r => ({x0: Math.min(r.x0, r.x1), y0: Math.min(r.y0, r.y1), x1: Math.max(r.x0, r.x1), y1: Math.max(r.y0, r.y1), r});
+    const T = (S.tatami || []).filter(r => r && [r.x0, r.y0, r.x1, r.y1].every(isFinite)), dm = T.filter(r => kind(r) === "flDoma").map(box);
+    const fl = T.filter(r => kind(r) !== "flDoma" && r.tk388 && typeof tkEntry388 === "function" && tkEntry388(r.tk388)).map(box);
+    const inB = (b, x, y) => x > b.x0 && x < b.x1 && y > b.y0 && y < b.y1, a = {};
+    dm.forEach(d => [[d.x0, d.y0, d.x1, d.y0, 0, -1], [d.x0, d.y1, d.x1, d.y1, 0, 1], [d.x0, d.y0, d.x0, d.y1, -1, 0], [d.x1, d.y0, d.x1, d.y1, 1, 0]].forEach(([ax, ay, bx, by, nx, ny]) => {
+      const L = Math.hypot(bx - ax, by - ay), n = Math.max(1, Math.round(L / 100));
+      for (let i = 0; i < n; i++){ const f = (i + .5) / n, x = ax + (bx - ax) * f + nx * 300, y = ay + (by - ay) * f + ny * 300;
+        if (dm.some(o => inB(o, x, y))) continue; const h = fl.filter(o => inB(o, x, y)).pop(); if (!h) continue; const m = tkEntry388(h.r.tk388).maker; a[m] = (a[m] || 0) + 1; }
+    }));
     let best = null; Object.keys(a).forEach(k => { if (!best || a[k] > a[best]) best = k; });
     if (!best && S.tk388 && typeof tkEntry388 === "function"){ const e = tkEntry388(S.tk388); if (e && e.maker) best = e.maker; }
     return best;
@@ -8309,7 +8317,7 @@ function calc00(){
   function famPick926(test){   /* test(t)＝その種類か。床のメーカーの物が無ければノダ */
     const fm = flMaker926(), want = fm ? mk926(fm) : "noda";
     let L = TEIKA388A.filter(t => test(t) && mk926(t.maker) === want), kari = "";
-    if (!L.length){ L = TEIKA388A.filter(t => test(t) && mk926(t.maker) === "noda"); if (fm && want !== "noda") kari = `（床は${fm}。${fm}の定価データがまだ無いのでノダで仮）`; }
+    if (!L.length){ L = TEIKA388A.filter(t => test(t) && mk926(t.maker) === "noda"); if (fm && want !== "noda") kari = `（玄関の床は${fm}。${fm}の定価データがまだ無いのでノダで仮）`; }
     return {fam: L.map(t => ({t, L: +((t.name.match(/（([\d,]+)×/) || [])[1] || "0").replace(/,/g, "")})).filter(o => o.L > 0 && o.L <= 4000).sort((x, y) => x.L - y.L), kari};
   }
   /* CAD-925（翔伍 12/07）：玄関巾木を土間の壁ぎわの長さで拾う。框（kam900）が付かない側＝壁の面から150以内のふち。
@@ -61536,7 +61544,7 @@ window.AREA816 = { get: function(){
 <script id="upd855">
 /* CAD-855：新しい版へ自動で切り替える。公開のたびに、この番号と version.json の番号をそろえる */
 (function(){
-  var V = "CAD-926", K = "cadUpd855";
+  var V = "CAD-927", K = "cadUpd855";
   window.APP_VER = V;
   function num(v){ var m = String(v || "").match(/(\d+)/); return m ? +m[1] : 0; }
   function go(v){ try { if (typeof save === "function") save(); } catch(e){} try { sessionStorage.setItem(K, v); } catch(e){} var c = ""; try { c = new URLSearchParams(location.search).get("cat") || ""; } catch(e){} location.replace(location.pathname + "?v=" + encodeURIComponent(v) + (c ? "&cat=" + encodeURIComponent(c) : "") + location.hash); }
