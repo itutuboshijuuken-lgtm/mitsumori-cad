@@ -960,6 +960,7 @@ document.querySelectorAll(".mo .mm button").forEach(function(b){b.addEventListen
     <div id="padStd"></div>
     <div id="padExtra"></div>
     <div id="padNav316" hidden><button id="padPrev316" type="button"></button><button id="padNext316" type="button"></button></div>
+    <div id="padLz932" style="margin:4px 0"><button id="padLzBtn932" type="button" style="width:100%;min-height:40px;font-weight:800">📏 距離計で入れる</button></div>
     <div class="padgrid">
       <button data-k="7" type="button">7</button><button data-k="8" type="button">8</button><button data-k="9" type="button">9</button><button data-k="bs" class="op" type="button" aria-label="1文字消す">⌫</button>
       <button data-k="4" type="button">4</button><button data-k="5" type="button">5</button><button data-k="6" type="button">6</button><button data-k="+" class="op" type="button">＋</button>
@@ -12106,6 +12107,43 @@ function padNavGo316(d){
 $("padPrev316").addEventListener("click", () => padNavGo316(-1));
 $("padNext316").addEventListener("click", () => padNavGo316(1));
 $("padClose").addEventListener("click", closePad);
+/* ===== CAD-932：レーザー距離計（ボッシュ GLM 50-27 CG など）で寸法を入れる（翔伍 12/07）=====
+   iPhone の Safari は Bluetooth に直接つなげないので、間に「SerialMagic Keys」（距離計の数字をキーボードとして打ち込むアプリ）を使う。
+   ［📏 距離計で入れる］を押すと、画面の上に待ち受けの欄が出る（ここにカーソルを置いておく）。距離計で測ると数字が入り、
+   mm に直して今の寸法に入れ、「次へ」と同じに次の辺へ進む（待ち受けは続く）。手で打つ操作は変えない。
+   数字の読み方：「2.450」「2.450m」＝m、「2450」「2450mm」＝mm、「245.0cm」＝cm */
+(function(){
+  const bar = document.createElement("div");
+  bar.id = "lzBar932"; bar.hidden = true;
+  bar.style.cssText = "position:fixed;left:8px;right:8px;top:calc(env(safe-area-inset-top, 0px) + 6px);z-index:2147483000;background:#fff;border:2px solid #2563B0;border-radius:12px;padding:8px;box-shadow:0 4px 16px rgba(0,0,0,.18);font-size:14px";
+  bar.innerHTML = '<div style="display:flex;gap:6px;align-items:center"><b style="flex:1;color:#2563B0">📏 距離計の待ち受け中</b><button id="lzX932" type="button" style="min-height:36px;padding:0 12px">やめる</button></div>' +
+    '<input id="lzIn932" type="text" inputmode="decimal" autocomplete="off" autocorrect="off" spellcheck="false" placeholder="ここを押してから距離計で測る" style="width:100%;margin-top:6px;min-height:40px;font-size:18px;padding:0 10px;border:1px solid #9AA3AD;border-radius:8px">' +
+    '<div id="lzMsg932" style="margin-top:4px;font-size:13px;color:#5B6673">SerialMagic Keys のキーボードにして、距離計のボタンを押してください</div>';
+  document.body.appendChild(bar);
+  const inp = $("lzIn932"), msg = $("lzMsg932"); let tm = 0;
+  const parse = t => { t = String(t || "").replace(/[,，\s]/g, "").replace(/[０-９．]/g, c => String.fromCharCode(c.charCodeAt(0) - 0xFEE0));
+    const m = t.match(/\d+(\.\d+)?/); if (!m) return null; const v = parseFloat(m[0]); if (!(v > 0)) return null;
+    if (/mm/i.test(t)) return v; if (/cm/i.test(t)) return v * 10; if (/m/i.test(t)) return v * 1000;
+    return (m[0].indexOf(".") >= 0 && v < 100) ? v * 1000 : v; };
+  const take = () => {
+    clearTimeout(tm); const raw = inp.value; inp.value = ""; const v = parse(raw); if (v == null) return;
+    const mm = Math.round(v);
+    if (!padCfg || $("pad").hidden){ msg.textContent = "寸法の欄が開いていません（辺の寸法を押してから測ってください）：" + fmt(mm) + "mm"; return; }
+    if (padCfg.unit && padCfg.unit !== "mm"){ msg.textContent = "この欄は mm ではないので入れませんでした"; return; }
+    const ttl = $("padTitle").textContent || "";
+    padStr = String(mm); padFresh = false; padShow();
+    try { if (navigator.vibrate) navigator.vibrate(30); } catch(e){}
+    if (padCfg.nav316){ padNavGo316(1); msg.textContent = (ttl ? ttl + "：" : "") + fmt(mm) + "mm を入れました → 次の辺"; }
+    else { const cfg = padCfg; closePad(); cfg.done(mm); msg.textContent = (ttl ? ttl + "：" : "") + fmt(mm) + "mm を入れました"; }
+    setTimeout(() => { try { inp.focus(); } catch(e){} }, 0);
+  };
+  inp.addEventListener("keydown", e => { if (e.key === "Enter" || e.key === "Tab"){ e.preventDefault(); take(); } });
+  inp.addEventListener("input", () => { clearTimeout(tm); tm = setTimeout(take, 800); });   /* Enter が来ない設定でも、数字が止まったら入れる */
+  $("padLzBtn932").addEventListener("click", () => { bar.hidden = false; msg.textContent = "SerialMagic Keys のキーボードにして、距離計のボタンを押してください"; try { inp.focus(); } catch(e){} });
+  $("lzX932").addEventListener("click", () => { bar.hidden = true; try { inp.blur(); } catch(e){} });
+  window.LZ932 = { parse: parse, take: take };
+})();
+
 document.querySelectorAll("[data-k]").forEach(b => b.addEventListener("click", () => {
   const k = b.dataset.k;
   if (k === "ok"){ const v = evalExpr(padStr); const cfg = padCfg; closePad(); if (cfg) cfg.done(padStr === "" ? null : isFinite(v) && v > 0 ? v : null); return; }
@@ -61650,7 +61688,7 @@ window.AREA816 = { get: function(){
 <script id="upd855">
 /* CAD-855：新しい版へ自動で切り替える。公開のたびに、この番号と version.json の番号をそろえる */
 (function(){
-  var V = "CAD-931", K = "cadUpd855";
+  var V = "CAD-932", K = "cadUpd855";
   window.APP_VER = V;
   function num(v){ var m = String(v || "").match(/(\d+)/); return m ? +m[1] : 0; }
   function go(v){ try { if (typeof save === "function") save(); } catch(e){} try { sessionStorage.setItem(K, v); } catch(e){} var c = ""; try { c = new URLSearchParams(location.search).get("cat") || ""; } catch(e){} location.replace(location.pathname + "?v=" + encodeURIComponent(v) + (c ? "&cat=" + encodeURIComponent(c) : "") + location.hash); }
