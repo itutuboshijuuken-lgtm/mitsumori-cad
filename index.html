@@ -8252,6 +8252,7 @@ function calc00(){
       const matKey388 = ty === "flSheet" ? "flComp" : ty;
       let tk388 = null;
       if (tkid388 && typeof tkEntry388 === "function") tk388 = tkEntry388(tkid388);
+      if (!tk388 && S.tk959 && typeof tkEntry388 === "function"){ const k959 = ty === "flSheet" ? "flComp" : ty; if (S.tk959[k959]) tk388 = tkEntry388(S.tk959[k959]); }   /* CAD-961：仕様の「この家で使う床」で選んだ商品 */
       if (!tk388 && labKey388 === "flCompL" && S.tk388 && typeof tkEntry388 === "function") tk388 = tkEntry388(S.tk388);
       const mw388 = workP(matKey388);
       if (tk388 || (mw388.avg && ty !== "floorFin")){   /* CAD-793：フロアタイルはカタログを選んだ時だけ分ける（選んでいない家の見積は今のまま） */
@@ -20409,44 +20410,90 @@ if (typeof module !== "undefined" && module.exports) module.exports = {polyOf, a
       save(); $("modal").hidden = true; drawPlan(); try { drawSpec(); } catch(e){}
     };
   }
+  /* ===== CAD-961（翔伍 12/07「残りの床とか意味がわからん」「複合フローリングとか出てきて何聞かれてるかわからん」）=====
+     仕様の［床］は「この家で使う床」を材料ごとに1行（何㎡・どの部屋・商品）。部屋ごとの違いはここでは触らない（図面で部屋を押して決める）。
+     ［商品を選ぶ］＝カタログの実際の商品（FL888 の色・商品の段から）。選んだ商品は、その材料の床の記録ぜんぶ（tk388）と、
+     記録の無い所・部屋ごとの床（S.tk959[種類]、見積の floorFin が見る）に入る。「残りの床」→「部屋を決めていない所の床」 */
+  var FKN961 = {flComp: "フローリング", floorFin: "フロアタイル", flCF: "クッションフロア", flMuku: "無垢板15mm", flMuku30: "無垢板30mm", flHerring: "ヘリンボーン", flCarpet: "タイルカーペット", flDoma: "土間", flAge: "座上げ（小上がり）", flOki: "置き床"};
+  var SW961 = {flComp: "#c99a68", floorFin: "#cfc8bb", flCF: "#e8e4da", flMuku: "#b98a55", flMuku30: "#a87a48", flHerring: "#b8875a", flCarpet: "#8d949b", flDoma: "#bdbdb6", flAge: "#bfc882", flOki: "#d8c7a0", tatami: "#bfc882"};
+  var CATFK961 = {flComp: 1, floorFin: 1, flCF: 1, flHerring: 1};
+  function fk961(fk){ return fk === "flSheet" ? "flComp" : (fk || "floorFin"); }
+  function groups961(){
+    var G = {}, order = [];
+    var add = function(key, a, room, rec){ if (!(a > 0.01)) return; var g = G[key]; if (!g){ g = G[key] = {key: key, a: 0, rooms: [], recs: []}; order.push(key); } g.a += a; if (room && g.rooms.indexOf(room) < 0) g.rooms.push(room); if (rec != null) g.recs.push(rec); };
+    var nm = function(x, y){ try { var q = roomAt(x, y); return q ? roomLbl(q) : ""; } catch(e){ return ""; } };
+    (S.tatami || []).forEach(function(r, i){
+      if (!r) return;
+      var key = r.za ? (r.det && r.det.m === "oki" ? "flOki" : "flAge") : r.fk ? fk961(r.fk) : "tatami:" + (r.st || "new");
+      add(key, area138(r), nm((r.x0 + r.x1) / 2, (r.y0 + r.y1) / 2), i);
+    });
+    var def = fk961(S.flType);
+    if (S.mode === "zo"){ add(def, restArea183(), "", null); }
+    else {
+      try { roomStats(+S.ch || 2400).forEach(function(m){
+        if (m.f === "none") return;
+        var a = Math.max(0, m.area - (m.tat || 0) - (m.zcut || 0)), key = fk961(m.ft || S.flType);
+        if (m.rr && window.RR959){ var P = RR959.plan(m.rr, m.area); if (!P.finNew) return; key = P.finKind === "tatami" ? "tatami:new" : fk961(m.ft || RR959.ftFor(P, "")); }
+        add(key, a, roomLbl(m.r), null);
+      }); } catch(e){}
+    }
+    return order.map(function(k){ return G[k]; });
+  }
+  function tkOf961(g){
+    var id = null;
+    g.recs.forEach(function(i){ var r = S.tatami[i]; if (!id && r && r.tk388) id = r.tk388; });
+    if (!id && S.tk959 && S.tk959[g.key]) id = S.tk959[g.key];
+    if (!id && g.key === "flComp" && S.tk388) id = S.tk388;
+    return id && typeof tkEntry388 === "function" ? tkEntry388(id) : null;
+  }
+  function pick961(g){
+    if (!window.FL888 || !FL888.pickFk) return;
+    FL888.pickFk(g.key, function(d, spec){
+      try { pushUndo(); } catch(e){}
+      var tk = spec && spec.tk || null;
+      g.recs.forEach(function(i){ var r = S.tatami[i]; if (!r) return; if (tk) r.tk388 = tk; else delete r.tk388; if (spec && spec.pat) r.pat888 = spec.pat; });
+      S.tk959 = S.tk959 || {}; if (tk) S.tk959[g.key] = tk; else delete S.tk959[g.key];
+      if (g.key === "flComp"){ if (tk) S.tk388 = tk; else delete S.tk388; }
+      save(); try { drawPlan(); } catch(e){} try { drawEst(); } catch(e){} try { drawSpec(); } catch(e){}
+      var e = tk && typeof tkEntry388 === "function" ? tkEntry388(tk) : null;
+      try { toast(e ? FKN961[g.key] + "を「" + e.maker + " " + e.name + "」にしました" : FKN961[g.key] + "は標準の値段で計算します"); } catch(x){}
+    });
+  }
+  function tatSize961(){
+    var T = [["kyo", "京間", "955×1910"], ["chukyo", "中京間（標準）", "910×1820"], ["edo", "江戸間", "880×1760"], ["danchi", "団地間", "850×1700"]], cur = S.tatami958 || "chukyo";
+    $("mbox").innerHTML = "<h3>畳の大きさ</h3><p class='hint' style='margin-top:0'>帖の数え方と、畳の枚数に使います</p>" + T.map(function(t){ return "<button type='button' class='btn sub' data-ts961='" + t[0] + "' style='width:100%;min-height:48px;margin-top:6px;text-align:left;padding:0 14px;font-size:15px;" + (cur === t[0] ? "background:#1f2937;color:#fff" : "") + "'>" + t[1] + "<small style='font-weight:600;margin-left:8px;opacity:.8'>" + t[2] + "</small></button>"; }).join("") + "<div class='row' style='margin-top:10px'><button type='button' class='btn pri' id='ts961ok'>閉じる</button></div>";
+    $("modal").hidden = false;
+    $("mbox").querySelectorAll("[data-ts961]").forEach(function(b){ b.onclick = function(){ var v = b.dataset.ts961; if (v === "chukyo") delete S.tatami958; else S.tatami958 = v; save(); try { drawPlan(); } catch(e){} try { drawEst(); } catch(e){} try { drawSpec(); } catch(e){} tatSize961(); }; });
+    $("ts961ok").onclick = function(){ $("modal").hidden = true; };
+  }
   function specList138(){
     var box = $("specFl138"); if (!box) return;
-    var list = S.tatami || [], byKey = {}, entries = [];
-    list.forEach(function(r, i){
-      var k = grpKey183(r);
-      if (!k){ entries.push([i]); return; }
-      if (byKey[k]) byKey[k].push(i); else { byKey[k] = [i]; entries.push(byKey[k]); }
+    if (!document.getElementById("fl961css")){ var st = document.createElement("style"); st.id = "fl961css";
+      st.textContent = ".fl961row{display:flex;align-items:center;gap:10px;padding:10px 0;border-top:1px solid #eef1f5}.fl961row:first-child{border-top:0}.fl961sw{width:42px;height:42px;border-radius:9px;flex:0 0 auto;border:1px solid rgba(0,0,0,.08)}.fl961t{flex:1;min-width:0;line-height:1.45}.fl961t b{font-size:15px;display:block}.fl961t small{display:block;font-size:12px;color:#4b5563}.fl961t small.p{color:#2563b0;font-weight:700}.fl961row .btn{flex:0 0 auto;min-height:42px;padding:0 12px;font-size:13.5px;white-space:nowrap}.fl961note{font-size:12.5px;color:#2563b0;background:#f1f5ff;border-radius:10px;padding:8px 10px;margin-top:8px;font-weight:700}.fl961h{font-size:15px;font-weight:800;margin:16px 0 2px}.fl961sub{font-size:12px;color:#6b7280;margin:0 0 6px}.fl961chips{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}.fl961chips button{min-height:44px;font-size:13.5px;padding:0 2px}.fl961chips button[aria-pressed=true]{background:#1f2937!important;color:#fff!important;border-color:#1f2937!important}.pro961{display:none}.pro840 .pro961,.exp961 .pro961{display:block}";
+      document.head.appendChild(st); }
+    var G = groups961(), rows = "";
+    G.forEach(function(g, gi){
+      var tat = /^tatami/.test(g.key), base = tat ? "tatami" : g.key, st = tat ? g.key.split(":")[1] : "";
+      var name = tat ? "畳" + (st === "omote" ? "（表替え）" : st === "keep" ? "（今のまま）" : "") : (FKN961[g.key] || g.key);
+      var amt = tat ? fmt(Math.round(jo958(g.a) * 10) / 10, 1) + "帖" : fmt(g.a, 1) + "㎡";
+      var rm = g.rooms.filter(Boolean), where = rm.length ? rm.slice(0, 3).join("・") + (rm.length > 3 ? " ほか" + (rm.length - 3) + "部屋" : "") : "部屋を決めていない所";
+      var tk = CATFK961[g.key] ? tkOf961(g) : null, sw = tk && tk.hex ? tk.hex : (SW961[base] || "#ddd");
+      var info, btn = "";
+      if (tat){ var ts = tatSize958(); info = "<small>大きさ：" + ts[0] + "（" + ts[1] + "×" + ts[2] + "）</small>"; btn = "<button type='button' class='btn' data-ts961='1'>大きさ</button>"; }
+      else if (CATFK961[g.key]){ info = "<small class='p'>商品：" + (tk ? esc(tk.maker + " " + tk.name) : "まだ（標準の値段で計算）") + "</small>"; btn = "<button type='button' class='btn' data-pk961='" + gi + "'>" + (tk ? "変える" : "商品を選ぶ") + "</button>"; }
+      else info = "<small>図面の［床］ボタンで変えられます</small>";
+      rows += "<div class='fl961row'><span class='fl961sw' style='background:" + sw + "'></span><div class='fl961t'><b>" + name + "　" + amt + "</b><small>" + esc(where) + "</small>" + info + "</div>" + btn + "</div>";
     });
-    var rows = "";
-    {
-      var cur = S.flType || "floorFin"; if (cur === "flSheet") cur = "flComp";
-      var nm = {flComp: "フローリング", floorFin: "フロアタイル", flCF: "クッションフロア", flMuku: "無垢板15mm", flMuku30: "無垢板30mm"}[cur] || "フロアタイル";
-      var ra = restArea183();
-      rows += "<div class='sprow'><div>残りの床<small>間取りで指定していない分は自動で計算・" + nm + "</small>" + (ra > 0.05 ? "<small>" + fmt(ra, 1) + "㎡</small>" : "") + "</div><div><button class='btn' data-specrest='1' type='button' style='min-height:38px;padding:0 10px;font-size:14px'>詳細設定</button></div></div>";
-    }
-    /* CAD-311: フローリングの色選択は廃止（標準色のみ。本人の決定 2026-11-16）。保存済みの色の読み替えは従来通り */
-    entries.forEach(function(idxs){
-      if (idxs.length > 1){
-        var r0 = list[idxs[0]], sm = recSummary138(r0);
-        var totA = idxs.reduce(function(a, i){ return a + area138(list[i]); }, 0);
-        rows += "<div class='sprow'><div>" + noFl837(recTitle138(r0)) + (sm ? "<small>" + sm + "</small>" : "") + "<small>" + fmt(totA, 1) + "㎡（" + idxs.length + "か所ぶん）</small></div><div><button class='btn' data-specgrp='" + idxs.join(",") + "' type='button' style='min-height:38px;padding:0 10px;font-size:14px'>詳細設定</button></div></div>";
-      } else {
-        var i = idxs[0], r = list[i], sm2 = recSummary138(r);
-        rows += "<div class='sprow'><div>" + noFl837(recTitle138(r)) + (sm2 ? "<small>" + sm2 + "</small>" : "") + "<small>" + fmt(r.x1 - r.x0) + "×" + fmt(r.y1 - r.y0) + "・" + fmt(area138(r), 1) + "㎡</small></div><div><button class='btn' data-specfl='" + i + "' type='button' style='min-height:38px;padding:0 10px;font-size:14px'>詳細設定</button></div></div>";
-      }
-    });
-    box.innerHTML = "<h2>床の範囲</h2>" + rows + "<div class='flcW' style='display:" + (flcExp() ? "block" : "none") + "'><div class='sub2' style='margin-top:8px'>床の色味（家全体で1色）</div><div class='seg' style='flex-wrap:wrap'>" + flcChips275() + "</div></div>";
-    if (!HB.__flcL){ HB.__flcL = 1; document.addEventListener("click", function(e){ if (e.target.closest && e.target.closest("#exp259")) setTimeout(function(){ [].forEach.call(document.querySelectorAll(".flcW"), function(w){ w.style.display = flcExp() ? "block" : "none"; }); }, 0); }); }
-    box.querySelectorAll("[data-specfl]").forEach(function(b){
-      b.onclick = function(){ tatSheet(+b.dataset.specfl); };
-    });
-    box.querySelectorAll("[data-specgrp]").forEach(function(b){
-      b.onclick = function(){ grpSheet183(b.dataset.specgrp.split(",").map(Number)); };
-    });
-    box.querySelectorAll("[data-specrest]").forEach(function(b){
-      b.onclick = function(){ restSheet183(); };
-    });
-    bindFlc275(box);
+    if (!rows) rows = "<p class='hint' style='margin:4px 0'>まだ床がありません。図面で部屋を描くと、ここに出ます。</p>";
+    var cur = fk961(S.flType), CH = [["flComp", "フローリング"], ["flCF", "クッションフロア"], ["floorFin", "フロアタイル"]];
+    if (!CH.some(function(c){ return c[0] === cur; })) CH.push([cur, FKN961[cur] || cur]);
+    box.innerHTML = "<div>" + rows + "</div><div class='fl961note'>どの部屋に何を張るかは、図面で部屋を押して決めます</div>"
+      + "<div class='fl961h'>部屋を決めていない所の床</div><p class='fl961sub'>部屋ごとに決めていない所は、これで計算します</p>"
+      + "<div class='fl961chips'>" + CH.map(function(c){ return "<button type='button' class='btn sub' data-ft961='" + c[0] + "' aria-pressed='" + (cur === c[0]) + "'>" + c[1] + "</button>"; }).join("") + "</div>";
+    try { box.classList.toggle("exp961", localStorage.getItem("exp259") === "1"); } catch(e){}
+    box.querySelectorAll("[data-pk961]").forEach(function(b){ b.onclick = function(){ pick961(G[+b.dataset.pk961]); }; });
+    box.querySelectorAll("[data-ts961]").forEach(function(b){ b.onclick = function(){ tatSize961(); }; });
+    box.querySelectorAll("[data-ft961]").forEach(function(b){ b.onclick = function(){ S.flType = b.dataset.ft961; save(); try { drawEst(); } catch(e){} try { drawPlan(); } catch(e){} try { drawSpec(); } catch(e){} }; });
   }
   /* 旧 drawSpec ラッパー（別名 _ds138・後段で specList138）は段階1で blk02 の統合 drawSpec へ畳み込み済み
      （後段として取り込み）。specList138 はこの IIFE の局所関数のため、統合側が HB 経由で呼べる様に登録だけ
@@ -36305,8 +36352,7 @@ drawSpec = function(){
     const div = document.createElement("div");
     div.id = "tk388box";
     let h = "";
-    if (cur === "flComp") h += tkFloorSel388(S.tk388 || "");
-    if (window.ZOU935) h += ZOU935.specHtml();   /* CAD-936：見切りの選択欄（ノダだけ）は、造作材の4行にまとめた */
+    if (window.ZOU935) h += '<div class="pro961">' + ZOU935.specHtml() + '</div>';   /* CAD-961：商品は「この家で使う床」の［商品を選ぶ］へ。造作材は「くわしく」の時だけ */   /* CAD-936：見切りの選択欄（ノダだけ）は、造作材の4行にまとめた */
     div.innerHTML = h;
     box.appendChild(div);
     const sf = div.querySelector("[data-tk388]");
@@ -60793,14 +60839,14 @@ body.k2z #modal .mbox button[aria-pressed="true"]{
     /* 床 */
     { id: "rfCur", tab: "床", m: "rf", t: "今の床", sub: "家でいちばん広い床（はがす手間に使います）", get: function(){ return S.rfCur || "wood"; }, cols: 2,
       opts: function(){ return [["wood", "フローリング"], ["tatami", "畳"], ["cf", "CF・タイル"], ["dobuki", "土間"]]; }, set: function(v){ clk('[data-rfcur="' + v + '"]'); } },
-    { id: "rfFloor", tab: "床", m: "rf", t: "床の工事", get: function(){ return S.rfFloor || "none"; }, cols: 2,
-      opts: function(){ return [["none", "工事なし"], ["fin", "増し貼り（仕上げだけ）"], ["base", "増し貼り（下地合板＋仕上げ）"], ["strip", "はがして張替え"], ["tat", "畳から床へ"], ["frame", "床組からやり替え（1階）"], ["joist", "根太からやり替え（2階など）"], ["new", "土間に床を作る"], ["oki", "置き床"]]; },
+    { id: "rfFloor", tab: "床", m: "rf", t: "床の工事", sub: "部屋ごとに変える時は、図面で部屋を押して決めます", get: function(){ return S.rfFloor || "none"; }, cols: 2,   /* CAD-961：部屋の3Dの画面と同じ言葉に */
+      opts: function(){ return [["none", "工事なし"], ["fin", "上に貼る（はがさない）"], ["base", "上に合板＋仕上げを貼る"], ["strip", "下地からはがして張り替え"], ["tat", "畳をやめて床にする"], ["frame", "大引からやり直す（1階）"], ["joist", "根太からやり直す（2階など）"], ["new", "土間に床を作る"], ["oki", "置き床"]]; },
       set: function(v){ clk('[data-rff="' + v + '"]'); } },
-    { id: "tatami958", tab: "床", show: function(){ return (S.tatami || []).length > 0 || S.rfCur === "tatami" || S.rfFloor === "tat" || !!S.tatami958; }, t: "畳の大きさ", sub: "帖の数え方と、畳の枚数に使います",   /* CAD-958 */
+    { id: "tatami958", tab: "床", show: function(){ return false; },   /* CAD-961：畳の大きさは「この家で使う床」の畳の行［大きさ］へ移した */ t: "畳の大きさ", sub: "帖の数え方と、畳の枚数に使います",   /* CAD-958 */
       get: function(){ return S.tatami958 || "chukyo"; }, cols: 2,
       opts: function(){ return [["kyo", "京間（955×1910）"], ["chukyo", "中京間（910×1820）"], ["edo", "江戸間（880×1760）"], ["danchi", "団地間（850×1700）"]]; },
       set: function(v){ setS("tatami958", v); try { drawPlan(); } catch(e){} } },
-    { block: "fl", tab: "床", t: "床の仕上げ（場所ごと）", sub: "材料を押すと、カタログや色を選べます", ids: ["specFl138"] },
+    { block: "fl", tab: "床", t: "この家で使う床", sub: "押すと、カタログの商品から選べます", ids: ["specFl138"] },
     { id: "flBaseT", tab: "床", m: "rf", show: function(){ return S.rfFloor === "base"; }, t: "下地の合板の厚み", get: function(){ return String(S.rfFloorBaseT == null ? 12 : S.rfFloorBaseT); },
       opts: function(){ return [9, 12, 15].map(function(t){ return [String(t), t + "mm", psh("構造用合板", t)]; }); }, set: function(v){ setS("rfFloorBaseT", +v); },
       add: { kind: "thick", cat: "構造用合板", key: "rfFloorBaseT", unit: "mm" } },
@@ -62953,7 +62999,7 @@ window.AREA816 = { get: function(){
 <script id="upd855">
 /* CAD-855：新しい版へ自動で切り替える。公開のたびに、この番号と version.json の番号をそろえる */
 (function(){
-  var V = "CAD-960", K = "cadUpd855";
+  var V = "CAD-961", K = "cadUpd855";
   window.APP_VER = V;
   function num(v){ var m = String(v || "").match(/(\d+)/); return m ? +m[1] : 0; }
   function go(v){ try { if (typeof save === "function") save(); } catch(e){} try { sessionStorage.setItem(K, v); } catch(e){} var c = ""; try { c = new URLSearchParams(location.search).get("cat") || ""; } catch(e){} location.replace(location.pathname + "?v=" + encodeURIComponent(v) + (c ? "&cat=" + encodeURIComponent(c) : "") + location.hash); }
@@ -63655,7 +63701,9 @@ window.AREA816 = { get: function(){
   function pick943(cb, hint){ stopPlace(); stopWatch893(); cur = { room: null, cb: cb, hint943: hint || "" }; home888(); }
   function specRec943(o, spec){ if (!o || !spec) return; if (spec.tk) o.tk388 = spec.tk; else if (spec.clearTk) delete o.tk388; if (spec.pat) o.pat888 = spec.pat; if (spec.h != null){ o.h = spec.h; if (o.det) o.det.h = spec.h; } if (spec.fin){ o.fin = spec.fin; if (o.det) o.det.fin = spec.fin; } }
   function wholeAt943(pt, d, spec){ var r = null; try { r = roomAt(pt[0], pt[1]); } catch(e){} if (!r) return false; if (!applyWhole(r, d.fk)) return false; stamp(r, d.fk, spec); return true; }
-  window.FL888 = { pick: pick943, specRec: specRec943, wholeAt: wholeAt943, nm: function(fk){ return nmOf(fk); }, open: open888, flash: flashBtn, state: function(){ return place ? { fk: place.d.fk, drag: place.drag ? { moved: place.drag.moved, w: Math.round(Math.abs(place.drag.x1 - place.drag.x0)), h: Math.round(Math.abs(place.drag.y1 - place.drag.y0)) } : null } : null; } };
+  function pickFk961(fk, cb){ stopPlace(); stopWatch893(); cur = { room: null, cb: cb, hint943: "" };   /* CAD-961：仕様の［商品を選ぶ］は、その材料の色・商品の段から */
+    if (fk === "flComp" || fk === "flHerring") color888(fk); else if (fk === "floorFin") tile888(); else if (fk === "flCF") cfTone888(); else home888(); }
+  window.FL888 = { pickFk: pickFk961, pick: pick943, specRec: specRec943, wholeAt: wholeAt943, nm: function(fk){ return nmOf(fk); }, open: open888, flash: flashBtn, state: function(){ return place ? { fk: place.d.fk, drag: place.drag ? { moved: place.drag.moved, w: Math.round(Math.abs(place.drag.x1 - place.drag.x0)), h: Math.round(Math.abs(place.drag.y1 - place.drag.y0)) } : null } : null; } };
 })();
 </script>
 
