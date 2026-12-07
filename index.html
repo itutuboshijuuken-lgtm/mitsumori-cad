@@ -56965,6 +56965,24 @@ body #st2 #zRow button:is(#zUndoBtn,#zRedoBtn):disabled{opacity:.6}
   }
   try { HB.__est776Tick = tick; } catch(e){}
   function lastSnap(){ var o = S.est776; return (o && o.last && o.last.rows) ? o.last : null; }
+  /* CAD-956：契約の控え（現場の保存と同じ所 S.est776.kei） */
+  function keiSet(){
+    if (!V || !V.C || !V.R) return; var o = st(), had = !!o.kei;
+    var go = function(){ var m = {}; V.R.forEach(function(x){ m[x.key] = Math.round(x.c); }); o.kei = { t: Date.now(), total: Math.round(V.C.mitsu), rows: m }; persist(); try { save(); } catch(e){} try { toast("今の見積を契約の控えにしました（" + fm(V.C.mitsu * 1.1) + "円・税込）"); } catch(e){} fil = "all"; draw(); };
+    if (!had){ go(); return; }
+    var md = document.getElementById("modal"), mb = document.getElementById("mbox"); if (!md || !mb){ go(); return; }
+    mb.innerHTML = "<h3>控え直しますか？</h3><p style='font-size:14px;line-height:1.6'>今の契約の控え（" + esc(when(o.kei.t)) + "・" + fm(o.kei.total * 1.1) + "円）を、今の見積に置き換えます。変更契約をした時に使います。</p><div style='display:flex;gap:8px;margin-top:10px'><button type='button' id='kei956no' class='btn' style='flex:1;min-height:48px'>やめる</button><button type='button' id='kei956ok' class='btn' style='flex:1;min-height:48px'>控え直す</button></div>";
+    md.hidden = false; document.getElementById("kei956no").onclick = function(){ md.hidden = true; }; document.getElementById("kei956ok").onclick = function(){ md.hidden = true; go(); };
+  }
+  function keiText(){
+    if (!V || !V.K) return; var K = V.K, rows = V.R.filter(function(x){ return Math.abs(x.dk) >= 1; }).concat(V.goneK), tot = 0;
+    var t = "【追加・変更のお見積り】\n" + (S.genba ? S.genba + "\n" : "") + "ご契約時（" + when(K.t) + "）からの変更です。\n\n";
+    rows.forEach(function(x){ var d = x.dk; tot += d; t += "・" + (x.place ? x.place + " " : "") + x.name + (x.gone ? "（取りやめ）" : x.nwk ? "（追加）" : "") + "　" + (d >= 0 ? "＋" : "−") + fm(Math.abs(d)) + "円\n"; });
+    var rs = (Math.round(V.C.mitsu) - K.total) - tot; if (Math.abs(rs) >= 1){ t += "・端数の調整　" + (rs >= 0 ? "＋" : "−") + fm(Math.abs(rs)) + "円\n"; tot += rs; }   /* 合計を見積の金額とそろえる */
+    t += "\n変更の合計（税抜）　" + (tot >= 0 ? "＋" : "−") + fm(Math.abs(tot)) + "円\n消費税　" + (tot >= 0 ? "＋" : "−") + fm(Math.abs(Math.round(tot * 0.1))) + "円\n変更の合計（税込）　" + (tot >= 0 ? "＋" : "−") + fm(Math.abs(Math.round(tot * 1.1))) + "円\n\nご契約金額（税込）　" + fm(K.total * 1.1) + "円\n変更後の金額（税込）　" + fm(Math.round((K.total + tot) * 1.1)) + "円";
+    var ok = function(){ try { toast("お客さんに送る文をコピーしました。LINEに貼ってください"); } catch(e){} };
+    try { navigator.clipboard.writeText(t).then(ok, function(){ prompt("コピーしてください", t); }); } catch(e){ prompt("コピーしてください", t); }
+  }
   function keep(){ if (!V || !V.C || !V.R) return; var o = st(), m = {}; V.R.forEach(function(x){ m[x.key] = Math.round(x.c); }); o.last = { t: Date.now(), total: Math.round(V.C.mitsu), rows: m }; persist(); }
   function draw(){
     var v = frame(), C = null;
@@ -56976,6 +56994,11 @@ body #st2 #zRow button:is(#zUndoBtn,#zRedoBtn):disabled{opacity:.6}
     R.forEach(function(x){ x.t = o.t[x.key] || 0; x.d = L ? Math.round(x.c) - (L.rows[x.key] || 0) : 0; x.nw = !!(L && !Object.prototype.hasOwnProperty.call(L.rows, x.key) && Math.round(x.c)); x.kari = !!(x.r.miss || (x.r.avg && !x.r.note)); });
     var now = {}; R.forEach(function(x){ now[x.key] = 1; });
     var gone = L ? Object.keys(L.rows).filter(function(k){ return !now[k] && L.rows[k]; }).map(function(k){ var p = k.indexOf("|"), nm = k.slice(p + 1).replace(/#\d+$/, ""); return { gone: true, key: k, name: nm, place: k.slice(0, p), c: 0, d: -L.rows[k], cat: -1, r: {} }; }) : [];
+    /* CAD-956（翔伍 12/07「全部やろう」：追加・変更の見積）：契約した時の見積の控え S.est776.kei＝{t, total, rows}。そこからの増減（x.dk）となくなった行（goneK） */
+    var K = o.kei && o.kei.rows ? o.kei : null;
+    R.forEach(function(x){ x.dk = K ? Math.round(x.c) - (K.rows[x.key] || 0) : 0; x.nwk = !!(K && !Object.prototype.hasOwnProperty.call(K.rows, x.key) && Math.round(x.c)); });
+    var goneK = K ? Object.keys(K.rows).filter(function(k){ return !now[k] && K.rows[k]; }).map(function(k){ var p = k.indexOf("|"), nm = k.slice(p + 1).replace(/#\d+$/, ""); return { gone: true, key: k, name: nm, place: k.slice(0, p), c: 0, d: -K.rows[k], dk: -K.rows[k], cat: -1, r: {} }; }) : [];
+    V.K = K; V.goneK = goneK;
     V.C = C; V.R = R; V.L = L; V.gone = gone; V.notes = RR.notes;
     var miss = R.filter(function(x){ return x.kari; }).length;
     var h = '<div class="e7card" style="padding:12px 14px;background:#3D2C1C;border-color:#2a1d12;color:#F7EEDD">'
@@ -56984,6 +57007,15 @@ body #st2 #zRow button:is(#zUndoBtn,#zRedoBtn):disabled{opacity:.6}
       + '<div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:6px;margin-top:8px">'
       + [["税抜", C.mitsu], ["原価", C.genkaReal || C.genka], ["利益", C.mitsu - (C.genkaReal || C.genka)]].map(function(x){ return '<div style="padding:5px 8px;border-radius:6px;background:rgba(255,250,240,.12)"><div style="font-size:11px;opacity:.85">' + x[0] + '</div><div style="font-size:14px;font-weight:800">' + fm(x[1]) + "</div></div>"; }).join("")
       + "</div>" + (window.MK815 ? MK815.estRow() : "") + (miss ? '<div style="margin-top:8px;font-size:12px;color:#F3C77A;font-weight:700">● 「仮」の単価（全国の目安）が ' + miss + " 行あります</div>" : "") + "</div>";
+    /* CAD-956：契約の控え。無ければ［この見積で契約の控えを残す］、あれば「契約から 追加・変更」 */
+    if (K){
+      var dK = Math.round(C.mitsu) - K.total, nK = R.filter(function(x){ return Math.abs(x.dk) >= 1; }).length + goneK.length;
+      h += '<div class="e7card" style="margin-top:8px;padding:10px 12px;background:#F3F6FB;border-color:#2563B0">'
+        + '<div style="display:flex;gap:10px;align-items:center"><div style="flex:1;min-width:0"><div style="font-size:12px;color:#33507A;font-weight:700">契約（' + esc(when(K.t)) + '・' + fm(K.total * 1.1) + '円）から 追加・変更</div>'
+        + '<div style="font-size:17px;font-weight:800;color:' + (dK > 0 ? "#B45309" : dK < 0 ? "#047857" : "#18202A") + '">' + (Math.abs(dK) < 1 ? "なし" : (dK >= 0 ? "＋" : "−") + fm(Math.abs(dK * 1.1)) + '円<small style="font-size:11px;color:#6B5B45;margin-left:4px">税込・' + nK + "行</small>") + "</div></div>"
+        + (nK ? '<button type="button" data-e7kei="1" class="e7chip chg">追加・変更を見る</button>' : "") + "</div>"
+        + '<div style="display:flex;gap:6px;margin-top:8px">' + (nK ? '<button type="button" data-e7keitx="1" class="e7chip" style="flex:1">お客さんに送る文をコピー</button>' : "") + '<button type="button" data-e7keiset="1" class="e7chip" style="flex:1">今の見積で控え直す</button></div></div>';
+    } else h += '<div class="e7card" style="margin-top:8px;padding:8px 12px;display:flex;gap:8px;align-items:center"><div style="flex:1;font-size:12px;color:#6B5B45;font-weight:700">契約したら、この見積を控えておくと、あとの追加・変更が「＋いくら」で出せます</div><button type="button" data-e7keiset="1" class="e7chip">契約の控えを残す</button></div>';
     if (L){
       var dt = Math.round(C.mitsu) - L.total, nch = R.filter(function(x){ return Math.abs(x.d) >= 1; }).length + gone.length;
       if (Math.abs(dt) >= 1 || nch){
@@ -57002,8 +57034,12 @@ body #st2 #zRow button:is(#zUndoBtn,#zRedoBtn):disabled{opacity:.6}
       + '<p style="font-size:11.5px;color:#6B5B45;margin:10px 2px 0">● は単価が「仮」（全国の目安）の行です。自分の単価は［見積書・細かい設定］の単価表で入れられます。</p>';
     v.mid.innerHTML = h;
     var b = v.mid.querySelector("[data-e7chg]"); if (b) b.onclick = function(){ fil = "chg"; ctl(); list(); };
+    var bk = v.mid.querySelector("[data-e7kei]"); if (bk) bk.onclick = function(){ fil = "kei"; ctl(); list(); };
+    [].forEach.call(v.mid.querySelectorAll("[data-e7keiset]"), function(bs){ bs.onclick = function(){ keiSet(); }; });
+    var bt = v.mid.querySelector("[data-e7keitx]"); if (bt) bt.onclick = function(){ keiText(); };
     var n = v.mid.querySelector("[data-e7note]"); if (n) n.onclick = function(){ noteOpen = !noteOpen; var y = v.mid.scrollTop; draw(); v.mid.scrollTop = y; };
     if (fil === "chg" && !L) fil = "all";
+    if (fil === "kei" && !K) fil = "all";
     ctl(); list();
   }
   /* 検索・工事ボタン・並び（打つたびに計算し直さない） */
@@ -57011,8 +57047,10 @@ body #st2 #zRow button:is(#zUndoBtn,#zRedoBtn):disabled{opacity:.6}
     var c = document.getElementById("e7c"); if (!c || !V.R) return;
     var used = {}; V.R.forEach(function(x){ used[x.cat] = 1; });
     var nch = V.L ? V.R.filter(function(x){ return Math.abs(x.d) >= 1; }).length + V.gone.length : 0;
+    var nK2 = V.K ? V.R.filter(function(x){ return Math.abs(x.dk) >= 1; }).length + (V.goneK || []).length : 0;   /* CAD-956 */
     var chips = '<button type="button" class="e7chip' + (fil === "all" ? " on" : "") + '" data-f="all">すべて</button>'
       + (nch ? '<button type="button" class="e7chip chg' + (fil === "chg" ? " on" : "") + '" data-f="chg">変わった所 ' + nch + "</button>" : "")
+      + (V.K && nK2 ? '<button type="button" class="e7chip chg' + (fil === "kei" ? " on" : "") + '" data-f="kei">契約から ' + nK2 + "</button>" : "")
       + CATS.map(function(nm, i){ return used[i] ? '<button type="button" class="e7chip' + (fil === String(i) ? " on" : "") + '" data-f="' + i + '">' + esc(nm) + "</button>" : ""; }).join("");
     if (!c.firstChild){
       c.innerHTML = '<div class="e7s"><span aria-hidden="true" style="color:#6B5B45">&#128269;</span><input type="text" id="e7q" autocomplete="off" placeholder="トイレ、基礎、サッシ、品番…" aria-label="見積の中を探す" enterkeyhint="search"><button type="button" id="e7x" aria-label="検索を消す" style="border:0;background:none;font-size:18px;color:#6B5B45;display:none">×</button></div>'
@@ -57039,12 +57077,13 @@ body #st2 #zRow button:is(#zUndoBtn,#zRedoBtn):disabled{opacity:.6}
   }
   function detail(x){
     var r = x.r || {}, L = V.L, a = [];
-    if (x.gone){ a.push("前に見た時はあった行です（" + fm(-x.d) + "円）。今の見積にはありません。"); }
+    if (x.gone){ a.push((fil === "kei" ? "契約の時は" : "前に見た時は") + "あった行です（" + fm(-x.d) + "円）。今の見積にはありません。"); }
     else {
       if (r.qty) a.push("数量：" + esc(r.qty) + (r.unit ? " " + esc(r.unit) : ""));
       if (r.spec) a.push("中身：" + esc(r.spec));
       a.push("見積の金額（税抜）：" + fm(x.c) + "円" + (x.kari ? "（単価は「仮」）" : ""));
       if (L) a.push("前に見た時：" + (Object.prototype.hasOwnProperty.call(L.rows, x.key) ? fm(L.rows[x.key]) + "円" : "なかった行"));
+      if (V.K) a.push("契約の時：" + (Object.prototype.hasOwnProperty.call(V.K.rows, x.key) ? fm(V.K.rows[x.key]) + "円" : "なかった行（追加）"));   /* CAD-956 */
       if (x.t) a.push("最後に増えた・変わった時：" + esc(when(x.t)));
       if (r.note) a.push(esc(r.note));
     }
@@ -57052,9 +57091,12 @@ body #st2 #zRow button:is(#zUndoBtn,#zRedoBtn):disabled{opacity:.6}
   }
   function list(){
     var el = document.getElementById("e7list"); if (!el || !V.R) return;
-    var R = V.R.filter(function(x){ return (fil === "all" || (fil === "chg" ? Math.abs(x.d) >= 1 : String(x.cat) === fil)) && hit(x); });
+    V.R.forEach(function(x){ if (x.d0 !== undefined){ x.d = x.d0; x.nw = x.nw0; delete x.d0; delete x.nw0; } });   /* CAD-956：契約からの表示を元に戻す */
+    if (fil === "kei" && V.K){ V.R.forEach(function(x){ x.d0 = x.d; x.nw0 = x.nw; x.d = x.dk; x.nw = x.nwk; }); }
+    var R = V.R.filter(function(x){ return (fil === "all" || (fil === "chg" ? Math.abs(x.d) >= 1 : fil === "kei" ? Math.abs(x.dk) >= 1 : String(x.cat) === fil)) && hit(x); });
     if (fil === "chg") R = R.concat(V.gone.filter(hit));
-    var h = "", all = V.R.concat(V.gone), idx = function(x){ return all.indexOf(x); };
+    if (fil === "kei") R = R.concat((V.goneK || []).filter(hit));
+    var h = "", all = V.R.concat(V.gone, V.goneK || []), idx = function(x){ return all.indexOf(x); };
     if (!R.length){ h = '<div class="e7card" style="padding:20px;text-align:center;font-weight:700;margin-top:8px">' + (q ? "「" + esc(q) + "」は見積にありません" : "この中に行はありません") + "</div>"; }
     else if (mode === "new"){
       R = R.slice().sort(function(a, b){ return (b.t || 0) - (a.t || 0) || (a.i || 0) - (b.i || 0); });
@@ -62442,7 +62484,7 @@ window.AREA816 = { get: function(){
 <script id="upd855">
 /* CAD-855：新しい版へ自動で切り替える。公開のたびに、この番号と version.json の番号をそろえる */
 (function(){
-  var V = "CAD-955", K = "cadUpd855";
+  var V = "CAD-956", K = "cadUpd855";
   window.APP_VER = V;
   function num(v){ var m = String(v || "").match(/(\d+)/); return m ? +m[1] : 0; }
   function go(v){ try { if (typeof save === "function") save(); } catch(e){} try { sessionStorage.setItem(K, v); } catch(e){} var c = ""; try { c = new URLSearchParams(location.search).get("cat") || ""; } catch(e){} location.replace(location.pathname + "?v=" + encodeURIComponent(v) + (c ? "&cat=" + encodeURIComponent(c) : "") + location.hash); }
