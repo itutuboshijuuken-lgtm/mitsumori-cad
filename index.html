@@ -52790,6 +52790,7 @@ body #st2 #zRow button:is(#zUndoBtn,#zRedoBtn):disabled{opacity:.6}
     var bs = belowAt747(p); if (bs){ closePart(); closeRoom(); closeSash(); closeThing(); setTimeout(function(){ try { var z = zumen(); if (z) z.select(d.sel); } catch(x){} }, 0); openBelow747(bs); return; }   /* CAD-747：2階で、下の階の階段（下り） */
     var li = ltAt(p), ki = li < 0 ? tkAt(p) : -1;
     var fi = (li < 0 && ki < 0 && window.KAKU2 && window.KAKU2.fxAt) ? window.KAKU2.fxAt(p[0], p[1]) : -1;   /* CAD-700：置いた壁の物（コンセントなど）をタップ→その物の帯 */
+    if (fi >= 0 && /^(accent|board|tile|eco|shikkui|waist|demo|under)$/.test(String(((S.fx || [])[fi] || {}).k || "")) && sashAt(p) >= 0) fi = -1;   /* CAD-969：壁一面の仕上げ（アクセントクロスなど）の上の窓・ドアは、窓・ドアを先に選ぶ（前はクロスが選ばれて窓を選べなかった） */
     if (fi >= 0){ closePart(); closeRoom(); closeSash(); setTimeout(function(){ try { var z = zumen(); if (z) z.select(d.sel); } catch(x){} }, 0); openThing("fx", fi); return; }
     if (li >= 0 || ki >= 0){ closePart(); closeRoom(); closeSash(); setTimeout(function(){ try { var z = zumen(); if (z) z.select(d.sel); } catch(x){} }, 0); openThing(li >= 0 ? "lt" : "k", li >= 0 ? li : ki); return; }
     closeThing();
@@ -55030,6 +55031,114 @@ body #st2 #zRow button:is(#zUndoBtn,#zRedoBtn):disabled{opacity:.6}
   };
   var h780 = handles780; handles780 = function(){ var r = h780.apply(this, arguments); try { if (selEnd847 && A) A.ov.querySelectorAll(".k780h").forEach(function(c, n){ if (String(n + 1) === selEnd847){ c.setAttribute("fill", "#2563B0"); c.setAttribute("r", (+c.getAttribute("r") * 1.5).toFixed(2)); } }); } catch(e){} return r; };
   var g855 = grab780; grab780 = function(e){ var r = sEndHit855(e); if (r){ G847 = { x: e.clientX, y: e.clientY, moved: false, d: null }; return r; } return g855.apply(this, arguments); };   /* CAD-855：ドア・窓の端の丸は寸法の数字より先 */
+  /* ===== CAD-969：ドア・窓を指ですべらせる（翔伍 12/07 の順番⑤・GRIP962 の考え）=====
+     ・選んであるドア・窓を押して引っぱる＝壁に沿ってすべる（長押しは要らない。選んでいない物は、押しても選ぶだけ＝間違えて動かさない）
+     ・動かしている間は「壁の端から」の寸法を指の上に大きく出す（左右・上下は画面で見た向き）
+     ・壁の真ん中・柱の割り付け（ドア・窓の真ん中が壁の端から455の倍数）に吸い付く（緑の線）。吸い付かない時は5mmきざみ
+     ・壁の端の柱（105）・隣のドア窓・間仕切りが当たる所（芯から60）は越えない。止まったら理由を出す。離した時にスイッチ・コンセントとの重なりを確かめる
+     ・端の丸（幅を変える CAD-855）・十字（細かく動かす CAD-847）はそのまま。押しただけの時は今まで通り */
+  var SL969 = null, LAB969 = null, MOD969 = 455, JW969 = 60;
+  (function(){ var c = document.createElement("style"); c.textContent = "#k969Lab{position:fixed;z-index:2147483000;pointer-events:none;padding:6px 14px;border-radius:12px;background:rgba(255,255,255,.96);border:2px solid #1F9D63;box-shadow:0 4px 14px rgba(0,0,0,.18);color:#18202A;font-weight:800;text-align:center;white-space:nowrap;line-height:1.25}#k969Lab b{display:block;font-size:24px}#k969Lab small{display:block;font-size:12px;color:#5B6673}#k969Lab small.ng{color:#C8102E}"; document.head.appendChild(c); })();
+  function F969(v){ return Math.round(v).toLocaleString("ja-JP"); }
+  function body969(e){   /* 選んであるドア・窓の上を押したか（照明・コンセントなどが上にある時は、そちらのタップを優先。壁一面の仕上げ（アクセントクロスなど）は除く） */
+    var sa = sashObj; if (!sa || !sa.host || !sashBar || !sashBar.isConnected || !A) return null;
+    var p = toPlan(e.clientX, e.clientY); if (!p) return null;
+    var si = sashAt(p); if (si < 0 || (S.sashes || [])[si] !== sa) return null;
+    try { if (ltAt(p) >= 0 || tkAt(p) >= 0) return null;
+      var fi = (window.KAKU2 && KAKU2.fxAt) ? KAKU2.fxAt(p[0], p[1]) : -1, fo = fi >= 0 ? (S.fx || [])[fi] : null;
+      if (fo && !/^(accent|board|tile|eco|shikkui|waist|demo|under)$/.test(String(fo.k || ""))) return null; } catch(x){}
+    return { t: "slide969" };
+  }
+  function rng969(sa, E){   /* すべれる範囲（今の場所から左右に、最初に当たる物まで）。前から越えて置いてある物は、そこから飛ばさない */
+    var w = +sa.w || 0, p0 = +sa.pos || 0, M = 105, lo = Math.min(M, p0), hi = Math.max(E.L - M - w, p0), loW = "壁の端の柱", hiW = "壁の端の柱", h = sa.host;
+    var add = function(a, b, why){ if (b <= p0 + 1){ if (b > lo){ lo = b; loW = why; } } else if (a >= p0 + w - 1){ if (a - w < hi){ hi = a - w; hiW = why; } } };
+    (S.sashes || []).forEach(function(o){ if (o === sa || !o.drawn || !o.host || o.host.t !== h.t || o.host.i !== h.i) return; add(+o.pos || 0, (+o.pos || 0) + (+o.w || 0), "隣のドア・窓"); });
+    (S.parts2D || []).forEach(function(q, i){
+      if (!q || (h.t === "p" && h.i === i)) return; try { if (typeof pState === "function" && pState(q) === "remove") return; } catch(x){}
+      [[q.x1, q.y1], [q.x2, q.y2]].forEach(function(c){ var vx = c[0] - E.sg[0][0], vy = c[1] - E.sg[0][1], t = vx * E.u[0] + vy * E.u[1], d = Math.abs(vx * E.u[1] - vy * E.u[0]);
+        if (d < 80 && t > M && t < E.L - M) add(t - JW969, t + JW969, "間仕切りが当たる所"); });
+    });
+    return { lo: lo, hi: hi, loW: loW, hiW: hiW };
+  }
+  function snap969(sa, E, p){   /* 画面で10px以内なら吸い付く */
+    var w = +sa.w || 0, thr = Math.min(10 * pxmm(), 150), best = null, k, k0 = Math.round((p + w / 2) / MOD969), e0 = Math.round((E.L - p - w / 2) / MOD969);
+    var tryV = function(v, why, line){ var d = Math.abs(p - v); if (d < thr && (!best || d < best.d)) best = { v: v, d: d, why: why, line: line }; };
+    tryV((E.L - w) / 2, "壁の真ん中", E.L / 2);
+    for (k = k0 - 1; k <= k0 + 1; k++) if (k > 0) tryV(k * MOD969 - w / 2, "柱の割り付け（455）", k * MOD969);
+    for (k = e0 - 1; k <= e0 + 1; k++) if (k > 0) tryV(E.L - k * MOD969 - w / 2, "柱の割り付け（455）", E.L - k * MOD969);
+    return best || { v: Math.round(p / 5) * 5, d: null };
+  }
+  function put969(S9, p){
+    var R = S9.R, s = snap969(S9.sa, S9.E, p), v = s.v, stop = "", hit = s.d != null ? s : null;
+    if (R.hi < R.lo){ v = S9.p0; stop = "動かせる すき間がありません"; hit = null; }
+    else if (v < R.lo){ v = R.lo; stop = R.loW + "で止まります"; hit = null; }
+    else if (v > R.hi){ v = R.hi; stop = R.hiW + "で止まります"; hit = null; }
+    S9.sa.pos = Math.round(v); return { snap: hit, stop: stop };
+  }
+  function lab969(S9){
+    if (!S9){ if (LAB969){ try { LAB969.remove(); } catch(x){} LAB969 = null; } return; }
+    if (!LAB969){ LAB969 = document.createElement("div"); LAB969.id = "k969Lab"; document.body.appendChild(LAB969); }
+    var sa = S9.sa, E = S9.E, w = +sa.w || 0, p = +sa.pos || 0, x = [F969(p), F969(E.L - p - w)], a = scr780(E.sg[0]), b = scr780(E.sg[1]), sx = a && b ? b[0] - a[0] : 1, sy = a && b ? b[1] - a[1] : 0, main;
+    if (Math.abs(sx) >= Math.abs(sy)){ if (sx < 0) x.reverse(); main = "← " + x[0] + "　｜　" + x[1] + " →"; }
+    else { if (sy < 0) x.reverse(); main = "↑ " + x[0] + "　｜　" + x[1] + " ↓"; }
+    var rs = S9.res || {};
+    LAB969.innerHTML = "<b>" + main + "</b>" + (rs.stop ? '<small class="ng">' + rs.stop + "</small>" : "<small>壁の端から" + (rs.snap ? "・" + rs.snap.why : "") + "</small>");
+    var bw = LAB969.offsetWidth || 180, bh = LAB969.offsetHeight || 54, lx = S9.cx - bw / 2, ly = S9.cy - bh - 70;   /* 指で隠れない上の方 */
+    if (ly < 8) ly = S9.cy + 60;
+    LAB969.style.left = Math.round(Math.max(8, Math.min(innerWidth - bw - 8, lx))) + "px"; LAB969.style.top = Math.round(ly) + "px";
+  }
+  function draw969(S9){   /* 選んだ印・端の丸を今の場所で描き直し、吸い付いた所に緑の線 */
+    try { markSash(); sh855(); } catch(x){}
+    var rs = S9.res; if (!A || !rs || !rs.snap) return;
+    var E = S9.E, t = rs.snap.line, n = [-E.u[1], E.u[0]], l = document.createElementNS(NS, "line");
+    l.setAttribute("x1", E.sg[0][0] + E.u[0] * t - n[0] * 700); l.setAttribute("y1", E.sg[0][1] + E.u[1] * t - n[1] * 700);
+    l.setAttribute("x2", E.sg[0][0] + E.u[0] * t + n[0] * 700); l.setAttribute("y2", E.sg[0][1] + E.u[1] * t + n[1] * 700);
+    l.setAttribute("stroke", "#1F9D63"); l.setAttribute("stroke-width", "1.5"); l.setAttribute("stroke-dasharray", "8 5"); l.setAttribute("vector-effect", "non-scaling-stroke");
+    A.ov.appendChild(l);
+  }
+  var g969 = grab780; grab780 = function(e){
+    var r = g969.apply(this, arguments); if (r) return r;   /* 端の丸・寸法の数字・緑の点が先 */
+    r = body969(e); if (r) SL969 = { x: e.clientX, y: e.clientY, on: false, sa: sashObj, p0: +sashObj.pos || 0 };
+    return r;
+  };
+  var m969 = hMove780; hMove780 = function(e){
+    if (!hdrag780 || hdrag780.t !== "slide969") return m969.apply(this, arguments);
+    var S9 = SL969; if (!S9 || S9.sa !== sashObj) return;
+    if (nDown > 1){ S9.cancel = true; return; }   /* 2本目の指：すべらせるのはやめる（離した時に元へ） */
+    if (!S9.on){
+      if (Math.hypot(e.clientX - S9.x, e.clientY - S9.y) < 6) return;
+      S9.E = sEnds855(S9.sa); S9.q0 = toPlan(S9.x, S9.y); if (!S9.E || !S9.q0) return;
+      S9.R = rng969(S9.sa, S9.E); S9.on = true; say("");
+      try { pushUndo(); S9.undo = true; } catch(x){}
+    }
+    var P = toPlan(e.clientX, e.clientY); if (!P) return;
+    var dv = (P[0] - S9.q0[0]) * S9.E.u[0] + (P[1] - S9.q0[1]) * S9.E.u[1], was = S9.res && S9.res.snap ? S9.res.snap.line : null;
+    S9.res = put969(S9, S9.p0 + dv); S9.cx = e.clientX; S9.cy = e.clientY;
+    var now = S9.res.snap ? S9.res.snap.line : null; if (now != null && now !== was){ try { navigator.vibrate && navigator.vibrate(8); } catch(x){} }
+    if (!S9.raf) S9.raf = requestAnimationFrame(function(){ S9.raf = 0; if (SL969 !== S9) return; try { if (window.ZUMEN && ZUMEN.redraw) ZUMEN.redraw(); } catch(x){} draw969(S9); lab969(S9); });   /* 動かしている間は図面だけ描き直す（重い drawPlan は離した時に1回） */
+  };
+  var u969 = hUp780; hUp780 = function(ok){
+    var d = hdrag780; if (!d || d.t !== "slide969") return u969.apply(this, arguments);
+    hdrag780 = null; var S9 = SL969; SL969 = null; lab969(null); if (!S9) return;
+    if (S9.raf) cancelAnimationFrame(S9.raf);
+    var sa = S9.sa, si = (S.sashes || []).indexOf(sa), why = "", np = Math.round(+sa.pos || 0);
+    var back = function(){ sa.pos = S9.p0; if (S9.undo){ try { undoStack.pop(); } catch(x){} } };
+    if (!S9.on){ if (si >= 0) setTimeout(function(){ if (S.sashes[si] === sa) openSash(si); }, 0); return; }   /* 押しただけ：今まで通り */
+    if (!ok || S9.cancel) back();
+    else if (np === Math.round(S9.p0)){ back(); why = S9.res && S9.res.stop ? S9.res.stop.replace("止まります", "止まりました") : ""; }
+    else {
+      sa.pos = np;
+      try { var K = window.KAKU2; if (K && K.clashOf && sa.nid){ var cl = K.clashOf(sa.nid); if (cl){ back(); var nm9 = ""; try { nm9 = fxName(String((cl && cl.kind) || "")); } catch(x){} why = "そこには " + (nm9 || "スイッチ・コンセントなど") + " があるので、動かせません（ドア・窓の枠にかかります）。先にそちらを動かしてください"; } } } catch(x){}
+      if (!why) why = "moved";
+    }
+    try { if (typeof drawPlan === "function") drawPlan(); } catch(x){}   /* drawPlan の中で 2.5mm にそろうので、そろった数字を出す */
+    try { save(); } catch(x){}
+    if (why === "moved") why = "壁の端から " + F969(+sa.pos || 0) + "mm に動かしました（戻すで戻せます）";
+    try { window.dispatchEvent(new CustomEvent("mado-change", { detail: { src: "app", ops: null } })); } catch(x){}
+    try { if (window.RITTAI && RITTAI.isOpen && RITTAI.isOpen()) RITTAI.sync(); } catch(x){}
+    if (why) say(why);
+    setTimeout(function(){ if (si >= 0 && S.sashes[si] === sa) openSash(si); }, 0);
+  };
   window.KAKU3 = {
     adj: ADJ753,   /* CAD-753 */
     fin: { wall: function(p, opt){ return finWall(p, null, opt); },
@@ -63931,7 +64040,7 @@ window.AREA816 = { get: function(){
 <script id="upd855">
 /* CAD-855：新しい版へ自動で切り替える。公開のたびに、この番号と version.json の番号をそろえる */
 (function(){
-  var V = "CAD-968", K = "cadUpd855";
+  var V = "CAD-969", K = "cadUpd855";
   window.APP_VER = V;
   function num(v){ var m = String(v || "").match(/(\d+)/); return m ? +m[1] : 0; }
   function go(v){ try { if (typeof save === "function") save(); } catch(e){} try { sessionStorage.setItem(K, v); } catch(e){} var c = ""; try { c = new URLSearchParams(location.search).get("cat") || ""; } catch(e){} location.replace(location.pathname + "?v=" + encodeURIComponent(v) + (c ? "&cat=" + encodeURIComponent(c) : "") + location.hash); }
