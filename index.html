@@ -3013,8 +3013,8 @@ const TKALONG830 = new Set(["makura", "chudan", "counter", "kitchen", "senmen", 
 function tkSpan830(o){
   if (!o || !TKALONG830.has(o.k) || !(o.w > 0)) return null;
   const ay = o.dir === "e" || o.dir === "w", [hx, hy] = tkExt(o), c = ay ? o.y : o.x, m = ay ? o.x : o.y, hm = (ay ? hx : hy) - 5, W = [];
-  try { const p = pts(); for (let k = 0; k < p.length; k++){ const a = p[k], b = p[(k + 1) % p.length]; W.push([a[0], a[1], b[0], b[1], 75]); } } catch(e){ return null; }
-  (S.parts2D || []).forEach(q => { try { if (typeof pState === "function" && pState(q) === "remove") return; if (typeof partForm292 === "function" && partForm292(q) !== "full") return; } catch(e){} W.push([q.x1, q.y1, q.x2, q.y2, 60]); });
+  /* CAD-954：壁の面は決め打ち（外周75・間仕切り60）をやめ、壁ごとの［壁の中］（芯から 柱/2＋ボード）にする */
+  try { walls954().forEach(w => W.push([w.x1, w.y1, w.x2, w.y2, w.p / 2 + w.b])); } catch(e){ return null; }
   let lo = -Infinity, hi = Infinity;
   W.forEach(w => {
     const across = ay ? Math.abs(w[1] - w[3]) < 1 : Math.abs(w[0] - w[2]) < 1; if (!across) return;
@@ -8182,7 +8182,7 @@ function calc00(){
     if (by.new) work("tatamiNew", "畳 新調", by.new, "帖");
     if (by.omote) work("tatamiOmote", "畳 表替え", by.omote, "帖");
   }
-  function tenjo(a, pre, w, h, kataO){
+  function tenjo(a, pre, w, h, kataO, sd){
     if (a <= 0) return;
     if (S.ceilFrame === "lgs"){ work("lgsCeil", `${pre}天井 LGS下地（軽鉄・材工）`, a, "㎡", `${fmt(a, 1)}㎡ × ${fmt(workP("lgsCeil").p)}円`); return; }
     const sec = tjA840();
@@ -8192,14 +8192,14 @@ function calc00(){
          縁：ぐるり一周・45平使い。野縁受けと同じ向きの2辺は通し、野縁と同じ向きの2辺は両端を45ずつ引いて突き付け。
          野縁：@303、縁の内側から内側（−90）、端は縁が受けるので本数に入れない。
          野縁受け：@910、同じく−90。吊木：野縁受けの上に@910（縁には付けない）、1か所250mm。 */
-      const PIL = +S.pil || 105, wall = S.ceilOrder === "wall", bd = wall ? (gbParse(S.gbW)[1] || 12.5) : 0;
-      const cut = PIL + 2 * bd, wf = w - cut, hf = h - cut, T = tjB840(), TL = +S.tsuriLen || 250;
+      const wall = S.ceilOrder === "wall", cc954 = ceilCut954(sd, wall);   /* CAD-954：4辺それぞれの壁の中（カット寸法と同じ） */
+      const cut = cc954.w, wf = w - cc954.w, hf = h - cc954.h, T = tjB840(), TL = +S.tsuriLen || 250;
       const kata = kataO === "tante" || kataO === "chote" ? kataO : (S.ceilKata === "chote" ? "chote" : "tante");
       const sh = Math.min(wf, hf), lo = Math.max(wf, hf);
       const nLen = kata === "tante" ? sh : lo, nSpan = kata === "tante" ? lo : sh;
       const nN = Math.max(0, Math.ceil(nSpan / 303) - 1), nU = Math.max(0, Math.ceil(nLen / 910) - 1);
       const lN = nLen - 2 * T, lU = nSpan - 2 * T, nT = nU * Math.max(0, Math.ceil(nSpan / 910) - 1);
-      const od = wall ? `壁先行（柱面＝芯芯−${fmt(cut)}）` : `天井先行（柱面＝芯芯−${fmt(cut)}）`;
+      const cutT954 = Math.abs(cc954.w - cc954.h) < .5 ? fmt(cut) : `${fmt(cc954.w)}／${fmt(cc954.h)}`, od = wall ? `壁先行（柱面＝芯芯−${cutT954}）` : `天井先行（柱面＝芯芯−${cutT954}）`;
       lum("tenjo", `${pre}天井 縁`, sec, T, [nSpan, nSpan, lN, lN], `${sec}×${T}平使い・ぐるり一周 ${fmt(nSpan)}×2＋${fmt(lN)}×2・${od}`, false);
       if (nN > 0) lum("tenjo", `${pre}天井 野縁`, sec, T, Array(nN).fill(lN), `${sec}×${T}・@303・${nN}本×${fmt(lN)}mm・${kata === "tante" ? "短手" : "長手"}に流す`, false);
       if (nU > 0) lum("tenjo", `${pre}天井 野縁受け`, sec, T, Array(nU).fill(lU), `${sec}×${T}・@910・${nU}本×${fmt(lU)}mm`, false);
@@ -8870,11 +8870,11 @@ function calc00(){
     } catch (e198) { /* 引く量が取れない時は従来どおり引かない */ }
     if (!rmMode){
       const fw0 = S.rfWall, wallN0 = Math.max(0, per * ch / 1e6 - openArea()) + (fw0 === "none" ? 0 : PI.area);
-      scopes.push({label: null, area, wallN: wallN0, ff: S.rfFloor, fw: fw0, fc: S.rfCeil, wm: S.rfWallMat, cm: S.rfCeilMat, ccur: S.rfCeilCur || "board", maw: !!S.rfMawari, tat: tatArea(), zcut: zoneFinCut(), ecu: cuts198.houseFloor, ccW: cuts198.houseW, ccC: cuts198.houseC, perOki: per, perHab: per + PI.lenFloor * 2 + (PI.lenFuka || 0),   /* CAD-385: ふかし面の足元・天井際も1面分 */ dim: [R.b.w, R.b.h], hab: null, jr: () => joistRuns(R.b.w >= R.b.h)});
+      scopes.push({label: null, area, wallN: wallN0, ff: S.rfFloor, fw: fw0, fc: S.rfCeil, wm: S.rfWallMat, cm: S.rfCeilMat, ccur: S.rfCeilCur || "board", maw: !!S.rfMawari, tat: tatArea(), zcut: zoneFinCut(), ecu: cuts198.houseFloor, ccW: cuts198.houseW, ccC: cuts198.houseC, perOki: per, perHab: per + PI.lenFloor * 2 + (PI.lenFuka || 0),   /* CAD-385: ふかし面の足元・天井際も1面分 */ dim: [R.b.w, R.b.h], sd954: (typeof sides954 === "function" && R.b && R.b.x0 != null) ? sides954(R.b) : null, hab: null, jr: () => joistRuns(R.b.w >= R.b.h)});
     } else {
       roomStats(ch).forEach(m => {
         const poly = [[m.bb.x0, m.bb.y0], [m.bb.x1, m.bb.y0], [m.bb.x1, m.bb.y1], [m.bb.x0, m.bb.y1]];
-        scopes.push({label: `${roomLbl(m.r)}　${fmt(m.area, 1)}㎡`, cid: m.cid, area: m.area, ca: m.ca, wallN: m.wall, ff: m.f, fw: m.w, fc: m.c, ft: m.ft, wm: m.wm || S.rfWallMat, cm: m.cm || S.rfCeilMat, ccur: m.cc || S.rfCeilCur || "board", maw: m.mw ? m.mw === "yes" : !!S.rfMawari, tat: m.tat, zcut: m.zcut || 0, ecu: cuts198.roomFloor[m.cid] || 0, ccW: cuts198.roomW[m.cid] || 0, ccC: cuts198.roomC[m.cid] || 0, perOki: m.per, perHab: m.per, dim: (q => [q.w, q.h])(coreBB951(m)), lbl951: roomLbl(m.r), hab: {cut: m.cut, doors: m.doors}, jr: () => joistRuns(m.bb.w >= m.bb.h, poly, m.bb)});
+        scopes.push({label: `${roomLbl(m.r)}　${fmt(m.area, 1)}㎡`, cid: m.cid, area: m.area, ca: m.ca, wallN: m.wall, ff: m.f, fw: m.w, fc: m.c, ft: m.ft, wm: m.wm || S.rfWallMat, cm: m.cm || S.rfCeilMat, ccur: m.cc || S.rfCeilCur || "board", maw: m.mw ? m.mw === "yes" : !!S.rfMawari, tat: m.tat, zcut: m.zcut || 0, ecu: cuts198.roomFloor[m.cid] || 0, ccW: cuts198.roomW[m.cid] || 0, ccC: cuts198.roomC[m.cid] || 0, perOki: m.per, perHab: m.per, dim: (q => [q.w, q.h])(coreBB951(m)), sd954: sides954(coreBB951(m)), lbl951: roomLbl(m.r), hab: {cut: m.cut, doors: m.doors}, jr: () => joistRuns(m.bb.w >= m.bb.h, poly, m.bb)});
       });
     }
     const wc831 = (typeof wcCuts831 === "function") ? wcCuts831(ch) : { cutW: {}, cutC: {}, tw: 0, tc: 0, items: [] };   /* CAD-831 */
@@ -8914,7 +8914,7 @@ if (ff === "joist"){ const js = jsB840(); joistFrame(sc, js, "床根太"); sheet
 if (ff === "strip") sheet("構造用合板", 12, "床 下地合板 12mm（はがして張替え）", 910, 1820, Math.ceil(a0 / 1.6562 * 1.05), `床 ${fmt(a0, 1)}㎡`);
 
 if (ff === "tat"){ joistFrame(sc, 45, "床 高さ合わせ 根太（畳との厚み差）"); sheet("構造用合板", 12, "床 下地合板 12mm（畳から床へ）", 910, 1820, Math.ceil(a0 / 1.6562 * 1.05), `床 ${fmt(a0, 1)}㎡`); }
-      if (fc === "frame") tenjo(sc.ca || a0, "", sc.dim ? sc.dim[0] : 0, sc.dim ? sc.dim[1] : 0, sc.dim ? tjKata951(sc.lbl951, sc.dim[0], sc.dim[1]) : null);
+      if (fc === "frame") tenjo(sc.ca || a0, "", sc.dim ? sc.dim[0] : 0, sc.dim ? sc.dim[1] : 0, sc.dim ? tjKata951(sc.lbl951, sc.dim[0], sc.dim[1], sc.sd954) : null, sc.sd954);
       const [wc, wt] = gbParse(S.gbW), [cc, ct] = gbParse(S.gbC), gs = ch <= 2420 ? 2420 : 2730;
       if (fw === "board" || fw === "base") sheet(wc, wt, `壁 ${S.gbW}（3×${gs === 2420 ? 8 : 9}）`, 910, gs, Math.ceil(sc.wallN / (0.91 * gs / 1000) * 1.05), `壁 ${fmt(sc.wallN, 1)}㎡（窓・ドアを引いた）`);
       if (sc.cm === "lami" && fc !== "none") sheet("ラミテン", S.lamiT || 5.5, `天井 ラミテン ${S.lamiT || 5.5}mm（3×6）`, 910, 1820, Math.ceil((sc.ca || a0) / 1.6562 * 1.05), `天井 ${fmt(sc.ca || a0, 1)}㎡`);
@@ -10646,7 +10646,46 @@ function coreBB951(m){
   return {x0, x1, y0, y1, w: x1 - x0, h: y1 - y0};
 }
 /* CAD-951：見積の天井下地も、カット寸法と同じ部屋ごとの向き（自動＝材料が少ない方／手で選んだ向き）にする */
-function tjKata951(lbl, w, h){ try { const r = HB.__pc390 && HB.__pc390.tj && HB.__pc390.tj.room({lbl: lbl || "", w: Math.round(w), h: Math.round(h)}); return r ? r.kata : null; } catch(e){ return null; } }
+function tjKata951(lbl, w, h, sd){ try { const r = HB.__pc390 && HB.__pc390.tj && HB.__pc390.tj.room({lbl: lbl || "", w: Math.round(w), h: Math.round(h), sd954: sd || null}); return r ? r.kata : null; } catch(e){ return null; } }   /* CAD-954：sd＝部屋の4辺の壁の中 */
+/* ===== CAD-954（Opus）：壁の中（柱の幅・壁ボードの厚み）を壁ごとに持つ。内々の計算は全部ここを通す（二重計算をなくす）=====
+   翔伍 12/07：内々＝芯々−柱−壁ボード厚×2（施工順に関係なく引く）。厚みが違う壁だけ、壁を押して［壁の中］で選ぶ。解体した時にその場で設定できるように。
+   持ち方：外形の辺 S.edges[k].wn954・間仕切り S.parts2D[i].wn954 ＝ {p: 柱, b: ボード（0＝真壁）}。無い壁は家じゅう S.wn954、それも無ければ仕様（S.pil・S.gbW）。
+   壁の面＝芯から 柱/2＋ボード。天井の下地は 天井先行＝柱/2、壁先行＝柱/2＋ボード。 */
+function wnDef954(){ const h = S.wn954 || {}; let b = 12.5; try { b = gbParse(S.gbW)[1] || 12.5; } catch(e){} return {p: +h.p > 0 ? +h.p : (+S.pil || 105), b: h.b != null && +h.b >= 0 ? +h.b : b}; }
+function wnOf954(o){ const d = wnDef954(), w = o && o.wn954; return {p: w && +w.p > 0 ? +w.p : d.p, b: w && w.b != null && +w.b >= 0 ? +w.b : d.b, own: !!w}; }
+/* 内々に効く壁（外形の辺・普通の間仕切り。撤去・垂れ壁・腰壁は数えない）と、その壁の中 */
+/* 1本の壁が2つ以上の部屋にまたがる時は、部屋の分だけ o.wn954r＝[{a, z, p, b}]（縦の壁は y、横の壁は x の範囲）で持ち、その範囲で壁を分けて返す */
+function split954(w){
+  const R = w.o && Array.isArray(w.o.wn954r) ? w.o.wn954r : null; if (!R || !R.length) return [w];
+  const vt = Math.abs(w.x1 - w.x2) < 1, hz = Math.abs(w.y1 - w.y2) < 1; if (!vt && !hz) return [w];
+  const a0 = vt ? Math.min(w.y1, w.y2) : Math.min(w.x1, w.x2), a1 = vt ? Math.max(w.y1, w.y2) : Math.max(w.x1, w.x2), c = [a0, a1], out = [];
+  R.forEach(r => { [r.a, r.z].forEach(v => { if (v > a0 + .5 && v < a1 - .5) c.push(v); }); });
+  c.sort((x, y) => x - y);
+  for (let k = 0; k < c.length - 1; k++){ const s0 = c[k], s1 = c[k + 1]; if (s1 - s0 < 1) continue; const m = (s0 + s1) / 2, r = R.find(q => m > q.a && m < q.z);
+    const sg = Object.assign({}, w, vt ? {y1: s0, y2: s1} : {x1: s0, x2: s1}); if (r){ sg.p = r.p; sg.b = r.b; sg.own = true; } out.push(sg); }
+  return out.length ? out : [w];
+}
+function walls954(){
+  const out = [], add = w => split954(w).forEach(x => out.push(x)); let P = []; try { P = pts(); } catch(e){}
+  for (let k = 0; k < P.length; k++){ const a = P[k], c = P[(k + 1) % P.length]; add(Object.assign({t: "e", i: k, o: (S.edges || [])[k], x1: a[0], y1: a[1], x2: c[0], y2: c[1]}, wnOf954((S.edges || [])[k]))); }
+  (S.parts2D || []).forEach((q, i) => { try { if (pState(q) === "remove") return; if (typeof partForm292 === "function" && partForm292(q) !== "full") return; } catch(e){} add(Object.assign({t: "p", i: i, o: q, x1: q.x1, y1: q.y1, x2: q.x2, y2: q.y2}, wnOf954(q))); });
+  return out;
+}
+/* 線 at（縦の壁なら x、横の壁なら y）の上で、lo〜hi にかかる壁の中。無ければ家じゅうの設定 */
+function wallOn954(vert, at, lo, hi, W){
+  let best = null, ov = 50; (W || walls954()).forEach(w => {
+    const v = Math.abs(w.x1 - w.x2) < 1, h = Math.abs(w.y1 - w.y2) < 1; if (vert ? !v : !h) return;
+    if (Math.abs((vert ? w.x1 : w.y1) - at) > 1) return;
+    const a0 = vert ? Math.min(w.y1, w.y2) : Math.min(w.x1, w.x2), a1 = vert ? Math.max(w.y1, w.y2) : Math.max(w.x1, w.x2), o = Math.min(a1, hi) - Math.max(a0, lo);
+    if (o > ov){ ov = o; best = w; } });
+  return best ? {p: best.p, b: best.b, own: best.own} : Object.assign(wnDef954(), {own: false});
+}
+/* 部屋の4辺（芯々の四角 cb）の壁の中 {l, r, t, b} */
+function sides954(cb){ if (!cb) return null; const W = walls954(); return {l: wallOn954(true, cb.x0, cb.y0, cb.y1, W), r: wallOn954(true, cb.x1, cb.y0, cb.y1, W), t: wallOn954(false, cb.y0, cb.x0, cb.x1, W), b: wallOn954(false, cb.y1, cb.x0, cb.x1, W)}; }
+/* 天井の下地の端（芯から柱面まで。壁先行はボード厚も）。sd が無ければ家じゅうの設定 */
+function ceilCut954(sd, wallFirst){ const d = wnDef954(), f = q => (q || d).p / 2 + (wallFirst ? (q || d).b : 0), o = sd || {}; const r = {l: f(o.l), r: f(o.r), t: f(o.t), b: f(o.b)}; r.w = r.l + r.r; r.h = r.t + r.b; return r; }
+/* 内々（壁の面から面）。cb＝芯々の四角 */
+function uchi954(cb, sd){ sd = sd || sides954(cb); const f = q => q.p / 2 + q.b; return {w: cb.w - f(sd.l) - f(sd.r), h: cb.h - f(sd.t) - f(sd.b), sd: sd}; }
 function roomStats(ch){
   /* ===== 段階2・画面7：roomStats（旧連鎖 blk24 → 本体 を畳み込み） =====
      実行順は元の連鎖通り：本体 → blk24 後段（戻り配列の各要素へ勾配の面積補正 cf と補正後の面積 ca を入れる）。
@@ -14724,11 +14763,11 @@ function drw415(kind){
     const rows = shita ? [["室名", "野縁の向き", "縁", "野縁 @303", "野縁受け @910", "吊木"]] : [["室名", "張り方", "枚数", "内訳（幅×長さ×枚）"]];
     const warn = [], labels = [];
     if (TJ && R) ms.forEach((m, k) => {
-      const cb = coreBB951(m), rm = {lbl: roomLbl(m.r), w: Math.round(cb.w), h: Math.round(cb.h), cc: m.c || ""};   /* rooms390 と同じ（cc＝天井の仕上げ） */
+      const cb = coreBB951(m), rm = {lbl: roomLbl(m.r), w: Math.round(cb.w), h: Math.round(cb.h), cc: m.c || "", sd954: sides954(cb)};   /* rooms390 と同じ（cc＝天井の仕上げ・sd954＝壁の中） */
       if (shita && rf && rm.cc !== "frame") return;
       if (!shita && rf && ["board", "frame", "base"].indexOf(rm.cc) < 0) return;
       const nj = TJ.room(rm); if (!nj) return;
-      const X0 = cb.x0 + nj.cut / 2, Y0 = cb.y0 + nj.cut / 2, X1 = X0 + nj.wf, Y1 = Y0 + nj.hf, T = 45;
+      const X0 = cb.x0 + (nj.cl != null ? nj.cl : nj.cut / 2), Y0 = cb.y0 + (nj.ct != null ? nj.ct : nj.cut / 2), X1 = X0 + nj.wf, Y1 = Y0 + nj.hf, T = 45;
       const horizLong = nj.wf >= nj.hf, nojiX = nj.kata === "tante" ? !horizLong : horizLong;   /* 野縁が横（x）に伸びるか */
       const notRect = m.r.cells.length * st * st < 0.97 * m.bb.w * m.bb.h;
       const pA = F.P([X0, Y0]), pB = F.P([X1, Y1]);   /* 部屋の形と柱面の内側の両方で切り抜く（天井先行で張り出す端の列が壁の外に出ないように） */
@@ -14746,7 +14785,7 @@ function drw415(kind){
             q += `<rect x="${(c[0] - 1.6).toFixed(1)}" y="${(c[1] - 1.6).toFixed(1)}" width="3.2" height="3.2" fill="#111"/>`; } }
         rows.push([rm.lbl, (nojiX ? "横" : "縦") + (nj.auto ? "（自動）" : "（手で選択）"), lenTxt951(nj.fuchi), nj.noji ? fmt(nj.noji.len) + "×" + nj.noji.n : "—", nj.uke ? fmt(nj.uke.len) + "×" + nj.uke.n : "—", nj.tsuri ? fmt(nj.tsuri.len) + "×" + nj.tsuri.n : "—"]);
       } else {
-        const bo = TJ.board(rm.w, rm.h, nj.kata); if (!bo){ q += "</g></g>"; g += q; return; }
+        const bo = TJ.board(rm.w, rm.h, nj.kata, rm.sd954); if (!bo){ q += "</g></g>"; g += q; return; }
         let u = 0;   /* 計算（ceilBoard390）の並びをそのまま描く：列＝野縁の方向へ並べ、ボードの長手は野縁と直角 */
         bo.layout.forEach(([sw, sg]) => { let a = 0; sg.forEach(sl => {
           const cutP = sw < 900 || sl < 1820, r0 = bo.alongX ? [X0 + a, Y0 + u, sl, sw] : [X0 + u, Y0 + a, sw, sl], p0 = F.P([r0[0], r0[1]]);
@@ -36442,7 +36481,7 @@ lab391
         var ch = S.ch || 2400;
         try { ch = (typeof roomChOf === "function" && roomChOf(m.r)) || ch; } catch(e){}
         var cb951 = coreBB951(m);
-        return {lbl: roomLbl(m.r), w: Math.round(cb951.w), h: Math.round(cb951.h), cw: m.w, cc: m.c, ch: ch};
+        return {lbl: roomLbl(m.r), w: Math.round(cb951.w), h: Math.round(cb951.h), cw: m.w, cc: m.c, ch: ch, sd954: sides954(cb951)};
       });
     } catch(e){ return []; }
   }
@@ -36484,18 +36523,18 @@ lab391
   }
 
   /* 天井の野縁：見積の tenjo() と同じ式を部屋の寸法で回す */
-  function noji390(w, h, kataO){
+  function noji390(w, h, kataO, sd){
     if (!(w > 0 && h > 0)) return null;
     var sec = tjA840();
-    var PIL = +S.pil || 105, wall = S.ceilOrder === "wall", bd = wall ? (gbParse(S.gbW)[1] || 12.5) : 0;
-    var cut = PIL + 2 * bd, wf = w - cut, hf = h - cut, T = 45, TL = +S.tsuriLen || 250;
+    var wall = S.ceilOrder === "wall", cc = ceilCut954(sd, wall);   /* CAD-954：4辺それぞれの壁の中（柱/2、壁先行は＋ボード） */
+    var cut = cc.w, wf = w - cc.w, hf = h - cc.h, T = 45, TL = +S.tsuriLen || 250;
     if (wf <= 0 || hf <= 0) return null;
     var kata = kataO || (S.ceilKata === "chote" ? "chote" : "tante");
     var sh = Math.min(wf, hf), lo = Math.max(wf, hf);
     var nLen = kata === "tante" ? sh : lo, nSpan = kata === "tante" ? lo : sh;
     var nN = Math.max(0, Math.ceil(nSpan / 303) - 1), nU = Math.max(0, Math.ceil(nLen / 910) - 1);
     var lN = nLen - 2 * T, lU = nSpan - 2 * T, nT = nU * Math.max(0, Math.ceil(nSpan / 910) - 1);
-    return {sec: sec, kata: kata, wf: wf, hf: hf, wall: wall, cut: cut, fuchi: [nSpan, nSpan, lN, lN],
+    return {sec: sec, kata: kata, wf: wf, hf: hf, wall: wall, cut: cut, cl: cc.l, ct: cc.t, fuchi: [nSpan, nSpan, lN, lN],
       noji: nN > 0 ? {len: lN, n: nN} : null,
       uke: nU > 0 ? {len: lU, n: nU} : null,
       tsuri: nT > 0 ? {len: TL, n: nT} : null};
@@ -36512,11 +36551,11 @@ lab391
   function pieces414(nj){ var p = nj.fuchi.slice(); if (nj.noji) for (var i = 0; i < nj.noji.n; i++) p.push(nj.noji.len); if (nj.uke) for (var j = 0; j < nj.uke.n; j++) p.push(nj.uke.len); return p; }
   function nojiRoom414(rm){
     var key = rm.lbl + ":" + rm.w + "x" + rm.h, set = (S.ceilDir413 || {})[key];
-    if (set === "tante" || set === "chote"){ var r0 = noji390(rm.w, rm.h, set); if (r0){ r0.key = key; r0.auto = false; r0.stock = stock414(pieces414(r0)); } return r0; }
-    var a = noji390(rm.w, rm.h, "tante"), c = noji390(rm.w, rm.h, "chote"); if (!a || !c) return a || c;
+    if (set === "tante" || set === "chote"){ var r0 = noji390(rm.w, rm.h, set, rm.sd954); if (r0){ r0.key = key; r0.auto = false; r0.stock = stock414(pieces414(r0)); } return r0; }
+    var a = noji390(rm.w, rm.h, "tante", rm.sd954), c = noji390(rm.w, rm.h, "chote", rm.sd954); if (!a || !c) return a || c;
     a.stock = stock414(pieces414(a)); c.stock = stock414(pieces414(c));
     /* CAD-951：材料が少ない方＝4m材の本数＋天井ボードの枚数（ボードはいつも野縁と直角に張る）。同じなら端材が少ない方、それも同じなら全体の設定 */
-    var bA = ceilBoard390(rm.w, rm.h, "tante"), bC = ceilBoard390(rm.w, rm.h, "chote");
+    var bA = ceilBoard390(rm.w, rm.h, "tante", rm.sd954), bC = ceilBoard390(rm.w, rm.h, "chote", rm.sd954);
     a.mat = a.stock.n + (bA ? bA.tot : 0); c.mat = c.stock.n + (bC ? bC.tot : 0);
     var pick = a.mat !== c.mat ? (a.mat < c.mat ? a : c) : a.stock.rest !== c.stock.rest ? (a.stock.rest < c.stock.rest ? a : c) : (S.ceilKata === "chote" ? c : a);
     pick.key = key; pick.auto = true; return pick;
@@ -36555,8 +36594,8 @@ lab391
   /* CAD-952（Opus）：天井ボードの割り付けは通り芯で見る（翔伍 12/07「いの通り真物で始めたら終わりが真物にならない。おかしい」）。
      D＝芯々、c＝芯から見えている面まで（天井先行＝柱の半分、壁先行＝さらに壁ボード厚）、P＝割る幅（910 か 1820）、ph＝目地の位置（芯からの距離 mod P）。
      返すのは見えている面の端から端までの切り寸の並び */
-  function cuts952(D, c, P, ph){
-    var a = c, b = D - c, out = [], j = ((ph % P) + P) % P, last = a;
+  function cuts952(D, c, P, ph, c2){
+    var a = c, b = D - (c2 == null ? c : c2), out = [],   /* CAD-954：c2＝反対側の端（壁の中が違う時） */ j = ((ph % P) + P) % P, last = a;
     while (j <= a + 1) j += P;
     for (; j < b - 1; j += P){ out.push(j - last); last = j; }
     out.push(b - last);
@@ -36564,24 +36603,24 @@ lab391
   }
   /* 芯割り：部屋の真ん中から割って、両端が同じ寸法。真ん中が目地か、真ん中が板の中心かの2つから、端が大きい方（細い切り物を作らない方）。
      910モジュールの部屋なら、目地が通り芯にそろい、両端は真物の柱の分だけ切った物になる */
-  function phase952(D, c, P){
-    var A = D / 2, B = D / 2 + P / 2, mA = Math.min.apply(null, cuts952(D, c, P, A)), mB = Math.min.apply(null, cuts952(D, c, P, B));
+  function phase952(D, c, P, c2){
+    var A = D / 2, B = D / 2 + P / 2, mA = Math.min.apply(null, cuts952(D, c, P, A, c2)), mB = Math.min.apply(null, cuts952(D, c, P, B, c2));
     return mB > mA + 1 ? B : A;
   }
-  function ceilBoard390(w, h, kata){
-    var PIL = +S.pil || 105, wallFirst = S.ceilOrder === "wall";
-    var bd = wallFirst ? (gbParse(S.gbW)[1] || 12.5) : 0;
-    var cut = PIL + 2 * bd, wf = w - cut, hf = h - cut, c = cut / 2;
+  function ceilBoard390(w, h, kata, sd){
+    var wallFirst = S.ceilOrder === "wall", cc = ceilCut954(sd, wallFirst);   /* CAD-954：4辺それぞれの壁の中 */
+    var wf = w - cc.w, hf = h - cc.h;
     if (wf <= 0 || hf <= 0) return null;
     /* CAD-951：ボードは野縁と直角。野縁が短手（tante）→ボードの長手は長い方、野縁が長手（chote）→ボードの長手は短い方 */
     var turn = kata === "chote", alongX = (w >= h) !== turn, L = alongX ? w : h, B = alongX ? h : w;
+    var cL0 = alongX ? cc.l : cc.t, cL1 = alongX ? cc.r : cc.b, cB0 = alongX ? cc.t : cc.l, cB1 = alongX ? cc.b : cc.r;
     /* CAD-952：芯割り（標準）か真物スタート（い・1の通り芯から真物）。長手は1列おきに910ずらす */
     var mode = S.bdLay952 === "mamono" ? "mamono" : "shin";
-    var strips = cuts952(B, c, 910, mode === "mamono" ? 0 : phase952(B, c, 910));
-    var ph0 = mode === "mamono" ? 0 : phase952(L, c, 1820);
+    var strips = cuts952(B, cB0, 910, mode === "mamono" ? 0 : phase952(B, cB0, 910, cB1), cB1);
+    var ph0 = mode === "mamono" ? 0 : phase952(L, cL0, 1820, cL1);
     var pieces = {}, order = [], tot = 0, layout = [];
     strips.forEach(function(sw, si){
-      var sg = cuts952(L, c, 1820, ph0 + (si % 2) * 910); layout.push([sw, sg]);
+      var sg = cuts952(L, cL0, 1820, ph0 + (si % 2) * 910, cL1); layout.push([sw, sg]);
       sg.forEach(function(sl){
         var key = Math.round(sw) + "×" + Math.round(sl);
         if (!(key in pieces)){ pieces[key] = 0; order.push(key); }
@@ -36713,7 +36752,7 @@ lab391
     var anyBoard = false;
     roomSecs.forEach(function(rs){
       var cb = null, wb = null;
-      if (!rf || ["board", "frame", "base"].indexOf(rs.rm.cc) >= 0){ var nj951 = nojiRoom414(rs.rm); cb = ceilBoard390(rs.rm.w, rs.rm.h, nj951 ? nj951.kata : null); }
+      if (!rf || ["board", "frame", "base"].indexOf(rs.rm.cc) >= 0){ var nj951 = nojiRoom414(rs.rm); cb = ceilBoard390(rs.rm.w, rs.rm.h, nj951 ? nj951.kata : null, rs.rm.sd954); }
       if (!rf || ["board", "base"].indexOf(rs.rm.cw) >= 0) wb = wallBoard390(rs.rm.w, rs.rm.h, rs.rm.ch);
       if (!cb && !wb) return;
       anyBoard = true;
@@ -38456,6 +38495,7 @@ nav.steps{padding:1px 6px 3px}
             var near = function(v, L){ var bst = v, bd = 260; L.forEach(function(w){ var d = Math.abs(w - v); if (d < bd){ bd = d; bst = w; } }); return bst; };   /* 端を一番近い壁の芯にそろえる */
             X0 = near(X0, xs); X1 = near(X1, xs); Y0 = near(Y0, ys); Y1 = near(Y1, ys);
             var wIn = Math.round(X1 - X0 - 130), dIn = Math.round(Y1 - Y0 - 130);
+            try { if (typeof uchi954 === "function"){ var u954 = uchi954({x0: X0, x1: X1, y0: Y0, y1: Y1, w: X1 - X0, h: Y1 - Y0}); wIn = Math.round(u954.w); dIn = Math.round(u954.h); } } catch(e954){}   /* CAD-954：壁の中（壁ごとの柱・ボード）で内法 */
             var bchip = function(cx, cy, t){ var w2 = (t.length * 8.6 + 16) * k, h2 = 22 * k; g.appendChild(el("rect", {x: (cx - w2 / 2).toFixed(1), y: (cy - h2 / 2).toFixed(1), width: w2.toFixed(1), height: h2.toFixed(1), rx: (h2 / 2).toFixed(1), fill: "#1a73e8"})); g.appendChild(el("text", {x: cx.toFixed(1), y: (cy + 5 * k).toFixed(1), "text-anchor": "middle", style: "font-size:" + (13.5 * k).toFixed(2) + "px;font-weight:900;fill:#fff"}, t)); };
             var q0 = P(X0, Y0), q1 = P(X1, Y1), pre = rect ? "内法 " : "最大 ";
             g.appendChild(el("rect", {x: q0[0].toFixed(1), y: q0[1].toFixed(1), width: (q1[0] - q0[0]).toFixed(1), height: (q1[1] - q0[1]).toFixed(1), fill: "rgba(26,115,232,.06)", stroke: "#1a73e8", "stroke-width": (2 * k).toFixed(2), "stroke-dasharray": (6 * k) + " " + (4 * k)}));
@@ -50975,6 +51015,9 @@ body #st2 #zRow button:is(#zUndoBtn,#zRedoBtn):disabled{opacity:.6}
     if (dW.ex) S("path", { d: dW.ex, fill: "#fff" }, g);
     if (dW.low) S("path", { d: dW.low, fill: "#fff" }, g);
     if (dW.hang) line(g, dW.hang, INK, .7, [5, 3]);
+    /* CAD-954：［壁の中］を壁ごとに決めた壁は、画面だけ色を変える（印刷では消す） */
+    try { if (typeof walls954 === "function"){ var d954 = ""; walls954().forEach(function(w){ if (w.own) d954 += "M" + w.x1.toFixed(1) + " " + w.y1.toFixed(1) + "L" + w.x2.toFixed(1) + " " + w.y2.toFixed(1); });
+      if (d954) S("path", { d: d954, fill: "none", stroke: "#E07B1F", "stroke-width": 46, "stroke-opacity": .55, "stroke-linecap": "butt", "data-wn954": "1" }, g); } } catch(e954){ warn("壁の中の色", e954); }
     L.ghosts.forEach(function(p){ dGh += pts(p); });
     if (dGh) line(g, dGh, RED, 1, [6, 4]);
     /* 建具の記号：新設は濃い線、既存は薄い線、撤去は赤い点線 */
@@ -53499,6 +53542,72 @@ body #st2 #zRow button:is(#zUndoBtn,#zRedoBtn):disabled{opacity:.6}
     if (where === "wall"){ var cx = bar.querySelector('[aria-label="閉じる"]'), fb = document.createElement("button"); fb.type = "button"; fb.textContent = "仕上げ"; fb.dataset.k847 = "fin"; fb.style.cssText = B.replace("flex:1 1 0", "flex:0 0 auto").replace("padding:0 4px", "padding:0 12px"); fb.onclick = function(){ finWall(p); }; if (cx) bar.insertBefore(fb, cx); else row.appendChild(fb); }   /* CAD-744 */
   }
   /* 外壁の帯：候補＋［寸法］ */
+  /* ===== CAD-954（Opus）：［壁の中］＝柱の幅とボードの厚み（翔伍 12/07：解体した時にその場で設定できるように。2回押せば終わり）=====
+     柱［90］［105］［120］［数字］／ボード［なし（真壁）］［9.5］［12.5］［数字］→［この壁だけ］［この部屋の壁ぜんぶ］［家じゅう］で決まって閉じる。
+     決めた壁は図面で色が変わる。内々・天井の割り付け・枕棚などの寸法・見積は wallOn954 を通るので、その場で直る */
+  var WN954 = null;
+  function wnClose954(){ if (WN954){ try { WN954.remove(); } catch(e){} WN954 = null; } }
+  function wnSheet954(tg){
+    if (!A || typeof wnOf954 !== "function") return { ok: false };
+    var obj = tg.t === "e" ? (S.edges || [])[tg.i] : tg.q; if (!obj) return { ok: false };
+    var cur = wnOf954(obj); try { walls954().forEach(function(w){ if (w.o !== obj) return; var vt = Math.abs(w.x1 - w.x2) < 1, a = vt ? tg.p[1] : tg.p[0]; if (a >= Math.min(vt ? w.y1 : w.x1, vt ? w.y2 : w.x2) && a <= Math.max(vt ? w.y1 : w.x1, vt ? w.y2 : w.x2)) cur = w; }); } catch(e){}   /* 押した所の範囲の値 */
+    var v = { p: cur.p, b: cur.b }, P0 = pts(), Lw = tg.t === "e" ? Math.round(Math.hypot(P0[(tg.i + 1) % P0.length][0] - P0[tg.i][0], P0[(tg.i + 1) % P0.length][1] - P0[tg.i][1])) : Math.round(Math.hypot(obj.x2 - obj.x1, obj.y2 - obj.y1));
+    wnClose954(); closePart();
+    var box = WN954 = document.createElement("div"); box.id = "wn954";
+    box.style.cssText = "position:absolute;left:8px;right:8px;bottom:8px;z-index:6;padding:10px;border-radius:12px;background:#fff;border:1.5px solid #E07B1F;box-shadow:0 4px 14px rgba(0,0,0,.18);color:#18202A";
+    box.addEventListener("pointerdown", function(e){ e.stopPropagation(); });
+    var B = "flex:1 1 0;min-width:0;min-height:44px;border-radius:10px;border:1px solid #DCE3EB;background:#fff;font:inherit;font-size:14px;font-weight:800;color:#18202A;padding:0 4px";
+    var on = function(b, y){ b.style.setProperty("background", y ? "#FFF1E3" : "#fff", "important"); b.style.setProperty("border", y ? "2px solid #E07B1F" : "1px solid #DCE3EB", "important"); b.style.setProperty("color", y ? "#9A4A08" : "#18202A", "important"); };
+    var row = function(lab, key, opts, padT, padU){
+      var r = document.createElement("div"); r.style.cssText = "display:flex;gap:6px;align-items:center;margin-top:8px";
+      var l = document.createElement("div"); l.textContent = lab; l.style.cssText = "flex:0 0 52px;font-size:13px;font-weight:800;color:#5B6673"; r.appendChild(l);
+      var bs = [], hit = false;
+      opts.forEach(function(o){ var b = document.createElement("button"); b.type = "button"; b.textContent = o[1]; b.style.cssText = B; b.onclick = function(){ v[key] = o[0]; paint(); }; b.__v = o[0]; bs.push(b); r.appendChild(b); });
+      var nb = document.createElement("button"); nb.type = "button"; nb.style.cssText = B + ";flex:0 0 64px"; r.appendChild(nb);
+      nb.onclick = function(){ openPad({ title: padT, unit: "mm", value: v[key], done: function(x){ x = +x; if (!(x >= (key === "b" ? 0 : 30) && x <= (key === "b" ? 60 : 300))){ say(key === "b" ? "ボードは0〜60mmで入れてください" : "柱は30〜300mmで入れてください"); return; } v[key] = x; paint(); } }); };
+      var paint1 = function(){ var any = false; bs.forEach(function(b){ var y = Math.abs(b.__v - v[key]) < .01; any = any || y; on(b, y); }); on(nb, !any); nb.textContent = any ? "数字" : String(v[key]); };
+      box.appendChild(r); return paint1;
+    };
+    var hd = document.createElement("div"); hd.style.cssText = "display:flex;align-items:center;gap:8px";
+    hd.innerHTML = '<div style="flex:1 1 auto;min-width:0"><b style="font-size:15px">壁の中</b> <span style="font-size:12px;color:#5B6673">' + (tg.t === "e" ? "外壁" : "間仕切り") + " " + Lw.toLocaleString("ja-JP") + "mm</span></div>";
+    var x = document.createElement("button"); x.type = "button"; x.textContent = "×"; x.setAttribute("aria-label", "閉じる"); x.style.cssText = B + ";flex:0 0 44px"; x.onclick = wnClose954; hd.appendChild(x); box.appendChild(hd);
+    var pa = row("柱", "p", [[90, "90"], [105, "105"], [120, "120"]], "柱の幅", "mm");
+    var pb = row("ボード", "b", [[0, "なし(真壁)"], [9.5, "9.5"], [12.5, "12.5"]], "壁ボードの厚み", "mm");
+    var info = document.createElement("div"); info.style.cssText = "margin:8px 2px 0;font-size:12px;color:#5B6673"; box.appendChild(info);
+    var sr = document.createElement("div"); sr.style.cssText = "display:flex;gap:6px;margin-top:8px"; box.appendChild(sr);
+    function paint(){ pa(); pb(); var t = v.p + 2 * v.b; info.textContent = "壁の厚み " + (Math.round(t * 10) / 10) + "mm（柱" + v.p + (v.b > 0 ? "＋ボード" + v.b + "×2" : "・真壁") + "）。下で決めると内々・天井・見積がその場で直ります"; }
+    var rmWalls = function(){   /* 押した側の部屋の、芯々の四角の4辺にのる壁 */
+      var r = null, ms = []; try { r = roomAt(tg.p[0], tg.p[1]); ms = roomStats(+S.ch || 2400) || []; } catch(e){}
+      var m = r ? ms.find(function(mm){ return mm.r === r || (mm.r && mm.r.cid === r.cid); }) : null; if (!m) return null;
+      var cb = coreBB951(m), out = [];
+      walls954().forEach(function(w){ var vt = Math.abs(w.x1 - w.x2) < 1, hz = Math.abs(w.y1 - w.y2) < 1;
+        var onV = vt && (Math.abs(w.x1 - cb.x0) < 1 || Math.abs(w.x1 - cb.x1) < 1), onH = hz && (Math.abs(w.y1 - cb.y0) < 1 || Math.abs(w.y1 - cb.y1) < 1); if (!onV && !onH) return;
+        var lo = Math.max(onV ? Math.min(w.y1, w.y2) : Math.min(w.x1, w.x2), onV ? cb.y0 : cb.x0), hi = Math.min(onV ? Math.max(w.y1, w.y2) : Math.max(w.x1, w.x2), onV ? cb.y1 : cb.x1);
+        if (hi - lo > 50 && w.o) out.push({ o: w.o, a: lo, z: hi, vt: onV }); });
+      return { list: out, lbl: roomLbl(m.r) };
+    };
+    var done = function(n, what){ try { save(); } catch(e){} try { drawPlan(); } catch(e){} try { if (window.ZUMEN) ZUMEN.redraw(); } catch(e){} try { window.dispatchEvent(new Event("mado-change")); } catch(e){}
+      wnClose954(); say(what + "を 柱" + v.p + "・" + (v.b > 0 ? "ボード" + v.b : "真壁") + " にしました" + (n > 1 ? "（" + n + "枚の壁）" : "") + "（戻すで戻せます）"); };
+    var set1 = function(o){ if (!o) return; o.wn954 = { p: v.p, b: v.b }; delete o.wn954r; };
+    var setR = function(t){   /* 部屋の範囲だけ。壁の全長なら壁ごと */
+      var o = t.o, P1 = pts(), ei = (S.edges || []).indexOf(o), a0, a1;
+      if (ei >= 0){ var pa = P1[ei], pc = P1[(ei + 1) % P1.length]; a0 = t.vt ? Math.min(pa[1], pc[1]) : Math.min(pa[0], pc[0]); a1 = t.vt ? Math.max(pa[1], pc[1]) : Math.max(pa[0], pc[0]); }
+      else { a0 = t.vt ? Math.min(o.y1, o.y2) : Math.min(o.x1, o.x2); a1 = t.vt ? Math.max(o.y1, o.y2) : Math.max(o.x1, o.x2); }
+      if (t.a <= a0 + 1 && t.z >= a1 - 1){ set1(o); return; }
+      o.wn954r = (Array.isArray(o.wn954r) ? o.wn954r : []).filter(function(r){ return r.z <= t.a + .5 || r.a >= t.z - .5; }).concat([{ a: t.a, z: t.z, p: v.p, b: v.b }]);
+    };
+    [["one", "この壁だけ"], ["room", "この部屋の壁ぜんぶ"], ["all", "家じゅう"]].forEach(function(k){
+      var b = document.createElement("button"); b.type = "button"; b.textContent = k[1]; b.style.cssText = B + ";font-size:13px;line-height:1.2"; sr.appendChild(b);
+      b.onclick = function(){
+        try { pushUndo(); } catch(e){}
+        if (k[0] === "one"){ set1(obj); done(1, "この壁"); return; }
+        if (k[0] === "room"){ var rw = rmWalls(); if (!rw || !rw.list.length){ set1(obj); done(1, "この壁（部屋が見つからないので、この壁だけ）"); return; } rw.list.forEach(setR); done(rw.list.length, rw.lbl + "の壁"); return; }
+        S.wn954 = { p: v.p, b: v.b }; (S.edges || []).forEach(function(e){ if (e){ delete e.wn954; delete e.wn954r; } }); (S.parts2D || []).forEach(function(q){ if (q){ delete q.wn954; delete q.wn954r; } }); done(1, "家じゅうの壁");
+      };
+    });
+    paint(); A.mid.appendChild(box);
+    return { ok: true };
+  }
   function openWall(i, p){
     if (!A) return { ok: false };
     var P = pts(), a = P[i], b = P[(i + 1) % P.length]; if (!a || !b) return { ok: false };
@@ -53512,6 +53621,7 @@ body #st2 #zRow button:is(#zUndoBtn,#zRedoBtn):disabled{opacity:.6}
     partBar.innerHTML = '<div style="flex:1 1 auto;font-size:12px;font-weight:700;color:var(--sub,#5B6673)">外壁　' + Math.round(L).toLocaleString("ja-JP") + "mm</div>";
     kohoBtn(partBar, "寸法", B.replace("flex:1 1 0", "flex:0 0 auto") + ";padding:0 14px", function(){ var j = wallObj ? wallObj.i : -1; closePart(); if (j >= 0){ tapT = Date.now(); open(j); } });
     kohoBtn(partBar, "描き直す", B.replace("flex:1 1 0", "flex:0 0 auto") + ";padding:0 12px", function(){ closePart(); var rb = document.getElementById("kakuRedraw"); if (rb) rb.click(); });   /* CAD-953（翔伍 12/07「描き直すも見つからない」）：外壁を押した帯にも */
+    kohoBtn(partBar, "壁の中", B.replace("flex:1 1 0", "flex:0 0 auto") + ";padding:0 12px", function(){ var wo = wallObj; if (!wo) return; wnSheet954({t: "e", i: wo.i, p: wo.p}); });   /* CAD-954 */
     var x = kohoBtn(partBar, "×", B + ";flex:0 0 44px", function(){ window.__dot780 = null; closePart(); }); x.setAttribute("aria-label", "閉じる");
     var t779 = Math.max(0, Math.min(1, ((p[0] - a[0]) * (b[0] - a[0]) + (p[1] - a[1]) * (b[1] - a[1])) / (L * L))), s779 = ((q[0] - p[0]) * nx + (q[1] - p[1]) * ny) >= 0 ? 1 : -1;
     kohoRow(partBar, "wall", q, roomAtPt([q[0] + (q[0] - p[0]) * 4, q[1] + (q[1] - p[1]) * 4]), "ext", [a[0] + (b[0] - a[0]) * t779 + nx * s779 * 170, a[1] + (b[1] - a[1]) * t779 + ny * s779 * 170], { a: a.slice(), b: b.slice(), n: [nx, ny], s: s779, o1: 40, o2: 170, fixSide: true });   /* 外壁の点は内側の面だけ */   /* 緑の点は、壁の内側の面のすぐ外 */   /* 部屋の名前は、壁から少し奥（約200mm）の点で見る */
@@ -53608,6 +53718,9 @@ body #st2 #zRow button:is(#zUndoBtn,#zRedoBtn):disabled{opacity:.6}
     });
     /* CAD-687：形（普通の壁・垂れ壁・腰壁・ふかす・開放）。今の partFormSheet292 をそのまま開く（新築・リフォームどちらも） */
     if (typeof partFormSheet292 === "function"){ var fb = document.createElement("button"); fb.type = "button"; fb.textContent = "形"; fb.style.cssText = B; fb.onclick = function(){ var j = partIdx(); if (j >= 0) partFormSheet292(j); }; partBar.appendChild(fb); }
+    /* CAD-954：［壁の中］（柱・ボード厚）。押した側の部屋を「この部屋」にする */
+    if (cur !== "remove"){ var wb954 = document.createElement("button"); wb954.type = "button"; wb954.textContent = "壁の中"; wb954.style.cssText = B; wb954.onclick = function(){ var j = partIdx(); if (j < 0) return; var q2 = S.parts2D[j], Lq2 = Math.hypot(q2.x2 - q2.x1, q2.y2 - q2.y1) || 1, nx2 = -(q2.y2 - q2.y1) / Lq2, ny2 = (q2.x2 - q2.x1) / Lq2, tp = lastP || [(q2.x1 + q2.x2) / 2, (q2.y1 + q2.y2) / 2], sd2 = ((tp[0] - q2.x1) * nx2 + (tp[1] - q2.y1) * ny2) >= 0 ? 1 : -1, tq2 = Math.max(.1, Math.min(.9, ((tp[0] - q2.x1) * (q2.x2 - q2.x1) + (tp[1] - q2.y1) * (q2.y2 - q2.y1)) / (Lq2 * Lq2)));
+      wnSheet954({t: "p", q: q2, p: [q2.x1 + (q2.x2 - q2.x1) * tq2 + nx2 * sd2 * 150, q2.y1 + (q2.y2 - q2.y1) * tq2 + ny2 * sd2 * 150]}); }; partBar.appendChild(wb954); }
     /* CAD-780：［位置］［長さ］を数字で。端の丸をつまむと伸び縮み */
     var K780 = window.KAKU2, ref780 = (K780 && K780.partRef) ? K780.partRef(q) : null, ends780 = (K780 && K780.partEnds) ? K780.partEnds(q) : null;
     if (ref780 && cur !== "remove"){ var pb = document.createElement("button"); pb.type = "button"; pb.style.cssText = B + ";line-height:1.1"; pb.innerHTML = '<span style="display:block;font-size:10.5px;font-weight:700;color:var(--sub,#5B6673)">位置</span>' + Math.round(ref780.d).toLocaleString("ja-JP"); pb.onclick = function(){ posPad780(); }; partBar.appendChild(pb); }
@@ -53641,7 +53754,7 @@ body #st2 #zRow button:is(#zUndoBtn,#zRedoBtn):disabled{opacity:.6}
     l = box737(l);
     A.ov.appendChild(l);
   }
-  function closePart(){ partSel = -1; partObj = null; tareObj = null; wallObj = null; dotOff779(); if (partBar && partBar.parentNode) partBar.parentNode.removeChild(partBar); if (A && !editing) while (A.ov.firstChild) A.ov.removeChild(A.ov.firstChild); }
+  function closePart(){ wnClose954(); partSel = -1; partObj = null; tareObj = null; wallObj = null; dotOff779(); if (partBar && partBar.parentNode) partBar.parentNode.removeChild(partBar); if (A && !editing) while (A.ov.firstChild) A.ov.removeChild(A.ov.firstChild); }
   /* 指を離した直後、同じ場所に「クリック」が届く。開いたばかりのパッドのボタン（×など）に当たって閉じないよう、それだけ捨てる */
   var tapT = 0;
   document.addEventListener("click", function(e){
@@ -55174,7 +55287,7 @@ body #st2 #zRow button:is(#zUndoBtn,#zRedoBtn):disabled{opacity:.6}
     var kNow = (vb.length === 4 && r.width > 0 && r.height > 0) ? Math.max(vb[2] / r.width, vb[3] / r.height) : 20;
     var svg = src.cloneNode(true);
     svg.querySelectorAll("[data-sh786]").forEach(function(n){ n.remove(); });   /* CAD-786：下絵の写真は印刷に出さない */
-    svg.querySelectorAll('[data-fl789="tex"]').forEach(function(n){ n.remove(); }); svg.querySelectorAll('[data-fl789="line"]').forEach(function(n){ n.style.display = ""; });   /* CAD-791：印刷は床の絵を消して線の柄に */
+    svg.querySelectorAll('[data-fl789="tex"],[data-wn954]').forEach(function(n){ n.remove(); }); svg.querySelectorAll('[data-fl789="line"]').forEach(function(n){ n.style.display = ""; });   /* CAD-791：印刷は床の絵を消して線の柄に */
     svg.removeAttribute("style"); svg.setAttribute("xmlns", NS);
     svg.setAttribute("viewBox", [ext[0], ext[1], ext[2] - ext[0], ext[3] - ext[1]].join(" "));
     svg.setAttribute("width", ((ext[2] - ext[0]) / pp.scale).toFixed(2) + "mm"); svg.setAttribute("height", ((ext[3] - ext[1]) / pp.scale).toFixed(2) + "mm");
@@ -62304,7 +62417,7 @@ window.AREA816 = { get: function(){
 <script id="upd855">
 /* CAD-855：新しい版へ自動で切り替える。公開のたびに、この番号と version.json の番号をそろえる */
 (function(){
-  var V = "CAD-953", K = "cadUpd855";
+  var V = "CAD-954", K = "cadUpd855";
   window.APP_VER = V;
   function num(v){ var m = String(v || "").match(/(\d+)/); return m ? +m[1] : 0; }
   function go(v){ try { if (typeof save === "function") save(); } catch(e){} try { sessionStorage.setItem(K, v); } catch(e){} var c = ""; try { c = new URLSearchParams(location.search).get("cat") || ""; } catch(e){} location.replace(location.pathname + "?v=" + encodeURIComponent(v) + (c ? "&cat=" + encodeURIComponent(c) : "") + location.hash); }
