@@ -3307,7 +3307,7 @@ function stairBelowSvg578(P){
   try {
     if (!Array.isArray(S.fl) || !(S.fi > 0) || (S.tenken || []).some(o => o && o.k === "stair")) return "";
     const sn = S.fl[S.fi - 1] && S.fl[S.fi - 1].snap; if (!sn) return "";
-    return (sn.tenken || []).filter(o => o && o.k === "stair" && o.x != null).map(o => tenkenSvg(Object.assign({}, o), -1, P).replace(/ data-tk2="-1"/g, "").replace(/階段（[^）]*）/g, "階段（下り）")).join("");
+    return (sn.tenken || []).filter(o => o && o.k === "stair" && o.x != null).map(o => tenkenSvg(Object.assign({}, o), -1, P).replace(/ data-tk2="-1"/g, "").replace(/<g data-ub="1">[\s\S]*?<\/g>/g, "").replace(/階段（[^）]*）/g, "階段（下り）")).join("");   /* CAD-976：階段下の物入は描かない */
   } catch(e){ return ""; }
 }
 function tenkenSvg(o, i, P){
@@ -46842,7 +46842,7 @@ body #st2 #zRow button:is(#zUndoBtn,#zRedoBtn):disabled{opacity:.6}
     var bb = [1e18, 1e18, -1e18, -1e18];
     tr = tr.map(function(q){ return [q[0]].concat(q.slice(1).map(function(p){ var v = RT(p[0] - mx, p[1] - my), X = r1(cx + v[0]), Y = r1(cy + v[1]); bb[0] = Math.min(bb[0], X); bb[1] = Math.min(bb[1], Y); bb[2] = Math.max(bb[2], X); bb[3] = Math.max(bb[3], Y); return [X, Y]; })); });
     rn = rn.map(function(q){ return q.slice(0, 3).concat(q.slice(3).map(function(p){ var v = RT(p[0] - mx, p[1] - my); return [r1(cx + v[0]), r1(cy + v[1])]; })); });
-    return { kh: r1(kh), ch2: ch, bb: bb, hb: [bb[0] + 60, bb[1] + 60, bb[2] - 60, bb[3] - 60], tr: tr, rn: rn, np: PL.n, div: PL.div };   /* np＝段数（蹴上げの数）、div＝直の所を割り直した */
+    return { kh: r1(kh), ch2: ch, bb: bb, hb: [bb[0] + 60, bb[1] + 60, bb[2] - 60, bb[3] - 60], tr: tr, rn: rn, np: PL.n, div: PL.div, ub: (o.ub && window.UB976) ? (function(){ try { var u = window.UB976.geo(o, cx, cy, dir, parts, kh); return u && u.door ? u : null; } catch(e){ return null; } })() : null };   /* np＝段数（蹴上げの数）、div＝直の所を割り直した。ub＝階段下の物入（CAD-976） */
   }
   /* 丸棒（Fable 697）：3次元の2点（m）の間。8角 */
   function rod(acc, mk, a, b, r, tag){
@@ -48099,19 +48099,28 @@ body #st2 #zRow button:is(#zUndoBtn,#zRedoBtn):disabled{opacity:.6}
     var st = d.st, n = st.tr.length, base = d.dn ? 0 : (d.dz || 0), H = st.kh - base, R = H / (n + 1), top = (st.hole || d.dn) ? H : Math.min(H, d.ch - base - 2), off = d.dn ? -st.kh - 3 : 0, i;   /* dn＝上の階から見た階段：一番上の段が、この階の床のすぐ下（3mm）に来るように下げる */   /* 蹴上げ＝階の高さ÷（段の数＋1）：図面の段は全部踏み板で、その上に階段框（Fable 696。翔伍さんの決まり） */
     if (!(n > 0) || !(R > 30) || !(top > 100)) return false;
     var V = function(p, z){ return [p[0] * K, (z + off) * K, p[1] * K]; };
+    /* CAD-976（翔伍 12/08「階段手すりありえない収まりになってるよ」）：2階へ抜ける階段の、1階の天井より上の段・框・手すりは
+       吹き抜けの壁と同じ組（「上から」では消す）に入れる。外から見た時に、天井より上の物が家の外へ飛び出して見えないように */
+    var ZC = (st.hole && !d.dn && fin(d.ch)) ? d.ch - base : 1e9, UP = ZC < 1e8 ? new Acc() : null, nUP = 0;
+    var AC = function(z){ if (UP && z > ZC + .5){ nUP++; return UP; } return acc; };
+    var VQ = function(mat, a, b, za, zb, nrm, L, cl){   /* 立った面（cl＝クロスの張り方の uv）。天井の高さをまたぐ時は2つに分ける */
+      var put = function(ac, y0, y1){ if (y1 - y0 < .5) return; ac.quad(mat, [V(a, y0), V(b, y0), V(b, y1), V(a, y1)], nrm, cl ? [[0, y0 * K], [L * K, y0 * K], [L * K, y1 * K], [0, y1 * K]] : [[y0 * K, 0], [y0 * K, L * K], [y1 * K, L * K], [y1 * K, 0]], tag); };
+      if (UP && za < ZC && zb > ZC){ put(acc, za, ZC); put(UP, ZC, zb); nUP++; } else put(AC((za + zb) / 2), za, zb);
+    };
+    d.__up976 = null;
     for (i = 0; i < n; i++){
       var q = st.tr[i], ex = q[0], pg = q.slice(1), m = pg.length, z0 = Math.min(i * R, top), z1 = Math.min((i + 1) * R, top), j, gx = 0, gy = 0;
       if (z1 - z0 < .5) break;   /* 天井より上の段は作らない */
       pg.forEach(function(p){ gx += p[0] / m; gy += p[1] / m; });
       var o0 = pg[0], el = Math.hypot(pg[1][0] - o0[0], pg[1][1] - o0[1]) || 1, rx = (pg[1][0] - o0[0]) / el, ry = (pg[1][1] - o0[1]) / el;
       var uv = function(p){ return [(-(p[0] - o0[0]) * ry + (p[1] - o0[1]) * rx) * K, ((p[0] - o0[0]) * rx + (p[1] - o0[1]) * ry) * K]; };
-      for (j = 1; j + 1 < m; j++) acc.tri("stairT", V(pg[0], z1), V(pg[j], z1), V(pg[j + 1], z1), [0, 1, 0], uv(pg[0]), uv(pg[j]), uv(pg[j + 1]), tag);
+      for (j = 1; j + 1 < m; j++) AC(z1).tri("stairT", V(pg[0], z1), V(pg[j], z1), V(pg[j + 1], z1), [0, 1, 0], uv(pg[0]), uv(pg[j]), uv(pg[j + 1]), tag);
       for (j = 0; j < m; j++){
         var a = pg[j], b = pg[(j + 1) % m], L = Math.hypot(b[0] - a[0], b[1] - a[1]); if (L < 1) continue;
         var nx = (b[1] - a[1]) / L, ny = -(b[0] - a[0]) / L; if (((a[0] + b[0]) / 2 - gx) * nx + ((a[1] + b[1]) / 2 - gy) * ny < 0){ nx = -nx; ny = -ny; }   /* 外向き */
-        if (j === 0){ if (z1 - z0 > .5) acc.quad("stairR", [V(a, z0), V(b, z0), V(b, z1), V(a, z1)], [nx, 0, ny], [[z0 * K, 0], [z0 * K, L * K], [z1 * K, L * K], [z1 * K, 0]], tag); }   /* 入口の辺＝蹴込み */
+        if (j === 0){ if (z1 - z0 > .5) VQ("stairR", a, b, z0, z1, [nx, 0, ny], L, 0); }   /* 入口の辺＝蹴込み */
         else if (j === ex && i < n - 1 && z1 < top - .5) continue;                                                                                                                     /* 出口の辺：次の段の蹴込みが作る */
-        else acc.quad("cloth", [V(a, 0), V(b, 0), V(b, z1), V(a, z1)], [nx, 0, ny], [[0, 0], [L * K, 0], [L * K, z1 * K], [0, z1 * K]], tag);                                          /* 外まわり：床から段の上まで */
+        else VQ("cloth", a, b, 0, z1, [nx, 0, ny], L, 1);                                          /* 外まわり：床から段の上まで */
       }
     }
     if (top >= H - .5){   /* 一番上（Fable 696）：階段框（上の階の床のふち。見付 36・奥行 110）と、その下の蹴込み。出口の辺の 62 内側（吹き抜けの壁の面のすぐ手前）に立てる */
@@ -48120,16 +48129,19 @@ body #st2 #zRow button:is(#zUndoBtn,#zRedoBtn):disabled{opacity:.6}
         var cgx = 0, cgy = 0; lp.forEach(function(p){ cgx += p[0] / lp.length; cgy += p[1] / lp.length; });
         var tx = (E1[0] - E0[0]) / Le, ty = (E1[1] - E0[1]) / Le, inx = -ty, iny = tx; if ((cgx - E0[0]) * inx + (cgy - E0[1]) * iny < 0){ inx = -inx; iny = -iny; }   /* inx, iny＝出口の辺から、段の中への向き */
         var fr2 = { a: [E0[0], E0[1]], ux: tx, uy: ty }, sgn = (-ty * inx + tx * iny) > 0 ? 1 : -1, a2 = [E0[0] + inx * 62, E0[1] + iny * 62], b2 = [E1[0] + inx * 62, E1[1] + iny * 62];
-        acc.quad("stairR", [V(a2, n * R), V(b2, n * R), V(b2, H - 34), V(a2, H - 34)], [inx, 0, iny], [[n * R * K, 0], [n * R * K, Le * K], [(H - 34) * K, Le * K], [(H - 34) * K, 0]], tag);
-        fbox(acc, fr2, 0, Le, sgn > 0 ? -30 : -80, sgn > 0 ? 80 : 30, d.dn ? -37 : H - 34, d.dn ? 2 : H + 2, "stairK", tag);   /* 上の階から見る時は、框の上の面を床の2mm上に（床のふちを框がおおう） */
+        VQ("stairR", a2, b2, n * R, H - 34, [inx, 0, iny], Le, 0);
+        fbox(d.dn ? acc : AC(H), fr2, 0, Le, sgn > 0 ? -30 : -80, sgn > 0 ? 80 : 30, d.dn ? -37 : H - 34, d.dn ? 2 : H + 2, "stairK", tag);   /* 上の階から見る時は、框の上の面を床の2mm上に（床のふちを框がおおう） */
       }
     }
+    if (st.ub && st.ub.door && !d.dn) try { ubDoor976(acc, st.ub.door, R, tag); } catch(e){}   /* CAD-976：階段下の物入の扉 */
     if (d.hr && st.hole && !d.dn) d.hr.forEach(function(h){   /* 手すり（Fable 697）：径35の丸い木の棒。段の鼻の線から 800 上を、段と同じ勾配で。受け金物は両端から 150、間は 900 以下 */
       var A = [h[0] * K, ((h[4] + 1) * R + 800) * K, h[1] * K], B = [h[2] * K, ((h[4] + h[5] + 1) * R + 800) * K, h[3] * K], Ln = Math.hypot(h[2] - h[0], h[3] - h[1]), nb = Math.max(2, Math.ceil((Ln - 300) / 900) + 1), k;
-      rod(acc, "railW", A, B, 17.5 * K, tag);
+      var zA = A[1] / K, zB = B[1] / K;
+      if (UP && zA < ZC && zB > ZC){ var tc = (ZC - zA) / (zB - zA), Cc = [A[0] + (B[0] - A[0]) * tc, A[1] + (B[1] - A[1]) * tc, A[2] + (B[2] - A[2]) * tc]; rod(acc, "railW", A, Cc, 17.5 * K, tag); rod(UP, "railW", Cc, B, 17.5 * K, tag); nUP++; }   /* CAD-976：天井より上は「上から」で消す組へ */
+      else rod(AC((zA + zB) / 2), "railW", A, B, 17.5 * K, tag);
       for (k = 0; k < nb; k++){
         var t = (150 + (Ln - 300) * k / (nb - 1)) / Ln, c = [A[0] + (B[0] - A[0]) * t, A[1] + (B[1] - A[1]) * t - .014, A[2] + (B[2] - A[2]) * t];
-        rod(acc, "chrome", c, [c[0] + h[6] * 45 * K, c[1] - .03, c[2] + h[7] * 45 * K], 6 * K, tag);
+        rod(AC(c[1] / K), "chrome", c, [c[0] + h[6] * 45 * K, c[1] - .03, c[2] + h[7] * 45 * K], 6 * K, tag);
       }
     });
     if (d.dn){   /* 上の階から見た階段（Fable 697）：穴のまわりの壁（床から下の階の床まで）と、落下防止の手すり（高さ 1000。柱は 900 以下ごと） */
@@ -48141,7 +48153,18 @@ body #st2 #zRow button:is(#zUndoBtn,#zRedoBtn):disabled{opacity:.6}
         for (k2 = 0; k2 < np; k2++){ var px = s[0] + (s[2] - s[0]) * k2 / (np - 1), py = s[1] + (s[3] - s[1]) * k2 / (np - 1); fbox(acc, FR0, px - 20, px + 20, py - 20, py + 20, 0, 1000, "railW", tag); }
       });
     }
+    if (UP && nUP) d.__up976 = UP;
     return true;
+  }
+  /* CAD-976：階段下の物入の扉（翔伍 12/08）。段の外まわりの面の外に、枠（見付30）・扉・取っ手。高さは段の裏に当たらない高さ（2000 まで） */
+  function ubDoor976(acc, dr, R, tag){
+    var W = dr.W, ux = (dr.b[0] - dr.a[0]) / W, uy = (dr.b[1] - dr.a[1]) / W, sg = (-uy * dr.n[0] + ux * dr.n[1]) > 0 ? 1 : -1;
+    var Hd = Math.min(2000, Math.round(dr.kLow * R - 180)); if (!(Hd >= 600) || !(W > 300)) return;
+    var fr = { a: dr.a, ux: ux, uy: uy }, F = function(u0, u1, v0, v1, z0, z1, m){ fbox(acc, fr, u0, u1, Math.min(sg * v0, sg * v1), Math.max(sg * v0, sg * v1), z0, z1, m, tag); };
+    F(0, 30, 0, 24, 0, Hd, "wframe"); F(W - 30, W, 0, 24, 0, Hd, "wframe"); F(30, W - 30, 0, 24, Hd - 30, Hd, "wframe");
+    F(31, W - 31, 3, 20, 6, Hd - 31, "door");
+    var hx = W - 90, p0 = [dr.a[0] + ux * hx + dr.n[0] * 20, dr.a[1] + uy * hx + dr.n[1] * 20];
+    rod(acc, "chrome", [p0[0] * K, 900 * K, p0[1] * K], [(p0[0] + dr.n[0] * 40) * K, 900 * K, (p0[1] + dr.n[1] * 40) * K], 8 * K, tag);
   }
   /* 階段の吹き抜け（Fable 695）：天井の穴の上に、上の階の天井までの壁とふた。天井と同じ扱い（「上から」では消す・触っても拾わない） */
   function stairShaft(d){
@@ -48489,6 +48512,7 @@ body #st2 #zRow button:is(#zUndoBtn,#zRedoBtn):disabled{opacity:.6}
       d.mke.forEach(function(e){ if (Math.abs(e[1] - e[3]) < 1) quadF(acc, "aluI", e[0], e[1] - 14, e[2], e[1] + 14, mz, 0, mtag); else quadF(acc, "aluI", e[0] - 14, e[1], e[0] + 14, e[3], mz, 0, mtag); });
     }
     var gm = acc.mesh();
+    if (d.__up976){ var um976 = null; try { um976 = gm ? d.__up976.mesh() : null; } catch(e){ um976 = null; } d.__up976 = null; if (um976){ um976.userData.ceil = 1; um976.visible = CEILON; gm.add(um976); gm.userData.tris = (gm.userData.tris || 0) + (um976.userData.tris || 0); } }   /* CAD-976：1階の天井より上の段・手すり（「上から」では消す） */
     if (gm && d.st && d.st.hole && !gh && !d.dn){   /* 階段の吹き抜け（Fable 695） */
       var gs = null; try { gs = stairShaft(d); } catch(e){ gs = null; }
       if (gs){ gs.userData.ceil = 1; gs.visible = CEILON; gm.add(gs); gm.userData.tris = (gm.userData.tris || 0) + (gs.userData.tris || 0); }
@@ -55329,9 +55353,11 @@ body #st2 #zRow button:is(#zUndoBtn,#zRedoBtn):disabled{opacity:.6}
           head.setAttribute("d", "M" + (a[0] + Math.cos(ang + 2.6) * r) + " " + (a[1] + Math.sin(ang + 2.6) * r) + " L" + a[0] + " " + a[1] + " L" + (a[0] + Math.cos(ang - 2.6) * r) + " " + (a[1] + Math.sin(ang - 2.6) * r));
         }
       }
-      var rc = wrap.querySelector("rect"), tx = [].slice.call(wrap.querySelectorAll("text"));
+      if (down) [].slice.call(wrap.querySelectorAll("[data-ub]")).forEach(function(e){ e.remove(); });   /* CAD-976：階段下の物入は、2階の「下り」には描かない */
+      var rc = wrap.querySelector("rect"), tx = [].slice.call(wrap.querySelectorAll("text")).filter(function(t){ return !t.hasAttribute("data-ub"); });   /* CAD-976：物入の字は残す */
       if (!rc || !tx.length) return;
       var cx = +rc.getAttribute("x") + +rc.getAttribute("width") / 2, cy = +rc.getAttribute("y") + +rc.getAttribute("height") / 2;
+      if (!down && tx[0].hasAttribute("data-ux")){ cx = +tx[0].getAttribute("data-ux"); cy = +tx[0].getAttribute("data-uy"); }   /* CAD-976：物入がある時は、残った段の所に「上り」 */
       tx.forEach(function(t, i){ if (i){ t.remove(); return; } t.textContent = down ? "下り" : "上り"; t.setAttribute("x", cx); t.setAttribute("y", cy + 3); t.setAttribute("style", "font-size:8px;font-weight:700;fill:#3E4A57"); t.setAttribute("paint-order", "stroke"); t.setAttribute("stroke", "#fff"); t.setAttribute("stroke-width", "2.4"); });
     } catch(e){ warn("階段の字", e); }
   }
@@ -56505,6 +56531,7 @@ body #st2 #zRow button:is(#zUndoBtn,#zRedoBtn):disabled{opacity:.6}
       if (window.CAT705 && CAT705.openKitchen) CAT705.openKitchen(o, k || "", function(sa, kf){ edit(function(){ if (kf) sa.kf = kf; else delete sa.kf; }, "キッチンを「" + (sa.cat705 ? sa.cat705.label : "") + "」にしました（見積は定価×掛率）"); });
     }); }]);   /* CAD-929/931 */
     if (o.k === "stair" && window.__st395 && __st395.open) B2.push(["形", function(){ try { __st395.open(o, null, false); } catch(e){} watchSync(); }]);   /* CAD-749 */
+    if (o.k === "stair" && window.UB976) try { UB976.band(o, B2, edit, function(){ pick(h); }); } catch(e){}   /* CAD-976：階段下を物入に・扉の場所 */
     if (list === "tenken" && o.dir != null || list === "tenken") B2.push(["回す", function(){ edit(function(){ o.dir = ({ n: "e", e: "s", s: "w", w: "n" })[o.dir] || "e"; try { moveTenken(o, 0, 0); } catch(e){} }, "向きを替えました（押すたびに90°）"); }]);
     B2.push(["動かす", function(){
       if (window.RITTAI && typeof RITTAI.adjust === "function"){   /* CAD-755：動かし方は1つ（Fable の「印を指で引っ張る」道具。翔伍 0:05「あちこち動かし方ちがうのはやめて」） */
@@ -64087,7 +64114,7 @@ window.AREA816 = { get: function(){
 <script id="upd855">
 /* CAD-855：新しい版へ自動で切り替える。公開のたびに、この番号と version.json の番号をそろえる */
 (function(){
-  var V = "CAD-973", K = "cadUpd855";
+  var V = "CAD-976", K = "cadUpd855";
   window.APP_VER = V;
   function num(v){ var m = String(v || "").match(/(\d+)/); return m ? +m[1] : 0; }
   function go(v){ try { if (typeof save === "function") save(); } catch(e){} try { sessionStorage.setItem(K, v); } catch(e){} var c = ""; try { c = new URLSearchParams(location.search).get("cat") || ""; } catch(e){} location.replace(location.pathname + "?v=" + encodeURIComponent(v) + (c ? "&cat=" + encodeURIComponent(c) : "") + location.hash); }
@@ -66854,4 +66881,160 @@ function tap(el){
 }
 G.RW974 = { tosoOn: tosoOn, active: active, draw: draw, panel: panel, act: act, tap: tap, plan: plan, rows: rows, zoYaku: zoYaku, summary: summary, syncEx: syncEx, loadCat: loadCat, cat: CAT, layers: layers, fix: fix, v: 974 };
 })(window);
+</script>
+<script id="ub976js">
+// @block ub976js
+/* ===== CAD-976：階段下を物入にする（翔伍 12/08「この階段下の物入れの使い方真似できる様にして。立体でもね」） =====
+   記録：階段の o.ub＝1（物入）、o.ubd＝扉の面（"end"＝突き当たり／"l"＝左の横／"r"＝右の横。上る向きで見た左右）。
+         o.ubd が無い時・その面に付けられない時は、付けられる最初の面（突き当たり→左→右）。
+   物入の範囲：一番上のまっすぐの所のうち、段の上が 1200 を超える所から先（平面図を切る高さより上）。
+         折り返し・かね折れは、2つ目のまっすぐの所がほぼ全部物入になる（インスタの間取りと同じ）。直階段は上の半分くらい。
+   扉：物入の外まわりの面のうち、ほかの段に当たらない面。幅は 780 まで。横の面は高い方の端に寄せる。高さは段の裏に当たらない高さ（2000 まで）。
+   平面図：物入の所を白でおおい、物入の字・段の裏の斜めの点線・開き戸の記号（外へ開く）。「上り」の字は残った段の所へ。
+   2階から見た「下り」には描かない。立体：枠つきの扉と取っ手（下の階の階段を上から見る時は作らない）。
+   見積は変えない（表示だけ）。 */
+(function(){ "use strict";
+if (window.UB976) return;
+var MW = 910, TD = 227.5, CUTZ = 1200, HV = [[0, -1], [1, 0], [0, 1], [-1, 0]];
+function fin(v){ return typeof v === "number" && isFinite(v); }
+function partsOf(o){
+  var p = null;
+  try { if (typeof stairCount750 === "function"){ var c = stairCount750(o); if (c && Array.isArray(c.parts)) p = c.parts; } } catch(e){}
+  try { if (!p && window.__st306 && typeof __st306.partsOf === "function") p = __st306.partsOf(o); } catch(e){}
+  return Array.isArray(p) && p.length ? p : null;
+}
+function khOf(o){
+  var v = o && +o.kh; if (fin(v) && v > 1500) return v;
+  try { if (typeof S !== "undefined" && S) return (S.ch || 2400) + (S.dosa || 240); } catch(e){}
+  return 2640;
+}
+/* 段の箱を、立体の stairGeo と同じ歩き方で並べる（入口の辺の左の角 A＝[0,0]、最初は上（-y）へ） */
+function boxes(parts){
+  var hi = 0, A = [0, 0], k = 0, B = [];
+  if (parts[0] && parts[0].t === "m") hi = parts[0].dir === "R" ? 3 : 1;
+  parts.forEach(function(q){
+    var h = HV[hi], r = HV[(hi + 1) % 4], A0 = [A[0], A[1]], P = function(a, b){ return [A0[0] + r[0] * a + h[0] * b, A0[1] + r[1] * a + h[1] * b]; };
+    if (q && q.t === "s"){
+      var n = Math.max(0, Math.min(40, Math.round(+q.n || 0))), td = (fin(q.td) && q.td > 0) ? q.td : TD;
+      B.push({ s: 1, i0: k, n: n, td: td, A: A0, h: h, r: r, L: td * n, c: [P(0, 0), P(MW, 0), P(MW, td * n), P(0, td * n)] });
+      k += n; A = P(0, td * n);
+    } else {
+      var kd = (q && (q.kind === 1 || q.kind === 2)) ? q.kind : 3, R = q && q.dir === "R";
+      B.push({ s: 0, c: [P(0, 0), P(MW, 0), P(MW, MW), P(0, MW)] });
+      k += kd;
+      if (R){ A = P(MW, MW); hi = (hi + 1) % 4; } else hi = (hi + 3) % 4;
+    }
+  });
+  return { B: B, n: k };
+}
+function inBox(b, x, y){
+  var xs = b.c.map(function(p){ return p[0]; }), ys = b.c.map(function(p){ return p[1]; });
+  return x > Math.min.apply(null, xs) + .5 && x < Math.max.apply(null, xs) - .5 && y > Math.min.apply(null, ys) + .5 && y < Math.max.apply(null, ys) - .5;
+}
+/* 物入の範囲と扉を出す。返す物＝null（作れない。why に理由）か、
+   { poly: 物入の4つの角, lab: 字の所, diag: 段の裏の線, free: 「上り」の字の所, cands: 扉を付けられる面, face: 決めた面, door: { a: 吊元, b: 反対の端, n: 外向き, W: 幅, kLow: 扉の低い方の端の段の高さ（段の番号。小数） } }（図面のmm） */
+function geo(o, cx, cy, dir, parts, kh){
+  var out = { why: "" };
+  parts = parts || partsOf(o);
+  if (!parts){ out.why = "この階段は形が決まっていないため、階段下に物入を作れません（［形］で決めてください）"; return out; }
+  var bx = boxes(parts), B = bx.B, li = -1, i;
+  for (i = B.length - 1; i >= 0; i--) if (B[i].s && B[i].n > 0){ li = i; break; }
+  if (li < 0){ out.why = "まっすぐ上がる所が無い階段は、階段下に物入を作れません"; return out; }
+  var b = B[li], R = (kh || khOf(o)) / (bx.n + 1), c = Math.max(0, Math.ceil(CUTZ / R) - 1), t0 = Math.max(0, c - b.i0) * b.td, L = b.L;
+  if (L - t0 < 455){ out.why = "まっすぐ上がる所が短く、段の下に人が入れる高さがありません（階段下に物入を作れません）"; return out; }
+  var Pb = function(a, t){ return [b.A[0] + b.r[0] * a + b.h[0] * t, b.A[1] + b.r[1] * a + b.h[1] * t]; };
+  var others = B.filter(function(q, j){ return j !== li; });
+  var free = function(p, nv){ var x = p[0] + nv[0] * 60, y = p[1] + nv[1] * 60; return !others.some(function(q){ return inBox(q, x, y); }); };
+  var F = [];
+  var We = MW - 130;   /* 突き当たり：面の真ん中（壁の半分 65 ずつよける） */
+  if (free(Pb(MW / 2, L), b.h)) F.push({ k: "end", a: Pb((MW - We) / 2, L), b: Pb((MW + We) / 2, L), n: b.h, W: We, kLow: b.i0 + b.n });
+  var Ws = Math.min(780, (L - t0) - 200);   /* 横：高い方の端から 100 の所まで */
+  if (Ws >= 450){
+    var tl = L - 100 - Ws, kl = b.i0 + tl / b.td, nl = [-b.r[0], -b.r[1]];
+    if (free(Pb(0, (t0 + L) / 2), nl)) F.push({ k: "l", a: Pb(0, L - 100), b: Pb(0, tl), n: nl, W: Ws, kLow: kl });
+    if (free(Pb(MW, (t0 + L) / 2), b.r)) F.push({ k: "r", a: Pb(MW, L - 100), b: Pb(MW, tl), n: b.r, W: Ws, kLow: kl });
+  }
+  if (!F.length){ out.why = "物入の扉を付けられる面がありません（ほかの段に囲まれています）"; return out; }
+  var d = F.filter(function(f){ return f.k === o.ubd; })[0] || F[0];
+  /* 「上り」の字：物入の手前に段が残る時はその真ん中、残らない時は一つ前のまっすぐの所の真ん中（無ければ最初の箱） */
+  var fp = null;
+  if (t0 >= 455) fp = Pb(MW / 2, t0 / 2);
+  else { for (i = li - 1; i >= 0 && !fp; i--) if (B[i].s && B[i].n > 0){ var q = B[i]; fp = [q.A[0] + q.r[0] * MW / 2 + q.h[0] * q.L / 2, q.A[1] + q.r[1] * MW / 2 + q.h[1] * q.L / 2]; } }
+  if (!fp && li > 0){ var c0 = B[0].c; fp = [(c0[0][0] + c0[2][0]) / 2, (c0[0][1] + c0[2][1]) / 2]; }
+  /* 平面図・立体と同じ回し方で、図面の座標へ */
+  var x0 = 1e18, y0 = 1e18, x1 = -1e18, y1 = -1e18;
+  B.forEach(function(q){ q.c.forEach(function(p){ x0 = Math.min(x0, p[0]); y0 = Math.min(y0, p[1]); x1 = Math.max(x1, p[0]); y1 = Math.max(y1, p[1]); }); });
+  var mx = (x0 + x1) / 2, my = (y0 + y1) / 2;
+  var RV = { n: function(x, y){ return [x, y]; }, e: function(x, y){ return [-y, x]; }, s: function(x, y){ return [-x, -y]; }, w: function(x, y){ return [y, -x]; } }[dir] || function(x, y){ return [x, y]; };
+  var W = function(p){ var v = RV(p[0] - mx, p[1] - my); return [Math.round((cx + v[0]) * 10) / 10, Math.round((cy + v[1]) * 10) / 10]; };
+  var Vv = function(v){ return RV(v[0], v[1]); };
+  return {
+    poly: [Pb(0, t0), Pb(MW, t0), Pb(MW, L), Pb(0, L)].map(W),
+    lab: W(Pb(MW / 2, (t0 + L) / 2)),
+    diag: [W(Pb(d.k === "r" ? 0 : MW, t0)), W(Pb(d.k === "r" ? MW : 0, L))],
+    free: fp ? W(fp) : null,
+    cands: F.map(function(f){ return f.k; }), face: d.k,
+    door: { a: W(d.a), b: W(d.b), n: Vv(d.n), W: d.W, kLow: d.kLow }
+  };
+}
+/* 平面図の絵（P＝図面のmm→画面）。<g data-ub="1"> の中に入れる（2階の「下り」の時に丸ごと外すため。中に g は入れない） */
+function svg(o, P){
+  if (!o || !o.ub || !fin(o.x) || !fin(o.y)) return null;
+  var g = geo(o, o.x, o.y, o.dir || "n");
+  if (!g || !g.poly) return null;
+  var C = "#5B6B7A", Q = g.poly.map(P), f1 = function(v){ return (+v).toFixed(1); };
+  var s = '<g data-ub="1"><polygon points="' + Q.map(function(p){ return f1(p[0]) + "," + f1(p[1]); }).join(" ") + '" fill="#fff" stroke="' + C + '" stroke-width="1"/>';
+  var d0 = P(g.diag[0]), d1 = P(g.diag[1]);
+  s += '<line x1="' + f1(d0[0]) + '" y1="' + f1(d0[1]) + '" x2="' + f1(d1[0]) + '" y2="' + f1(d1[1]) + '" stroke="' + C + '" stroke-width=".7" stroke-dasharray="3 2"/>';
+  var dr = g.door, ha = P(dr.a), hb = P(dr.b), m0 = P([dr.a[0] + dr.n[0] * dr.W, dr.a[1] + dr.n[1] * dr.W]);
+  var rr = Math.hypot(m0[0] - ha[0], m0[1] - ha[1]), cr = (m0[0] - ha[0]) * (hb[1] - ha[1]) - (m0[1] - ha[1]) * (hb[0] - ha[0]);
+  s += '<line x1="' + f1(ha[0]) + '" y1="' + f1(ha[1]) + '" x2="' + f1(hb[0]) + '" y2="' + f1(hb[1]) + '" stroke="#fff" stroke-width="2.2"/>';   /* 扉の所は物入の線を切る */
+  s += '<line x1="' + f1(ha[0]) + '" y1="' + f1(ha[1]) + '" x2="' + f1(m0[0]) + '" y2="' + f1(m0[1]) + '" stroke="' + C + '" stroke-width="1.2"/>';
+  s += '<path d="M' + f1(m0[0]) + ' ' + f1(m0[1]) + ' A' + f1(rr) + ' ' + f1(rr) + ' 0 0 ' + (cr > 0 ? 1 : 0) + ' ' + f1(hb[0]) + ' ' + f1(hb[1]) + '" fill="none" stroke="' + C + '" stroke-width=".7"/>';
+  var lb = P(g.lab);
+  s += '<text data-ub="1" x="' + f1(lb[0]) + '" y="' + f1(lb[1] + 3) + '" text-anchor="middle" paint-order="stroke" stroke="#fff" stroke-width="2.4" style="font-size:8px;font-weight:700;fill:#3E4A57">物入</text></g>';
+  return { s: s, free: g.free ? P(g.free) : null };
+}
+/* 平面図：階段の線画（stairSvg306）に物入を重ねる。「上り」の字の場所を data-ux/uy で渡す（CAD-733 の stairMark が見る） */
+try {
+  if (typeof HB !== "undefined" && HB && typeof HB.__tenkenBranch32 === "function" && !HB.__tenkenBranch32.__ub974){
+    var prev = HB.__tenkenBranch32;
+    var nb = function(o, i, P){
+      var r = prev(o, i, P);
+      try {
+        if (typeof r === "string" && o && o.k === "stair" && o.ub && (o.parts || o.sf)){
+          var u = svg(o, P), k = r.indexOf("<text ");
+          if (u && k >= 0) r = r.slice(0, k) + u.s + (u.free ? "<text " + 'data-ux="' + u.free[0].toFixed(1) + '" data-uy="' + u.free[1].toFixed(1) + '" ' + r.slice(k + 6) : r.slice(k));
+        }
+      } catch(e){ try { console.warn("CAD-976", e); } catch(x){} }
+      return r;
+    };
+    nb.__ub974 = true;
+    HB.__tenkenBranch32 = nb;
+  }
+} catch(e){}
+function say974(m){ try { if (typeof toast === "function") toast(m); } catch(e){} }
+/* 選んだ階段の帯に［階段下］［扉の場所］を足す（edit＝帯の直し方。re＝帯を出し直す） */
+function band(o, B2, edit, re){
+  if (!o || o.k !== "stair" || !Array.isArray(B2)) return;
+  B2.push(["階段下：" + (o.ub ? "物入" : "なし"), function(){
+    if (o.ub){ edit(function(){ delete o.ub; delete o.ubd; }, "階段下の物入をやめました"); }
+    else {
+      var g = geo(Object.assign({}, o, { ub: 1 }), o.x || 0, o.y || 0, o.dir || "n");
+      if (!g || !g.poly){ say974((g && g.why) || "階段下に物入を作れません"); return; }
+      edit(function(){ o.ub = 1; o.ubd = g.face; }, "階段下を物入にしました（扉は［扉の場所］で替えられます）");
+    }
+    try { if (re) re(); } catch(e){}
+  }]);
+  if (o.ub){
+    var g2 = geo(o, o.x || 0, o.y || 0, o.dir || "n");
+    if (g2 && g2.cands && g2.cands.length > 1) B2.push(["扉の場所", function(){
+      var c = g2.cands, nx = c[(c.indexOf(g2.face) + 1) % c.length];
+      edit(function(){ o.ubd = nx; }, "扉を" + ({ end: "突き当たり", l: "左の横", r: "右の横" })[nx] + "にしました（押すたびに替わります）");
+      try { if (re) re(); } catch(e){}
+    }]);
+  }
+}
+window.UB976 = { geo: geo, svg: svg, band: band, boxes: boxes };
+})();
 </script>
