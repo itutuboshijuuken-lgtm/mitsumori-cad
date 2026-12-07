@@ -14764,7 +14764,7 @@ function drw415(kind){
     if (rows.length === 1) rows.push(shita ? ["（天井下地の部屋がありません）", "", "", "", "", ""] : ["（天井ボードの部屋がありません）", "", "", ""]);
     g += table415(rows, cw, 4, y0, rh);
     let yN = y0 + rh * rows.length + 12;
-    const legend = shita ? [`凡例：細線＝野縁 @303／破線＝野縁受け @910／■＝吊木（${fmt(+S.tsuriLen || 250)}）`, `外の線＝柱面${S.ceilOrder === "wall" ? "−壁ボード厚（壁先行）" : "（天井先行）"}・内の線＝縁 45`] : ["凡例：910×1,820。グレー＝切り物", "ボードは野縁と直角。長手はパターンA（両端の余りを同じに・1列おきに910ずらし）"];
+    const legend = shita ? [`凡例：細線＝野縁 @303／破線＝野縁受け @910／■＝吊木（${fmt(+S.tsuriLen || 250)}）`, `外の線＝柱面${S.ceilOrder === "wall" ? "−壁ボード厚（壁先行）" : "（天井先行）"}・内の線＝縁 45`] : ["凡例：910×1,820。グレー＝切り物", (S.bdLay952 === "mamono" ? "真物スタート（い・1の通り芯から真物）" : "芯割り（通り芯で割り、両端が同じ寸法）") + "。ボードは野縁と直角、長手は1列おきに910ずらし"];
     legend.forEach(t => { g += tx415(4, yN, t, 7, "start"); yN += 11; });
     warn.forEach(t => { g += tx415(4, yN, "※" + t, 7, "start", ";fill:#b00"); yN += 11; });
     H = yN + 6;
@@ -28113,6 +28113,7 @@ body.nbtutRun #zUndoBtn,body.nbtutRun #zRedoBtn{display:none!important}
       h+=row837("天井下地の種類","ceilFrame",[["wood","木下地（野縁）"],["lgs","LGS（軽鉄）"]],s.ceilFrame==="lgs"?"lgs":"wood");
       if(s.ceilFrame!=="lgs"){ h+=row837("野縁の材","tenjoSec",[[36,"36×45（標準）"],[30,"30×45"]],s.tenjoSec===30?30:36);
         h+=row837("野縁の流し方","ceilKata",[["tante","短手に流す"],["chote","長手に流す"]],s.ceilKata==="chote"?"chote":"tante"); }
+      h+=row837("天井ボードの割り付け","bdLay952",[["shin","芯割り"],["mamono","真物スタート"]],s.bdLay952==="mamono"?"mamono":"shin","芯割り＝通り芯で割って両端が同じ。真物スタート＝い・1の通り芯から真物");
     }
     h+='<p class="hint" style="margin:10px 2px 0">部屋ごとに天井の商品（カタログの天井材・羽目板など）を選ぶ時は、図面で部屋を押して［仕上げ］から。</p>';
     if(box.__h912===h && box.firstChild) return;   /* CAD-912（Fable）：中身が同じなら作り直さない（理由は CAD-257 の所と同じ） */
@@ -36551,34 +36552,43 @@ lab391
   }
 
   /* 天井ボード（910×1820）の割り付け。柱面（野縁と同じ寸法）で割る */
+  /* CAD-952（Opus）：天井ボードの割り付けは通り芯で見る（翔伍 12/07「いの通り真物で始めたら終わりが真物にならない。おかしい」）。
+     D＝芯々、c＝芯から見えている面まで（天井先行＝柱の半分、壁先行＝さらに壁ボード厚）、P＝割る幅（910 か 1820）、ph＝目地の位置（芯からの距離 mod P）。
+     返すのは見えている面の端から端までの切り寸の並び */
+  function cuts952(D, c, P, ph){
+    var a = c, b = D - c, out = [], j = ((ph % P) + P) % P, last = a;
+    while (j <= a + 1) j += P;
+    for (; j < b - 1; j += P){ out.push(j - last); last = j; }
+    out.push(b - last);
+    return out;
+  }
+  /* 芯割り：部屋の真ん中から割って、両端が同じ寸法。真ん中が目地か、真ん中が板の中心かの2つから、端が大きい方（細い切り物を作らない方）。
+     910モジュールの部屋なら、目地が通り芯にそろい、両端は真物の柱の分だけ切った物になる */
+  function phase952(D, c, P){
+    var A = D / 2, B = D / 2 + P / 2, mA = Math.min.apply(null, cuts952(D, c, P, A)), mB = Math.min.apply(null, cuts952(D, c, P, B));
+    return mB > mA + 1 ? B : A;
+  }
   function ceilBoard390(w, h, kata){
     var PIL = +S.pil || 105, wallFirst = S.ceilOrder === "wall";
     var bd = wallFirst ? (gbParse(S.gbW)[1] || 12.5) : 0;
-    var cut = PIL + 2 * bd, wf = w - cut, hf = h - cut;
+    var cut = PIL + 2 * bd, wf = w - cut, hf = h - cut, c = cut / 2;
     if (wf <= 0 || hf <= 0) return null;
     /* CAD-951：ボードは野縁と直角。野縁が短手（tante）→ボードの長手は長い方、野縁が長手（chote）→ボードの長手は短い方 */
-    var turn = kata === "chote", lo = turn ? Math.min(wf, hf) : Math.max(wf, hf), sh = turn ? Math.max(wf, hf) : Math.min(wf, hf), strips = [], i;
-    if (!wallFirst){
-      var nS = Math.max(1, Math.ceil(sh / 910));
-      for (i = 0; i < nS; i++) strips.push(910);   /* 天井先行：端の列も切らずに張り出す */
-    } else if (sh <= 900){
-      strips.push(Math.round(sh));
-    } else {
-      strips.push(900);                            /* 壁先行：900×1820 がスタート */
-      var rest = sh - 900;
-      while (rest >= 910){ strips.push(910); rest -= 910; }
-      if (rest > 0) strips.push(Math.round(rest));
-    }
+    var turn = kata === "chote", alongX = (w >= h) !== turn, L = alongX ? w : h, B = alongX ? h : w;
+    /* CAD-952：芯割り（標準）か真物スタート（い・1の通り芯から真物）。長手は1列おきに910ずらす */
+    var mode = S.bdLay952 === "mamono" ? "mamono" : "shin";
+    var strips = cuts952(B, c, 910, mode === "mamono" ? 0 : phase952(B, c, 910));
+    var ph0 = mode === "mamono" ? 0 : phase952(L, c, 1820);
     var pieces = {}, order = [], tot = 0, layout = [];
     strips.forEach(function(sw, si){
-      var sg = segsA390(lo, si % 2 === 1); layout.push([sw, sg]);
+      var sg = cuts952(L, c, 1820, ph0 + (si % 2) * 910); layout.push([sw, sg]);
       sg.forEach(function(sl){
         var key = Math.round(sw) + "×" + Math.round(sl);
         if (!(key in pieces)){ pieces[key] = 0; order.push(key); }
         pieces[key]++; tot++;
       });
     });
-    return {pieces: pieces, order: order, tot: tot, wallFirst: wallFirst, layout: layout, alongX: (wf >= hf) !== turn};
+    return {pieces: pieces, order: order, tot: tot, wallFirst: wallFirst, layout: layout, alongX: alongX, mode: mode};
   }
 
   /* 壁ボード（910×規格長さ）の割り付け。壁の長さは芯々（パターンA） */
@@ -36712,7 +36722,7 @@ lab391
       if (wb) h += "<div class='pM'><b>壁ボード</b> <span class='pS'>" + esc390(S.gbW) + "（910×" + n390(wb.gs) + "）</span><br>" + piecesTxt390(wb) + "<br>合計 " + wb.tot + "枚</div>";
     });
     if (!anyBoard) h += "<div class='pM'>（部屋が取れていないか、ボードの工事がありません）</div>";
-    h += "<div class='pN'>割り付けはパターンA（部屋の芯から芯・両端の余りは同じ寸法）で、ジョイントは910ずらしています。天井先行の時は端の列を切らずに張り出し、壁先行の時は900×1,820から始めます。開口（窓・ドア）の分は引いていないので、枚数は見積（面積から出した数）より多くなります。</div>";
+    h += "<div class='pN'>天井ボードは通り芯で割り付けています（芯割り＝両端が同じ寸法、真物スタート＝い・1の通り芯から真物。仕様の天井で切り替え）。ボードは野縁と直角、長手は1列おきに910ずらしています。開口（窓・ドア）の分は引いていないので、枚数は見積（面積から出した数）より多くなります。</div>";
     if (merged390) h += "<div class='pN'>部屋ごとの寸法（野縁・ボード）は、今開いている階の部屋で計算しています。もう1つの階は、階を切り替えてから開き直してください。</div>";
 
     box.innerHTML = h;
@@ -62255,7 +62265,7 @@ window.AREA816 = { get: function(){
 <script id="upd855">
 /* CAD-855：新しい版へ自動で切り替える。公開のたびに、この番号と version.json の番号をそろえる */
 (function(){
-  var V = "CAD-951", K = "cadUpd855";
+  var V = "CAD-952", K = "cadUpd855";
   window.APP_VER = V;
   function num(v){ var m = String(v || "").match(/(\d+)/); return m ? +m[1] : 0; }
   function go(v){ try { if (typeof save === "function") save(); } catch(e){} try { sessionStorage.setItem(K, v); } catch(e){} var c = ""; try { c = new URLSearchParams(location.search).get("cat") || ""; } catch(e){} location.replace(location.pathname + "?v=" + encodeURIComponent(v) + (c ? "&cat=" + encodeURIComponent(c) : "") + location.hash); }
