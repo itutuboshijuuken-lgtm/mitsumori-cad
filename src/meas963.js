@@ -18,7 +18,11 @@
    ・距離計で「角から端」「幅」の2回。窓だけ［高さも測る］を押すと「床から窓の下」「窓の高さ」も続けて測る
    ・置くのは測り終わった時にすぐ（先に場所・あとで物）。種類は幅・高さに一番近い物を仮に入れ、仕様で選び直す
    ・測った窓・ドアは今ある物なので「既存のまま」（st:"keep"＝見積に入らない）。付け直しは CAD-964 の rehost を使う
-   ・置けない時は理由を出す：壁の長さを超える・もう建具がある・撤去する壁 */
+   ・置けない時は理由を出す：壁の長さを超える・もう建具がある・撤去する壁
+   ---------- CAD-967（翔伍 12/07「測った方を優先」「消しましたはなんで出るの？直して」）----------
+   ・高さも測った窓は sa.sill に窓の下の高さ。アプリ全体で MS966(sa) が決まり（上端2030など）より先に使う
+   ・作り直しで70mm以内に壁が無い窓・ドア・壁の物は、同じ面の壁へ付け直す（rehost の2回目）。外した時だけ数を出す
+   ・作り直しの保存では「〜を消しました［元に戻す］」を出さない（BAN788_QUIET） */
 (function(){
   "use strict";
   if (window.MEAS963) return;
@@ -211,7 +215,7 @@
     var put = function(o, k, t, i, p0, w){
       var g = hostSeg(t, i); if (!g) return; var len = Math.hypot(g[1][0] - g[0][0], g[1][1] - g[0][1]); if (!(len > 1)) return;
       var u = [(g[1][0] - g[0][0]) / len, (g[1][1] - g[0][1]) / len];
-      L.push({ o: o, k: k, a: [g[0][0] + u[0] * p0, g[0][1] + u[1] * p0], b: [g[0][0] + u[0] * (p0 + w), g[0][1] + u[1] * (p0 + w)] });
+      L.push({ o: o, k: k, t: t, a: [g[0][0] + u[0] * p0, g[0][1] + u[1] * p0], b: [g[0][0] + u[0] * (p0 + w), g[0][1] + u[1] * (p0 + w)] });
     };
     (S.sashes || []).forEach(function(s){
       if (!s || s.drawn === false) return;
@@ -223,10 +227,12 @@
   }
   /* 作り直した図面で、一番近い同じ向きの壁へ付け直す（70mm以内）。無ければ建具は配置だけ外す */
   function rehost(L){
-    if (!L.length) return;
+    if (!L.length) return 0;
     var H = [], pv = pts();
     pv.forEach(function(a, i){ if (S.edges[i] && S.edges[i].d !== "A") H.push({ t: "e", i: i, a: a, b: pv[(i + 1) % pv.length] }); });
     (S.parts2D || []).forEach(function(q, i){ H.push({ t: "p", i: i, a: [q.x1, q.y1], b: [q.x2, q.y2] }); });
+    var miss = [], placed = [], hid = 0;
+    var setS = function(o, best){ o.host = { t: best.h.t, i: best.h.i }; o.wall = best.h.t === "e" ? best.h.i : -1; o.pos = Math.round(best.pos); placed.push({ t: best.h.t, i: best.h.i, lo: o.pos, hi: o.pos + (+o.w || 0) }); };
     L.forEach(function(sp){
       var best = null;
       H.forEach(function(h){
@@ -238,11 +244,39 @@
         var sc = A[1] + B[1]; if (!best || sc < best.sc) best = { h: h, sc: sc, pos: Math.max(0, Math.min(lo, len - (hi - lo))) };
       });
       var o = sp.o;
-      if (sp.k === "s"){
-        if (best){ o.host = { t: best.h.t, i: best.h.i }; if (best.h.t === "e") o.wall = best.h.i; o.pos = Math.round(best.pos); }
-        else { o.host = null; o.drawn = false; }
-      } else if (best){ o.w = best.h.t === "p" ? 100 + best.h.i : best.h.i; o.u = Math.round(best.pos); }
+      if (!best){ miss.push(sp); return; }
+      if (sp.k === "s") setS(o, best);
+      else { o.w = best.h.t === "p" ? 100 + best.h.i : best.h.i; o.u = Math.round(best.pos); }
     });
+    /* CAD-967：70mm以内に壁が無い時（部屋の大きさが変わった時など）は、同じ面の壁（外壁は同じ向き・間仕切りは平行で600mm以内）へ。
+       位置は前の真ん中に一番近い所。窓・ドアは他の建具と重ならない所だけ。それでも無い時だけ図面から外す */
+    miss.forEach(function(sp){
+      var w = Math.hypot(sp.b[0] - sp.a[0], sp.b[1] - sp.a[1]), o = sp.o, best = null;
+      if (w > 0) {
+        var su = [(sp.b[0] - sp.a[0]) / w, (sp.b[1] - sp.a[1]) / w], mid = [(sp.a[0] + sp.b[0]) / 2, (sp.a[1] + sp.b[1]) / 2];
+        H.forEach(function(h){
+          if (sp.t && h.t !== sp.t) return;
+          var len = Math.hypot(h.b[0] - h.a[0], h.b[1] - h.a[1]); if (len < w) return;
+          var u = [(h.b[0] - h.a[0]) / len, (h.b[1] - h.a[1]) / len], dot = u[0] * su[0] + u[1] * su[1];
+          if (sp.t === "e" ? dot < 0.99 : Math.abs(dot) < 0.99) return;
+          var vx = mid[0] - h.a[0], vy = mid[1] - h.a[1], along = vx * u[0] + vy * u[1], perp = Math.abs(vx * u[1] - vy * u[0]);
+          if (sp.t !== "e" && perp > 600) return;
+          var pos = Math.max(0, Math.min(len - w, along - w / 2)), out = along < 0 ? -along : along > len ? along - len : 0;
+          if (sp.k === "s"){
+            var busy = function(v){ return placed.some(function(q){ return q.t === h.t && q.i === h.i && v < q.hi && q.lo < v + w; }); };
+            if (busy(pos)){
+              var cs = []; placed.forEach(function(q){ if (q.t === h.t && q.i === h.i) cs.push(q.hi + 50, q.lo - w - 50); });
+              cs = cs.filter(function(v){ return v >= 0 && v <= len - w && !busy(v); }).sort(function(a, b){ return Math.abs(a - pos) - Math.abs(b - pos); });
+              if (!cs.length) return; pos = cs[0];
+            }
+          }
+          var sc = perp + out * 2; if (!best || sc < best.sc) best = { h: h, sc: sc, pos: pos };
+        });
+      }
+      if (sp.k === "s"){ if (best) setS(o, best); else { o.host = null; o.drawn = false; hid++; } }
+      else if (best){ o.w = best.h.t === "p" ? 100 + best.h.i : best.h.i; o.u = Math.round(best.pos); }
+    });
+    return hid;
   }
   function shiftAll(dx, dy){
     var mv = function(o, kx, ky){ if (o && typeof o[kx] === "number") o[kx] += dx; if (o && typeof o[ky] === "number") o[ky] += dy; };
@@ -278,9 +312,11 @@
     if (joining && multi) S.po = [k.start[0] + off[0], k.start[1] + off[1]];
     solve();
     setParts(res.parts.map(function(s){ return [s[0] + off[0], s[1] + off[1], s[2] + off[0], s[3] + off[1]]; }));
-    rehost(L);
+    var hid = rehost(L);
     S.m963 = { rooms: clone(rooms), off: off, hist: (joining ? st0.hist.slice(0, R.length) : []).concat([sig()]) };
+    try { if (window.BAN788_QUIET) BAN788_QUIET(); } catch(e){}   /* アプリが作り直しただけなので「消しました」は出さない */
     save();
+    return hid;
   }
 
   /* ---------- 数字を入れる ---------- */
@@ -356,11 +392,12 @@
     var rooms = R.concat([{ o: o0().slice(), w: c.W.map(function(w){ return { d: w.d, v: Math.round(w.v) }; }) }]);
     var res = build(rooms);
     if (res.bad){ err = res.bad; draw(); return; }
-    try { apply(res, rooms); } catch(e){ say("作れませんでした"); try { console.warn("[CAD-964]", e); } catch(x){} return; }
+    var hid = 0;
+    try { hid = apply(res, rooms) || 0; } catch(e){ say("作れませんでした"); try { console.warn("[CAD-964]", e); } catch(x){} return; }
     R = rooms; W = []; closed = null; base = null; turn = "in"; err = ""; mode = "pick"; edited = false;
     try { if (window.KAKU) KAKU.cancel(); } catch(e){}
     try { ZUMEN.redraw(); ZUMEN.home(); } catch(e){}
-    say("部屋" + R.length + "を作りました。隣の部屋も測るなら、つなぐ壁（緑）を押す");
+    say("部屋" + R.length + "を作りました。" + (hid ? "合う壁が無い窓・ドア" + hid + "つは、図面から外しました。" : "") + "隣の部屋も測るなら、つなぐ壁（緑）を押す");
     draw();
   }
   function done(){ var had = R.length > 0; close(); if (had){ try { ZUMEN.redraw(); ZUMEN.home(); } catch(e){} try { toast("測った寸法で家を作りました（戻すで戻せます）"); } catch(e){} } }
@@ -441,7 +478,7 @@
     if (!rec.host){ fail("この壁が図面で見つかりません（図面を手で直した時は、測り直してください）"); return; }
     try { if (typeof hgRemHost === "function" && hgRemHost(rec.host)){ fail("撤去する壁には置けません"); return; } } catch(e){}
     var q = wPick(v[1], tall ? v[3] : 0, rec.host); if (!q){ fail("置ける種類が見つかりません"); return; }
-    rec.cat = q.cat; rec.name = q.name; rec.h = tall ? v[3] : q.h; if (tall) rec.sill963 = v[2];
+    rec.cat = q.cat; rec.name = q.name; rec.h = tall ? v[3] : q.h; if (tall) rec.sill = v[2];   /* CAD-967：測った窓の下の高さを優先（MS966） */
     if (rec.host.t === "e") rec.wall = rec.host.i;
     if (rec.host.t === "e" && /玄関|勝手口/.test(rec.cat) && !/引/.test(rec.name || "")) rec.flip = 1;
     var hit = (S.sashes || []).some(function(o){ return o && o.drawn !== false && o.host && o.host.t === rec.host.t && o.host.i === rec.host.i && rec.pos < (+o.pos || 0) + (+o.w || 0) && (+o.pos || 0) < rec.pos + rec.w; });
@@ -459,7 +496,7 @@
   }
   function winDel(){
     var i = (S.sashes || []).indexOf(wk.last); if (i < 0){ wk.last = null; draw(); return; }
-    pushUndo(); S.sashes.splice(i, 1); save(); try { ZUMEN.redraw(); } catch(e){}
+    pushUndo(); S.sashes.splice(i, 1); try { if (window.BAN788_QUIET) BAN788_QUIET(); } catch(e){} save(); try { ZUMEN.redraw(); } catch(e){}
     wk.last = null; wk.n = Math.max(0, wk.n - 1); say("置いた" + wName() + "を消しました"); draw();
   }
   /* 置いてある窓・ドア（部屋の座標）。見取り図に出す */
