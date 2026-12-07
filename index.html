@@ -955,8 +955,8 @@ document.querySelectorAll(".mo .mm button").forEach(function(b){b.addEventListen
 
 <div class="pad" id="pad" hidden>
   <div class="padin">
-    <div class="padhead"><div><b id="padTitle"></b><small id="padSub"></small></div><button id="padClose" type="button" aria-label="閉じる">×</button></div>
-    <div class="padval"><span id="padExpr"></span><b id="padRes">0</b><small id="padUnit">mm</small></div>
+    <div class="padhead"><div><div id="lzHead949"></div><b id="padTitle"></b><small id="padSub"></small></div><button id="padClose" type="button" aria-label="閉じる">×</button></div>
+    <div class="padval"><span id="lzVal949">測った数字</span><span id="padExpr"></span><b id="padRes">0</b><small id="padUnit">mm</small></div>
     <div id="padStd"></div>
     <div id="padExtra"></div>
     <div id="padNav316" hidden><button id="padPrev316" type="button"></button><button id="padNext316" type="button"></button></div>
@@ -12120,7 +12120,7 @@ function openPad(cfg){
   $("padExtra").innerHTML = ""; padStdBuild(cfg);
   (cfg.extra || []).forEach(x => { const b = document.createElement("button"); b.type = "button"; b.textContent = x.label; if (x.on) b.className = "on"; b.onclick = x.fn; $("padExtra").appendChild(b); });
   const nv316 = $("padNav316");   /* CAD-316: 寸法パッドの前へ・次へ（行き先の番号つき）。寸法の時だけ出す */
-  if (cfg.nav316){ nv316.hidden = false; $("padPrev316").textContent = "◀ " + cfg.nav316.prev; $("padNext316").textContent = cfg.nav316.next + " ▶"; }
+  if (cfg.nav316){ nv316.hidden = false; const c936 = n => n >= 1 && n <= 20 ? String.fromCharCode(0x245F + n) : String(n); $("padPrev316").textContent = "◀ 戻る（" + c936(cfg.nav316.prev) + "）"; $("padNext316").textContent = "次へ（" + c936(cfg.nav316.next) + "） ▶"; }   /* CAD-949（翔伍「戻るもないし」）：番号だけ→［戻る］［次へ］と行き先の丸数字 */
   else nv316.hidden = true;
   $("pad").hidden = false; document.body.classList.add("padon"); padShow(); padFresh = true;
 }
@@ -12156,31 +12156,52 @@ $("padClose").addEventListener("click", closePad);
      空いた所に図面を大きく出して、今の辺を太いピンクで光らせる。手で打ちたい時は［⌨ 手で打つ］ */
   bar.style.padding = "6px 8px";
   const st935 = document.createElement("style");
-  st935.textContent = "body.lz935:not(.lz935hand) #padStd, body.lz935:not(.lz935hand) #padExtra, body.lz935:not(.lz935hand) #pad .padgrid{display:none !important} body.lz935 #padHand935{display:block !important} body.lz935 #lzMap935{display:block !important} body.lz935 #edgeBlink316{stroke-width:12px}";
+  st935.textContent = "#lzHead949,#lzVal949{display:none} body.lz935 #lzHead949{display:block} body.lz935 #padTitle, body.lz935 #padSub{display:none !important} body.lz935 #lzVal949{display:inline;margin-right:auto;font-size:13px;font-weight:700;color:#5B6673;align-self:center} body.lz935 #padNav316 img.ic325{display:none !important} body.lz935:not(.lzng949) #padLzBtn932{display:none !important} body.lz935 #lzMap935{margin:6px 0 !important} " + "body.lz935:not(.lz935hand) #padStd, body.lz935:not(.lz935hand) #padExtra, body.lz935:not(.lz935hand) #pad .padgrid{display:none !important} body.lz935 #padHand935{display:block !important} body.lz935 #lzMap935{display:block !important} body.lz935 #edgeBlink316{stroke-width:12px}";
   document.head.appendChild(st935);
-  /* 家の形の見取り図：今の辺＝太いピンク、測り終えた辺＝緑、番号つき（図面の描き方に関係なく、辺の記録から描く） */
+  /* CAD-949（翔伍 12/07「ここもっとわかりやすくできない？戻るもないし、見にくい」）：距離計の画面を作り直し。
+     上＝図面を家全体に。下の欄＝「いま測る壁 n／N」と丸数字の壁の名前・測った数字・［戻る］［次へ］・家の形（測った長さつき）・距離計の状態（上の帯は欄の中へ）。
+     今の辺は、寸法パッドの辺（前へ・次への間）から取る（図とパッドの番号を必ずそろえる） */
+  const circ949 = n => n >= 1 && n <= 20 ? String.fromCharCode(0x245F + n) : String(n);
+  const cur949 = () => { const E = S.edges || [], c = padCfg && padCfg.nav316 ? (padCfg.nav316.prevI + 1) % Math.max(1, E.length) : HB.__edgeSel; return (c >= 0 && c < E.length) ? c : -1; };
+  const head949 = () => { const h = $("lzHead949"); if (!h) return; const E = S.edges || [], c = cur949(); if (c < 0){ h.innerHTML = ""; return; }
+    const nm = String($("padTitle").textContent || "").replace(/^\s*\d+\s*/, "").replace(/の長さ\s*$/, "");
+    h.innerHTML = '<div style="font-size:12px;font-weight:700;color:#5B6673">いま測る壁　' + (c + 1) + "／" + E.length + '</div><div style="font-size:20px;font-weight:900;line-height:1.25;color:#18202A"><span style="color:#C0008F">' + circ949(c + 1) + "</span> " + esc(nm) + "</div>"; };
+  /* 家の形の見取り図：今の辺＝太いピンク、測り終えた辺＝緑＋長さ、まだの辺＝灰の点線。番号は重ならない所へ外へずらす */
   const map935 = () => { const box = $("lzMap935"); if (!box) return; try {
-    const P = (typeof pts === "function") ? pts() : [], E = S.edges || [], cur = HB.__edgeSel; if (P.length < 3){ box.innerHTML = ""; return; }
+    const P = (typeof pts === "function") ? pts() : [], E = S.edges || [], cur = cur949(); if (P.length < 3){ box.innerHTML = ""; return; }
     const xs = P.map(q => q[0]), ys = P.map(q => q[1]), x0 = Math.min(...xs), x1 = Math.max(...xs), y0 = Math.min(...ys), y1 = Math.max(...ys);
-    const W = 360, H = 130, m = 22, k = Math.min((W - 2 * m) / Math.max(1, x1 - x0), (H - 2 * m) / Math.max(1, y1 - y0)), ox = (W - (x1 - x0) * k) / 2 - x0 * k, oy = (H - (y1 - y0) * k) / 2 - y0 * k;
-    const T = q => [q[0] * k + ox, q[1] * k + oy], cx = (x0 + x1) / 2 * k + ox, cy = (y0 + y1) / 2 * k + oy;
-    let h = '<svg viewBox="0 0 ' + W + " " + H + '" style="width:100%;height:' + H + 'px;display:block;background:#fff;border-radius:10px"><polygon points="' + P.map(T).map(q => q.join(",")).join(" ") + '" fill="#EEF4FB" stroke="none"/>';
+    const W = 360, H = 170, m = 40, k = Math.min((W - 2 * m) / Math.max(1, x1 - x0), (H - 2 * m) / Math.max(1, y1 - y0)), ox = (W - (x1 - x0) * k) / 2 - x0 * k, oy = (H - (y1 - y0) * k) / 2 - y0 * k;
+    const T = q => [q[0] * k + ox, q[1] * k + oy], cx = (x0 + x1) / 2 * k + ox, cy = (y0 + y1) / 2 * k + oy, boxes = [];
+    let h = '<svg viewBox="0 0 ' + W + " " + H + '" style="width:100%;height:' + H + 'px;display:block;background:#fff;border-radius:10px;border:1px solid #DCE3EB"><polygon points="' + P.map(T).map(q => q.join(",")).join(" ") + '" fill="#EEF4FB" stroke="none"/>', lab = "";
     P.forEach((q, i) => { const a = T(q), b = T(P[(i + 1) % P.length]), on = i === cur, dn = E[i] && E[i].set;
-      h += '<line x1="' + a[0] + '" y1="' + a[1] + '" x2="' + b[0] + '" y2="' + b[1] + '" stroke="' + (on ? "#FF00C8" : dn ? "#16A34A" : "#9AA3AD") + '" stroke-width="' + (on ? 7 : 3) + '" stroke-linecap="round"/>';
-      const mx = (a[0] + b[0]) / 2, my = (a[1] + b[1]) / 2, dx = mx - cx, dy = my - cy, dl = Math.hypot(dx, dy) || 1, lx = mx + dx / dl * 12, ly = my + dy / dl * 12;
-      h += '<circle cx="' + lx + '" cy="' + ly + '" r="' + (on ? 10 : 8) + '" fill="' + (on ? "#FF00C8" : "#fff") + '" stroke="' + (on ? "#FF00C8" : "#9AA3AD") + '"/><text x="' + lx + '" y="' + (ly + 4) + '" text-anchor="middle" style="font-size:' + (on ? 12 : 10) + 'px;font-weight:900;fill:' + (on ? "#fff" : "#5B6673") + '">' + (i + 1) + "</text>"; });
-    box.innerHTML = h + "</svg>";
+      h += '<line x1="' + a[0] + '" y1="' + a[1] + '" x2="' + b[0] + '" y2="' + b[1] + '" stroke="' + (on ? "#FF00C8" : dn ? "#16A34A" : "#9AA3AD") + '" stroke-width="' + (on ? 7 : dn ? 4 : 2.5) + '"' + (!on && !dn ? ' stroke-dasharray="6 4"' : "") + ' stroke-linecap="round"/>';
+      const t = (on ? circ949(i + 1) + " いま" : circ949(i + 1) + (dn && E[i].v ? " " + fmt(E[i].v) : "")), tw = t.length * (on ? 9 : 7.5) + 10, th = 18;
+      const mx = (a[0] + b[0]) / 2, my = (a[1] + b[1]) / 2; let dx = mx - cx, dy = my - cy; const dl = Math.hypot(dx, dy) || 1; dx /= dl; dy /= dl;
+      let d = 14, lx, ly, ok = false;
+      for (let n = 0; n < 8 && !ok; n++, d += 10){ lx = Math.max(tw / 2 + 2, Math.min(W - tw / 2 - 2, mx + dx * d)); ly = Math.max(th / 2 + 2, Math.min(H - th / 2 - 2, my + dy * d)); ok = !boxes.some(r => Math.abs(r[0] - lx) < (r[2] + tw) / 2 && Math.abs(r[1] - ly) < (r[3] + th) / 2); }
+      boxes.push([lx, ly, tw, th]);
+      lab += '<rect x="' + (lx - tw / 2) + '" y="' + (ly - th / 2) + '" width="' + tw + '" height="' + th + '" rx="9" fill="' + (on ? "#FF00C8" : "#fff") + '" stroke="' + (on ? "#FF00C8" : dn ? "#16A34A" : "#9AA3AD") + '"/><text x="' + lx + '" y="' + (ly + 4.5) + '" text-anchor="middle" style="font-size:' + (on ? 13 : 12) + 'px;font-weight:800;fill:' + (on ? "#fff" : dn ? "#15803D" : "#5B6673") + '">' + t + "</text>";
+    });
+    box.innerHTML = h + lab + "</svg>";
   } catch(e){ box.innerHTML = ""; } };
   const fit935 = () => { try {
     if (!document.body.classList.contains("lz935") || $("pad").hidden) return;
-    map935();
+    map935(); head949();
     const pl = $("plan"); if (!pl) return;
     const top = bar.hidden ? 0 : bar.getBoundingClientRect().bottom + 4, padTop = $("pad").getBoundingClientRect().top;
     pl.style.maxHeight = Math.max(180, Math.round(padTop - top - 12)) + "px"; pl.style.margin = "0 auto";
     const card = pl.parentNode; window.scrollTo(0, window.scrollY + card.getBoundingClientRect().top - top);
     const bl = document.getElementById("edgeBlink316"); if (bl) bl.setAttribute("stroke-width", "12");
   } catch(e){} };
-  const lzOn935 = on => { document.body.classList.toggle("lz935", !!on); if (!on) document.body.classList.remove("lz935hand"); else setTimeout(fit935, 150); };
+  const BARCSS949 = bar.style.cssText;
+  const lzOn935 = on => { document.body.classList.toggle("lz935", !!on); if (!on) document.body.classList.remove("lz935hand"); else setTimeout(fit935, 150);
+    try {   /* CAD-949：距離計につないでいる間は、上の帯（状態・やめる）を下の欄の中へ。キーボード入力の時は今まで通り上 */
+      const inPad = !!on && document.body.classList.contains("lz935"), nav = $("padNav316");
+      if (inPad && bar.parentNode !== nav.parentNode){ nav.parentNode.insertBefore(bar, $("padLz932")); bar.style.cssText = "position:static;margin:4px 0;padding:6px 8px;background:#F3F7FC;border:1px solid #DCE3EB;border-radius:10px;font-size:13px"; }
+      else if (!inPad && bar.parentNode !== document.body){ document.body.appendChild(bar); bar.style.cssText = BARCSS949; }
+      $("lzX932").textContent = inPad ? "距離計をやめる" : "やめる";
+      if (inPad && window.ZUMEN && ZUMEN.home && (!ZUMEN.isOpen || ZUMEN.isOpen())) ZUMEN.home();   /* 図面は家全体を見せる */
+    } catch(e){} };
   document.body.appendChild(bar);
   const inp = $("lzIn932"), msg = $("lzMsg932"); let tm = 0;
   const parse = t => { t = String(t || "").replace(/[,，\s]/g, "").replace(/[０-９．]/g, c => String.fromCharCode(c.charCodeAt(0) - 0xFEE0));
@@ -12198,7 +12219,7 @@ $("padClose").addEventListener("click", closePad);
     const ttl = $("padTitle").textContent || "";
     padStr = String(mm); padFresh = false; padShow();
     try { if (navigator.vibrate) navigator.vibrate(30); } catch(e){}
-    if (padCfg.nav316){ padNavGo316(1); msg.textContent = (ttl ? ttl + "：" : "") + fmt(mm) + "mm を入れました → 次の辺"; setTimeout(fit935, 150); }
+    if (padCfg.nav316){ const i949 = (padCfg.nav316.prevI + 1) % Math.max(1, (S.edges || []).length), n949 = padCfg.nav316.next; padNavGo316(1); msg.textContent = circ949(i949 + 1) + " " + fmt(mm) + "mm を入れました → 次は " + circ949(n949); setTimeout(fit935, 150); }   /* CAD-949：短く */
     else { const cfg = padCfg; closePad(); cfg.done(mm); msg.textContent = (ttl ? ttl + "：" : "") + fmt(mm) + "mm を入れました"; }
   };
   /* ===== CAD-933：距離計へ直接つなぐ（売る前提。使う人に有料アプリを入れさせない）=====
@@ -12290,8 +12311,8 @@ $("padClose").addEventListener("click", closePad);
   [0, 600, 2000].forEach(t => setTimeout(webbleOn, t));
   const SVC = "02a6c0d0-0451-4000-b000-fb3210111989", CHR = "02a6c0d1-0451-4000-b000-fb3210111989";
   let mode = "key", bleDev = null;
-  const setMode = m => { mode = m; inp.style.display = m === "key" ? "" : "none"; if (m === "key") document.body.classList.remove("lz935"); };
-  const status = (st, t) => { msg.textContent = t; msg.style.color = st === "on" ? "#15803D" : st === "ng" ? "#B91C1C" : "#5B6673"; };
+  const setMode = m => { mode = m; inp.style.display = m === "key" ? "" : "none"; if (m === "key") document.body.classList.remove("lz935"); lzOn935(document.body.classList.contains("lz935")); };   /* CAD-949：帯の場所を決め直す */
+  const status = (st, t) => { msg.textContent = t; msg.style.color = st === "on" ? "#15803D" : st === "ng" ? "#B91C1C" : "#5B6673"; document.body.classList.toggle("lzng949", st === "ng"); };
   const parseBle = dv => { if (!dv || dv.byteLength < 11) return null; if (dv.getUint8(0) !== 0xC0 || dv.getUint8(1) !== 0x55 || dv.getUint8(2) !== 0x10 || dv.getUint8(3) !== 0x06) return null; const m = dv.getFloat32(7, true); return (m > 0 && m < 300) ? Math.round(m * 1000) : null; };
   const webBle = async () => {
     status("scan", "距離計を選んでください（距離計の電源と Bluetooth を入れておく）");
@@ -62138,7 +62159,7 @@ window.AREA816 = { get: function(){
 <script id="upd855">
 /* CAD-855：新しい版へ自動で切り替える。公開のたびに、この番号と version.json の番号をそろえる */
 (function(){
-  var V = "CAD-948", K = "cadUpd855";
+  var V = "CAD-949", K = "cadUpd855";
   window.APP_VER = V;
   function num(v){ var m = String(v || "").match(/(\d+)/); return m ? +m[1] : 0; }
   function go(v){ try { if (typeof save === "function") save(); } catch(e){} try { sessionStorage.setItem(K, v); } catch(e){} var c = ""; try { c = new URLSearchParams(location.search).get("cat") || ""; } catch(e){} location.replace(location.pathname + "?v=" + encodeURIComponent(v) + (c ? "&cat=" + encodeURIComponent(c) : "") + location.hash); }
