@@ -1464,6 +1464,8 @@ const WORK = [
   ["tq3_478", "耐震等級3の上乗せ（構造計算・金物の追加）（仮）", "円/式", 0, 200000],
   ["junT478", "省令準耐火の上乗せ（石膏ボード増し・ファイヤーストップ）（仮）", "円/㎡", 0, 1500],
   ["bouiBouyou", "防蟻・防腐処理（床下・土台まわり）", "円/㎡", 0, 1500],
+  ["ykFilm", "床下 防湿フィルム敷き（0.15mm・重ね150・押さえ）（仮）", "円/㎡", 0, 800], ["ykChosi", "床下 調湿材（除湿剤）敷き詰め（仮）", "円/㎡", 0, 3000],   /* CAD-965：④ 床下でやる事 */
+  ["ykSumi", "床下 調湿木炭 敷き詰め（仮）", "円/㎡", 0, 3500], ["ykKanki", "床下換気扇（本体・取付・電源）（仮）", "円/台", 0, 45000],
   ["gaikoDoma", "外構 土間コンクリート", "円/㎡", 0, 13000],
   ["gaikoFence", "外構 フェンス", "円/m", 0, 12000],
   ["gaikoMon", "外構 門まわり（門柱・ポスト・表札）", "円/式", 0, 250000], ["gaikoCar", "外構 カーポート（材工）", "円/台", 0, 280000],
@@ -8892,7 +8894,7 @@ function calc00(){
     } else {
       roomStats(ch).forEach(m => {
         const poly = [[m.bb.x0, m.bb.y0], [m.bb.x1, m.bb.y0], [m.bb.x1, m.bb.y1], [m.bb.x0, m.bb.y1]];
-        scopes.push({label: `${roomLbl(m.r)}　${fmt(m.area, 1)}㎡`, cid: m.cid, area: m.area, ca: m.ca, wallN: m.wall, ff: m.f, rp: (m.rr && m.f !== "none" && window.RR959) ? RR959.plan(m.rr, m.area) : null,   /* CAD-959：3Dで選んだ床 */ fw: m.w, fc: m.c, ft: m.ft, wm: m.wm || S.rfWallMat, cm: m.cm || S.rfCeilMat, ccur: m.cc || S.rfCeilCur || "board", maw: m.mw ? m.mw === "yes" : !!S.rfMawari, tat: m.tat, zcut: m.zcut || 0, ecu: cuts198.roomFloor[m.cid] || 0, ccW: cuts198.roomW[m.cid] || 0, ccC: cuts198.roomC[m.cid] || 0, perOki: m.per, perHab: Math.max(0, m.per - uchiDed958(m)), uchi958: uchiDed958(m) > 0, dim: (q => [q.w, q.h])(coreBB951(m)), sd954: sides954(coreBB951(m)), lbl951: roomLbl(m.r), hab: {cut: m.cut, doors: m.doors}, jr: () => joistRuns(m.bb.w >= m.bb.h, poly, m.bb)});
+        scopes.push({label: `${roomLbl(m.r)}　${fmt(m.area, 1)}㎡`, cid: m.cid, area: m.area, ca: m.ca, wallN: m.wall, ff: m.f, rp: (m.rr && (m.f !== "none" || (m.rr.yk && Object.keys(m.rr.yk).some(k => m.rr.yk[k]))) && window.RR959) ? RR959.plan(m.rr, m.area) : null,   /* CAD-959：3Dで選んだ床。CAD-965：床は工事なしでも床下だけ選んだ部屋は入れる */ fw: m.w, fc: m.c, ft: m.ft, wm: m.wm || S.rfWallMat, cm: m.cm || S.rfCeilMat, ccur: m.cc || S.rfCeilCur || "board", maw: m.mw ? m.mw === "yes" : !!S.rfMawari, tat: m.tat, zcut: m.zcut || 0, ecu: cuts198.roomFloor[m.cid] || 0, ccW: cuts198.roomW[m.cid] || 0, ccC: cuts198.roomC[m.cid] || 0, perOki: m.per, perHab: Math.max(0, m.per - uchiDed958(m)), uchi958: uchiDed958(m) > 0, dim: (q => [q.w, q.h])(coreBB951(m)), sd954: sides954(coreBB951(m)), lbl951: roomLbl(m.r), hab: {cut: m.cut, doors: m.doors}, jr: () => joistRuns(m.bb.w >= m.bb.h, poly, m.bb)});
       });
     }
     const wc831 = (typeof wcCuts831 === "function") ? wcCuts831(ch) : { cutW: {}, cutC: {}, tw: 0, tc: 0, items: [] };   /* CAD-831 */
@@ -62615,6 +62617,7 @@ window.AREA816 = { get: function(){
 .rr959 .fb{display:grid;grid-template-columns:repeat(5,1fr);gap:4px;margin-top:6px}
 </style>
 <script id="rr959">
+// @block rr959
 /* ===== CAD-959：部屋ごとの「3Dで選ぶ」床（翔伍 12/07 の打ち合わせ。引き継ぎ-3Dで選ぶ床壁天井-1207）=====
    部屋を押す →「○○の仕上げ」の一番上に ①今の床 ②あとの床 ＋ 3D。押す＝そこから上ぜんぶやり直す、長押しでなぞる＝1本ずつ。
    持ち方：部屋の仕上げ S.roomFin の1件に rr ＝ {now, aft, sel, ones:{"neda:3":{k,i}}, ue, oki}。
@@ -62629,6 +62632,23 @@ window.AREA816 = { get: function(){
   var NE = 45, CUR2NOW = {wood: "wood", tatami: "tatami", cf: "cf", dobuki: "doma"}, NOW2CUR = {wood: "wood", tatami: "tatami", cf: "cf", doma: "dobuki"};
   var WOODT = ["flComp", "flSheet", "flMuku", "flMuku30", "flHerring"], CFT = ["flCF", "floorFin"];
   function clone(o){ return JSON.parse(JSON.stringify(o)); }
+  /* ===== CAD-965（翔伍 12/07「布基礎の時防湿フィルムを敷く。除湿剤を敷き詰める、炭…住宅用思い当たるものいれて」「立体にも表示できるね」）=====
+     ④ 床下でやる事。rr.gnd＝床下の地面（soil 土／con コンクリート）、rr.yk＝{film, con, chosi, sumi, ari, dan, kanki}。土間の部屋には出さない。
+     あり得ない組み合わせは止める：地面がコンクリートなら防湿フィルム・防湿コンクリートは出さない／防湿コンクリートの下のフィルムは込み／調湿材と木炭はどちらか1つ。
+     二重計算しない：仕様の床断熱（S.danF）で数える部屋、白蟻の補修（S.hgAri）を見る時は「込み」にして数えない。見積は mat の最後の ykMat だけ */
+  var YK = [["film", "防湿フィルム"], ["con", "防湿コンクリート"], ["chosi", "調湿材（除湿剤）"], ["sumi", "調湿木炭"], ["ari", "防蟻処理"], ["dan", "床断熱"], ["kanki", "床下換気扇"]];
+  var YKN = {film: "防湿フィルム 0.15mm", con: "防湿コンクリート 60mm", chosi: "調湿材（除湿剤）", sumi: "調湿木炭", ari: "防蟻処理（土・木）", dan: "床断熱（大引の間）", kanki: "床下換気扇"};
+  var YKKEY = {film: "ykFilm", con: "kisoBoshitsu", chosi: "ykChosi", sumi: "ykSumi", ari: "bouiBouyou", dan: "danF", kanki: "ykKanki"};
+  var YKINC = {film: "防湿コンクリートの下に入っています", ari: "白蟻の補修（防蟻込み）に入っています", dan: "仕様の床断熱で入っています"};
+  function ykOn(rr){ var y = (rr && rr.yk) || {}; return Object.keys(y).some(function(k){ return y[k]; }); }
+  function ykState(rr, P){
+    var g = rr.gnd || "soil", y = rr.yk || {}, o = {};
+    YK.forEach(function(it){ o[it[0]] = y[it[0]] ? "on" : "off"; });
+    if (g === "con"){ o.film = "hide"; o.con = "hide"; }
+    else if (y.con) o.film = "inc";
+    try { if (S.hgAri === "maybe") o.ari = "inc"; if (S.danF && P && P.dan) o.dan = "inc"; } catch(e){}
+    return o;
+  }
   function nmF(k){ return k === "tatami" ? "畳" : k === "cf" ? "CF・タイル" : "フローリング"; }
 
   /* 今の設定（rr が無い部屋）から、最初の選び方を作る */
@@ -62648,6 +62668,15 @@ window.AREA816 = { get: function(){
 
   /* 計算（mm）。area＝部屋の㎡ */
   function plan(rr, area){
+    var P = plan0(rr, area); rr = rr || {};
+    P.yk = []; P.gnd = rr.gnd || "soil";
+    if ((rr.now || "wood") === "doma") return P;
+    var st = ykState(rr, P);
+    YK.forEach(function(it){ if (st[it[0]] === "on") P.yk.push(it[0]); });
+    if (P.yk.length) P.chips = P.chips.concat([["b", "床下：" + P.yk.map(function(k){ return YKN[k]; }).join("・")]]);
+    return P;
+  }
+  function plan0(rr, area){
     rr = rr || {}; area = +area || 0;
     var now = rr.now || "wood", fa = rr.aft === "none" || !rr.aft ? now : rr.aft;
     var P = {now: now, fa: fa, rm: {}, part: {}, warn: "", adjM: null, adjTxt: "", neH: NE, f: "none", finNew: false, finKind: null, ft: rr.ft || "",
@@ -62714,6 +62743,10 @@ window.AREA816 = { get: function(){
   }
   /* 部屋の一覧に出す短い文 */
   function short(e){
+    var s0 = short0(e), rr = e && e.rr; if (!rr || rr.now === "doma") return s0;
+    var n = plan(rr, 0).yk.length; return n ? s0 + "・床下" + n : s0;
+  }
+  function short0(e){
     var rr = e && e.rr; if (!rr) return "";
     var P = plan(rr, 0);
     if (rr.now === "doma") return rr.aft === "none" || !rr.aft ? "土間のまま" : "土間に" + (rr.oki ? "置き床" : "床") + "・" + nmF(P.fa);
@@ -62730,7 +62763,16 @@ window.AREA816 = { get: function(){
   }
 
   /* ===== 見積（scMaterials から呼ぶ）。A＝{lum, sheet, rows, ap, simplePrice, joistFrame, work, fmt} ===== */
-  function mat(sc, A){
+  function mat(sc, A){ mat0(sc, A); ykMat(sc, A); }
+  function ykMat(sc, A){
+    var P = sc.rp; if (!P || !P.yk || !P.yk.length) return;
+    var a = +sc.area || 0;
+    P.yk.forEach(function(k){
+      if (k === "kanki") A.work("ykKanki", "床下換気扇（本体・取付・電源）", 1, "台", "1台（床下の湿気を外へ出す）");
+      else if (a > 0) A.work(YKKEY[k], "床下 " + YKN[k], a, "㎡");
+    });
+  }
+  function mat0(sc, A){
     var P = sc.rp; if (!P || P.legacy) return;
     var a0 = sc.area, nSh = Math.ceil(a0 / 1.6562 * 1.05), PIL = +S.pil || 105, sec = function(h){ return h <= 45 ? 45 : h <= 60 ? 60 : 90; };
     var o = P.ones, tot = o.neda + o.obiki + o.tsuka;
@@ -62799,6 +62841,10 @@ window.AREA816 = { get: function(){
       '<div class="fb" data-fb style="display:none"></div>' +
       '<button type="button" class="o ue" data-ue>＋ 上に貼る（今の床はそのまま）</button><div class="g2" data-oki style="display:none"><button type="button" class="o" data-okv="0">木で床を組む</button><button type="button" class="o" data-okv="1">置き床</button></div>' +
       '<div class="leg"><span><i style="background:#ff8a8a"></i>はがす</span><span><i style="background:#ffc46b"></i>一部はがして戻す</span><span><i style="background:#8fb6ff"></i>新しく作る</span><span><i style="background:#ddd;border:1px solid #bbb"></i>そのまま</span></div>' +
+      '<div data-ykw><div class="lab">④ 床下でやる事 <small style="font-weight:600;color:#6b7280">押すと「あと」の立体と見積に入ります</small></div>' +
+      '<div class="g2" style="margin-top:0;align-items:center"><span style="font-size:12px;font-weight:800;color:#374151;flex:0 0 auto">今の床下の地面</span><button type="button" class="o" data-gnd="soil">土</button><button type="button" class="o" data-gnd="con">コンクリート</button></div>' +
+      '<div class="g" style="grid-template-columns:repeat(2,1fr);margin-top:6px">' + YK.map(function(it){ return '<button type="button" class="o" data-yk="' + it[0] + '">' + it[1] + "</button>"; }).join("") + '</div>' +
+      '<div class="hint" data-ykh style="display:none"></div></div>' +
       '<div class="r9res"></div>';
     host.appendChild(el);
     var q = function(s){ return el.querySelector(s); }, wrap = q(".wrap");
@@ -62815,7 +62861,13 @@ window.AREA816 = { get: function(){
       var ok = q("[data-oki]"); ok.style.display = rr.now === "doma" && rr.aft !== "none" ? "" : "none";
       ok.querySelectorAll("[data-okv]").forEach(function(b){ b.classList.toggle("on", (b.dataset.okv === "1") === !!rr.oki); });
       q("[data-q3]").textContent = rr.now === "doma" ? "③ 土間の上に床を作る（②で、あとの床を選ぶ）" : "③ どこからやり直す？　絵を押す";
-      var P = plan(rr, r.area);
+      var P = plan(rr, r.area), ys = ykState(rr, P), yw = q("[data-ykw]");
+      yw.style.display = rr.now === "doma" ? "none" : "";
+      el.querySelectorAll("[data-gnd]").forEach(function(b){ b.classList.toggle("on", b.dataset.gnd === (rr.gnd || "soil")); });
+      el.querySelectorAll("[data-yk]").forEach(function(b){ var v = ys[b.dataset.yk]; b.style.display = v === "hide" ? "none" : ""; b.classList.toggle("on", v === "on"); b.style.borderStyle = v === "inc" ? "dashed" : ""; b.style.color = v === "inc" ? "#6b7280" : ""; b.textContent = YK.filter(function(it){ return it[0] === b.dataset.yk; })[0][1] + (v === "inc" ? "（込み）" : ""); });
+      var yh = q("[data-ykh]"), open9 = P.rm.ply || P.rm.neda || P.rm.obiki;
+      yh.textContent = P.yk.length && !open9 ? "床をはがさない時は、点検口から床下にもぐって作業します（点検口が無ければ作ります）" : (rr.gnd === "con" ? "地面がコンクリートなので、防湿フィルム・防湿コンクリートは要りません" : "");
+      yh.style.display = yh.textContent ? "" : "none";
       q(".r9res").innerHTML = esc9(P.txt) + '<div class="chips">' + P.chips.map(function(c){ return '<span class="' + c[0] + '">' + esc9(c[1]) + "</span>"; }).join("") + "</div>" + (P.warn ? '<div class="warn">⚠ ' + esc9(P.warn) + "</div>" : "");
       var fb = q("[data-fb]");
       if (ctx.fail && rr.now !== "doma"){ fb.style.display = ""; fb.innerHTML = ORD.map(function(k){ return '<button type="button" class="o' + (rr.sel === k ? " on" : "") + '" data-fbk="' + k + '">' + (k === "fin" ? FIN[rr.now].n : k === "ply" ? PLY[rr.now].n : NM[k]) + "</button>"; }).join(""); }
@@ -62834,6 +62886,20 @@ window.AREA816 = { get: function(){
         rr.ue = !rr.ue; if (rr.ue){ rr.sel = null; rr.ones = {}; if (rr.aft === "tatami") rr.aft = "wood"; } save1();
       }
       else if (b.dataset.okv != null){ rr.oki = b.dataset.okv === "1"; save1(); }
+      else if (b.dataset.gnd){ rr.gnd = b.dataset.gnd; if (rr.gnd === "con" && rr.yk){ delete rr.yk.film; delete rr.yk.con; } save1(); }
+      else if (b.dataset.yk){
+        var yk = b.dataset.yk, yv = ykState(rr, plan(rr, r.area))[yk];
+        if (yv === "inc"){ flash(YKINC[yk] || "込みです"); return; }
+        rr.yk = rr.yk || {};
+        if (rr.yk[yk]) delete rr.yk[yk];
+        else {
+          rr.yk[yk] = true; ctx.view = "aft";
+          if (yk === "chosi" && rr.yk.sumi){ delete rr.yk.sumi; save1("調湿材と木炭は、どちらか1つで足ります（木炭を外しました）"); ui(); return; }
+          if (yk === "sumi" && rr.yk.chosi){ delete rr.yk.chosi; save1("調湿材と木炭は、どちらか1つで足ります（調湿材を外しました）"); ui(); return; }
+          if (yk === "con") delete rr.yk.film;
+        }
+        save1();
+      }
       else if (b.dataset.fbk){ rr.ue = false; rr.ones = {}; rr.sel = rr.sel === b.dataset.fbk ? null : b.dataset.fbk; save1(); }
       else return;
       ui();
@@ -62902,6 +62968,23 @@ window.AREA816 = { get: function(){
         var s2 = isOne("obiki", a) ? (A ? "new" : "rm") : st("obiki");
         box(0, X, Y_OB, Y_OB + OB, z - OB / 2, z + OB / 2, 0xc49a62, {k: "obiki", i: a}, s2);
       });
+      /* CAD-965：床下の地面（今）と、④ で選んだ床下の物（あと）。物の色はそのままの色（青く染めない）で、札に「新」 */
+      var gC = (rr.gnd || "soil") === "con", on9 = {}; (P.yk || []).forEach(function(k){ on9[k] = 1; });
+      box(0, X, -0.004, gC ? 0.05 : 0, 0, Z, gC ? 0xb4b4ad : 0xa98f6c);
+      tag(gC ? "床下：コンクリート" : "床下：土", [0, 0.02, Z], "");
+      if (A && P.yk && P.yk.length){
+        var yb = gC ? 0.05 : 0;
+        if (on9.con){ box(0, X, 0, 0.06, 0, Z, 0xc4c4bd, null, "new"); yb = 0.06; tag("新 防湿コンクリート60（下にフィルム）", [X * 0.5, 0.06, Z], "b"); }
+        else if (on9.film){ box(0, X, yb, yb + 0.004, 0, Z, 0xe4eef5, null, null, 0.8); yb += 0.004; tag("新 防湿フィルム0.15", [X * 0.2, yb, Z], "b"); }
+        if (on9.ari){ box(0, X, yb, yb + 0.003, 0, Z, 0x9fd18b, null, null, 0.4); yb += 0.003; tag("新 防蟻処理（土・木）", [X * 0.8, yb, Z], "b"); }
+        if (on9.chosi || on9.sumi){
+          var bc = on9.sumi ? 0x34363a : 0xf3f1ea;
+          [0.75, 1.66, 2.5].forEach(function(x){ [0.5, 1.3].forEach(function(z){ box(x - 0.17, x + 0.17, yb, yb + 0.05, z - 0.12, z + 0.12, bc); }); });
+          tag("新 " + (on9.sumi ? "調湿木炭（袋）" : "調湿材（袋）"), [2.5, yb + 0.05, 1.42], "b");
+        }
+        if (on9.dan){ [[0.145, 0.865], [0.955, 1.675]].forEach(function(zz){ box(0, X, Y_OB + 0.01, Y_OB + OB, zz[0], zz[1], 0xa9d3f0, null, null, 0.92); }); tag("新 床断熱", [X, Y_OB + OB / 2, 1.3], "b"); }
+        if (on9.kanki){ box(X - 0.36, X - 0.04, yb, yb + 0.22, Z / 2 - 0.16, Z / 2 + 0.16, 0x6b7280); tag("新 床下換気扇", [X - 0.2, yb + 0.22, Z / 2], "b"); }
+      }
       var neH = NEm, plyN = p0, finN = f0;
       if (A && (P.rm.fin || P.rm.ply || P.rm.neda)){ finN = P.rm.fin ? FIN[fa] : f0; plyN = P.rm.ply ? PLY[fa] : p0; if (P.rm.neda) neH = Math.max(0.02, P.neH / 1000); }
       var NX = []; for (var x = 0.05; x < X; x += 0.303) NX.push(x); NX.push(X - 0.03);
@@ -63653,7 +63736,7 @@ window.AREA816 = { get: function(){
 <script id="upd855">
 /* CAD-855：新しい版へ自動で切り替える。公開のたびに、この番号と version.json の番号をそろえる */
 (function(){
-  var V = "CAD-964", K = "cadUpd855";
+  var V = "CAD-965", K = "cadUpd855";
   window.APP_VER = V;
   function num(v){ var m = String(v || "").match(/(\d+)/); return m ? +m[1] : 0; }
   function go(v){ try { if (typeof save === "function") save(); } catch(e){} try { sessionStorage.setItem(K, v); } catch(e){} var c = ""; try { c = new URLSearchParams(location.search).get("cat") || ""; } catch(e){} location.replace(location.pathname + "?v=" + encodeURIComponent(v) + (c ? "&cat=" + encodeURIComponent(c) : "") + location.hash); }
