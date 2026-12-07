@@ -48906,6 +48906,7 @@ body #st2 #zRow button:is(#zUndoBtn,#zRedoBtn):disabled{opacity:.6}
     if (V.ktSh && V.ktSh.style.display !== "none" && V.ktSh.dataset.mode !== "roof"){ ktSheetEnd980(); return; }   /* CAD-980：選ぶ板が出ている時は、閉じるだけ（屋根の範囲は続けて押せる） */
     if (KTD980 && STEP980 >= 5 && STEP980 < 8){ var rh = false; try { rh = roofTap980(cx, cy); } catch(e){ warn("屋根の面を選べませんでした", e); } if (rh) return; }   /* CAD-980：屋根の面を押して範囲を選ぶ */
     if (V.ktSh && V.ktSh.style.display !== "none"){ ktSheetEnd980(); return; }
+    if (KTD980 && STEP980 < 8 && S.mode !== "zo"){ var rq = false; try { rq = rrTap980(cx, cy); } catch(e){ warn("押した部屋を調べられませんでした", e); } if (rq) return; }   /* CAD-980 段階4：リフォームは床を押して、その部屋を作り直す */
     if (KTD980 && STEP980 < 8){ var kh = false; try { kh = kt980Tap(cx, cy); } catch(e){ warn("押した層を調べられませんでした", e); } if (kh) return; }   /* CAD-980：層を押して変える */
     var rc = V.cvs.getBoundingClientRect(), nx = (cx - rc.left) / rc.width * 2 - 1, ny = -((cy - rc.top) / rc.height * 2 - 1);
     place(); cam.updateMatrixWorld(true);
@@ -49310,13 +49311,15 @@ body #st2 #zRow button:is(#zUndoBtn,#zRedoBtn):disabled{opacity:.6}
      ・床（仕上げ）は6から、壁・天井は7（ボード：本物の窓の枠も出る）から、クロス・巾木・廻り縁・器具・室内の戸は8から
      ・外のサッシ・玄関ドアの戸は4（合板）から。外の枠は KT980 が4〜6だけ描く。屋根（ROOF973）は5から。階段は2から
      ・表示だけ。見積は変えない（段階2から、層を押して変えると見積の記録を直す） */
+  /* はがす所を赤に（部屋の「○○から」＝ rr.sel。家の骨組みの画面と同じ決まり） */
+  function red980(kind, x, y){ var r = null; try { r = window.roomAt(x, y); } catch(e){} if (!r) return false; var e = null; try { e = roomFinOf(r); } catch(x2){} var rr = e && e.rr, si = rr && rr.sel ? ["fin", "ply", "neda", "obiki", "tsuka"].indexOf(rr.sel) : -1; return kind === "neda" ? si >= 2 : kind === "obiki" ? si >= 3 : kind === "tsuka" ? si >= 4 : false; }
   function sk980(){
     if (!window.KT980 || !MODEL || !scene || !T) return null;
-    var sig = ""; try { sig = JSON.stringify([MODEL.rev, MODEL.fi, MODEL.pid, S.danW || 0, S.danF || 0, S.danC || 0, S.tr || "", S.kisoType || "", S.floor || "", S.ch || 0, S.fuko || 0, S.colPe || 0, S.colPi || 0, (S.sashes || []).length, (S.parts2D || []).length, S.mabaSec || "", S.mabaKata || "", S.floorKoho || "", S.joistSec || "", S.suji || ""]); } catch(e){ sig = String(Math.random()); }
+    var sig = ""; try { sig = JSON.stringify([MODEL.rev, MODEL.fi, MODEL.pid, S.danW || 0, S.danF || 0, S.danC || 0, S.tr || "", S.kisoType || "", S.floor || "", S.ch || 0, S.fuko || 0, S.colPe || 0, S.colPi || 0, (S.sashes || []).length, (S.parts2D || []).length, S.mabaSec || "", S.mabaKata || "", S.floorKoho || "", S.joistSec || "", S.suji || "", JSON.stringify(S.roomFin || [])]); } catch(e){ sig = String(Math.random()); }
     if (SK980 && SKSIG980 === sig) return SK980;
     if (SK980){ scene.remove(SK980.root); try { KT980.dispose(SK980.G); } catch(e){} SK980 = null; }
     SKSIG980 = sig;
-    var G = null; try { G = KT980.build(T, { gl: GL - (MODEL.fi || 0) * 2850, ch: MODEL.ch }); } catch(e){ warn("骨組みを作れませんでした", e); G = null; }
+    var G = null; try { G = KT980.build(T, { gl: GL - (MODEL.fi || 0) * 2850, ch: MODEL.ch, red: red980 }); } catch(e){ warn("骨組みを作れませんでした", e); G = null; }
     if (!G) return null;
     var g = new T.Group(); g.name = "kt980";
     ["kiso", "yuka", "hone", "ten", "koya", "dan", "danC", "ply", "noji", "sash"].forEach(function(k){ G[k].name = "kt_" + k; g.add(G[k]); });
@@ -49505,6 +49508,60 @@ body #st2 #zRow button:is(#zUndoBtn,#zRedoBtn):disabled{opacity:.6}
     var bo = el("button", BTN + ";border:2px solid var(--ai,#2563B0);color:var(--ai,#2563B0);font-weight:900", zo9 ? "屋根の画面を開く" : "工事の選び方を開く"); bo.type = "button";
     bo.onclick = function(){ ktSheetEnd980(); close(); try { ROOF973.open(); } catch(e){} };
     row.appendChild(bo); box.appendChild(row); box.style.display = "flex";
+  }
+  /* ===== CAD-980 段階4：リフォームは「下げた所＝やり直す所」（翔伍 12/08。今の「③ どこからやり直す？」を立体で決める）=====
+     つまみを下げて、やり直す部屋の床を押す → その部屋を「その工程まで裸にして、作り直す」。記録は ③ と同じ S.roomFin（rr・f・w・c）＝見積も同じ1か所（二重に数えない）
+     床：屋根・合板まで＝仕上げだけ（fin）／断熱まで＝下地板から（ply）／骨組みまで＝下地板から＋床断熱／基礎まで＝束から（床組ぜんぶ）
+     壁：ボード＝クロス張替え／それより下＝ボード張替え。天井：ボード＝クロス張替え／それより下＝ボード張替え／基礎まで＝下地から */
+  var RRF980 = { 1: ["tsuka", "束から（床組ぜんぶ）"], 2: ["ply", "下地板から＋床断熱"], 3: ["ply", "下地板から"], 4: ["fin", "仕上げだけ"], 5: ["fin", "仕上げだけ"] };
+  var RRW980 = { cloth: "クロス張替え", board: "ボード張替え", frame: "下地から" };
+  function rrPlan980(s){ return { f: s <= 5 ? RRF980[s] : null, w: s >= 8 ? null : s === 7 ? "cloth" : "board", c: s >= 8 ? null : s === 7 ? "cloth" : s === 1 ? "frame" : "board" }; }
+  function rrApply980(r, s, off){
+    var R2 = roomsCalc(), at = function(e){ var i = Math.floor((e.p[0] - R2.b.x0) / R2.st), j = Math.floor((e.p[1] - R2.b.y0) / R2.st); return i >= 0 && j >= 0 && i < R2.NX && j < R2.NY && R2.comp[j * R2.NX + i] === r.cid; };
+    var e0 = roomFinOf(r) || {}, cur = Object.assign({}, e0), pl = rrPlan980(s); delete cur.p; delete cur.auto;
+    if (window.RR959 && (off || pl.f)){
+      var rr = RR959.init(e0); rr.ones = {}; rr.ue = false; rr.yk = rr.yk || {};
+      if (off) rr.sel = null;
+      else if (rr.now !== "doma"){ rr.sel = pl.f[0]; if (rr.aft === "none") rr.aft = rr.now === "tatami" ? "wood" : rr.now; if (s === 2) rr.yk.dan = true; }
+      var P = RR959.plan(rr, r.area); cur.rr = rr; cur.f = off ? "none" : P.f; cur.cur = RR959.NOW2CUR[rr.now]; cur.t = rr.ft || cur.t;
+    }
+    if (off){ cur.w = "none"; cur.c = "none"; } else { if (pl.w) cur.w = pl.w; if (pl.c) cur.c = pl.c; }
+    Object.keys(cur).forEach(function(k){ if (cur[k] === "" || cur[k] == null) delete cur[k]; });
+    S.roomFin = (S.roomFin || []).filter(function(e){ return !at(e); }); S.roomFin.push(Object.assign({ p: r.p.slice() }, cur));
+    try { save(); } catch(e){} try { if (typeof drawPlan === "function") drawPlan(); } catch(e){} try { if (typeof drawSpec === "function") drawSpec(); } catch(e){}
+  }
+  function rrNm980(r){ try { return (typeof roomDispNm366 === "function" && roomDispNm366(r)) || r.label || "部屋"; } catch(e){ return r.label || "部屋"; } }
+  function rrSheet980(r){
+    var s = STEP980, pl = rrPlan980(s), box = V.ktSh; if (!box){ ktSheet980("ma"); box = V.ktSh; }
+    box.textContent = ""; box.dataset.mode = "rr";
+    var e0 = null; try { e0 = roomFinOf(r); } catch(e){} var now = ""; try { now = (window.RR959 && e0) ? RR959.short(e0) : ""; } catch(e){}
+    var hd = el("div", "display:flex;align-items:flex-start;gap:8px"), tt = el("div", "flex:1;min-width:0");
+    tt.appendChild(el("div", "font-size:16px;font-weight:900", rrNm980(r) + "を「" + KT980.STEPS[s - 1] + "」まで裸にして、作り直す"));
+    tt.appendChild(el("div", "font-size:12px;color:#5B6673;margin-top:2px", "今：" + (now && now !== "工事なし" ? now : "工事なし")));
+    var bx = el("button", BTN, "閉じる"); bx.type = "button"; bx.onclick = function(){ ktSheetEnd980(); };
+    hd.appendChild(tt); hd.appendChild(bx); box.appendChild(hd);
+    var li = el("div", "font-size:13px;line-height:1.7;padding:6px 10px;border-radius:10px;background:#FFF4F4;color:#7F1D1D");
+    li.innerHTML = "床：" + (pl.f ? pl.f[1] : "今のまま") + "<br>壁：" + (pl.w ? RRW980[pl.w] : "今のまま") + "<br>天井：" + (pl.c ? RRW980[pl.c] : "今のまま");
+    box.appendChild(li);
+    var row = el("div", "display:flex;gap:6px;flex-wrap:wrap");
+    var bg = el("button", BTN + ";border:2px solid #C62828;color:#C62828;font-weight:900", "この部屋を作り直す"); bg.type = "button";
+    bg.onclick = function(){ rrApply980(r, s, false); ktSheetEnd980(); try { kt980(); } catch(e){} renderNow(); say(rrNm980(r) + "を「" + KT980.STEPS[s - 1] + "」から作り直す見積にしました", 2800); };
+    var bn = el("button", BTN, "この部屋は工事なし"); bn.type = "button";
+    bn.onclick = function(){ rrApply980(r, s, true); ktSheetEnd980(); try { kt980(); } catch(e){} renderNow(); say(rrNm980(r) + "は工事なしにしました", 2400); };
+    var b3 = el("button", BTN, "③で細かく"); b3.type = "button";
+    b3.onclick = function(){ ktSheetEnd980(); close(); try { roomFinSheet(r); } catch(e){} };
+    row.appendChild(bg); row.appendChild(bn); row.appendChild(b3); box.appendChild(row); box.style.display = "flex"; renderNow();
+  }
+  /* 押した所の床の点（図面の mm）→ 部屋。骨組みの床まわり・床の仕上げ・床下のコンクリートを押した時 */
+  function rrTap980(cx, cy){
+    if (S.mode === "zo" || !window.RR959) return false;
+    var rc = V.cvs.getBoundingClientRect(), v = new T.Vector2((cx - rc.left) / rc.width * 2 - 1, -((cy - rc.top) / rc.height * 2 - 1));
+    place(); cam.updateMatrixWorld(true); var ray = new T.Raycaster(), cand = []; ray.setFromCamera(v, cam);
+    ray.intersectObjects(root.children, true).forEach(function(q){ if (!vis980(q.object)) return; var tg = (q.object.userData.tags || [])[q.faceIndex]; if (tg) cand.push({ d: q.distance, p: q.point, fl: tg.k === "floor" }); });
+    if (SK980 && SK980.root.visible) ray.intersectObject(SK980.root, true).forEach(function(q){ if (!vis980(q.object)) return; var pp = partOf980(q.object), fl = pp.grp === "yuka" || pp.grp === "kiso" || pp.part === "plyF" || pp.part === "danF"; cand.push({ d: q.distance, p: q.point, fl: fl }); });
+    cand.sort(function(a, b){ return a.d - b.d; }); var h = cand[0]; if (!h || !h.fl) return false;
+    var r = null, rA = window.roomAt; try { r = rA(h.p.x / K, h.p.z / K); for (var k9 = 0; !r && k9 < 8; k9++){ var an = k9 * Math.PI / 4; r = rA(h.p.x / K + Math.cos(an) * 120, h.p.z / K + Math.sin(an) * 120); } } catch(e){} if (!r) return false;   /* RITTAI の中の roomAt とは別（図面の部屋）。壁の上を押した時は少し横を見る */
+    rrSheet980(r); return true;
   }
   function ceilShow(on){
     Object.keys(UNITS).forEach(function(k){ var o = UNITS[k].obj; if (o) o.children.forEach(function(c){ if (c.userData && c.userData.ceil) c.visible = on; }); });
@@ -50896,7 +50953,7 @@ body #st2 #zRow button:is(#zUndoBtn,#zRedoBtn):disabled{opacity:.6}
     me: function(){ if (!fp || !V || !V.open) return null; return { x: fp.x / K, y: fp.z / K, h: fp.y / K, yaw: fp.yaw }; },
     tsuke841: function(){ try { return tsukeCount841(); } catch(e){ return 0; } },
     koutei: function(n){ return n == null ? STEP980 : step980(n); },   /* CAD-980：工程のつまみ（1基礎〜8クロス）。step は土間の下がりで使っている */
-    ktTap: function(cx, cy){ return kt980Tap(cx, cy); }, roofTap: function(cx, cy){ return roofTap980(cx, cy); }, ktSheet: function(k, a){ ktSheet980(k, a); return !!(V && V.ktSh && V.ktSh.style.display !== "none"); },
+    ktTap: function(cx, cy){ return kt980Tap(cx, cy); }, rrTap: function(cx, cy){ return rrTap980(cx, cy); }, roofTap: function(cx, cy){ return roofTap980(cx, cy); }, ktSheet: function(k, a){ ktSheet980(k, a); return !!(V && V.ktSh && V.ktSh.style.display !== "none"); },
     kt980: function(){ var G = SK980 && SK980.G; return G ? { info: G.info, shown: STEP980 < 8 && SK980.root.visible, vis: { kiso: G.kiso.visible, koya: G.koya.visible, noji: G.noji.visible, hone: G.hone.visible, ten: G.ten.visible, dan: G.dan.visible, ply: G.ply.visible, sash: G.sash.visible } } : null; },
     roof973: function(){ OUTSIG = ""; try { outBuild(); outVis(); } catch(e){ warn("屋根を作れませんでした", e); } ask(); return !!OUTG; },   /* CAD-973：屋根を作り直す（Opus） */
     v: VER, stage: STAGE,
@@ -64331,7 +64388,7 @@ window.AREA816 = { get: function(){
 <script id="upd855">
 /* CAD-855：新しい版へ自動で切り替える。公開のたびに、この番号と version.json の番号をそろえる */
 (function(){
-  var V = "CAD-982", K = "cadUpd855";
+  var V = "CAD-983", K = "cadUpd855";
   window.APP_VER = V;
   function num(v){ var m = String(v || "").match(/(\d+)/); return m ? +m[1] : 0; }
   function go(v){ try { if (typeof save === "function") save(); } catch(e){} try { sessionStorage.setItem(K, v); } catch(e){} var c = ""; try { c = new URLSearchParams(location.search).get("cat") || ""; } catch(e){} location.replace(location.pathname + "?v=" + encodeURIComponent(v) + (c ? "&cat=" + encodeURIComponent(c) : "") + location.hash); }
