@@ -65,6 +65,7 @@
     if (!xs.length) throw new Error("no outline");
     var cx = (Math.min.apply(null, xs) + Math.max.apply(null, xs)) / 2, cy = (Math.min.apply(null, ys) + Math.max.apply(null, ys)) / 2;
     C.cx = cx; C.cy = cy; C.span = Math.max(Math.max.apply(null, xs) - Math.min.apply(null, xs), Math.max.apply(null, ys) - Math.min.apply(null, ys), 3000);
+    (C.kts || []).forEach(function(k){ try { KT980.dispose(k); } catch(e){} }); C.kts = [];
     C.mats = {}; C.tags = []; C.fz = []; C.fn = [];
     var dz = 0, dosa = +S.dosa || 240;
     eachFloor(function(i, n){
@@ -73,13 +74,26 @@
       for (var j = i + 1; j < n; j++) if (has[j]) up = true;
       var F = {yuka: new T.Group(), kabe: new T.Group(), ten: new T.Group()}; G.f[i] = F;
       ["yuka", "kabe", "ten"].forEach(function(k){ G[k].add(F[k]); });
-      if (has[i]) floorParts(F, i, dz, zb, up, dosa, cx, cy);
-      dz += zb + (up ? dosa : 180) + 40;   /* 次の階の FL＝桁（胴差）の下＋胴差のせい＋剛床28と仕上げ12 */
+      var KG = null;
+      if (has[i] && window.KT980){   /* CAD-980：骨組みは図面集・見積と同じ所から（柱・間柱＝framePos、基礎・床組＝KOZO.kiso、筋交い＝耐力壁、2階の梁＝KOZO.build）。歩く立体の工程のつまみと同じ物 */
+        try { KG = KT980.build(C.T, {fi: i, up: up, gl: ZK0, red: redAt, skipUp: true}); } catch(e){ KG = null; try { console.warn("[CAD-980]", e); } catch(x){} }
+        if (KG){ C.kts.push(KG); var at = function(g){ g.position.set(-cx / 1000, dz / 1000, -cy / 1000); return g; };
+          F.yuka.add(at(KG.kiso)); F.yuka.add(at(KG.yuka)); F.kabe.add(at(KG.hone)); F.ten.add(at(KG.ten)); tagsFor(i, dz, cx, cy); }
+      }
+      if (has[i] && !KG) floorParts(F, i, dz, zb, up, dosa, cx, cy);
+      dz += zb + (up ? (KG ? 150 : dosa) : 180) + 40;   /* 次の階の FL＝桁（胴差）の下＋胴差のせい（KT980 の胴差は 105×150）＋剛床28と仕上げ12 */
     });
     C.top = dz;
     /* CAD-977（翔伍 12/08「めちゃくちゃ重たい」）：同じ色の部材を1つにまとめて描く（2階建で数千本→色の数だけ）。形・色・押す所は同じ */
     ["yuka", "kabe", "ten"].forEach(function(k){ pack(G[k]); G.f.forEach(function(F){ if (F) pack(F[k]); }); });
     return G;
+  }
+  var ZK0 = -450;
+  /* CAD-980：はがす所（部屋の「○○から」）を赤に。kind＝neda／obiki／tsuka。今読み込んでいる階の部屋で見る */
+  function redAt(kind, x, y){ var r = null; try { r = roomAt(x, y); } catch(e){} if (!r) return false; var e = null; try { e = roomFinOf(r); } catch(x2){} var rr = e && e.rr, si = rr && rr.sel ? ORD.indexOf(rr.sel) : -1; return kind === "neda" ? si >= 2 : kind === "obiki" ? si >= 3 : kind === "tsuka" ? si >= 4 : false; }
+  function tagsFor(fi, dz, cx, cy){ var T = C.T, R = null; try { R = roomsCalc(); } catch(e){ return; }
+    R.rooms.forEach(function(r){ var e = null; try { e = roomFinOf(r); } catch(x){} var rr = e && e.rr, si = rr && rr.sel ? ORD.indexOf(rr.sel) : -1, sh = ""; try { sh = (window.RR959 && e) ? RR959.short(e) : ""; } catch(x){}
+      C.tags.push({text: nm(r) + (sh && sh !== "工事なし" ? "・" + sh : ""), p: new T.Vector3((r.p[0] - cx) / 1000, (dz + 60) / 1000, (r.p[1] - cy) / 1000), on: si >= 0 || (sh && sh !== "工事なし"), fi: fi}); });
   }
   function floorParts(G, fi, dz, zb, up, dosa, cx, cy){
     var T = C.T, D = collect(), R = D.R, O = D.O, ch = +S.ch || 2400, low = fi === 0, ZD = low ? -69 : -40, ZK = -450, TOP = up ? dosa : 180;   /* 1階：土台の天＝床から69下（根太45＋合板12＋仕上げ12）／2階：胴差の天＝床から40下（剛床28＋仕上げ12） */
@@ -278,6 +292,12 @@
     P.id = "ie968";
     var top = mk("div", "padding:10px 12px 8px;display:flex;align-items:center;gap:8px;border-bottom:1px solid #DCE3EB");
     top.appendChild(mk("div", "flex:1 1 auto;min-width:0", "<div style='font-size:17px;font-weight:900'>🏠 家の骨組み</div><div style='font-size:12px;color:#5B6673;margin-top:2px'>部屋の床を押すと、その部屋の「③ どこからやり直す？」が開きます</div>"));
+    /* CAD-980：いつもの立体（歩く）に、骨組みまでの工程で入る。上の段のつまみで、どんどん着せる・裸にする */
+    if (window.RITTAI && RITTAI.open && window.KT980){
+      var wb = mk("button", BB + ";flex:0 0 auto;padding:0 12px;border:2px solid #2563B0;color:#1E3A8A;background:#EAF2FB", "🚶 中を歩く"); wb.type = "button";
+      wb.onclick = function(){ close(); try { RITTAI.open({step: 2}).then(function(r){ if (r && !r.ok && r.why === "switch-off") open(); }); } catch(e){ open(); } };
+      top.appendChild(wb);
+    }
     var cb = mk("button", BB + ";flex:0 0 auto;padding:0 14px", "閉じる"); cb.type = "button"; cb.onclick = close; top.appendChild(cb);
     P.appendChild(top);
     var mid = mk("div", "flex:1 1 auto;min-height:0;position:relative;overflow:hidden;touch-action:none;background:linear-gradient(#F6F8FA,#EEF1F4)");   /* CAD-978：指をさっと動かした時にページのスクロールに取られない（部屋の3Dと同じ） */
