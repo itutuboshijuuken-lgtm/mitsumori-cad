@@ -53181,7 +53181,9 @@ body #st2 #zRow button:is(#zUndoBtn,#zRedoBtn):disabled{opacity:.6}
     if (partRecs782(r).length) mk("角の形", function(){ cornerSheet781(r); });   /* CAD-782：土間・床の一部分の角を 斜め／R に（781 の［框の角］を広げた） */   /* CAD-744：床ぜんぶ（今の［床］／リフォームは部屋の仕上げ）と床の一部分を1つの［仕上げ］に */
     /* CAD-698：部屋の横幅・奥行を数字で（今の CAD-139 の仕組み）。動かせる間仕切りがある向きだけ出す */
     var dz = roomDims(r), seen = {};
-    dz.forEach(function(en){ if (seen[en.dim]) return; seen[en.dim] = 1; var b = mk("", function(){ dimPad(en); }); b.innerHTML = '<span style="display:block;font-size:11px;font-weight:700;line-height:1.1">' + (en.dim === "w" ? "横幅" : "奥行") + '</span><span style="display:block;font-size:13px;line-height:1.2">' + Math.round(en.cur).toLocaleString("ja-JP") + "</span>"; b.style.padding = "0 8px"; });
+    dz.forEach(function(en){ if (seen[en.dim]) return; seen[en.dim] = 1; var b = mk("", function(){ dimPad(en); });
+      var u954 = dimMode954() === "uchi", fc954 = 0; try { fc954 = faces954(en); } catch(e){} var ms954 = u954 ? meas954(r, en.dim) : null, val954 = u954 ? (ms954 ? ms954.v : en.cur - fc954) : en.cur;   /* CAD-954：内法（実測／仮）か芯々 */
+      b.innerHTML = '<span style="display:block;font-size:11px;font-weight:700;line-height:1.1">' + (en.dim === "w" ? "横幅" : "奥行") + (u954 ? (ms954 ? '<span style="color:#1F7A44">実測</span>' : '<span style="color:#9A4A08">仮</span>') : "") + '</span><span style="display:block;font-size:13px;line-height:1.2">' + Math.round(val954).toLocaleString("ja-JP") + "</span>"; b.style.padding = "0 8px"; });
     var x = mk("×", function(){ window.__dot780 = null; closeRoom(); try { var z = zumen(); if (z) z.select(null); } catch(e){} }); x.style.padding = "0"; x.style.width = "44px";
     /* CAD-699：触った所（床・天井）に置く候補。触った点が今の部屋の中にある時だけ */
     var rp = (lastP && roomAtPt(lastP) && roomAtPt(lastP).cid === cid) ? lastP.slice() : null;
@@ -53304,7 +53306,11 @@ body #st2 #zRow button:is(#zUndoBtn,#zRedoBtn):disabled{opacity:.6}
         if (hz && (Math.abs(q.y1 - rr.y0) < 2 || Math.abs(q.y1 - rr.y1) < 2)) ov = Math.min(Math.max(q.x1, q.x2), rr.x1) - Math.max(Math.min(q.x1, q.x2), rr.x0);
         if (ov > bestOv){ bestOv = ov; best = q; }
       });
-      if (!best) return [];
+      if (!best){   /* CAD-954：間仕切りが無い四角い家（1部屋）は、外壁の辺で横幅・奥行を直す */
+        var E4 = S.edges || []; if (E4.length !== 4 || E4.some(function(e){ return e.d === "A"; })) return [];
+        var bx = bbox(); if (Math.abs(bx.x0 - rr.x0) > 2 || Math.abs(bx.x1 - rr.x1) > 2 || Math.abs(bx.y0 - rr.y0) > 2 || Math.abs(bx.y1 - rr.y1) > 2) return [];
+        return [{ dim: "w", cur: rr.x1 - rr.x0, rect: rr, edge: true, cid: rr.cid }, { dim: "d", cur: rr.y1 - rr.y0, rect: rr, edge: true, cid: rr.cid }];
+      }
       var L = HB.__roomDimsFor139(best).filter(function(en){ return en.cid === rr.cid; }), w = null, d = null;
       /* 横幅・奥行が両方とれるよう、もう一方の向きの間仕切りも見る */
       var other = null, oOv = 100, bv = Math.abs(best.x1 - best.x2) < 1;
@@ -53321,6 +53327,10 @@ body #st2 #zRow button:is(#zUndoBtn,#zRedoBtn):disabled{opacity:.6}
     } catch(e){ warn("部屋の寸法", e); return []; }
   }
   function applyDim(en, v){
+    if (en.edge){   /* CAD-954：外壁の辺（四角い1部屋の家）。向かい合う2辺をそろえる */
+      try { pushUndo(); var hz = en.dim === "w"; (S.edges || []).forEach(function(e){ if (hz ? (e.d === "R" || e.d === "L") : (e.d === "U" || e.d === "D")){ e.v = Math.round(v); e.set = true; e.usr = true; } }); solve(); save(); if (typeof drawPlan === "function") drawPlan(); try { if (window.ZUMEN) ZUMEN.redraw(); } catch(e2){} } catch(e){ warn("部屋の寸法を変える", e); return null; }
+      return Math.round(v);
+    }
     var g0 = gSnap, fin = null;
     try { gSnap = function(x){ return Math.round(x / 5) * 5; }; fin = HB.__applyRoomDim139(en, Math.round(v)); }
     catch(e){ warn("部屋の寸法を変える", e); }
@@ -53329,14 +53339,29 @@ body #st2 #zRow button:is(#zUndoBtn,#zRedoBtn):disabled{opacity:.6}
     if (fin == null) return null;
     var rr = en.rect; return Math.round(en.side === "x0" ? rr.x1 - fin : en.side === "x1" ? fin - rr.x0 : en.side === "y0" ? rr.y1 - fin : fin - rr.y0);
   }
+  /* ===== CAD-954：内法で入れる（翔伍 12/07「実測でしかやってない」）=====
+     リフォームは 内法（壁の面から面＝実測）で入れるのが標準。芯々＝内法＋両側の［壁の中］（柱/2＋ボード）をアプリが出す。
+     測った内法は S.uchi954＝[{p: 部屋の点, dim: "w"|"d", v}] に残し（実測）、あとで［壁の中］を変えても内法がそのままになるよう芯々を出し直す。
+     測っていない所は計算の内法（仮）。新築は芯々が標準。パッドの［内法で入れる］［芯々で入れる］で切り替え（S.dimMode954） */
+  function dimMode954(){ return S.dimMode954 || (S.mode === "rf" ? "uchi" : "shin"); }
+  function faces954(en){ var rr = en.rect, sd = sides954({ x0: rr.x0, x1: rr.x1, y0: rr.y0, y1: rr.y1 }), f = function(q){ return q.p / 2 + q.b; }; return en.dim === "w" ? f(sd.l) + f(sd.r) : f(sd.t) + f(sd.b); }
+  function meas954(r, dim){ var hit = null; (S.uchi954 || []).forEach(function(m){ if (hit || m.dim !== dim) return; var q = roomAtPt(m.p); if (q && q.cid === r.cid) hit = m; }); return hit; }
+  function setMeas954(r, dim, v){ var M = (S.uchi954 || []).filter(function(m){ var q = roomAtPt(m.p); return !(m.dim === dim && q && q.cid === r.cid); }); if (v != null) M.push({ p: r.p.slice(), dim: dim, v: Math.round(v * 10) / 10 }); S.uchi954 = M; }
+  function reUchi954(){   /* ［壁の中］を変えた後：測った内法がそのままになるよう芯々を出し直す（動いた数） */
+    var n = 0; (S.uchi954 || []).slice().forEach(function(m){ try { var r = roomAtPt(m.p); if (!r) return; var en = roomDims(r).filter(function(e){ return e.dim === m.dim; })[0]; if (!en) return; var t = m.v + faces954(en); if (Math.abs(t - en.cur) >= 1 && applyDim(en, t) != null) n++; } catch(e){ warn("内法の出し直し", e); } });
+    return n;
+  }
   function dimPad(en){
     var r = roomObj(roomCid), nm = r ? roomNm(r) : "部屋", lab = en.dim === "w" ? "横幅" : "奥行";
     if (typeof openPad !== "function") return;
-    openPad({ title: nm + "の" + lab, sub: "壁の芯から芯まで。間仕切りが動きます", unit: "mm", std: false, value: Math.round(en.cur), done: function(v){
+    var fc = 0; try { fc = faces954(en); } catch(e){} var uchi = dimMode954() === "uchi" && fc > 0, ms = (r && uchi) ? meas954(r, en.dim) : null;
+    openPad({ title: nm + "の" + lab + (uchi ? "（内法）" : "（芯々）"), sub: uchi ? "壁の面から面（測った寸法）。芯々は［壁の中］から自動で出します" : "壁の芯から芯まで。間仕切りが動きます", unit: "mm", std: false, value: uchi ? Math.round(ms ? ms.v : en.cur - fc) : Math.round(en.cur),
+      extra: [{ label: uchi ? "芯々で入れる" : "内法で入れる", fn: function(){ closePad(); S.dimMode954 = uchi ? "shin" : "uchi"; try { save(); } catch(e){} setTimeout(function(){ dimPad(en); }, 60); } }],
+      done: function(v){
       if (!(v > 0)) return;
-      var nd = applyDim(en, v);
-      if (nd == null || Math.abs(nd - Math.round(en.cur)) < 1) say(lab + "は変えられませんでした（となりの部屋が狭くなりすぎる・外壁を越える時は止まります）");
-      else say(nm + "の" + lab + "を " + nd.toLocaleString("ja-JP") + "mm にしました（戻すで戻せます）");
+      var nd = applyDim(en, uchi ? v + fc : v);
+      if (nd == null || (Math.abs(nd - Math.round(en.cur)) < 1 && !uchi)) say(lab + "は変えられませんでした（となりの部屋が狭くなりすぎる・外壁を越える時は止まります）");
+      else { if (r){ setMeas954(r, en.dim, uchi ? v : null); try { save(); } catch(e){} } say(nm + "の" + lab + "を " + (uchi ? "内法 " + Math.round(v).toLocaleString("ja-JP") + "（芯々 " + nd.toLocaleString("ja-JP") + "）" : nd.toLocaleString("ja-JP")) + "mm にしました（戻すで戻せます）"); }
       setTimeout(function(){ if (roomCid != null && roomObj(roomCid)) openRoom(roomCid); }, 80);
     } });
   }
@@ -53586,8 +53611,8 @@ body #st2 #zRow button:is(#zUndoBtn,#zRedoBtn):disabled{opacity:.6}
         if (hi - lo > 50 && w.o) out.push({ o: w.o, a: lo, z: hi, vt: onV }); });
       return { list: out, lbl: roomLbl(m.r) };
     };
-    var done = function(n, what){ try { save(); } catch(e){} try { drawPlan(); } catch(e){} try { if (window.ZUMEN) ZUMEN.redraw(); } catch(e){} try { window.dispatchEvent(new Event("mado-change")); } catch(e){}
-      wnClose954(); say(what + "を 柱" + v.p + "・" + (v.b > 0 ? "ボード" + v.b : "真壁") + " にしました" + (n > 1 ? "（" + n + "枚の壁）" : "") + "（戻すで戻せます）"); };
+    var done = function(n, what){ var mv = 0; try { mv = reUchi954(); } catch(e){} try { save(); } catch(e){} try { drawPlan(); } catch(e){} try { if (window.ZUMEN) ZUMEN.redraw(); } catch(e){} try { window.dispatchEvent(new Event("mado-change")); } catch(e){}
+      wnClose954(); say(what + "を 柱" + v.p + "・" + (v.b > 0 ? "ボード" + v.b : "真壁") + " にしました" + (n > 1 ? "（" + n + "枚の壁）" : "") + (mv ? "。測った内法はそのままにして、芯々を直しました" : "") + "（戻すで戻せます）"); };
     var set1 = function(o){ if (!o) return; o.wn954 = { p: v.p, b: v.b }; delete o.wn954r; };
     var setR = function(t){   /* 部屋の範囲だけ。壁の全長なら壁ごと */
       var o = t.o, P1 = pts(), ei = (S.edges || []).indexOf(o), a0, a1;
@@ -62417,7 +62442,7 @@ window.AREA816 = { get: function(){
 <script id="upd855">
 /* CAD-855：新しい版へ自動で切り替える。公開のたびに、この番号と version.json の番号をそろえる */
 (function(){
-  var V = "CAD-954", K = "cadUpd855";
+  var V = "CAD-955", K = "cadUpd855";
   window.APP_VER = V;
   function num(v){ var m = String(v || "").match(/(\d+)/); return m ? +m[1] : 0; }
   function go(v){ try { if (typeof save === "function") save(); } catch(e){} try { sessionStorage.setItem(K, v); } catch(e){} var c = ""; try { c = new URLSearchParams(location.search).get("cat") || ""; } catch(e){} location.replace(location.pathname + "?v=" + encodeURIComponent(v) + (c ? "&cat=" + encodeURIComponent(c) : "") + location.hash); }
