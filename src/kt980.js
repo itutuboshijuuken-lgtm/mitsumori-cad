@@ -9,8 +9,9 @@
        2階の床の胴差・梁・小梁 ＝ KOZO.build()（2階床伏図と同じ）
        断熱の入る所 ＝ 仕様の S.danW・S.danF・S.danC（種類は danName266 の字で色分け）
      KOZO が使えない家（リフォーム・斜めの壁など）は、床組・基礎だけ今までの骨組み（CAD-968）と同じ決まりで作る
-   ・窓台・まぐさは 105×45（翔伍 11/21）。根太 45×45 @303、根太の上の合板 12（翔伍 12/07）。剛床は合板 28
-   ・小屋組（小屋梁・束・母屋）は段階3（屋根）で足す
+   ・窓台・まぐさは 105×45（翔伍 11/21）。根太 45×45 @303、根太の上の合板 12（翔伍 12/07）。剛床は合板 24（28も選べる S.plyG。翔伍 12/08）
+   ・大引は見積と同じ105角（リフォームの床は90角のまま）。小つなぎは S.koSec（105角・90角・45×60＝60の面を上）、天は大引とそろえる（CAD-985）
+   ・小屋組（小屋梁・飛び梁・束・母屋）は KOYA985（小屋伏図・見積と同じ並び。CAD-985）
    使い方：KT980.build(THREE) → 今の階の部品の組 {kiso, hone, ten, dan, danC, ply, sash}（mm×0.001、図面の座標そのまま。床＝0） */
 (function(){
   "use strict";
@@ -82,7 +83,9 @@
     var chOfR = function(r){ var v = 0; try { v = +roomChOf(r) || 0; } catch(e){} return (v > 0 ? v : ch) + BTC; };
     var Q = null; if (low){ try { Q = (window.KOZO && KOZO.kiso) ? KOZO.kiso() : null; } catch(e){ Q = null; } if (Q && !Q.ok) Q = null; }
     var goushou = Q ? !!Q.goushou : (S.mode === "zo" && S.floorKoho !== "neda" && !!S.kisoNew), NH = S.joistSec === "60" ? 60 : 45;   /* 根太 45×45／45×60（仕様の joistSec） */
-    var ZD = low ? (goushou ? -40 : -(24 + NH)) : -40;   /* 土台（2階は胴差・梁）の天＝床から。根太床：根太45＋合板12＋仕上げ12／剛床：合板28＋仕上げ12 */
+    var PG = String(S.plyG) === "28" ? 28 : 24;   /* CAD-985：剛床の合板（標準24・28も選べる。見積の床合板と同じ） */
+    var ZD = low ? (goushou ? -(PG + 12) : -(24 + NH)) : -(PG + 12);   /* 土台（2階は胴差・梁）の天＝床から。根太床：根太45＋合板12＋仕上げ12／剛床：合板24（28）＋仕上げ12 */
+    var OB = S.mode === "rf" ? 90 : 105, KS = String(S.koSec || "105"), KO = KS === "90" ? {w: 90, h: 90} : KS === "45x60" ? {w: 60, h: 45} : {w: 105, h: 105};   /* CAD-985：大引105角（リフォームは90角）。小つなぎ＝45×60は60の面を上 */
     var P = pts(), area2 = 0; P.forEach(function(p, i){ var q = P[(i + 1) % P.length]; area2 += p[0] * q[1] - q[0] * p[1]; });
     var OUTS = area2 > 0 ? 1 : -1;   /* 外向き＝(uy,−ux)×OUTS（左回りの外形なら左が中） */
     var F = {posts: [], studs: [], opStuds: [], runs: []}; try { F = framePos() || F; } catch(e){}
@@ -142,9 +145,9 @@
     var floorRects = [];   /* 床の合板・床の断熱を張る所 */
     if (low && Q){
       info.src.yuka = "KOZO";
-      (Q.obiki || []).forEach(function(q){ beam(G.yuka, pt(q.ax, q.c, q.a), pt(q.ax, q.c, q.b), 90, ZD - 90, ZD, redL("obiki", q, COL.obiki)); cnt("obiki"); });
-      (Q.ko || []).forEach(function(q){ beam(G.yuka, pt(q.ax, q.c, q.a), pt(q.ax, q.c, q.b), 45, ZD - 90, ZD - 45, COL.obiki); });
-      (Q.tsuka || []).forEach(function(t){ box(G.yuka, t.x - 45, t.x + 45, t.y - 45, t.y + 45, GL + 50, ZD - 90, red("tsuka", t.x, t.y, COL.tsuka)); cnt("tsuka"); });
+      (Q.obiki || []).forEach(function(q){ beam(G.yuka, pt(q.ax, q.c, q.a), pt(q.ax, q.c, q.b), OB, ZD - OB, ZD, redL("obiki", q, COL.obiki)); cnt("obiki"); });
+      (Q.ko || []).forEach(function(q){ beam(G.yuka, pt(q.ax, q.c, q.a), pt(q.ax, q.c, q.b), KO.w, ZD - KO.h, ZD, [redL("obiki", q, COL.obiki), "ko"]); cnt("ko"); });   /* 天は大引とそろえる（前は45下がって合板に届いていなかった） */
+      (Q.tsuka || []).forEach(function(t){ box(G.yuka, t.x - 45, t.x + 45, t.y - 45, t.y + 45, GL + 50, ZD - OB, red("tsuka", t.x, t.y, COL.tsuka)); cnt("tsuka"); });
       if (!goushou) (Q.neda || []).forEach(function(q){ beam(G.yuka, pt(q.ax, q.c, q.a), pt(q.ax, q.c, q.b), 45, ZD, ZD + NH, redL("neda", q, COL.neda)); cnt("neda"); });
       (Q.cells || []).forEach(function(c){ if (c.kind === "floor") floorRects.push([c.x0, c.x1, c.y0, c.y1]); });
     } else if (low && RM){
@@ -159,14 +162,23 @@
         if (k === "doma"){ rects(r).forEach(function(q){ box(G.kiso, q[0], q[1], q[2], q[3], GL + 50, -190, COL.doma); }); return; }
         if (k === "ub") return;
         var oA = lx ? O[1] : O[0], oB = lx ? O[0] : O[1], B0 = lx ? b.y0 : b.x0, B1 = lx ? b.y1 : b.x1;
-        grid(oA, B0, B1, 910, 120).forEach(function(kk){ spans(r, lx, kk).forEach(function(s){ var lo = s[0] + 75, hi = s[1] - 75; if (hi - lo < 300) return;
-          beam(G.yuka, lx ? [lo, kk] : [kk, lo], lx ? [hi, kk] : [kk, hi], 90, ZD - 90, ZD, red("obiki", lx ? (lo + hi) / 2 : kk, lx ? kk : (lo + hi) / 2, COL.obiki)); cnt("obiki");
-          grid(oB, lo, hi, 910, 150).forEach(function(t){ var x = lx ? t : kk, y = lx ? kk : t; box(G.yuka, x - 45, x + 45, y - 45, y + 45, GL + 50, ZD - 90, red("tsuka", x, y, COL.tsuka)); cnt("tsuka"); }); }); });
+        /* CAD-985（翔伍 12/08）：新築で、どちらの向きも大引が4mを超える部屋は、基礎の立ち上がりを足して4m以内に割る。
+           ふさがず、足した立ち上がりにも人通口（600）を開ける（補強筋は基礎の決まりと同じ）。土台は人通口の上も通す */
+        var cuts = [];
+        if (S.mode === "zo" && wl > 4000 && ws > 4000){ var A0 = lx ? b.x0 : b.y0, A1 = lx ? b.x1 : b.y1, nP = Math.ceil((A1 - A0 - 75) / 4000 - 1e-9);
+          for (var ci = 1; ci < nP; ci++){ var cm = A0 + (A1 - A0) * ci / nP, cg = oB + Math.round((cm - oB) / 910) * 910; if (cg - (cuts.length ? cuts[cuts.length - 1] : A0) - 75 > 4000) cg -= 910; cuts.push(cg); }
+          cuts.forEach(function(cc){ spans(r, !lx, cc).forEach(function(s){ var a0 = s[0], a1 = s[1], m = (a0 + a1) / 2, P0 = function(t){ return lx ? [cc, t] : [t, cc]; };
+            if (a1 - a0 > 1200){ beam(G.kiso, P0(a0), P0(m - 300), 150, GL, TK, COL.kiso); beam(G.kiso, P0(m + 300), P0(a1), 150, GL, TK, COL.kiso); cnt("jin"); } else beam(G.kiso, P0(a0), P0(a1), 150, GL, TK, COL.kiso);
+            beam(G.yuka, P0(a0), P0(a1), 105, ZD - 105, ZD, COL.dodai); cnt("dodai"); cnt("kisoAdd"); }); }); }
+        var cutSp = function(s){ var pc = [s[0]]; cuts.forEach(function(cc){ if (cc > s[0] + 300 && cc < s[1] - 300) pc.push(cc); }); pc.push(s[1]); var o = []; for (var i = 0; i + 1 < pc.length; i++) o.push([pc[i], pc[i + 1]]); return o; };
+        grid(oA, B0, B1, 910, 120).forEach(function(kk){ spans(r, lx, kk).forEach(function(s0){ cutSp(s0).forEach(function(s){ var lo = s[0] + 75, hi = s[1] - 75; if (hi - lo < 300) return;
+          beam(G.yuka, lx ? [lo, kk] : [kk, lo], lx ? [hi, kk] : [kk, hi], OB, ZD - OB, ZD, red("obiki", lx ? (lo + hi) / 2 : kk, lx ? kk : (lo + hi) / 2, COL.obiki)); cnt("obiki");
+          grid(oB, lo, hi, 910, 150).forEach(function(t){ var x = lx ? t : kk, y = lx ? kk : t; box(G.yuka, x - 45, x + 45, y - 45, y + 45, GL + 50, ZD - OB, red("tsuka", x, y, COL.tsuka)); cnt("tsuka"); }); }); }); });
         if (!goushou) grid(oB, lx ? b.x0 : b.y0, lx ? b.x1 : b.y1, 910 / 3, 100).forEach(function(kk){ spans(r, !lx, kk).forEach(function(s){ var lo = s[0] + 52, hi = s[1] - 52; if (hi - lo < 200) return; beam(G.yuka, lx ? [kk, lo] : [lo, kk], lx ? [kk, hi] : [hi, kk], 45, ZD, ZD + NH, red("neda", lx ? kk : (lo + hi) / 2, lx ? (lo + hi) / 2 : kk, COL.neda)); cnt("neda"); }); });
         rects(r).forEach(function(q){ floorRects.push(q); });
       });
     } else if (!low){
-      /* 2階の床：2階床伏図（KOZO）の胴差・梁・小梁。天＝床から40下（剛床28＋仕上げ12） */
+      /* 2階の床：2階床伏図（KOZO）の胴差・梁・小梁。天＝床から 合板（24・28）＋仕上げ12 下 */
       if (KZ){ info.src.yuka = "KOZO";
         (KZ.lines || []).forEach(function(L){ (L.pcs || []).forEach(function(p){ beam(G.yuka, pt(L.ax, L.c, p.a), pt(L.ax, L.c, p.b), 105, ZD - (p.h || 150), ZD, p.role === "dosa" ? COL.keta : COL.hari); cnt("hari"); }); });
         (KZ.joists || []).forEach(function(q){ beam(G.yuka, pt(q.ax, q.c, q.a), pt(q.ax, q.c, q.b), 105, ZD - (q.h || 105), ZD, COL.hari); cnt("kobari"); });
@@ -264,7 +276,7 @@
     }
 
     /* ---------- 合板（床の下地・耐力面材） ---------- */
-    floorRects.forEach(function(q){ if (low && !goushou) box(G.ply, q[0], q[1], q[2], q[3], ZD + NH, ZD + NH + 12, [COL.ply, "plyF"]); else box(G.ply, q[0], q[1], q[2], q[3], ZD, ZD + 28, [COL.ply, "plyF"]); cnt("plyF"); });
+    floorRects.forEach(function(q){ if (low && !goushou) box(G.ply, q[0], q[1], q[2], q[3], ZD + NH, ZD + NH + 12, [COL.ply, "plyF"]); else box(G.ply, q[0], q[1], q[2], q[3], ZD, ZD + PG, [COL.ply, "plyF"]); cnt("plyF"); });
     menz.forEach(function(m){ var o = OUTS * 57, z0 = low ? ZD - 105 : ZD - 150; beam(G.ply, [m.A[0] - m.ux * 52.5, m.A[1] - m.uy * 52.5], [m.B[0] + m.ux * 52.5, m.B[1] + m.uy * 52.5], 9, z0, zb + (up ? 150 : 180), [COL.ply, "menzai"], -o * 1); cnt("menzai"); });
 
     /* ---------- サッシ・玄関ドア（合板〜床の間だけ。ボードからは本物の窓が出る） ---------- */
@@ -279,8 +291,8 @@
     });
 
     /* ---------- 小屋組・野地（いちばん上の階）：屋根の形＝ROOF973.res()（立体の屋根・屋根伏図・垂木伏図・野地板の図と同じ形） ----------
-       垂木 45×60＠455（面の流れの向き）／母屋 90×90＠910（桁の通りから）／棟木 105×105／隅木・谷木 105×150／小屋束 90×90（小屋梁の上）／
-       小屋梁＝KOZO.koya()（小屋伏図と同じ）。使えない家は、短い向きに1820ごと 105×180。野地板 12（合板の工程） */
+       垂木 45×60＠455（面の流れの向き）／母屋・棟木 S.moya角＠910（桁の通りから）／隅木・谷木 105×150／小屋束 S.tsuka角／
+       小屋梁・飛び梁・小屋束の並び＝KOYA985（小屋伏図・見積と同じ。CAD-985）。野地板 12（合板の工程） */
     if (!up && window.ROOF973 && ROOF973.res){
       var RR = null; try { RR = ROOF973.res(); } catch(e){ RR = null; }
       if (RR && RR.ok && RR.faces && RR.faces.length){ info.src.roof = "ROOF973"; roofFrame(RR); }
@@ -300,11 +312,16 @@
       return out;
     }
     function roofFrame(RR){
-      var RT = 30, TH = 60, ZBT = zb + KH + 60, beams = [], P0 = P[0] || [0, 0];
+      var RT = 30, TH = 60, ZBT = zb + KH + 60, beams = [], P0 = P[0] || [0, 0], MS = num(S.moya, 105), TSZ = num(S.tsuka, 105);   /* 母屋・棟木・束の太さ＝見積と同じ（S.moya・S.tsuka） */
       var zAt = function(f, x, y){ return RR.href + ((-f.n[0]) * x + (-f.n[1]) * y - f.c) * f.s; };
-      /* 小屋梁 */
-      var KY = null; try { KY = (window.KOZO && KOZO.koya) ? KOZO.koya() : null; } catch(e){ KY = null; }
-      if (KY && KY.ok && KY.beams && KY.beams.length){ info.src.koya = "KOZO";
+      /* CAD-985：小屋梁・飛び梁・小屋束は KOYA985（小屋伏図・見積と同じ並び）。梁は910の格子に1,820以内、束は母屋と梁の交わる所すべて */
+      var KC = null; try { KC = window.KOYA985 ? KOYA985.calc() : null; } catch(e){ KC = null; } if (KC && !KC.ok) KC = null;
+      var KY = null; if (!KC){ try { KY = (window.KOZO && KOZO.koya) ? KOZO.koya() : null; } catch(e){ KY = null; } }
+      if (KC){ info.src.koya = "KOYA985-" + KC.src;
+        KC.beams.forEach(function(b){ beam(G.koya, b.a, b.b, 105, ZBT - b.h, ZBT, COL.hari); beams.push([b.a, b.b]); cnt("koyabari"); });
+        KC.tobi.forEach(function(b){ beam(G.koya, b.a, b.b, 105, ZBT - b.h, ZBT, [COL.hari, "tobi"]); cnt("tobibari"); });
+        KC.tsuka.forEach(function(t){ var top = t.zs - RT - TH - MS, bot = t.on === "wall" ? zb + KH : ZBT; if (top - bot < 20) return; box(G.koya, t.x - TSZ / 2, t.x + TSZ / 2, t.y - TSZ / 2, t.y + TSZ / 2, bot, top, COL.tsuka2); cnt("koyazuka"); });
+      } else if (KY && KY.ok && KY.beams && KY.beams.length){ info.src.koya = "KOZO";
         KY.beams.forEach(function(B){ (B.spans || []).forEach(function(q){ var a = pt(KY.axis, B.c, q.a), b = pt(KY.axis, B.c, q.b), h = q.h || 180; beam(G.koya, a, b, 105, ZBT - h, ZBT, COL.hari); beams.push([a, b]); cnt("koyabari"); }); });
       } else { info.src.koya = "rule";
         var bx0 = Math.min.apply(null, P.map(function(p){ return p[0]; })), bx1 = Math.max.apply(null, P.map(function(p){ return p[0]; })), by0 = Math.min.apply(null, P.map(function(p){ return p[1]; })), by1 = Math.max.apply(null, P.map(function(p){ return p[1]; }));
@@ -312,7 +329,7 @@
         grid(lxx ? P0[0] : P0[1], lxx ? bx0 : by0, lxx ? bx1 : by1, 1820, 300).forEach(function(t){ clipLine(P, m, t).forEach(function(sg){ beam(G.koya, sg[0], sg[1], 105, ZBT - 180, ZBT, COL.hari); beams.push(sg); cnt("koyabari"); }); });
       }
       var onBeam = function(x, y){ for (var i = 0; i < beams.length; i++){ var a = beams[i][0], b = beams[i][1], dx = b[0] - a[0], dy = b[1] - a[1], L2 = dx * dx + dy * dy; if (!L2) continue; var u = Math.max(0, Math.min(1, ((x - a[0]) * dx + (y - a[1]) * dy) / L2)); if (Math.hypot(x - a[0] - dx * u, y - a[1] - dy * u) < 80) return true; } return false; };
-      var tsukaAt = function(x, y, ztop){ if (ztop - ZBT < 120 || !onBeam(x, y)) return; box(G.koya, x - 45, x + 45, y - 45, y + 45, ZBT, ztop, COL.tsuka2); cnt("koyazuka"); };
+      var tsukaAt = function(x, y, ztop){ if (KC || ztop - ZBT < 120 || !onBeam(x, y)) return; box(G.koya, x - TSZ / 2, x + TSZ / 2, y - TSZ / 2, y + TSZ / 2, ZBT, ztop, COL.tsuka2); cnt("koyazuka"); };   /* KOYA985 がある時は上で立てた */
       var tsukaAlong = function(a, b, ztop){ var dx = b[0] - a[0], dy = b[1] - a[1], L = Math.hypot(dx, dy); if (L < 100) return; for (var s0 = 0; s0 <= L + 1; s0 += 910){ var u = Math.min(1, s0 / L); tsukaAt(a[0] + dx * u, a[1] + dy * u, ztop); } };
       var taruP = num(S.taruP, 455), moyaP = num(S.moyaP, 910);
       RR.faces.forEach(function(f){
@@ -324,7 +341,7 @@
         /* 母屋（桁の通りから moyaP ごと。棟の近くは棟木にまかせる） */
         var pu = P2.map(function(q){ return upv[0] * q[0] + upv[1] * q[1]; }), uMax = Math.max.apply(null, pu);
         for (var k = 1; f.c + k * moyaP < uMax - 200; k++){ var v = f.c + k * moyaP, zt = RR.href + k * moyaP * f.s - RT - TH;
-          clipLine(P2, upv, v).forEach(function(sg){ beam(G.koya, sg[0], sg[1], 90, zt - 90, zt, COL.moya); cnt("moya"); tsukaAlong(sg[0], sg[1], zt - 90); }); }
+          clipLine(P2, upv, v).forEach(function(sg){ beam(G.koya, sg[0], sg[1], MS, zt - MS, zt, COL.moya); cnt("moya"); tsukaAlong(sg[0], sg[1], zt - MS); }); }
         /* 野地板 12（合板の工程） */
         try { var tri = T.ShapeUtils.triangulateShape(P2.map(function(q){ return new T.Vector2(q[0], q[1]); }), []), pos = [];
           tri.forEach(function(t3){ t3.forEach(function(j){ var q = f.poly[j]; pos.push(q[0] * K, (zAt(f, q[0], q[1]) - 24) * K, q[1] * K); }); });
@@ -334,7 +351,7 @@
       });
       /* 棟木・隅木・谷木 */
       (RR.lines || []).forEach(function(l){
-        if (l.k === "mune" || l.k === "mizu"){ var zt = Math.max(l.a[2], l.b[2]) - RT - TH; beam(G.koya, [l.a[0], l.a[1]], [l.b[0], l.b[1]], 105, zt - 105, zt, COL.moya); cnt("munagi"); tsukaAlong([l.a[0], l.a[1]], [l.b[0], l.b[1]], zt - 105); }
+        if (l.k === "mune" || l.k === "mizu"){ var zt = Math.max(l.a[2], l.b[2]) - RT - TH; beam(G.koya, [l.a[0], l.a[1]], [l.b[0], l.b[1]], MS, zt - MS, zt, COL.moya); cnt("munagi"); tsukaAlong([l.a[0], l.a[1]], [l.b[0], l.b[1]], zt - MS); }
         else if (l.k === "sumi" || l.k === "tani"){ sloped(G.koya, l.a, l.b, 105, 150, -RT, COL.moya); cnt(l.k === "sumi" ? "sumigi" : "tanigi"); }
       });
     }
