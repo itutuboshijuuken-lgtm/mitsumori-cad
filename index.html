@@ -12127,7 +12127,10 @@ $("padClose").addEventListener("click", closePad);
     return (m[0].indexOf(".") >= 0 && v < 100) ? v * 1000 : v; };
   const take = () => {
     clearTimeout(tm); const raw = inp.value; inp.value = ""; const v = parse(raw); if (v == null) return;
-    const mm = Math.round(v);
+    put(Math.round(v)); setTimeout(() => { try { inp.focus(); } catch(e){} }, 0);
+  };
+  /* 測った数字（mm）を今の寸法に入れて、次の辺へ */
+  const put = mm => {
     if (!padCfg || $("pad").hidden){ msg.textContent = "寸法の欄が開いていません（辺の寸法を押してから測ってください）：" + fmt(mm) + "mm"; return; }
     if (padCfg.unit && padCfg.unit !== "mm"){ msg.textContent = "この欄は mm ではないので入れませんでした"; return; }
     const ttl = $("padTitle").textContent || "";
@@ -12135,13 +12138,45 @@ $("padClose").addEventListener("click", closePad);
     try { if (navigator.vibrate) navigator.vibrate(30); } catch(e){}
     if (padCfg.nav316){ padNavGo316(1); msg.textContent = (ttl ? ttl + "：" : "") + fmt(mm) + "mm を入れました → 次の辺"; }
     else { const cfg = padCfg; closePad(); cfg.done(mm); msg.textContent = (ttl ? ttl + "：" : "") + fmt(mm) + "mm を入れました"; }
-    setTimeout(() => { try { inp.focus(); } catch(e){} }, 0);
+  };
+  /* ===== CAD-933：距離計へ直接つなぐ（売る前提。使う人に有料アプリを入れさせない）=====
+     ① iPhone アプリ（ios/ の見積即答CAD）の中：window.GLMNATIVE があり、アプリ（GLM.swift）がつなぐ → LZ932.fromDevice(mm)
+     ② Android の Chrome など、ブラウザが Bluetooth を使える時：ここ（Web Bluetooth）でつなぐ
+     ③ どちらも無い時：今まで通り、キーボードとして打ち込む欄（SerialMagic Keys など）
+     ボッシュとのやりとり：サービス 02a6c0d0-…、特性 02a6c0d1-…、つないだら C0 55 02 01 00 1A を送る、
+     測った数字は C0 55 10 06 で始まり、0から数えて7〜10バイト目が m（小数・リトルエンディアン） */
+  const SVC = "02a6c0d0-0451-4000-b000-fb3210111989", CHR = "02a6c0d1-0451-4000-b000-fb3210111989";
+  let mode = "key", bleDev = null;
+  const setMode = m => { mode = m; inp.style.display = m === "key" ? "" : "none"; };
+  const status = (st, t) => { msg.textContent = t; msg.style.color = st === "on" ? "#15803D" : st === "ng" ? "#B91C1C" : "#5B6673"; };
+  const parseBle = dv => { if (!dv || dv.byteLength < 11) return null; if (dv.getUint8(0) !== 0xC0 || dv.getUint8(1) !== 0x55 || dv.getUint8(2) !== 0x10 || dv.getUint8(3) !== 0x06) return null; const m = dv.getFloat32(7, true); return (m > 0 && m < 300) ? Math.round(m * 1000) : null; };
+  const webBle = async () => {
+    status("scan", "距離計を選んでください（距離計の電源と Bluetooth を入れておく）");
+    try {
+      if (!bleDev) bleDev = await navigator.bluetooth.requestDevice({ filters: [{ services: [SVC] }, { namePrefix: "GLM" }, { namePrefix: "Bosch" }], optionalServices: [SVC] });
+      bleDev.addEventListener("gattserverdisconnected", () => { if (!bar.hidden) status("ng", "距離計との接続が切れました（［📏 距離計で入れる］でつなぎ直せます）"); });
+      const srv = await (await bleDev.gatt.connect()).getPrimaryService(SVC), ch = await srv.getCharacteristic(CHR);
+      await ch.startNotifications();
+      ch.addEventListener("characteristicvaluechanged", e => { const mm = parseBle(e.target.value); if (mm) put(mm); });
+      const syncOn = new Uint8Array([0xC0, 0x55, 0x02, 0x01, 0x00, 0x1A]);
+      if (ch.writeValueWithResponse) await ch.writeValueWithResponse(syncOn); else await ch.writeValue(syncOn);
+      status("on", "つながりました（" + (bleDev.name || "距離計") + "）。測ると数字が入ります");
+    } catch(e){ bleDev = null; status("ng", "つなげませんでした：" + (e && e.message ? e.message : e) + "（もう一度押すと、やり直せます）"); }
   };
   inp.addEventListener("keydown", e => { if (e.key === "Enter" || e.key === "Tab"){ e.preventDefault(); take(); } });
   inp.addEventListener("input", () => { clearTimeout(tm); tm = setTimeout(take, 800); });   /* Enter が来ない設定でも、数字が止まったら入れる */
-  $("padLzBtn932").addEventListener("click", () => { bar.hidden = false; msg.textContent = "SerialMagic Keys のキーボードにして、距離計のボタンを押してください"; try { inp.focus(); } catch(e){} });
-  $("lzX932").addEventListener("click", () => { bar.hidden = true; try { inp.blur(); } catch(e){} });
-  window.LZ932 = { parse: parse, take: take };
+  $("padLzBtn932").addEventListener("click", () => {
+    bar.hidden = false;
+    if (window.GLMNATIVE && window.webkit && window.webkit.messageHandlers && window.webkit.messageHandlers.glm){ setMode("app"); status("scan", "距離計を探しています…"); try { window.GLMNATIVE.connect(); } catch(e){ status("ng", "つなげませんでした"); } return; }
+    if (navigator.bluetooth && navigator.bluetooth.requestDevice){ setMode("ble"); webBle(); return; }
+    setMode("key"); status("scan", "距離計の数字をキーボードとして打ち込むアプリ（SerialMagic Keys など）のキーボードにして、距離計のボタンを押してください"); try { inp.focus(); } catch(e){}
+  });
+  $("lzX932").addEventListener("click", () => { bar.hidden = true; try { inp.blur(); } catch(e){}
+    if (mode === "app"){ try { window.GLMNATIVE.disconnect(); } catch(e){} }
+    if (mode === "ble" && bleDev && bleDev.gatt && bleDev.gatt.connected){ try { bleDev.gatt.disconnect(); } catch(e){} } });
+  window.LZ932 = { parse: parse, take: take, parseBle: parseBle,
+    fromDevice: mm => { mm = Math.round(+mm); if (mm > 0) put(mm); },   /* iPhone アプリ（GLM.swift）から */
+    status: (st, t) => { if (!bar.hidden) status(st, String(t || "")); } };
 })();
 
 document.querySelectorAll("[data-k]").forEach(b => b.addEventListener("click", () => {
@@ -61688,7 +61723,7 @@ window.AREA816 = { get: function(){
 <script id="upd855">
 /* CAD-855：新しい版へ自動で切り替える。公開のたびに、この番号と version.json の番号をそろえる */
 (function(){
-  var V = "CAD-932", K = "cadUpd855";
+  var V = "CAD-933", K = "cadUpd855";
   window.APP_VER = V;
   function num(v){ var m = String(v || "").match(/(\d+)/); return m ? +m[1] : 0; }
   function go(v){ try { if (typeof save === "function") save(); } catch(e){} try { sessionStorage.setItem(K, v); } catch(e){} var c = ""; try { c = new URLSearchParams(location.search).get("cat") || ""; } catch(e){} location.replace(location.pathname + "?v=" + encodeURIComponent(v) + (c ? "&cat=" + encodeURIComponent(c) : "") + location.hash); }
