@@ -47257,14 +47257,15 @@ body #st2 #zRow button:is(#zUndoBtn,#zRedoBtn):disabled{opacity:.6}
     n_white: [0xf3f1ec, 1], n_ivory: [0xe9dcc4], n_lgray: [0xcfcdc7, 1], n_gray: [0xa9a9a5, 1], n_black: [0x2e2c2b, 1], n_navy: [0x2f3b52, 1], n_blue: [0x5d7896, 1], n_green: [0x5f7a62, 1], n_yellow: [0xd9b64a, 1], n_red: [0xa5483c, 1], n_pink: [0xd9a9a6, 1],
     n_walnut: [0x6b4a34], n_cherry: [0xb0714a], n_dark: [0x523a2c], n_mocha: [0x83593b], n_oak: [0xcfae7f], n_maple: [0xdcc49a] };   /* 2つ目が 1＝塗りの色（木目はうすく） */
   /* 色の名前（記録の colorName）から決める色。上から順に当てる。ラシッサS 以外のシリーズ用 */
-  var DCOLN = [[/ホワイト|白/, "n_white"], [/アイボリー/, "n_ivory"], [/ライトグレー|グレージュ/, "n_lgray"], [/ブラック|黒/, "n_black"], [/グレー/, "n_gray"], [/ネイビー|紺/, "n_navy"], [/ブルー/, "n_blue"], [/グリーン/, "n_green"], [/イエロー/, "n_yellow"], [/レッド/, "n_red"], [/ピンク/, "n_pink"],
+  var DCOLN = [[/ホワイトオーク|ホワイトアッシュ|ホワイトパイン|ホワイトウッド/, "n_maple"], [/ホワイト|白/, "n_white"], [/アイボリー/, "n_ivory"], [/ライトグレー|グレージュ/, "n_lgray"], [/ブラック|黒/, "n_black"], [/グレー/, "n_gray"], [/ネイビー|紺/, "n_navy"], [/ブルー/, "n_blue"], [/グリーン/, "n_green"], [/イエロー/, "n_yellow"], [/レッド/, "n_red"], [/ピンク/, "n_pink"],
     [/ウォールナット|ウォルナット/, "n_walnut"], [/チェリー/, "n_cherry"], [/ダーク|エボニー/, "n_dark"], [/モカ|ブラウン|ティーク|チーク/, "n_mocha"], [/オーク/, "n_oak"], [/メープル|ナチュラル|ペール|ライト|バーチ/, "n_maple"]];
   function dcolKey(c){   /* カタログの記録（cat705）→ 色の鍵。分からない時は null（今までの色） */
     if (!c || typeof c !== "object") return null;
     var sl = (c.sel && typeof c.sel === "object") ? c.sel : {}, id = typeof sl.color === "string" ? sl.color : "", nm = typeof c.colorName === "string" ? c.colorName : "", i;
     if ((!c.file || /rasissa-s/.test(String(c.file))) && /^[A-Z]{2}$/.test(id) && DCOL[id]) return id;
-    for (i = 0; i < DCOLN.length; i++) if (DCOLN[i][0].test(nm)) return DCOLN[i][1];
-    return null;
+    var nk = null; for (i = 0; i < DCOLN.length; i++) if (DCOLN[i][0].test(nm)){ nk = DCOLN[i][1]; break; }
+    if (typeof c.colorHex === "string" && /^#[0-9a-f]{6}$/i.test(c.colorHex)) return "hx" + c.colorHex.slice(1).toLowerCase() + (nk && DCOL[nk] && DCOL[nk][1] ? "p" : "");   /* CAD-947：カタログで見せた色（データの hex、無ければ名前の目安）。塗りか木目かは名前で */
+    return nk;
   }
   /* 扉のデザイン（記録の shape。Opus の CAD-708 の絵と同じ12種・同じ割り）。u＝吊元 0 → 取っ手 1、v＝上 0 → 下 1。g＝ガラス [u0, v0, u1, v1]、bu・bv＝桟、p＝鏡板の溝、l＝ガラリ、m＝鏡 */
   var DSHAPE = { slitC: { g: [[.425, .1, .575, .9]] }, slitE: { g: [[.15, .1, .3, .9]] }, slit2: { g: [[.25, .1, .375, .9], [.625, .1, .75, .9]] },
@@ -47368,7 +47369,7 @@ body #st2 #zRow button:is(#zUndoBtn,#zRedoBtn):disabled{opacity:.6}
     else if (mk === "mark3"){ m = new T.MeshBasicMaterial({ color: 0x2563b0, transparent: true, opacity: .42, depthWrite: false, side: T.DoubleSide, polygonOffset: true, polygonOffsetFactor: -6, polygonOffsetUnits: -6 }); m.toneMapped = false; }   /* 触った所の印 */
     else if (mk === "dglass") m = new T.MeshStandardMaterial({ color: 0xf1f5f5, transparent: true, opacity: .6, roughness: .3, metalness: 0 });   /* 扉のガラス（型ガラス：向こうがぼんやり明るい） */
     else if (mk === "dgroove"){ m = new T.MeshBasicMaterial({ color: 0x1c1410, transparent: true, opacity: .3, depthWrite: false }); m.toneMapped = false; }   /* 扉の溝・ガラリの筋 */
-    else if (mk.indexOf("door:") === 0 || mk.indexOf("wframe:") === 0){ k = DCOL[mk.slice(mk.indexOf(":") + 1)] || DCOL._; m = new T.MeshStandardMaterial({ color: k[0], roughness: mk.charAt(0) === "d" ? .56 : .6, metalness: 0, map: tex(k[1] ? "grainL" : "grainV") }); }   /* カタログで選んだ色の扉・枠 */
+    else if (mk.indexOf("door:") === 0 || mk.indexOf("wframe:") === 0){ var dk947 = mk.slice(mk.indexOf(":") + 1); k = DCOL[dk947] || (/^hx[0-9a-f]{6}p?$/.test(dk947) ? [parseInt(dk947.slice(2, 8), 16), dk947.length > 8 ? 1 : 0] : DCOL._); m = new T.MeshStandardMaterial({ color: k[0], roughness: mk.charAt(0) === "d" ? .56 : .6, metalness: 0, map: tex(k[1] ? "grainL" : "grainV") }); }   /* カタログで選んだ色の扉・枠 */
     else if (mk === "water") m = new T.MeshStandardMaterial({ color: 0x8fc6de, transparent: true, opacity: .55, roughness: .04, metalness: 0, depthWrite: false });
     else { k = SOLID[mk] || [0xcccccc, .8]; m = new T.MeshStandardMaterial({ color: k[0], roughness: k[1], metalness: 0, map: k[2] ? tex(k[2]) : null }); if (k[3]){ m.userData.metal = k[3]; m.metalness = QUAL === "hq" ? k[3] : 0; } }
     m.name = mk; if (HQM[mk]) m.visible = QUAL === "hq";
@@ -55427,7 +55428,7 @@ body #st2 #zRow button:is(#zUndoBtn,#zRedoBtn):disabled{opacity:.6}
           if (vw && +vw.outW > 0) st.sa.w = +vw.outW; if (vh && +vh.outH > 0) st.sa.h = +vh.outH; })();   /* CAD-715：図面の窓をカタログの基本寸法（枠外）に合わせる */
         var pv726 = function(id){ var p0 = (st.d.pick || []).filter(function(x){ return x.id === id; })[0]; return p0 && (p0.values || []).filter(function(v){ return v.id === st.sel[id]; })[0]; };   /* CAD-727：立体の扉にデザインと色を出すための控え（Fable の頼み） */
         var dz726 = pv726("design"), cl726 = pv726("color");
-        st.sa.cat705 = { shape: (dz726 && dz726.shape) || "", colorName: (cl726 && cl726.name) || "", grp: st.ent.group || "", file: st.ent.file, maker: mkName(st.d.maker), label: label(st.d, st.ent, st.sel, st.ad), teika: T2.teika, sel: Object.assign({}, st.sel), adds: Object.assign({}, st.ad), year: st.d.year || "", src: st.d.src || "", hinban: T2.row.hinban || "" };
+        st.sa.cat705 = { shape: (dz726 && dz726.shape) || "", colorName: (cl726 && cl726.name) || "", colorHex: (cl726 && colHex941(cl726)) || "", grp: st.ent.group || "", file: st.ent.file, maker: mkName(st.d.maker), label: label(st.d, st.ent, st.sel, st.ad), teika: T2.teika, sel: Object.assign({}, st.sel), adds: Object.assign({}, st.ad), year: st.d.year || "", src: st.d.src || "", hinban: T2.row.hinban || "" };
         if (st.exi != null && st.sel.size && ["1216", "1616", "1620"].indexOf(st.sel.size) >= 0) st.sa.size = st.sel.size;   /* CAD-741：浴室の基準サイズも合わせる */
         save(); if (typeof drawPlan === "function") drawPlan(); try { if (st.exi != null && typeof drawExtras === "function") drawExtras(); } catch(x){}
       } catch(e){ try { console.warn("[CAT705] 選ぶ", e); } catch(x){} }
@@ -62137,7 +62138,7 @@ window.AREA816 = { get: function(){
 <script id="upd855">
 /* CAD-855：新しい版へ自動で切り替える。公開のたびに、この番号と version.json の番号をそろえる */
 (function(){
-  var V = "CAD-946", K = "cadUpd855";
+  var V = "CAD-947", K = "cadUpd855";
   window.APP_VER = V;
   function num(v){ var m = String(v || "").match(/(\d+)/); return m ? +m[1] : 0; }
   function go(v){ try { if (typeof save === "function") save(); } catch(e){} try { sessionStorage.setItem(K, v); } catch(e){} var c = ""; try { c = new URLSearchParams(location.search).get("cat") || ""; } catch(e){} location.replace(location.pathname + "?v=" + encodeURIComponent(v) + (c ? "&cat=" + encodeURIComponent(c) : "") + location.hash); }
