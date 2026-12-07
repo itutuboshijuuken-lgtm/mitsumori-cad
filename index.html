@@ -48241,7 +48241,10 @@ body #st2 #zRow button:is(#zUndoBtn,#zRedoBtn):disabled{opacity:.6}
     if (V) return V;
     var box = el("div", "position:fixed;inset:0;z-index:2147483000;display:none;flex-direction:column;background:var(--bg,#F7F9FC);color:var(--ink,#18202A);font-size:14px;line-height:1.4;-webkit-user-select:none;user-select:none");
     box.id = "rittaiRoot";
-    var top = el("div", "display:flex;gap:6px;align-items:center;padding:calc(env(safe-area-inset-top,0px) + 6px) 8px 6px;overflow-x:auto;background:var(--panel,#fff);border-bottom:1px solid var(--line,#DCE3EB)");
+    var topW = el("div", "display:flex;gap:6px;align-items:center;padding:calc(env(safe-area-inset-top,0px) + 6px) 8px 6px;background:var(--panel,#fff);border-bottom:1px solid var(--line,#DCE3EB)");   /* CAD-940（L3）：左に 1F／2F（動かない）、右に部屋の列（横に流れる） */
+    var fls = el("div", "display:flex;gap:4px;flex:0 0 auto;padding-right:6px;border-right:1px solid var(--line,#DCE3EB)");
+    var top = el("div", "display:flex;gap:6px;align-items:center;overflow-x:auto;flex:1;min-width:0");
+    topW.appendChild(fls); topW.appendChild(top);
     var mid = el("div", "flex:1;min-height:0;position:relative;background:#e9eef2;overflow:hidden");
     var cvs = el("canvas", "position:absolute;left:0;top:0;width:100%;height:100%;display:block;touch-action:none");
     var msg = el("div", "position:absolute;left:16px;right:16px;top:38%;text-align:center;white-space:pre-line;font-size:15px;font-weight:700;pointer-events:none;text-shadow:0 0 6px #fff,0 0 6px #fff,0 0 3px #fff");
@@ -48262,8 +48265,8 @@ body #st2 #zRow button:is(#zUndoBtn,#zRedoBtn):disabled{opacity:.6}
     var lens = el("div", "position:absolute;left:8px;top:8px;display:flex;gap:6px;padding:4px;border-radius:999px;background:rgba(20,20,20,.35);z-index:2");   /* CAD-817：iPhone のカメラと同じ［.5］［1×］ */
     [["0.5", ".5"], ["1", "1×"]].forEach(function(q){ var b = el("button", "width:38px;height:38px;border-radius:50%;border:0;background:rgba(20,20,20,.55);color:#fff;font:800 13px/1 system-ui,sans-serif;padding:0;touch-action:manipulation", q[1]); b.type = "button"; b.dataset.l = q[0]; b.setAttribute("aria-label", q[0] === "1" ? "ふつうの見え方" : "広角"); b.addEventListener("pointerdown", function(e){ e.stopPropagation(); }); b.onclick = function(e){ e.stopPropagation(); setLens(q[0]); }; lens.appendChild(b); });
     mid.appendChild(cvs); mid.appendChild(msg); mid.appendChild(map); mid.appendChild(joyL); mid.appendChild(joyR); mid.appendChild(lens); mid.appendChild(sheet); bot.appendChild(row);
-    box.appendChild(top); box.appendChild(mid); box.appendChild(bot); document.body.appendChild(box);
-    V = { lens: lens, box: box, top: top, mid: mid, bot: bot, row: row, bSet: bSet, cvs: cvs, msg: msg, map: map, joyL: joyL, joyR: joyR, sheet: sheet, bPlan: bPlan, bView: bView, bHome: bHome, open: false, chip: Object.create(null), chipSig: null, chipCur: null, mapK: null };
+    box.appendChild(topW); box.appendChild(mid); box.appendChild(bot); document.body.appendChild(box);
+    V = { fls: fls, flsSig: null, lens: lens, box: box, top: top, mid: mid, bot: bot, row: row, bSet: bSet, cvs: cvs, msg: msg, map: map, joyL: joyL, joyR: joyR, sheet: sheet, bPlan: bPlan, bView: bView, bHome: bHome, open: false, chip: Object.create(null), chipSig: null, chipCur: null, mapK: null };
     bind(cvs); bindMap(map); JL = bindJoy(joyL); JR = bindJoy(joyR); nearJoy(mid);
     try { if (window.ResizeObserver) new window.ResizeObserver(function(){ if (V && V.open && R && (V.mid.clientWidth !== RSW || V.mid.clientHeight !== RSH)){ resize(); renderNow(); } }).observe(mid); } catch(e){}   /* 下に帯が入って絵の場所が縮んだ時など */
     cvs.addEventListener("webglcontextrestored", function(){ try { if (R){ R.shadowMap.needsUpdate = true; ask(); } } catch(e){} });   /* 描く仕組みが戻った時は、描き直す */
@@ -48306,8 +48309,26 @@ body #st2 #zRow button:is(#zUndoBtn,#zRedoBtn):disabled{opacity:.6}
   function setDh(v){ if (!fin(v) || v < 0 || v > 600) return dhGet(); keep("dh", Math.round(v)); var r = sync(); if (r.ok && !r.empty) afterSync(); ask(); return dhGet(); }   /* 土間の下がり（mm）を替える */
   function sheetShow(on){ if (!V) return; if (on){ sheetDraw(); V.sheet.style.display = "flex"; } else V.sheet.style.display = "none"; }
   function setCtl(v){ CTL = v === "stick" ? "stick" : "foot"; keep("ctl", CTL); joyShow(); return CTL; }
+  /* CAD-940（L3・翔伍の実機テスト）：部屋の列の左に、平面図と同じ「1F」「2F」を動かないで置く。押すとその階へ（その場所に部屋が無ければ、その階の最初の部屋へ） */
+  function flBar940(){
+    if (!V || !V.fls) return;
+    var L = (typeof S !== "undefined" && S && Array.isArray(S.fl) && S.fl.length) ? S.fl : [{ name: "1階" }], cur = MODEL ? (MODEL.fi || 0) : ((typeof S !== "undefined" && S && S.fi) || 0);
+    var sig = L.map(function(f){ return f && f.name; }).join("|") + "@" + cur;
+    if (V.flsSig === sig) return; V.flsSig = sig; V.fls.textContent = "";
+    L.forEach(function(f, i){
+      var on = i === cur, b = el("button", BTN + ";padding:0 10px;min-width:44px;" + (on ? "background:#18202A;color:#fff;border-color:#18202A" : ""), String((f && f.name) || (i + 1) + "階").replace(/^(\d+)階$/, "$1F"));
+      b.type = "button"; b.setAttribute("aria-pressed", String(on));
+      b.onclick = function(){
+        if (!MODEL || (MODEL.fi || 0) === i) return; sheetShow(false);
+        if (floorGo(i)){ if (!roomOfFp() && MODEL.rooms.length) jumpRoom(MODEL.rooms[0].id); flBar940(); }
+        else say("その階は、まだ間取りがありません", 2500);
+      };
+      V.fls.appendChild(b);
+    });
+  }
   function chips(){
     if (!V) return;
+    flBar940();
     var rooms = MODEL ? MODEL.rooms : [], sig = rooms.map(function(r){ return r.id + ":" + r.name; }).join("|");
     if (V.chipSig !== sig){
       V.chipSig = sig; V.chipCur = null; V.top.textContent = ""; V.chip = Object.create(null);
@@ -48411,10 +48432,10 @@ body #st2 #zRow button:is(#zUndoBtn,#zRedoBtn):disabled{opacity:.6}
   }
   /* CAD-817（翔伍 11/30「3Dの中に入ると実際より狭く感じる」）：縦長のスマホでは横の視野が狭く（約54°）、左右の壁が同時に見えないので狭く感じていた。
      iPhone のカメラと同じ［.5］［1×］。.5（広角）＝横に約80°（標準）、1×＝今まで（横に約62°、縦長では約54°）。選んだ方を覚えておく */
-  var LENS = "0.5"; try { LENS = localStorage.getItem("lens817") === "1" ? "1" : "0.5"; } catch(e){}
+  var LENS = "0.5";   /* CAD-940（L1・翔伍の実機テスト）：広角は .5 に固定し、左上の［.5］［1×］は出さない（前に 1× を選んだ人も .5 に戻す） */
   function fovMax(){ return LENS === "1" ? 108 : 130; } /* CAD-885(J): 124→130 */
   function autoFov(){ var a = cam ? cam.aspect : 1, wide = LENS !== "1"; return clamp(2 * Math.atan(Math.tan((wide ? 43 : 31) * Math.PI / 180) / a) * 180 / Math.PI, 55, wide ? 128 : 96) /* CAD-885(J): 広角をさらに広く（40→43・上限122→128） */; }
-  function lensSync(){ if (!V || !V.lens) return; V.lens.style.display = VIEW === "top" ? "none" : "flex"; [].forEach.call(V.lens.children, function(b){ var on = b.dataset.l === LENS; b.style.color = on ? "#FFD60A" : "#fff"; b.style.transform = on ? "scale(1.12)" : ""; }); }
+  function lensSync(){ if (!V || !V.lens) return; V.lens.style.display = "none"; [].forEach.call(V.lens.children, function(b){ var on = b.dataset.l === LENS; b.style.color = on ? "#FFD60A" : "#fff"; b.style.transform = on ? "scale(1.12)" : ""; }); }
   function setLens(l){ LENS = l; try { localStorage.setItem("lens817", l); } catch(e){} fovUser = false; if (fp){ FOVT = fovFor(roomById(fpRoom)); } lensSync(); ask(); say(l === "1" ? "1×：ふつうの見え方" : ".5：広角（部屋の広さが実物に近く見えます）"); }
   /* カメラの置き方：目線（fp）／上から（TV）。切り替えの途中は、2つの間をなめらかにつなぐ */
   function topFit(){
@@ -49013,7 +49034,7 @@ body #st2 #zRow button:is(#zUndoBtn,#zRedoBtn):disabled{opacity:.6}
     if (!g || !fp){ c.style.display = "none"; V.mapK = null; return; }
     var dpr = Math.min(window.devicePixelRatio || 1, 3), X = function(x){ return g.pad + (x - g.x0) * g.sc; }, Y = function(y){ return g.pad + (y - g.y0) * g.sc; };
     if (V.mapK !== g.w + "x" + g.h + "@" + dpr){ V.mapK = g.w + "x" + g.h + "@" + dpr; c.width = Math.round(g.w * dpr); c.height = Math.round(g.h * dpr); c.style.width = g.w + "px"; c.style.height = g.h + "px"; }
-    c.style.display = "block"; V.mapG = g;
+    var shown = c.style.display === "block"; c.style.display = "block"; V.mapG = g; if (!shown || V.mapPlaced !== V.mid.clientWidth + "x" + V.mid.clientHeight){ V.mapPlaced = V.mid.clientWidth + "x" + V.mid.clientHeight; mapPlace(); }
     var x = c.getContext("2d"); x.setTransform(dpr, 0, 0, dpr, 0, 0); x.clearRect(0, 0, g.w, g.h);
     MODEL.rooms.forEach(function(r){
       x.beginPath(); [r.poly].concat(r.holes).forEach(function(Q){ Q.forEach(function(p, i){ if (i) x.lineTo(X(p[0]), Y(p[1])); else x.moveTo(X(p[0]), Y(p[1])); }); x.closePath(); });
@@ -49245,10 +49266,27 @@ body #st2 #zRow button:is(#zUndoBtn,#zRedoBtn):disabled{opacity:.6}
       peerPut869(q); on = true; });
     return on;
   }
+  /* CAD-940（L2・翔伍の実機テスト）：小さい図面を指で引っぱって動かせる。置いた所は新しいキー map940 に（絵の場所に対する割合。前のキーは変えない） */
+  function mapPlace(){
+    if (!V || !V.map || !V.mid) return; var c = V.map, m = V.mid, P = null;
+    try { P = JSON.parse(localStorage.getItem("map940") || "null"); } catch(e){}
+    if (!P || !isFinite(P.x) || !isFinite(P.y)){ c.style.left = ""; c.style.right = "8px"; c.style.top = "8px"; return; }
+    var W = m.clientWidth, H = m.clientHeight, w = c.offsetWidth || parseFloat(c.style.width) || 120, h = c.offsetHeight || parseFloat(c.style.height) || 120;
+    c.style.right = ""; c.style.left = Math.round(Math.max(4, Math.min(W - w - 4, P.x * W))) + "px"; c.style.top = Math.round(Math.max(4, Math.min(H - h - 4, P.y * H))) + "px";
+  }
   function bindMap(map){
-    var dn = null;
-    map.addEventListener("pointerdown", function(e){ dn = [e.clientX, e.clientY]; e.preventDefault(); e.stopPropagation(); });
+    var dn = null, mv = null;
+    map.addEventListener("pointerdown", function(e){ dn = [e.clientX, e.clientY]; mv = null; try { map.setPointerCapture(e.pointerId); } catch(x){} e.preventDefault(); e.stopPropagation(); });
+    map.addEventListener("pointermove", function(e){
+      if (!dn || !V) return; var dx = e.clientX - dn[0], dy = e.clientY - dn[1];
+      if (!mv){ if (Math.hypot(dx, dy) <= 12) return; var rm0 = V.mid.getBoundingClientRect(), rc0 = map.getBoundingClientRect(); mv = [rc0.left - rm0.left, rc0.top - rm0.top]; }
+      var W = V.mid.clientWidth, H = V.mid.clientHeight, w = map.offsetWidth, h = map.offsetHeight;
+      map.style.right = ""; map.style.left = Math.round(Math.max(4, Math.min(W - w - 4, mv[0] + dx))) + "px"; map.style.top = Math.round(Math.max(4, Math.min(H - h - 4, mv[1] + dy))) + "px";
+      e.preventDefault(); e.stopPropagation();
+    });
+    map.addEventListener("pointercancel", function(){ dn = null; mv = null; });
     map.addEventListener("pointerup", function(e){
+      if (mv){ dn = null; mv = null; try { localStorage.setItem("map940", JSON.stringify({ x: parseFloat(map.style.left) / (V.mid.clientWidth || 1), y: parseFloat(map.style.top) / (V.mid.clientHeight || 1) })); } catch(x){} return; }   /* 引っぱった時は、部屋へ移らない */
       if (!dn || Math.hypot(e.clientX - dn[0], e.clientY - dn[1]) > 12 || !MODEL || !V.mapG || POSE){ dn = null; return; } dn = null;
       var rc = map.getBoundingClientRect(), g = V.mapG, x = (e.clientX - rc.left - g.pad) / g.sc + g.x0, y = (e.clientY - rc.top - g.pad) / g.sc + g.y0, rm = roomAt(MODEL, x, y);
       if (!rm) return; sheetShow(false);
@@ -49424,7 +49462,7 @@ body #st2 #zRow button:is(#zUndoBtn,#zRedoBtn):disabled{opacity:.6}
      壁：{kind:"wall", wall, side, room, name, u, z, x, y, floor, ch}（wall＝壁の id、side＝面（＋1／−1）、u＝壁の a からの距離、z＝FL からの高さ。MADO.write の fx の wall・side・u・z にそのまま使える）
      床：{kind:"floor", room, name, x, y, floor}／天井：{kind:"ceil", room, name, x, y, ch}／置いてある物：{kind:"thing", list, id, i, k, room, name, x, y, z}／建具：{kind:"sash", id, room, name, x, y, z}／何も無い所：null */
   function wallD(id){ var w = null; if (MODEL) MODEL.units.forEach(function(u){ if (u.key === "w:" + id) w = u.d; }); return w; }
-  function hitOf(cx, cy){
+  function hitOf(cx, cy, near){
     if (!R || !MODEL || !fp || !V || !V.open) return null;
     var rc = V.cvs.getBoundingClientRect(), nx = (cx - rc.left) / rc.width * 2 - 1, ny = -((cy - rc.top) / rc.height * 2 - 1);
     if (!(rc.width > 0) || !(rc.height > 0) || !(nx >= -1 && nx <= 1 && ny >= -1 && ny <= 1)) return null;
@@ -49448,6 +49486,15 @@ body #st2 #zRow button:is(#zUndoBtn,#zRedoBtn):disabled{opacity:.6}
       break;   /* 壁の木口など、ほかの面は「何も無い所」 */
     }
     if (o){ o.name = rm ? (rm.name || "") : ""; o.sx = Math.round(cx); o.sy = Math.round(cy); o.view = VIEW; o.fi = MODEL.fi || 0; o.floor = o.fi; }   /* fi・floor＝今見ている階の番号（0＝1階）。床の高さは lv */
+    /* CAD-940（翔伍 12/07 の録画「コンセントが選択しにくい」）：壁・床・天井に当たった時、指1本分（12・24・36pt）の近くに置いてある物（コンセント・スイッチなど）があれば、その物を選ぶ。
+       床の範囲（tatami・zones）と下の階の段は、物として拾わない */
+    if (!near && o && (o.kind === "wall" || o.kind === "floor" || o.kind === "ceil")){
+      var RAD = [12, 24, 36], k, a, q;   /* 指の幅ぐらい（36pt）まで。近い方から */
+      for (k = 0; k < RAD.length; k++) for (a = 0; a < 8; a++){
+        q = hitOf(cx + Math.cos(a * Math.PI / 4) * RAD[k], cy + Math.sin(a * Math.PI / 4) * RAD[k], true);
+        if (q && q.kind === "thing" && q.list !== "tatami" && q.list !== "zones" && q.list !== "below"){ q.sx = Math.round(cx); q.sy = Math.round(cy); return q; }
+      }
+    }
     return o;
   }
   function touchTap(cx, cy){ var f = TOUCH, ht = hitOf(cx, cy); SQH = ht; try { f(ht, "tap"); } catch(e){ warn("触った場所の知らせ先で、うまくいきませんでした", e); } }
@@ -49871,7 +49918,7 @@ body #st2 #zRow button:is(#zUndoBtn,#zRedoBtn):disabled{opacity:.6}
     ask();
   }
   function sqTap(cx, cy, g){   /* タップ（印を動かす時だけ）：同じ面ならそこへ。別の壁・別の部屋なら、その面（見えている側）へ移る */
-    var h = hitOf(cx, cy), o = SQ, same, keep = o.s[1];
+    var h = hitOf(cx, cy, true), o = SQ, same, keep = o.s[1];   /* CAD-940：印を動かす時は、近くの物に吸い寄せない */
     if (h && h.kind === o.kind){
       same = o.kind === "wall" ? (h.wall === o.wall && h.side === o.side) : (h.room === o.room);
       if (!same){
@@ -61985,7 +62032,7 @@ window.AREA816 = { get: function(){
 <script id="upd855">
 /* CAD-855：新しい版へ自動で切り替える。公開のたびに、この番号と version.json の番号をそろえる */
 (function(){
-  var V = "CAD-939", K = "cadUpd855";
+  var V = "CAD-940", K = "cadUpd855";
   window.APP_VER = V;
   function num(v){ var m = String(v || "").match(/(\d+)/); return m ? +m[1] : 0; }
   function go(v){ try { if (typeof save === "function") save(); } catch(e){} try { sessionStorage.setItem(K, v); } catch(e){} var c = ""; try { c = new URLSearchParams(location.search).get("cat") || ""; } catch(e){} location.replace(location.pathname + "?v=" + encodeURIComponent(v) + (c ? "&cat=" + encodeURIComponent(c) : "") + location.hash); }
