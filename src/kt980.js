@@ -77,6 +77,9 @@
     /* 桁（胴差）の下＝天井高＋ふところ（見積の柱・間柱の長さ、屋根の形 ROOF973 の高さと同じ決まり。2階建の2階は ch2・fuko2） */
     var two = S.floors === 2 && S.mode !== "rf", top2 = two && fi > 0 && !up;
     var ch = opt.ch > 0 ? +opt.ch : top2 ? num(S.ch2, num(S.ch, 2400)) : num(S.ch, 2400), fk = top2 ? (S.fuko2 != null ? +S.fuko2 : num(S.fuko, 100)) : num(S.fuko, 100), zb = ch + Math.max(fk, 40), KH = num(S.keta, 180);
+    /* CAD-984：天井の下地はボードの厚み（gbC）だけ上から（下の天井下地の所に説明） */
+    var BTC = 9.5; try { var gp = gbParse(String(S.gbC || "")); if (gp && +gp[1] > 0) BTC = +gp[1]; } catch(e){}
+    var chOfR = function(r){ var v = 0; try { v = +roomChOf(r) || 0; } catch(e){} return (v > 0 ? v : ch) + BTC; };
     var Q = null; if (low){ try { Q = (window.KOZO && KOZO.kiso) ? KOZO.kiso() : null; } catch(e){ Q = null; } if (Q && !Q.ok) Q = null; }
     var goushou = Q ? !!Q.goushou : (S.mode === "zo" && S.floorKoho !== "neda" && !!S.kisoNew), NH = S.joistSec === "60" ? 60 : 45;   /* 根太 45×45／45×60（仕様の joistSec） */
     var ZD = low ? (goushou ? -40 : -(24 + NH)) : -40;   /* 土台（2階は胴差・梁）の天＝床から。根太床：根太45＋合板12＋仕上げ12／剛床：合板28＋仕上げ12 */
@@ -149,6 +152,10 @@
       var O = P[0] || [0, 0];
       RM.rooms.forEach(function(r){
         var k = roomKind(r), b = bb(r), lx = b.x1 - b.x0 >= b.y1 - b.y0;
+        /* CAD-984：大引の向きは KOZO と同じ決まり（標準は長手・S.obikiDir="short"で短手。切る長さが4mを超え、もう一方が4m以内ならそちらへ）。前は長手のまま4mを見ていなかった */
+        var wl = (lx ? b.x1 - b.x0 : b.y1 - b.y0) - 75, ws = (lx ? b.y1 - b.y0 : b.x1 - b.x0) - 75;
+        if (S.obikiDir === "short"){ lx = !lx; var w9 = wl; wl = ws; ws = w9; }
+        if (wl > 4000 && ws <= 4000) lx = !lx;
         if (k === "doma"){ rects(r).forEach(function(q){ box(G.kiso, q[0], q[1], q[2], q[3], GL + 50, -190, COL.doma); }); return; }
         if (k === "ub") return;
         var oA = lx ? O[1] : O[0], oB = lx ? O[0] : O[1], B0 = lx ? b.y0 : b.x0, B1 = lx ? b.y1 : b.x1;
@@ -188,10 +195,34 @@
       if (r.op) return;
       var A = [r.ax, r.ay], at = function(t){ return [r.ax + r.ux * t, r.ay + r.uy * t]; };
       if (r.kind === "e") extRuns.push(r);
+      /* CAD-984（翔伍 12/08「間柱が宙に浮いたような形」）：まぐさ・窓台は、外壁は開口の両側の柱の面から面まで（柱に欠き込んで掛ける＝見積 CAD-490 と同じ長さ）。
+         前は開口＋45ずつで止めていたので、455の割り付けに立つ柱まで届かず、上の短い間柱ごと宙に浮いていた。間仕切りは今まで通り枠脇の間柱から間柱（開口＋90） */
+      var PT = (r.postT || []).slice().sort(function(p, q){ return p - q; });
       (r.ops || []).forEach(function(o, i){
         var d = (r.opsD || [])[i] || {}, sill = sillOf(d.cat, d.h, d.sill), head = sill + (+d.h || 2000);
-        if (head < zb - 50){ beam(G.hone, at(Math.max(0, o[0] - 45)), at(Math.min(r.L, o[1] + 45)), 105, head, head + 45, COL.uke); cnt("magusa"); }   /* まぐさ 105×45 */
-        if (sill > 60){ beam(G.hone, at(Math.max(0, o[0] - 45)), at(Math.min(r.L, o[1] + 45)), 105, sill - 45, sill, COL.uke); cnt("madodai"); }   /* 窓台 105×45 */
+        var s0 = Math.max(0, o[0] - 45), s1 = Math.min(r.L, o[1] + 45), a0 = null, c0 = null;
+        if (r.kind === "e"){ PT.forEach(function(t){ if (t <= o[0] + 1) a0 = t; if (c0 === null && t >= o[1] - 1) c0 = t; }); if (a0 !== null) s0 = Math.min(a0 + 52.5, s0); if (c0 !== null) s1 = Math.max(c0 - 52.5, s1); }
+        if (head < zb - 50){ beam(G.hone, at(s0), at(s1), 105, head, head + 45, COL.uke); cnt("magusa"); }   /* まぐさ 105×45 */
+        if (sill > 60){ beam(G.hone, at(s0), at(s1), 105, sill - 45, sill, COL.uke); cnt("madodai"); }   /* 窓台 105×45 */
+        /* 窓の横のすき間（窓台とまぐさの間）＝見積 CAD-494 と同じ決まり。片側＝柱の面から窓まで−7.5（クリアランス両側15）
+           9未満＝無し／9〜30＝合板12か9／30〜135＝間柱45・30を3本まで＋残りに合板／135超＝サッシの横に間柱1本＋柱との間に上下2本の水平の受け */
+        var cat = String(d.cat || "");
+        if (r.kind !== "e" || a0 === null || c0 === null || !/窓|掃|FIX/.test(cat) || /玄関|勝手口|ドア/.test(cat)) return;
+        var zLo = sill > 60 ? sill : ZD;
+        [[a0 + 52.5, o[0] - 7.5, 1], [c0 - 52.5, o[1] + 7.5, -1]].forEach(function(sd){
+          var u = sd[0], dir = sd[2], g = (sd[1] - sd[0]) * dir; if (!(g >= 9)) return;
+          var put = function(w, c){ var t = u + dir * w / 2; post(G.hone, r.ax + r.ux * t, r.ay + r.uy * t, r.ux, r.uy, w, 105, zLo, head, c); u += dir * w; };
+          if (g > 135){
+            var t1 = sd[1] - dir * 22.5; post(G.hone, r.ax + r.ux * t1, r.ay + r.uy * t1, r.ux, r.uy, 45, 105, zLo, head, COL.ma); cnt("ma45");
+            var e0 = at(sd[0]), e1 = at(sd[1] - dir * 45);
+            beam(G.hone, e0, e1, 105, zLo, zLo + 45, COL.ma); beam(G.hone, e0, e1, 105, head - 45, head, COL.ma); cnt("ukeBlk"); cnt("ukeBlk");
+            return;
+          }
+          var best = [0, 0, 0]; for (var n45 = 0; n45 <= 3; n45++) for (var n30 = 0; n45 + n30 <= 3; n30++){ var tt = n45 * 45 + n30 * 30; if (tt <= g + 0.5 && tt > best[0]) best = [tt, n45, n30]; }
+          for (var k1 = 0; k1 < best[1]; k1++){ put(45, COL.ma); cnt("ma45"); }
+          for (var k2 = 0; k2 < best[2]; k2++){ put(30, COL.ma); cnt("ma30"); }
+          var rest = g - best[0]; if (rest >= 12) put(12, [COL.ply, "ma"]); else if (rest >= 9) put(9, [COL.ply, "ma"]);
+        });
       });
       /* 上の横架材：上に階がある→胴差・梁は KOZO で描く（無ければ外まわりに胴差）／いちばん上の階→外まわりは桁 105×180、間仕切りは頭つなぎ 105×105 */
       if (up){ if (!KZ && r.kind === "e") beam(G.hone, A, [r.bx, r.by], 105, zb, zb + num(S.dosa, 240), COL.keta); }
@@ -229,7 +260,7 @@
       floorRects.forEach(function(q){ box(G.dan, q[0], q[1], q[2], q[3], ZD - 75, ZD - 6, cF); });
     }
     if (S.danC && !up && RM){ info.dan.c = true; var cC = [danCol("danC"), "danC"];
-      RM.rooms.forEach(function(r){ rects(r).forEach(function(q){ box(G.danC, q[0], q[1], q[2], q[3], ch + 42, ch + 42 + 150, cC); }); });
+      RM.rooms.forEach(function(r){ var cz = chOfR(r); rects(r).forEach(function(q){ box(G.danC, q[0], q[1], q[2], q[3], cz + 42, cz + 42 + 150, cC); }); });
     }
 
     /* ---------- 合板（床の下地・耐力面材） ---------- */
@@ -309,8 +340,11 @@
     }
 
     /* ---------- 天井下地（翔伍の決まり：野縁受け＠910・吊木＠910・野縁＠303・縁） ---------- */
+    /* CAD-984（翔伍 12/08「ボードが透けて下地が見える」）：天井高＝ボードの下の面。野縁の下はボードの厚み（仕様の gbC）だけ上。
+       前は野縁の下＝天井高で、ボードと同じ面に重なって透けて見えていた。部屋ごとの天井高（③で変えた部屋）にも合わせる */
     if (RM){ var O2 = P[0] || [0, 0];
       RM.rooms.forEach(function(r){
+        var ch = chOfR(r);
         var b = bb(r), lx = b.x1 - b.x0 >= b.y1 - b.y0, oA = lx ? O2[1] : O2[0], oB = lx ? O2[0] : O2[1], B0 = lx ? b.y0 : b.x0, B1 = lx ? b.y1 : b.x1;
         grid(oA, B0, B1, 910, 120).forEach(function(kk){ spans(r, lx, kk).forEach(function(s){ var lo = s[0] + 120, hi = s[1] - 120; if (hi - lo < 300) return;
           beam(G.ten, lx ? [lo, kk] : [kk, lo], lx ? [hi, kk] : [kk, hi], 45, ch + 40, ch + 80, COL.tuke);
