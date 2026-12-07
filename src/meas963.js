@@ -12,7 +12,13 @@
      部屋と部屋の間は間仕切り（m963:true の印。手で足した間仕切りは触らない）。50mm以内の小さなずれは先に測った部屋にそろえる。
      測っていない中の空き（廊下など）は家の中として扱い、まわりに壁を立てる
    ・図面を手で直した後（hist が今の図面と合わない）は、つながず新しく測る。戻すで戻した時は、合う所まで戻ってつなげる
-   ・建具・付けた物は、前の位置に近い壁へ付け直す（無ければ配置だけ外して残す＝thinParts142 と同じ安全側） */
+   ・建具・付けた物は、前の位置に近い壁へ付け直す（無ければ配置だけ外して残す＝thinParts142 と同じ安全側）
+   ---------- CAD-966（翔伍 12/07「窓・ドアも測って置く」。高さは「押した人だけ」＝ア）----------
+   ・家の絵（pick）の［🪟 窓・ドアを測る］→ 窓かドアを選ぶ → 壁（青）を押す（押した所に近い角が始め＝橙）
+   ・距離計で「角から端」「幅」の2回。窓だけ［高さも測る］を押すと「床から窓の下」「窓の高さ」も続けて測る
+   ・置くのは測り終わった時にすぐ（先に場所・あとで物）。種類は幅・高さに一番近い物を仮に入れ、仕様で選び直す
+   ・測った窓・ドアは今ある物なので「既存のまま」（st:"keep"＝見積に入らない）。付け直しは CAD-964 の rehost を使う
+   ・置けない時は理由を出す：壁の長さを超える・もう建具がある・撤去する壁 */
 (function(){
   "use strict";
   if (window.MEAS963) return;
@@ -28,6 +34,7 @@
   var clone = function(o){ return JSON.parse(JSON.stringify(o)); };
   var P = null, W = [], turn = "in", closed = null;
   var R = [], mode = "meas", base = null, err = "", view = null, cands = [], edited = false;
+  var wk = { kind: "win", tall: false, sel: null, v: [], last: null, n: 0 }, wc = [];   /* CAD-966 窓・ドアを測る */
   try { if (Array.isArray(FLOOR_KEYS) && FLOOR_KEYS.indexOf("m963") < 0) FLOOR_KEYS.push("m963"); } catch(e){}   /* 階ごとに持つ */
 
   function o0(){ return base ? base.o : [0, 0]; }
@@ -278,6 +285,7 @@
 
   /* ---------- 数字を入れる ---------- */
   function add(mm){
+    if (mode === "win"){ winAdd(mm); return; }
     mm = Math.round(+mm); if (!(mm >= 100) || mm > 60000){ say("短すぎる・長すぎる数字は入れません（" + F(mm || 0) + "mm）"); return; }
     if (mode === "pick"){ say("先に、つなぐ壁（緑）を押してください"); return; }
     if (closed){ say("1周しました。［" + (R.length ? "家につなぐ" : "この形で作る") + "］か［最後の壁を測り直す］を押してください"); return; }
@@ -298,8 +306,9 @@
   function lzOn(){ var b = $("lzBar932"); return !!(b && !b.hidden); }
   function connect(){ if (lzOn()){ say("距離計につながっています。距離計のボタンを押すと入ります"); return; } var b = $("padLzBtn932"); if (b) b.click(); else say("この画面では距離計につなげません"); }
   function refocus(){ setTimeout(function(){ var i = $("lzIn932"); if (i && lzOn() && i.offsetParent) try { i.focus(); } catch(e){} }, 0); }
-  function hand(){ if (closed || mode === "pick" || typeof openPad !== "function") return; var k = W.length + 1; openPad({ title: circ(k) + "の壁の長さ（内法）", unit: "mm", value: "", done: function(v){ if (v > 0) add(v); } }); }
+  function hand(){ if (mode === "win"){ winHand(); return; } if (closed || mode === "pick" || typeof openPad !== "function") return; var k = W.length + 1; openPad({ title: circ(k) + "の壁の長さ（内法）", unit: "mm", value: "", done: function(v){ if (v > 0) add(v); } }); }
   function undo(){
+    if (mode === "win"){ winUndo(); return; }
     if (!W.length){ if (base){ base = null; mode = "pick"; err = ""; say("つなぐ壁を押してください"); draw(); } return; }
     closed = null; err = ""; var w = W.pop(); turn = "in"; if (W.length) W[W.length - 1].turn = null; say(circ(W.length + 1) + " を消しました（" + F(w.v) + "mm）"); draw();
   }
@@ -324,6 +333,7 @@
     mode = "meas"; W = []; turn = "in"; closed = null; err = "";
   }
   function tap(ev){
+    if (P && view && mode === "win"){ winTap(ev); return; }
     if (!P || !view || !(mode === "pick" || (base && !W.length))) return;
     var bx = $("m963Svg").getBoundingClientRect(), px = ev.clientX - bx.left, py = ev.clientY - bx.top, best = null;
     cands.forEach(function(c){
@@ -356,6 +366,108 @@
   function done(){ var had = R.length > 0; close(); if (had){ try { ZUMEN.redraw(); ZUMEN.home(); } catch(e){} try { toast("測った寸法で家を作りました（戻すで戻せます）"); } catch(e){} } }
   function restart(){ R = []; mode = "meas"; base = null; W = []; turn = "in"; closed = null; err = ""; say("最初の部屋の角に立って、" + circ(1) + "（右の壁）から測ってください（作ると今の図面と入れ替わります）"); draw(); }
 
+  /* ---------- CAD-966 窓・ドアを測る ---------- */
+  var DOORX = /玄関|勝手口|室内ドア|クローゼット|開口/;
+  function wName(){ return wk.kind === "door" ? "ドア" : "窓"; }
+  function wNeed(){ return wk.kind === "door" || !wk.tall ? 2 : 4; }
+  function wLab(k){ var n = wName(); return ["角から" + n + "の端", n + "の幅", "床から窓の下", "窓の高さ"][k]; }
+  function allEdges(){
+    var L = [];
+    R.map(roomPoly).forEach(function(p, ri){ var d = dirsOf(p); p.forEach(function(a, ei){ var b = p[(ei + 1) % p.length]; if (Math.abs(b[0] - a[0]) + Math.abs(b[1] - a[1]) >= 300) L.push({ r: ri, e: ei, a: a, b: b, d: d[ei] }); }); });
+    return L;
+  }
+  /* 選んだ壁：始めの角 c・角から壁に沿う向き t・外向き n・内法の長さ len（部屋の座標） */
+  function wGeo(){
+    var s = wk.sel; if (!s || !R[s.r]) return null;
+    var p = roomPoly(R[s.r]), d = dirsOf(p)[s.e], a = p[s.e], b = p[(s.e + 1) % p.length]; if (!a || !b) return null;
+    return { a: a, b: b, c: s.end ? b : a, t: VEC[s.end ? REV[d] : d], n: nrm(d), len: Math.abs(b[0] - a[0]) + Math.abs(b[1] - a[1]) };
+  }
+  function winOpen(){ if (!R.length){ say("先に部屋を1つ測ってください"); return; } mode = "win"; wk.sel = null; wk.v = []; err = ""; say(wName() + "のある壁（青）を押してください"); draw(); }
+  function winSel(ri, ei, end){ wk.sel = { r: ri, e: ei, end: end ? 1 : 0 }; wk.v = []; err = ""; }
+  function winTap(ev){
+    if (wk.v.length) return;
+    var bx = $("m963Svg").getBoundingClientRect(), px = ev.clientX - bx.left, py = ev.clientY - bx.top, best = null;
+    wc.forEach(function(c){
+      var a = [c.a[0] * view.sc + view.ox, c.a[1] * view.sc + view.oy], b = [c.b[0] * view.sc + view.ox, c.b[1] * view.sc + view.oy];
+      var vx = b[0] - a[0], vy = b[1] - a[1], L2 = vx * vx + vy * vy || 1, t = Math.max(0, Math.min(1, ((px - a[0]) * vx + (py - a[1]) * vy) / L2));
+      var dd = Math.hypot(px - (a[0] + vx * t), py - (a[1] + vy * t)); if (dd <= 32 && (!best || dd < best.dd)) best = { c: c, dd: dd, t: t };
+    });
+    if (!best){ say("青い壁の近くを押してください"); return; }
+    winSel(best.c.r, best.c.e, best.t > 0.5 ? 1 : 0);
+    say("オレンジの角から、" + circ(1) + " " + wLab(0) + "を測ってください");
+    draw();
+  }
+  function winAdd(mm){
+    mm = Math.round(+mm);
+    if (!wk.sel){ say("先に、" + wName() + "のある壁（青）を押してください"); return; }
+    var g = wGeo(); if (!g) return;
+    var k = wk.v.length, ok = true, why = "";
+    if (!(mm >= 0) || mm > 60000) ok = false;
+    else if (k === 0 && mm > g.len - 100){ ok = false; why = "角からの長さが壁（" + F(g.len) + "mm）より長いです"; }
+    else if (k === 1 && mm < 100){ ok = false; why = "幅が短すぎます（" + F(mm) + "mm）"; }
+    else if (k === 1 && wk.v[0] + mm > g.len + 30){ ok = false; why = "壁の長さ（" + F(g.len) + "mm）を超えます。角からの長さか幅を測り直してください"; }
+    else if (k === 2 && mm > 2500){ ok = false; why = "窓の下までが高すぎます（" + F(mm) + "mm）"; }
+    else if (k === 3 && (mm < 100 || mm > 3000)){ ok = false; why = "窓の高さがおかしいです（" + F(mm) + "mm）"; }
+    if (!ok){ err = why || "この数字は入れません（" + F(mm || 0) + "mm）"; say(err); draw(); return; }
+    wk.v.push(mm); err = "";
+    if (wk.v.length >= wNeed()){ winPlace(); return; }
+    say(circ(k + 1) + " " + F(mm) + "mm　→ 次は " + circ(k + 2) + " " + wLab(k + 1));
+    draw();
+  }
+  function winHand(){ if (!wk.sel || typeof openPad !== "function") return; var k = wk.v.length; openPad({ title: circ(k + 1) + " " + wLab(k), unit: "mm", value: "", done: function(v){ if (v >= 0 && v !== "" && v != null) winAdd(v); } }); }
+  function winUndo(){
+    if (wk.v.length){ var v = wk.v.pop(); err = ""; say(circ(wk.v.length + 1) + " を消しました（" + F(v) + "mm）"); draw(); return; }
+    if (wk.sel){ wk.sel = null; err = ""; say(wName() + "のある壁（青）を押してください"); draw(); return; }
+    mode = "pick"; err = ""; say("隣の部屋も測るなら、つなぐ壁（緑）を押す"); draw();
+  }
+  /* 幅・高さに一番近い物を仮に入れる（種類はあとで仕様で） */
+  function wPick(w, h, host){
+    var L;
+    if (wk.kind === "door") L = SASH.filter(function(q){ return q.cat === "室内ドア" && /^(片開き|片引き戸)$/.test(q.name); });   /* 1部屋だけ測ると壁は全部外壁になるので、外壁でも室内ドアを仮に入れる（玄関・勝手口は仕様で） */
+    else if (h) L = SASH.filter(function(q){ return h >= 1800 ? q.cat === "掃き出し" : /腰窓|小窓/.test(q.cat); });
+    else L = SASH.filter(function(q){ return q.cat === "腰窓"; });
+    var best = null; L.forEach(function(q){ var sc = Math.abs(q.w - w) + (h ? Math.abs(q.h - h) : 0); if (!best || sc < best.sc) best = { q: q, sc: sc }; });
+    return best ? best.q : null;
+  }
+  function winPlace(){
+    var g = wGeo(), st = S.m963, v = wk.v.slice();
+    var fail = function(t){ err = t; wk.v.pop(); say(t); draw(); };
+    if (!g || !st || !st.off || !S.edges){ fail("図面と合わないので置けません（測り直してください）"); return; }
+    var IN = 67, off = st.off;   /* 内法の面 → 壁の芯の近く（外壁75・間の壁60のどちらにも近い所） */
+    var at = function(s){ return [g.c[0] + g.t[0] * s + g.n[0] * IN + off[0], g.c[1] + g.t[1] * s + g.n[1] * IN + off[1]]; };
+    var A = at(v[0]), B = at(v[0] + v[1]);
+    var tall = v.length >= 4, rec = { cat: "", name: "", w: v[1], h: 0, wall: -1, n: 1, price: 0, drawn: true, host: { t: "e", i: 0 }, pos: 0, flip: 0, st: "keep", m966: true };
+    rehost([{ o: rec, k: "s", a: A, b: B }]);
+    if (!rec.host){ fail("この壁が図面で見つかりません（図面を手で直した時は、測り直してください）"); return; }
+    try { if (typeof hgRemHost === "function" && hgRemHost(rec.host)){ fail("撤去する壁には置けません"); return; } } catch(e){}
+    var q = wPick(v[1], tall ? v[3] : 0, rec.host); if (!q){ fail("置ける種類が見つかりません"); return; }
+    rec.cat = q.cat; rec.name = q.name; rec.h = tall ? v[3] : q.h; if (tall) rec.sill963 = v[2];
+    if (rec.host.t === "e") rec.wall = rec.host.i;
+    if (rec.host.t === "e" && /玄関|勝手口/.test(rec.cat) && !/引/.test(rec.name || "")) rec.flip = 1;
+    var hit = (S.sashes || []).some(function(o){ return o && o.drawn !== false && o.host && o.host.t === rec.host.t && o.host.i === rec.host.i && rec.pos < (+o.pos || 0) + (+o.w || 0) && (+o.pos || 0) < rec.pos + rec.w; });
+    if (hit){ fail("そこには もう窓・ドアがあります（先に図面で動かすか消してください）"); return; }
+    try {
+      pushUndo();
+      if (!Array.isArray(S.sashes)) S.sashes = [];
+      S.sashes.push(rec); rec._o752 = 1; rec._f752 = +rec.flip || 0;   /* CAD-752：ドアはおすすめの向き */
+      save();
+      try { ZUMEN.redraw(); } catch(e){}
+    } catch(e){ fail("置けませんでした"); try { console.warn("[CAD-966]", e); } catch(x){} return; }
+    wk.last = rec; wk.n++; wk.sel = null; wk.v = []; err = "";
+    say(rec.cat + "（幅 " + F(rec.w) + (tall ? "・高さ " + F(rec.h) : "") + "）を置きました。種類はあとで仕様で。続けるなら次の壁を押す");
+    draw();
+  }
+  function winDel(){
+    var i = (S.sashes || []).indexOf(wk.last); if (i < 0){ wk.last = null; draw(); return; }
+    pushUndo(); S.sashes.splice(i, 1); save(); try { ZUMEN.redraw(); } catch(e){}
+    wk.last = null; wk.n = Math.max(0, wk.n - 1); say("置いた" + wName() + "を消しました"); draw();
+  }
+  /* 置いてある窓・ドア（部屋の座標）。見取り図に出す */
+  function sashRoom(){
+    var st = S.m963; if (!st || !st.off || !R.length || !S.edges) return [];
+    try { return spans().filter(function(sp){ return sp.k === "s"; }).map(function(sp){ return { a: [sp.a[0] - st.off[0], sp.a[1] - st.off[1]], b: [sp.b[0] - st.off[0], sp.b[1] - st.off[1]], door: DOORX.test(sp.o.cat || ""), last: sp.o === wk.last }; }); } catch(e){ return []; }
+  }
+
   /* ---------- 画面 ---------- */
   function seg(on){ return "flex:1 1 0;min-width:0;min-height:46px;border-radius:10px;font:inherit;font-size:14px;font-weight:800;border:2px solid " + (on ? "#1F9D63;background:#EAF7F0;color:#14532D" : "#DCE3EB;background:#fff;color:#5B6673"); }
   var BB = "flex:1 1 0;min-width:0;min-height:46px;border-radius:10px;border:1px solid #DCE3EB;background:#fff;font:inherit;font-size:14px;font-weight:800;color:#18202A";
@@ -367,11 +479,27 @@
     var ctl = $("m963Ctl"); ctl.innerHTML = "";
     var k = W.length + 1, row = function(css){ var r = mk("div", "display:flex;gap:8px;align-items:center;margin-top:8px" + (css || "")); ctl.appendChild(r); return r; };
     var sub = $("m963Sub"), tb = $("m963Top") && $("m963Top").querySelector("button");
-    if (sub) sub.textContent = mode === "pick" ? "緑の壁を押すと、その向こうの部屋を測れます（間の壁は120mmで計算）" : base ? "オレンジの点の角に立って、壁に沿って1周。出隅（でっぱり）の角だけ［出隅］を押す" : "角に立って、壁に沿って1周。出隅（でっぱり）の角だけ［出隅］を押す";
+    if (sub) sub.textContent = mode === "win" ? "壁を押して、距離計で「角から端」「幅」の2回。種類はあとで仕様で選べます" : mode === "pick" ? "緑の壁を押すと、その向こうの部屋を測れます（間の壁は120mmで計算）" : base ? "オレンジの点の角に立って、壁に沿って1周。出隅（でっぱり）の角だけ［出隅］を押す" : "角に立って、壁に沿って1周。出隅（でっぱり）の角だけ［出隅］を押す";
     if (tb) tb.textContent = R.length ? "終わる" : "やめる";
     if (mode === "pick"){
       ctl.appendChild(mk("div", "", "<div style='font-size:12px;font-weight:700;color:#5B6673'>家に部屋をつなぐ（今 " + R.length + "部屋）</div><div style='font-size:20px;font-weight:900;line-height:1.25;color:#18202A'>つなぐ壁（<span style='color:#1F9D63'>緑</span>）を押す</div>"));
+      var rw = row(); rw.appendChild(bt("🪟 窓・ドアを測る", BB + ";border-color:#2563B0;color:#2563B0", winOpen));
       var rp = row(); rp.appendChild(bt("最初から測る", BB, restart)); rp.appendChild(bt("図面で見る（終わる）", GO, done));
+    } else if (mode === "win"){
+      var kk = wk.v.length, sel = !!wk.sel;
+      var w0 = row(";margin-top:0"); w0.appendChild(mk("div", "flex:1 1 auto;min-width:0", "<div style='font-size:12px;font-weight:700;color:#5B6673'>窓・ドアを測る（置いた数 " + wk.n + "）</div><div style='font-size:" + (sel ? 22 : 20) + "px;font-weight:900;line-height:1.2;color:#18202A'>" + (sel ? "<span style='color:#C0008F'>" + circ(kk + 1) + "</span> " + wLab(kk) : wName() + "のある壁（<span style='color:#2563B0'>青</span>）を押す") + "</div>"));
+      if (sel) w0.appendChild(bt("<span style='display:block;font-size:11px;color:#5B6673'>手で入れる</span>⌨", BB + ";flex:0 0 72px", hand));
+      if (err) ctl.appendChild(mk("div", "font-size:14px;font-weight:800;color:#B91C1C;margin-top:4px", err));
+      if (kk < 2){
+        var wr = row();
+        wr.appendChild(bt("窓", seg(wk.kind === "win"), function(){ wk.kind = "win"; draw(); }));
+        wr.appendChild(bt("ドア", seg(wk.kind === "door"), function(){ wk.kind = "door"; wk.tall = false; draw(); }));
+        if (wk.kind === "win") wr.appendChild(bt(wk.tall ? "✓ 高さも測る" : "高さも測る", seg(wk.tall), function(){ wk.tall = !wk.tall; draw(); }));
+      }
+      if (sel && !kk){ var wb = row(); wb.appendChild(bt("反対の角から", BB, function(){ wk.sel.end = wk.sel.end ? 0 : 1; say("反対の角にしました"); draw(); })); }
+      if (!sel && wk.last){ var wd = row(); wd.appendChild(bt("置いた" + (DOORX.test(wk.last.cat || "") ? "ドア" : "窓") + "を消す", BB + ";color:#B91C1C;border-color:#F3C1C1", winDel)); }
+      var w3 = row(); w3.appendChild(bt(lzOn() ? "📏 つながっています" : "📏 距離計につなぐ", BB + (lzOn() ? ";color:#15803D;border-color:#15803D" : ";border-color:#2563B0;color:#2563B0"), connect));
+      w3.appendChild(bt(kk ? "戻す" : sel ? "壁を選び直す" : "部屋に戻る", BB + ";flex:0 0 auto;padding:0 10px", undo));
     } else if (closed){
       var ad = Math.max(Math.abs(closed.dx), Math.abs(closed.dy)), col = ad <= 30 ? "#15803D" : ad <= 100 ? "#B45309" : "#B91C1C";
       var tx = ad <= 30 ? "ほぼ合っています" : ad <= 100 ? "少しずれています" : "ずれが大きいです（測り間違いかも）";
@@ -399,9 +527,9 @@
   function pic(){
     var sv = $("m963Svg"); if (!sv) return;
     var box = sv.getBoundingClientRect(), Wd = box.width || 360, Ht = box.height || 300;
-    var meas = mode !== "pick", list = closed ? closed.W : W, st = o0(), p = meas ? walk(list, st) : [], cur = p.length ? p[p.length - 1] : st, nd = meas && !closed ? nextDir() : null;
+    var meas = mode === "meas", list = closed ? closed.W : W, st = o0(), p = meas ? walk(list, st) : [], cur = p.length ? p[p.length - 1] : st, nd = meas && !closed ? nextDir() : null;
     var polys = R.map(roomPoly);
-    cands = R.length ? freeEdges() : [];
+    cands = R.length && mode !== "win" ? freeEdges() : [];
     var all = [];
     polys.forEach(function(pp){ all = all.concat(pp); });
     all = all.concat(p);
@@ -439,6 +567,27 @@
       var vt = v2[1] !== 0, lx = vt ? b2[0] : (a2[0] + b2[0]) / 2, ly = vt ? b2[1] + v2[1] * 22 + (v2[1] > 0 ? 6 : 0) : (a2[1] + b2[1]) / 2 + n2[1] * 22 + (n2[1] > 0 ? 12 : -2);   /* 縦の矢印は先の上下に（横に出すと切れる） */
       h.push("<text x='" + lx + "' y='" + ly + "' text-anchor='middle' font-size='14' font-weight='900' fill='#C0008F'>" + circ(W.length + 1) + " ここを測る</text>"); }
     if (meas){ var s = X(st); h.push("<circle cx='" + s[0] + "' cy='" + s[1] + "' r='7' fill='#EF9F27' stroke='#fff' stroke-width='2'/>"); }
+    /* CAD-966：置いてある窓（青）・ドア（茶）。窓・ドアを測る時は、押せる壁＝青、選んだ壁＝橙、測った所＝緑と青、次に測る所＝ピンク */
+    if (!meas) sashRoom().forEach(function(o){ h.push(ln(X(o.a), X(o.b), o.door ? "#A16207" : "#2563B0", o.last ? 8 : 6)); });
+    wc = mode === "win" ? allEdges() : [];
+    if (mode === "win"){
+      var g = wGeo();
+      if (!g) wc.forEach(function(c){ h.push(ln(X(c.a), X(c.b), "#2563B0", 3, "6 5")); });
+      else {
+        wc.forEach(function(c){ h.push(ln(X(c.a), X(c.b), "#C3CBD4", 2)); });
+        h.push(ln(X(g.a), X(g.b), "#EF9F27", 4));
+        var at = function(v){ return [g.c[0] + g.t[0] * v, g.c[1] + g.t[1] * v]; }, ins = [-g.n[0] * 22, -g.n[1] * 22];
+        var lab = function(q, t, col){ var c = X(q); h.push("<text x='" + (c[0] + ins[0]) + "' y='" + (c[1] + ins[1] + 5) + "' text-anchor='middle' font-size='13' font-weight='800' fill='" + col + "'>" + t + "</text>"); };
+        var v0 = wk.v[0], v1 = wk.v[1];
+        if (v0 != null){ h.push(ln(X(g.c), X(at(v0)), "#1F9D63", 4)); lab(at(v0 / 2), "<tspan fill='#C0008F'>" + circ(1) + "</tspan> " + F(v0), "#18202A"); }
+        if (v1 != null){ h.push(ln(X(at(v0)), X(at(v0 + v1)), wk.kind === "door" ? "#A16207" : "#2563B0", 8)); lab(at(v0 + v1 / 2), "<tspan fill='#C0008F'>" + circ(2) + "</tspan> " + F(v1), "#18202A"); }
+        if (wk.v.length < 2){
+          var s1 = v0 != null ? v0 : 0, len1 = Math.min(Math.max(600, g.len * 0.4), g.len - s1);
+          if (len1 > 0){ var pa = X(at(s1)), pb = X(at(s1 + len1)); h.push("<line x1='" + pa[0] + "' y1='" + pa[1] + "' x2='" + pb[0] + "' y2='" + pb[1] + "' stroke='#C0008F' stroke-width='4' stroke-dasharray='10 7' marker-end='url(#m963A)'/>"); }
+        }
+        var cc = X(g.c); h.push("<circle cx='" + cc[0] + "' cy='" + cc[1] + "' r='7' fill='#EF9F27' stroke='#fff' stroke-width='2'/>");
+      }
+    }
     sv.setAttribute("viewBox", "0 0 " + Wd + " " + Ht);
     sv.innerHTML = "<defs><marker id='m963A' viewBox='0 0 10 10' refX='7' refY='5' markerWidth='4' markerHeight='4' orient='auto'><path d='M1 1L8 5L1 9' fill='none' stroke='#C0008F' stroke-width='2'/></marker></defs>" + h.join("");
   }
@@ -478,6 +627,9 @@
     pick: function(ri, ei, end, sh){ if (!R[ri]) return false; setBase(ri, ei, end ? 1 : 0, sh || 0); draw(); return true; },
     state: function(){ return { open: !!P, mode: mode, rooms: R.length, base: base ? { r: base.r, e: base.e, end: base.end, o: base.o, d0: base.d0 } : null, walls: W.map(function(w){ return w.d + w.v; }), turn: turn, closed: closed ? { dx: closed.dx, dy: closed.dy } : null, err: err }; },
     edges: function(){ var c = closed || closeCheck(true); if (!c) return null; var res = build(R.concat([{ o: o0().slice(), w: c.W }])); return res.bad ? null : edgesOf(res.out).E; },
-    build: build, edgesOf: edgesOf
+    build: build, edgesOf: edgesOf,
+    win: winOpen, winPick: function(ri, ei, end){ if (mode !== "win" || !R[ri]) return false; winSel(ri, ei, end); draw(); return true; },
+    winState: function(){ return { kind: wk.kind, tall: wk.tall, sel: wk.sel, v: wk.v.slice(), n: wk.n, err: err }; },
+    winSet: function(o){ if (o && o.kind) wk.kind = o.kind; if (o && "tall" in o) wk.tall = !!o.tall; draw(); }
   };
 })();
