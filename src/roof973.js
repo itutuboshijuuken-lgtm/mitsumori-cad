@@ -199,7 +199,7 @@ function calc(o){
 function inPoly(poly, x, y){ var c = false; for (var i = 0, j = poly.length - 1; i < poly.length; j = i++){ var a = poly[i], b = poly[j]; if ((a[1] > y) !== (b[1] > y) && x < (b[0] - a[0]) * (y - a[1]) / (b[1] - a[1]) + a[0]) c = !c; } return c; }
 function hAt(R, x, y){ var best = null; (R.faces || []).forEach(function(f){ if (!inPoly(f.poly, x, y)) return; var z = R.href + ((-f.n[0]) * x + (-f.n[1]) * y - f.c) * f.s; if (best === null || z > best) best = z; }); return best; }
 
-var API = { calc: calc, skel: skel, hAt: hAt, inPoly: inPoly, v: 973 };
+var API = { calc: calc, skel: skel, hAt: hAt, inPoly: inPoly, v: 973 };   /* live・redraw・close は下で足す（CAD-974） */
 G.ROOF973 = Object.assign(G.ROOF973 || {}, API);
 if (typeof module !== "undefined" && module.exports) module.exports = API;
 if (typeof document === "undefined") return;
@@ -270,6 +270,8 @@ function planes413(){
   return out;
 }
 function on(){ var s = S_(); return !!(s && s.roof973 && s.roof973.on); }
+/* CAD-974：②工事の選び方・見積が使う（①の形で作った屋根。作っていない家は null） */
+G.ROOF973.live = function(){ if (!on()) return null; try { var r = res(); return r && r.ok ? r : null; } catch(e){ return null; } };
 (function hook(){ if (typeof G.roofPlanes413 !== "function"){ setTimeout(hook, 300); return; } if (G.roofPlanes413.__r973) return;
   var orig = G.roofPlanes413, f = function(){ if (on()){ try { var o = planes413(); if (o.planes.length) return o; } catch(e){ try { console.warn("[CAD-973]", e); } catch(x){} } } return orig.apply(this, arguments); };
   f.__r973 = 1; f.orig = orig; G.roofPlanes413 = f; })();
@@ -292,6 +294,7 @@ function esc(x){ return String(x).replace(/[&<>"]/g, function(c){ return { "&": 
 function fm(v){ return (Math.round(v / 100) / 10).toFixed(1); }
 function draw(){
   if (!BOX) return; var pv = BOX.querySelector(".pv"), W = pv.clientWidth, H = pv.clientHeight; if (!(W > 0 && H > 0)) return;
+  if (BOX._tab === "w" && G.RW974){ var rw = res(); panel(rw); W = pv.clientWidth; H = pv.clientHeight; try { G.RW974.draw(pv, W, H, rw, BOX); } catch(e){ try { console.warn("[CAD-974]", e); } catch(x){} } return; }   /* 下の段を先に作ってから、残った高さで断面を描く */   /* CAD-974：② 工事の選び方は上の段に断面 */
   var r = res(), x = st(), P = x ? x.P : [];
   var allP = (r.ok ? r.eave : P).concat(P); if (!allP.length){ pv.querySelector("svg").innerHTML = ""; return; }
   var x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity; allP.forEach(function(q){ x0 = Math.min(x0, q[0]); y0 = Math.min(y0, q[1]); x1 = Math.max(x1, q[0]); y1 = Math.max(y1, q[1]); });
@@ -332,6 +335,9 @@ function draw(){
 function seg(k, list, cur, extra){ return list.map(function(v){ return '<button type="button" data-' + k + '="' + v[0] + '" aria-pressed="' + (String(cur) === String(v[0])) + '">' + v[1] + (v[2] ? "<small>" + v[2] + "</small>" : "") + "</button>"; }).join("") + (extra || ""); }
 function panel(r){
   var pn = BOX.querySelector(".pn"), p = prm(), x = st(), sh = BOX._tp || "", h = "";
+  h += '<div class="rw tb">' + seg("tab", [["f", "① 屋根の形"], ["w", "② 工事の選び方"]], BOX._tab === "w" ? "w" : "f") + "</div>";   /* CAD-974：同じ画面で次の作業へ（タブ） */
+  if (BOX._tab === "w" && G.RW974){ var hw = ""; try { hw = G.RW974.panel(r, BOX); } catch(e){ hw = '<div class="wn">' + esc(String(e && e.message || e)) + "</div>"; }
+    pn.innerHTML = h + hw + '<div class="ft"><button type="button" data-back="1">◀ 図面に戻る</button><button type="button" class="go" data-v3="1">3Dで見る</button></div>'; return; }
   h += '<div class="rw"><b>形のもと</b>' + seg("tp", [["yose", "寄棟"], ["kiri", "切妻", "もう1回で棟の向き"], ["kata", "片流れ", "もう1回で向き"]], sh) + "</div>";
   if (SEL >= 0 && x && x.r.e[SEL]) h += '<div class="rw"><b>選んだ辺</b>' + seg("et", [["n", "軒"], ["k", "ケラバ"], ["w", "壁際", "家・壁に付く"]], x.r.e[SEL].t) + "</div>";
   var KS = [2, 3, 4, 5, 6]; h += '<div class="rw"><b>勾配</b>' + seg("k", KS.map(function(v){ return [v, v + "寸"]; }), p.k) + '<button type="button" data-kx="1" aria-pressed="' + (KS.indexOf(p.k) < 0) + '">' + (KS.indexOf(p.k) < 0 ? p.k + "寸" : "他") + "</button></div>";
@@ -340,7 +346,7 @@ function panel(r){
   if (r.ok){ var T = r.tot, m = function(v){ return (Math.round(v / 100) / 10).toFixed(1) + "m"; };
     h += '<div class="sm"><span>屋根 <b>' + T.area.toFixed(1) + "㎡</b></span><span>棟 <b>" + m(T.mune + T.mizu) + "</b></span><span>隅棟 <b>" + m(T.sumi) + "</b></span><span>谷 <b>" + m(T.tani) + "</b></span><span>ケラバ <b>" + m(T.kera) + "</b></span><span>軒先 <b>" + m(T.noki) + "</b></span>" + (T.kabe > 0 ? "<span>壁際 <b>" + m(T.kabe) + "</b></span>" : "") + "</div>";
     if (r.warn.length) h += '<div class="wn">' + esc(r.warn.join("／")) + "</div>";
-    h += '<div class="sm" style="color:#777">見積はまだ前の形で計算しています（次の「工事の選び方」でこの形につなぎます）</div>'; }
+    h += '<div class="sm" style="color:#777">' + (S_() && S_().mode === "zo" ? "見積の屋根の面積は、この形で計算しています" : "見積は［② 工事の選び方］で工事を選ぶと入ります") + "</div>"; }
   else h += '<div class="wn">' + esc(r.msg) + "</div>";
   h += '<div class="ft"><button type="button" data-back="1">◀ 図面に戻る</button><button type="button" data-old="1">前の屋根の画面</button><button type="button" class="go" data-v3="1">3Dで見る</button></div>';
   pn.innerHTML = h;
@@ -349,6 +355,8 @@ function setT(i, t){ var x = st(); if (!x || !x.r.e[i]) return; x.r.e[i].t = t; 
 function done(){ try { save(); } catch(e){} CACHE.k = ""; draw(); }
 function act(e){
   var b = e.target.closest && e.target.closest("button"); if (!b || !BOX.contains(b)) return; var d = b.dataset, s = S_(), x = st(); if (!s || !x) return;
+  if (d.tab){ BOX._tab = d.tab; BOX._rwPick = ""; SEL = -1; MSG = ""; draw(); return; }   /* CAD-974 */
+  if (BOX._tab === "w" && G.RW974 && G.RW974.act(b, d)) return;
   if (d.back){ close(); return; }
   if (d.old){ close(); try { (G.roof805old || G.roof805)(); } catch(x2){} return; }
   if (d.v3){ x.r.on = true; try { save(); } catch(e2){} SHOW3D = true; close(); open3d(); return; }
@@ -369,7 +377,7 @@ function act(e){
 function bbox2(P){ var xs = P.map(function(q){ return q[0]; }), ys = P.map(function(q){ return q[1]; }); return { w: Math.max.apply(null, xs) - Math.min.apply(null, xs), h: Math.max.apply(null, ys) - Math.min.apply(null, ys) }; }
 /* 図面の上の指：タップ＝辺の切り替え、1本指＝動かす、2本指＝拡大（iPhone と同じ） */
 function pdn(e){ var pv = BOX.querySelector(".pv"); try { pv.setPointerCapture(e.pointerId); } catch(x){} PTR[e.pointerId] = { x: e.clientX, y: e.clientY, x0: e.clientX, y0: e.clientY, t: e.target }; GES = null; }
-function pmv(e){ var q = PTR[e.pointerId]; if (!q || !VW) return; var ids = Object.keys(PTR);
+function pmv(e){ var q = PTR[e.pointerId]; if (!q || !VW || BOX._tab === "w") return; var ids = Object.keys(PTR);
   if (ids.length === 2){ var a = PTR[ids[0]], b = PTR[ids[1]], d0 = Math.hypot(a.x - b.x, a.y - b.y); q.x = e.clientX; q.y = e.clientY; var d1 = Math.hypot(a.x - b.x, a.y - b.y);
     if (d0 > 10){ var rc = BOX.querySelector(".pv").getBoundingClientRect(), mx = (a.x + b.x) / 2 - rc.left, my = (a.y + b.y) / 2 - rc.top, wx = (mx - VW.ox) / VW.sc, wy = (my - VW.oy) / VW.sc, z = Math.max(0.6, Math.min(8, VW.z * d1 / d0));
       VW.cx = wx - (mx - rc.width / 2) / (VW.sc / VW.z * z); VW.cy = wy - (my - (rc.height + 14) / 2) / (VW.sc / VW.z * z); VW.z = z; GES = "pinch"; draw(); } return; }
@@ -377,6 +385,7 @@ function pmv(e){ var q = PTR[e.pointerId]; if (!q || !VW) return; var ids = Obje
   if (GES === "pan" || Math.hypot(q.x - q.x0, q.y - q.y0) > 8){ if (GES !== "pinch"){ GES = "pan"; VW.cx -= dx / VW.sc; VW.cy -= dy / VW.sc; draw(); } } }
 function pup(e){ var q = PTR[e.pointerId]; delete PTR[e.pointerId]; if (!q || GES) { if (!Object.keys(PTR).length) GES = null; return; }
   var el = document.elementFromPoint(e.clientX, e.clientY), g = el && el.closest ? el.closest("[data-i]") : null;
+  if (BOX._tab === "w"){ if (G.RW974) G.RW974.tap(el); return; }   /* CAD-974：断面の絵を押す */
   if (g && BOX.contains(g)){ var i = +g.getAttribute("data-i"), x = st(); if (!x || !x.r.e[i]) return; var t = x.r.e[i].t;
     if (SEL !== i){ SEL = i; } setT(i, t === "n" ? "k" : "n"); MSG = ""; }
   else if (SEL >= 0){ SEL = -1; draw(); } }
@@ -390,9 +399,10 @@ function open(){
   }
   var x = st(); if (x){ x.r.on = true; try { save(); } catch(e){} }
   var hb = 0; try { hb = Math.max(0, Math.round(document.querySelector("header.top").getBoundingClientRect().bottom)); } catch(e){}
-  BOX.style.top = hb + "px"; BOX.style.display = "flex"; SEL = -1; MSG = ""; VW = null; BOX._tp = ""; draw();
+  BOX.style.top = hb + "px"; BOX.style.display = "flex"; SEL = -1; MSG = ""; VW = null; BOX._tp = ""; BOX._rwPick = ""; draw();
 }
 function close(){ if (BOX) BOX.style.display = "none"; try { if (G.ZUMEN && ZUMEN.redraw) ZUMEN.redraw(); } catch(e){} }
+G.ROOF973.redraw = function(){ CACHE.k = ""; if (BOX && BOX.style.display === "flex") draw(); }; G.ROOF973.close = close;   /* CAD-974 */
 function open3d(){ var r3 = G.RITTAI; if (!r3) return; Promise.resolve(r3.open({})).then(function(){ try { r3.view("top"); } catch(x){} try { r3.roof973 && r3.roof973(); } catch(x){} }); }
 (function hookOpen(){ if (typeof G.roof805 !== "function"){ setTimeout(hookOpen, 300); return; } if (G.roof805.__r973) return; G.roof805old = G.roof805; var f = function(){ open(); }; f.__r973 = 1; G.roof805 = f; })();
 (function hookOut(){ if (typeof G.kansei806 !== "function"){ setTimeout(hookOut, 400); return; } if (G.kansei806.__r973) return;   /* 「外から見る」は屋根もかけて見せる */
