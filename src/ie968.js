@@ -78,7 +78,7 @@
       if (has[i] && window.KT980){   /* CAD-980：骨組みは図面集・見積と同じ所から（柱・間柱＝framePos、基礎・床組＝KOZO.kiso、筋交い＝耐力壁、2階の梁＝KOZO.build）。歩く立体の工程のつまみと同じ物 */
         try { KG = KT980.build(C.T, {fi: i, up: up, gl: ZK0, red: redAt, skipUp: true}); } catch(e){ KG = null; try { console.warn("[CAD-980]", e); } catch(x){} }
         if (KG){ C.kts.push(KG); var at = function(g){ g.position.set(-cx / 1000, dz / 1000, -cy / 1000); return g; };
-          F.yuka.add(at(KG.kiso)); F.yuka.add(at(KG.yuka)); F.kabe.add(at(KG.hone)); F.ten.add(at(KG.ten)); tagsFor(i, dz, cx, cy); }
+          F.yuka.add(at(KG.kiso)); F.yuka.add(at(KG.yuka)); F.kabe.add(at(KG.hone)); F.ten.add(at(KG.ten)); F.ten.add(at(KG.koya));   /* 小屋組（小屋梁・束・母屋・棟木・隅木・垂木）は［天井］と一緒に出し分け */ tagsFor(i, dz, cx, cy); }
       }
       if (has[i] && !KG) floorParts(F, i, dz, zb, up, dosa, cx, cy);
       dz += zb + (up ? (KG ? 150 : dosa) : 180) + 40;   /* 次の階の FL＝桁（胴差）の下＋胴差のせい（KT980 の胴差は 105×150）＋剛床28と仕上げ12 */

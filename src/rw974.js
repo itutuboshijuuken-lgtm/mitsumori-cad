@@ -296,7 +296,20 @@ function zoYaku(R, F){
   var s = S_(); if (!s || !R || !R.ok || (s.roofW && s.roofW !== "light")) return;
   var Lm = lens(R); BANKIN.forEach(function(y){ var L = Lm[y[0]]; if (L > 0.05) F.work(y[1], "屋根 " + y[2], L, "m"); });
 }
-function live(){ try { var R = G.ROOF973 && G.ROOF973.live && G.ROOF973.live(); return R && R.ok ? R : null; } catch(e){ return null; } }
+function live(){ try { var R = G.ROOF973 && G.ROOF973.live && G.ROOF973.live(); if (!(R && R.ok)) return null; var w = W(); return (w && !zo() && Array.isArray(w.faces) && w.faces.length) ? part(R, w) : R;   /* 新築・増築は屋根ぜんぶ */ } catch(e){ return null; } }
+/* CAD-980：屋根の一部だけやり替える（翔伍 12/08「屋根も、ここからここまでと現場とほぼ同じ感覚で選べる」）。
+   歩く立体の［屋根］の工程で屋根の面を押して選ぶ → w.faces＝面の番号、w.fsig＝その時の屋根の形の印（形が変わったら選びは使わない＝全部）。
+   面積・軒先は選んだ面だけ。棟・隅棟・谷・ケラバ・水上・壁際は、選んだ面に接する線だけ（棟は片側だけでも、その棟の冠を替えるので1本分） */
+function fsig(R){ var a = 0; R.faces.forEach(function(f){ a += f.area; }); return R.faces.length + ":" + Math.round(a * 10); }
+function part(R, w){
+  if (w.fsig !== fsig(R)) return R;
+  var set = {}; w.faces.forEach(function(i){ set[i] = 1; });
+  var F = R.faces.filter(function(f, i){ return set[i]; }); if (!F.length || F.length >= R.faces.length) return R;
+  var E = {}; F.forEach(function(f){ E[f.ei] = 1; });
+  var L = R.lines.filter(function(l){ return E[l.L] || E[l.R]; }), tot = { area: 0, mune: 0, sumi: 0, tani: 0, kera: 0, mizu: 0, kabe: 0, noki: 0 };
+  F.forEach(function(f){ tot.area += f.area; tot.noki += f.eave; }); L.forEach(function(l){ if (tot[l.k] != null) tot[l.k] += l.len; });
+  return Object.assign({}, R, { faces: F, lines: L, tot: tot, part: { n: F.length, of: R.faces.length, all: R.tot.area } });
+}
 
 /* ---------- 追加の工事「屋根」と1件だけつなぐ ---------- */
 function exOf(){ var s = S_(); if (!s) return null; s.extras = s.extras || []; return s.extras.filter(function(x){ return x && x.k === "yane" && x.r973; })[0] || null; }
@@ -396,6 +409,7 @@ function panel(R, box){
   }
   var P = plan(w, R);
   h += '<div class="sm"><b>' + esc(P.txt) + "</b></div>";
+  if (R && R.part) h += '<div class="sm" style="color:#b45309">やり替える範囲：' + R.part.n + '面だけ（' + R.tot.area.toFixed(1) + '㎡／屋根ぜんぶ ' + R.part.all.toFixed(1) + '㎡）。歩く立体の［屋根］の工程で、屋根の面を押して選べます</div>';   /* CAD-980 */
   if (P.ok){
     h += '<div class="sm">' + (P.rm.length ? '<span style="color:#c0392b">めくる：' + esc(P.rm.join("・")) + "</span>" : "") + '<span style="color:#2f6fdf">新しく：' + esc(P.nw.join("・")) + "</span>" + (R && R.ok ? "<span>屋根 " + R.tot.area.toFixed(1) + "㎡</span>" : "") + "</div>";
     P.chips.forEach(function(c){ h += '<div class="sm" style="color:' + (c[0] === "ok" ? "#1e7a3c" : c[0] === "wn" ? "#b42318" : "#555") + '">' + esc(c[1]) + "</div>"; });
@@ -453,5 +467,5 @@ function tap(el){
   w.sel = k; var why = fix(w);
   done(why || msg || (SELN[DEP[w.sel]] + "やり替えます"));
 }
-G.RW974 = { tosoOn: tosoOn, active: active, draw: draw, panel: panel, act: act, tap: tap, plan: plan, rows: rows, zoYaku: zoYaku, summary: summary, syncEx: syncEx, loadCat: loadCat, cat: CAT, layers: layers, fix: fix, v: 974 };
+G.RW974 = { fsig: fsig, W: W, tosoOn: tosoOn, active: active, draw: draw, panel: panel, act: act, tap: tap, plan: plan, rows: rows, zoYaku: zoYaku, summary: summary, syncEx: syncEx, loadCat: loadCat, cat: CAT, layers: layers, fix: fix, v: 974 };
 })(window);

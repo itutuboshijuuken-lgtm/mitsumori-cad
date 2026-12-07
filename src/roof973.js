@@ -187,7 +187,7 @@ function calc(o){
     var pa = 0; for (i = 0; i < poly.length; i++){ var q1 = poly[i], q2 = poly[(i + 1) % poly.length]; pa += q1[0] * q2[1] - q2[0] * q1[1]; }
     pa = Math.abs(pa) / 2; var ar = pa * Math.sqrt(1 + s * s) / 1e6, zE = href - noki * s, eaveLen = 0;
     for (i = 0; i < poly.length; i++){ var u1 = poly[i], u2 = poly[(i + 1) % poly.length]; if (Math.abs(u1[2] - zE) < 1 && Math.abs(u2[2] - zE) < 1) eaveLen += Math.hypot(u2[0] - u1[0], u2[1] - u1[1]); }
-    faces.push({ e: Eo[e], w: w, poly: poly, s: s, n: [-nn[0], -nn[1]], c: Cw[w], area: ar, eave: eaveLen, zE: zE });
+    faces.push({ ei: e, e: Eo[e], w: w, poly: poly, s: s, n: [-nn[0], -nn[1]], c: Cw[w], area: ar, eave: eaveLen, zE: zE });
     tot.area += ar; tot.noki += eaveLen;
   }
   /* 元の辺ごとの呼び名（ケラバの辺で、水平の線が乗る＝片流れの上＝水上） */
