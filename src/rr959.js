@@ -219,6 +219,7 @@
       '</div><div class="lab" data-q3>③ どこからやり直す？　絵を押す</div>' +
       '<div class="wrap"><div class="tags"></div><div class="na"><button type="button" data-na="now" class="on">今</button><button type="button" data-na="aft">あと</button></div><div class="flash"></div><div class="msg">立体を用意しています…</div></div>' +
       '<div class="hint">1本指で回す・2本指で拡大・押して選ぶ・長押しのまま指をすべらせて何本でも選ぶ</div>' +
+      '<button type="button" class="o ue" data-ie968>🏠 家全体の骨組みで見る</button>' +
       '<div class="fb" data-fb style="display:none"></div>' +
       '<button type="button" class="o ue" data-ue>＋ 上に貼る（今の床はそのまま）</button><div class="g2" data-oki style="display:none"><button type="button" class="o" data-okv="0">木で床を組む</button><button type="button" class="o" data-okv="1">置き床</button></div>' +
       '<div class="leg"><span><i style="background:#ff8a8a"></i>はがす</span><span><i style="background:#ffc46b"></i>一部はがして戻す</span><span><i style="background:#8fb6ff"></i>新しく作る</span><span><i style="background:#ddd;border:1px solid #bbb"></i>そのまま</span></div>' +
@@ -259,6 +260,7 @@
     /* --- ボタン --- */
     el.addEventListener("click", function(ev){
       var b = ev.target.closest("button"); if (!b || !el.contains(b)) return;
+      if (b.hasAttribute("data-ie968")){ var md9 = document.getElementById("modal"); if (md9) md9.hidden = true; if (window.IE968) IE968.open(); return; }   /* CAD-968 */
       if (b.dataset.now){ rr.now = b.dataset.now; rr.sel = rr.now === "doma" ? null : "fin"; rr.ones = {}; rr.ue = false; if (rr.now === "doma" && rr.aft === "none") rr.aft = "wood"; save1(); }
       else if (b.dataset.aft){ rr.aft = b.dataset.aft; save1(); }
       else if (b.dataset.na){ ctx.view = b.dataset.na; }
