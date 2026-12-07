@@ -12304,6 +12304,7 @@ $("padClose").addEventListener("click", closePad);
   };
   /* 測った数字（mm）を今の寸法に入れて、次の辺へ */
   const put = mm => {
+    try { if (window.MEAS963 && MEAS963.take(mm)) return; } catch(e){}   /* CAD-963：［測って描く］の画面が開いている時は、そちらへ */
     if (!padCfg || $("pad").hidden){ msg.textContent = "寸法の欄が開いていません（辺の寸法を押してから測ってください）：" + fmt(mm) + "mm"; return; }
     if (padCfg.unit && padCfg.unit !== "mm"){ msg.textContent = "この欄は mm ではないので入れませんでした"; return; }
     const ttl = $("padTitle").textContent || "";
@@ -51342,6 +51343,10 @@ body #st2 #zRow button:is(#zUndoBtn,#zRedoBtn):disabled{opacity:.6}
     hint.appendChild(el("div", "font-size:21px;font-weight:800;color:#18202A;margin-top:10px", "指でなぞって、家の形を描く"));
     hint.appendChild(el("div", "font-size:13px;margin-top:6px", "だいたいでOK。描きながら、まっすぐに直ります"));
     var BS953 = "pointer-events:auto;display:block;margin:10px auto 0;min-height:44px;padding:0 18px;border-radius:4px;border:1px solid #AB9479;background:#FFFAF0;color:#382E24;font:inherit;font-size:14px;font-weight:700;box-shadow:0 1px 2px rgba(60,40,20,.3)";
+    /* CAD-963（翔伍 12/07「距離計ではかっていくだけで図面」）：なぞって描く｜測って描く を並べる（入口に賛成 12/07） */
+    var ms963 = el("button", "pointer-events:auto;display:block;margin:14px auto 0;min-height:48px;padding:0 20px;border-radius:10px;border:2px solid #1F9D63;background:#EAF7F0;color:#14532D;font:inherit;font-size:15px;font-weight:800", "📏 距離計で測って描く");
+    ms963.type = "button"; ms963.id = "kakuMeas963"; ms963.addEventListener("pointerdown", function(e){ e.stopPropagation(); }, true); ms963.onclick = function(e){ e.stopPropagation(); if (window.MEAS963) MEAS963.open(); };
+    hint.appendChild(ms963);
     var more = el("div", "display:none;margin-top:8px");
     var tsb = el("button", BS953, "坪数から四角で始める");   /* CAD-800 */
     tsb.type = "button"; tsb.addEventListener("pointerdown", function(e){ e.stopPropagation(); }, true); tsb.onclick = function(e){ e.stopPropagation(); if (window.tsuboStart800) tsuboStart800(); }; more.appendChild(tsb);
@@ -63159,10 +63164,167 @@ window.AREA816 = { get: function(){
 })();
 </script>
 
+<script id="meas963">
+/* ---------- CAD-963（翔伍 12/07「図面書かずに距離計ではかっていくだけで図面できるようにできる？」）----------
+   ［描き直す］の「指でなぞって、家の形を描く」の下に［📏 距離計で測って描く］。1部屋を測るだけで外形ができる。
+   ・角に立って、壁に沿って1周。1本目は右へ。次の角が入隅なら右へ（最初から選んである）、出隅なら［出隅］を押すと左へ
+   ・最後の壁も測る（翔伍 12/07）。始めの角に戻ったら（300mm以内）、横・縦のずれを出す。ずれは同じ向きの壁に長さの割合で配って閉じる
+   ・距離計は壁の面から面（内法）。図面は通り芯なので、外壁の厚み150（芯から75ずつ）を外へ足して芯に直す。角の位置が455の倍数から25mm以内ならそろえる
+   ・数字は距離計（LZ932 の put を先に受ける）か、数字を押して手で入れる。部屋をつなぐのは次の段 */
+(function(){
+  "use strict";
+  if (window.MEAS963) return;
+  var T = 150, CLOSE = 300, SNAP = 25;
+  var RIGHT = { R: "D", D: "L", L: "U", U: "R" }, LEFT = { R: "U", U: "L", L: "D", D: "R" };
+  var VEC = { R: [1, 0], D: [0, 1], L: [-1, 0], U: [0, -1] };
+  var F = function(v){ return Math.round(v).toLocaleString("ja-JP"); };
+  var circ = function(n){ return n >= 1 && n <= 20 ? String.fromCharCode(0x245F + n) : "(" + n + ")"; };
+  var $ = function(i){ return document.getElementById(i); };
+  var P = null, W = [], turn = "in", closed = null;
+  function nextDir(){ if (!W.length) return "R"; return (turn === "out" ? LEFT : RIGHT)[W[W.length - 1].d]; }
+  function pts(list){ var x = 0, y = 0, out = [[0, 0]]; list.forEach(function(w){ x += VEC[w.d][0] * w.v; y += VEC[w.d][1] * w.v; out.push([x, y]); }); return out; }
+  /* 1周したか：4本以上・最後が縦の壁・始めの角から300mm以内 */
+  function closeCheck(force){
+    if (W.length < 4) return null;
+    var e = pts(W)[W.length], last = W[W.length - 1].d;
+    if (!force && (last !== "U" && last !== "D" || Math.abs(e[0]) > CLOSE || Math.abs(e[1]) > CLOSE)) return null;
+    var sh = 0, sv = 0; W.forEach(function(w){ if (w.d === "R" || w.d === "L") sh += w.v; else sv += w.v; });
+    if (!sh || !sv) return null;
+    var fixW = W.map(function(w){ var hz = w.d === "R" || w.d === "L", s = (w.d === "R" || w.d === "D") ? 1 : -1, dd = hz ? e[0] : e[1], tot = hz ? sh : sv; return { d: w.d, v: w.v - s * dd * w.v / tot }; });
+    return { dx: e[0], dy: e[1], W: fixW };
+  }
+  /* 内法の形 → 通り芯の辺（外へ75ずつ。出隅も同じ式でよい：向きの左が外） */
+  function toEdges(fixW){
+    var ip = pts(fixW).slice(0, fixW.length), n = fixW.length, h = T / 2, mod = 455;
+    try { if (typeof MOD === "number" && MOD > 0) mod = MOD * 2; } catch(e){}
+    var nrm = function(d){ var v = VEC[d]; return [v[1], -v[0]]; };
+    var cp = ip.map(function(p, i){ var a = nrm(fixW[(i + n - 1) % n].d), b = nrm(fixW[i].d); return [p[0] + (a[0] + b[0]) * h, p[1] + (a[1] + b[1]) * h]; });
+    /* 455にそろえるのは角の位置（始めの角から）。辺ごとにそろえると、閉じる辺にずれが寄るため */
+    var sn = function(v){ var m = Math.round(v / mod) * mod; return Math.abs(v - m) <= SNAP ? m : Math.round(v); };
+    cp = cp.map(function(p){ return [sn(p[0] - cp[0][0]), sn(p[1] - cp[0][1])]; });
+    var E = cp.map(function(p, i){ var q = cp[(i + 1) % n]; return { d: fixW[i].d, v: Math.round(Math.abs(q[0] - p[0]) + Math.abs(q[1] - p[1])), set: true }; });
+    [["R", "L"], ["D", "U"]].forEach(function(ax){ var ii = E.map(function(q, j){ return j; }).filter(function(j){ return ax.indexOf(E[j].d) >= 0; }); if (ii.length) E[ii[ii.length - 1]].set = false; });   /* 各向きの最後の辺は solve で閉じる */
+    return E;
+  }
+  function add(mm){
+    mm = Math.round(+mm); if (!(mm >= 100) || mm > 60000){ say("短すぎる・長すぎる数字は入れません（" + F(mm || 0) + "mm）"); return; }
+    if (closed){ say("1周しました。［この形で作る］か［最後の壁を測り直す］を押してください"); return; }
+    W.push({ d: nextDir(), v: mm, turn: null });
+    if (W.length > 1) W[W.length - 2].turn = turn;
+    turn = "in";
+    closed = closeCheck(false);
+    say(circ(W.length) + " " + F(mm) + "mm" + (closed ? "　1周しました" : "　→ 次は " + circ(W.length + 1)));
+    draw();
+  }
+  /* 距離計の数字（LZ932 の put より先に受ける）。寸法パッドが開いている時は、パッドに任せる */
+  function take(mm){
+    if (!P) return false;
+    var pd = $("pad"); if (pd && !pd.hidden) return false;
+    add(mm); return true;
+  }
+  function say(t){ var m = $("m963Say"); if (m) m.textContent = t || ""; try { if (window.LZ932 && LZ932.status && t) LZ932.status("on", t); } catch(e){} }
+  function lzOn(){ var b = $("lzBar932"); return !!(b && !b.hidden); }
+  function connect(){ if (lzOn()){ say("距離計につながっています。距離計のボタンを押すと入ります"); return; } var b = $("padLzBtn932"); if (b) b.click(); else say("この画面では距離計につなげません"); }
+  function refocus(){ setTimeout(function(){ var i = $("lzIn932"); if (i && lzOn() && i.offsetParent) try { i.focus(); } catch(e){} }, 0); }
+  function hand(){ if (closed || typeof openPad !== "function") return; var k = W.length + 1; openPad({ title: circ(k) + "の壁の長さ（内法）", unit: "mm", value: "", done: function(v){ if (v > 0) add(v); } }); }
+  function undo(){ if (!W.length) return; closed = null; var w = W.pop(); turn = "in"; if (W.length) W[W.length - 1].turn = null; say(circ(W.length + 1) + " を消しました（" + F(w.v) + "mm）"); draw(); }
+  function finish(){
+    var c = closed || closeCheck(true); if (!c){ say("4本以上の壁を測ってから作れます"); return; }
+    var E = toEdges(c.W);
+    try { if (S.edges) pushUndo(); S.edges = E; S.house = -1; solve(); save(); } catch(e){ say("作れませんでした"); try { console.warn("[CAD-963]", e); } catch(x){} return; }
+    close();
+    try { if (window.KAKU) KAKU.cancel(); } catch(e){}
+    try { ZUMEN.redraw(); ZUMEN.home(); } catch(e){}
+    try { toast("測った寸法で部屋を作りました（戻すで戻せます）"); } catch(e){}
+  }
+  function seg(on){ return "flex:1 1 0;min-width:0;min-height:46px;border-radius:10px;font:inherit;font-size:14px;font-weight:800;border:2px solid " + (on ? "#1F9D63;background:#EAF7F0;color:#14532D" : "#DCE3EB;background:#fff;color:#5B6673"); }
+  var BB = "flex:1 1 0;min-width:0;min-height:46px;border-radius:10px;border:1px solid #DCE3EB;background:#fff;font:inherit;font-size:14px;font-weight:800;color:#18202A";
+  function mk(tag, css, html){ var e = document.createElement(tag); if (css) e.style.cssText = css; if (html != null) e.innerHTML = html; return e; }
+  function bt(label, css, fn){ var b = mk("button", css, label); b.type = "button"; b.onclick = function(e){ e.stopPropagation(); fn(); refocus(); }; return b; }
+  function draw(){
+    if (!P) return;
+    var ctl = $("m963Ctl"); ctl.innerHTML = "";
+    var k = W.length + 1, row = function(css){ var r = mk("div", "display:flex;gap:8px;align-items:center;margin-top:8px" + (css || "")); ctl.appendChild(r); return r; };
+    if (closed){
+      var ad = Math.max(Math.abs(closed.dx), Math.abs(closed.dy)), col = ad <= 30 ? "#15803D" : ad <= 100 ? "#B45309" : "#B91C1C";
+      var tx = ad <= 30 ? "ほぼ合っています" : ad <= 100 ? "少しずれています" : "ずれが大きいです（測り間違いかも）";
+      ctl.appendChild(mk("div", "font-size:17px;font-weight:900;color:#18202A", "1周しました"));
+      ctl.appendChild(mk("div", "font-size:14px;font-weight:800;color:" + col + ";margin-top:2px", tx + "：横 " + F(Math.abs(closed.dx)) + "mm・縦 " + F(Math.abs(closed.dy)) + "mm"));
+      ctl.appendChild(mk("div", "font-size:12px;color:#5B6673;margin-top:2px", "ずれは同じ向きの壁に配って閉じます。図面は通り芯（壁の厚み150を足した長さ）になります"));
+      var r1 = row(); r1.appendChild(bt("最後の壁を測り直す", BB, undo)); r1.appendChild(bt("この形で作る", BB + ";background:#1F9D63;border-color:#1F9D63;color:#fff", finish));
+    } else {
+      var r0 = row(";margin-top:0"); r0.appendChild(mk("div", "flex:1 1 auto;min-width:0", "<div style='font-size:12px;font-weight:700;color:#5B6673'>いま測る壁</div><div style='font-size:22px;font-weight:900;line-height:1.2;color:#18202A'><span style='color:#C0008F'>" + circ(k) + "</span> " + (k === 1 ? "角から右の壁" : "次の壁") + "</div>"));
+      r0.appendChild(bt("<span style='display:block;font-size:11px;color:#5B6673'>手で入れる</span>⌨", BB + ";flex:0 0 72px", hand));
+      if (k > 1){ var r2 = row(); r2.appendChild(bt("入隅（右へ）", seg(turn === "in"), function(){ turn = "in"; draw(); })); r2.appendChild(bt("出隅（左へ）", seg(turn === "out"), function(){ turn = "out"; draw(); })); }
+      var r3 = row(); r3.appendChild(bt(lzOn() ? "📏 つながっています" : "📏 距離計につなぐ", BB + (lzOn() ? ";color:#15803D;border-color:#15803D" : ";border-color:#2563B0;color:#2563B0"), connect));
+      var ub = bt("戻す", BB + ";flex:0 0 72px", undo); ub.disabled = !W.length; ub.style.opacity = W.length ? "" : ".4"; r3.appendChild(ub);
+      if (W.length >= 4){ r3.appendChild(bt("閉じる", BB + ";flex:0 0 72px", function(){ closed = closeCheck(true); if (!closed) say("閉じられませんでした（横・縦の壁が要ります）"); draw(); })); }
+    }
+    pic();
+  }
+  /* 見取り図：測った壁＝緑＋長さ、いま測る壁＝ピンクの点線の矢印、始めの角＝橙。寸法は壁の外側（重ならないように） */
+  function pic(){
+    var sv = $("m963Svg"); if (!sv) return;
+    var box = sv.getBoundingClientRect(), Wd = box.width || 360, Ht = box.height || 300;
+    var list = closed ? closed.W : W, p = pts(list), cur = p[p.length - 1], nd = closed ? null : nextDir();
+    var span = 1; p.forEach(function(q){ span = Math.max(span, Math.abs(q[0]), Math.abs(q[1])); });
+    var arrow = nd ? Math.max(1200, span * 0.35) : 0, pend = nd ? [cur[0] + VEC[nd][0] * arrow, cur[1] + VEC[nd][1] * arrow] : null;
+    var all = p.concat(pend ? [pend] : []), xs = all.map(function(q){ return q[0]; }), ys = all.map(function(q){ return q[1]; });
+    var x0 = Math.min.apply(null, xs), x1 = Math.max.apply(null, xs), y0 = Math.min.apply(null, ys), y1 = Math.max.apply(null, ys);
+    var MX = 88, MY = 44, sc = Math.min((Wd - MX * 2) / Math.max(x1 - x0, 1), (Ht - MY * 2) / Math.max(y1 - y0, 1), 0.12);   /* 縦の壁の寸法は横に出るので、左右を広く空ける */
+    var ox = (Wd - (x1 - x0) * sc) / 2 - x0 * sc, oy = (Ht - (y1 - y0) * sc) / 2 - y0 * sc;
+    var X = function(q){ return [q[0] * sc + ox, q[1] * sc + oy]; }, h = [];
+    if (closed && p.length > 2){ h.push("<polygon points='" + p.slice(0, -1).map(function(q){ return X(q).join(","); }).join(" ") + "' fill='rgba(31,157,99,.10)' stroke='none'/>"); }
+    list.forEach(function(w, i){
+      var a = X(p[i]), b = X(p[i + 1]); h.push("<line x1='" + a[0] + "' y1='" + a[1] + "' x2='" + b[0] + "' y2='" + b[1] + "' stroke='#1F9D63' stroke-width='4' stroke-linecap='round'/>");
+      var v = VEC[w.d], n = [v[1], -v[0]], mx = (a[0] + b[0]) / 2 + n[0] * 20, my = (a[1] + b[1]) / 2 + n[1] * 20, anc = n[0] > 0 ? "start" : n[0] < 0 ? "end" : "middle";
+      h.push("<text x='" + mx + "' y='" + (my + (n[1] > 0 ? 10 : n[1] < 0 ? -2 : 5)) + "' text-anchor='" + anc + "' font-size='13' font-weight='700' fill='#18202A'><tspan fill='#C0008F'>" + circ(i + 1) + "</tspan> " + F(closed ? closed.W[i].v : w.v) + "</text>");
+    });
+    if (closed && (Math.abs(closed.dx) > 0.5 || Math.abs(closed.dy) > 0.5)){ var e0 = X(pts(W)[W.length]), s0 = X([0, 0]); h.push("<line x1='" + e0[0] + "' y1='" + e0[1] + "' x2='" + s0[0] + "' y2='" + s0[1] + "' stroke='#B91C1C' stroke-width='2' stroke-dasharray='3 3'/>"); }
+    if (pend){ var a2 = X(cur), b2 = X(pend), v2 = VEC[nd], n2 = [v2[1], -v2[0]];
+      h.push("<line x1='" + a2[0] + "' y1='" + a2[1] + "' x2='" + b2[0] + "' y2='" + b2[1] + "' stroke='#C0008F' stroke-width='4' stroke-dasharray='10 7' marker-end='url(#m963A)'/>");
+      var vt = v2[1] !== 0, lx = vt ? b2[0] : (a2[0] + b2[0]) / 2, ly = vt ? b2[1] + v2[1] * 22 + (v2[1] > 0 ? 6 : 0) : (a2[1] + b2[1]) / 2 + n2[1] * 22 + (n2[1] > 0 ? 12 : -2);   /* 縦の矢印は先の上下に（横に出すと切れる） */
+      h.push("<text x='" + lx + "' y='" + ly + "' text-anchor='middle' font-size='14' font-weight='900' fill='#C0008F'>" + circ(W.length + 1) + " ここを測る</text>"); }
+    var s = X([0, 0]); h.push("<circle cx='" + s[0] + "' cy='" + s[1] + "' r='7' fill='#EF9F27' stroke='#fff' stroke-width='2'/>");
+    sv.setAttribute("viewBox", "0 0 " + Wd + " " + Ht);
+    sv.innerHTML = "<defs><marker id='m963A' viewBox='0 0 10 10' refX='7' refY='5' markerWidth='4' markerHeight='4' orient='auto'><path d='M1 1L8 5L1 9' fill='none' stroke='#C0008F' stroke-width='2'/></marker></defs>" + h.join("");
+  }
+  var tm = null;
+  function open(){
+    if (P) return;
+    W = []; turn = "in"; closed = null;
+    P = mk("div", "position:fixed;inset:0;z-index:2147482995;background:#fff;display:flex;flex-direction:column;font-family:inherit;color:#18202A;-webkit-user-select:none;user-select:none");
+    P.id = "meas963";
+    var top = mk("div", "padding:10px 12px 8px;display:flex;align-items:center;gap:8px;border-bottom:1px solid #DCE3EB");
+    top.id = "m963Top";
+    top.appendChild(mk("div", "flex:1 1 auto;min-width:0", "<div style='font-size:17px;font-weight:900'>📏 測って描く</div><div style='font-size:12px;color:#5B6673;margin-top:2px'>角に立って、壁に沿って1周。出隅（でっぱり）の角だけ［出隅］を押す</div>"));
+    top.appendChild(bt("やめる", BB + ";flex:0 0 auto;padding:0 14px", close));
+    P.appendChild(top);
+    var mid = mk("div", "flex:1 1 auto;min-height:0;position:relative");
+    mid.innerHTML = "<svg id='m963Svg' width='100%' height='100%' style='display:block'></svg><div id='m963Say' style='position:absolute;left:10px;right:10px;bottom:6px;text-align:center;font-size:13px;font-weight:700;color:#5B6673'></div>";
+    P.appendChild(mid);
+    var ctl = mk("div", "padding:10px 10px calc(env(safe-area-inset-bottom,0px) + 10px);border-top:1px solid #DCE3EB;background:#fff");
+    ctl.id = "m963Ctl"; P.appendChild(ctl);
+    document.body.appendChild(P);
+    say(lzOn() ? "距離計で ① を測ってください" : "［📏 距離計につなぐ］を押すか、⌨ で手で入れます");
+    draw();
+    /* 距離計の帯（上）が出ている時は、題の下に隠れないように空ける。つながったら札を変える */
+    var was = null;
+    var place = function(){ if (!P) return; var hb = 0; try { var hd = document.querySelector("header.top"), hr = hd ? hd.getBoundingClientRect() : null; if (hr && hr.height > 0 && getComputedStyle(hd).visibility !== "hidden") hb = Math.max(0, Math.round(hr.bottom)); } catch(e){}   /* 上の題（1F・見積即答CAD）の下から */
+      var b = $("lzBar932"), lb = lzOn() && b ? Math.round(b.getBoundingClientRect().bottom) : 0; P.style.top = Math.max(hb, lb) + "px"; };
+    place();
+    tm = setInterval(function(){ if (!P) return; place(); var on = lzOn(); if (on !== was){ was = on; if (!closed) draw(); } }, 400);
+    window.addEventListener("resize", pic);
+  }
+  function close(){ if (!P) return; clearInterval(tm); window.removeEventListener("resize", pic); try { P.remove(); } catch(e){} P = null; }
+  window.MEAS963 = { open: open, close: close, take: take, add: add, state: function(){ return { open: !!P, walls: W.map(function(w){ return w.d + w.v; }), turn: turn, closed: closed ? { dx: closed.dx, dy: closed.dy } : null }; }, edges: function(){ var c = closed || closeCheck(true); return c ? toEdges(c.W) : null; } };
+})();
+</script>
+
 <script id="upd855">
 /* CAD-855：新しい版へ自動で切り替える。公開のたびに、この番号と version.json の番号をそろえる */
 (function(){
-  var V = "CAD-962", K = "cadUpd855";
+  var V = "CAD-963", K = "cadUpd855";
   window.APP_VER = V;
   function num(v){ var m = String(v || "").match(/(\d+)/); return m ? +m[1] : 0; }
   function go(v){ try { if (typeof save === "function") save(); } catch(e){} try { sessionStorage.setItem(K, v); } catch(e){} var c = ""; try { c = new URLSearchParams(location.search).get("cat") || ""; } catch(e){} location.replace(location.pathname + "?v=" + encodeURIComponent(v) + (c ? "&cat=" + encodeURIComponent(c) : "") + location.hash); }
