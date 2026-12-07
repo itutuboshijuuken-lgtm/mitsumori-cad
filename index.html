@@ -64114,7 +64114,7 @@ window.AREA816 = { get: function(){
 <script id="upd855">
 /* CAD-855：新しい版へ自動で切り替える。公開のたびに、この番号と version.json の番号をそろえる */
 (function(){
-  var V = "CAD-976", K = "cadUpd855";
+  var V = "CAD-977", K = "cadUpd855";
   window.APP_VER = V;
   function num(v){ var m = String(v || "").match(/(\d+)/); return m ? +m[1] : 0; }
   function go(v){ try { if (typeof save === "function") save(); } catch(e){} try { sessionStorage.setItem(K, v); } catch(e){} var c = ""; try { c = new URLSearchParams(location.search).get("cat") || ""; } catch(e){} location.replace(location.pathname + "?v=" + encodeURIComponent(v) + (c ? "&cat=" + encodeURIComponent(c) : "") + location.hash); }
@@ -65721,6 +65721,8 @@ window.AREA816 = { get: function(){
       dz += zb + (up ? dosa : 180) + 40;   /* 次の階の FL＝桁（胴差）の下＋胴差のせい＋剛床28と仕上げ12 */
     });
     C.top = dz;
+    /* CAD-977（翔伍 12/08「めちゃくちゃ重たい」）：同じ色の部材を1つにまとめて描く（2階建で数千本→色の数だけ）。形・色・押す所は同じ */
+    ["yuka", "kabe", "ten"].forEach(function(k){ pack(G[k]); G.f.forEach(function(F){ if (F) pack(F[k]); }); });
     return G;
   }
   function floorParts(G, fi, dz, zb, up, dosa, cx, cy){
@@ -65803,6 +65805,18 @@ window.AREA816 = { get: function(){
   /* 土間の部屋は升目の行ごとの四角で */
   function spans2(R, r){ var out = [], bb = bbox(R, r); for (var y = bb.y0 + R.st / 2; y < bb.y1; y += R.st * 4){ spans(R, r, true, y).forEach(function(s){ out.push([s[0], s[1], y - R.st / 2, Math.min(bb.y1, y + R.st * 3.5)]); }); } return out; }
 
+  function pack(g){
+    var T = C.T, by = {};
+    g.children.slice().forEach(function(m){ if (m.isMesh && !m.isInstancedMesh && m.geometry === C.UG){ var k = m.material.uuid; (by[k] = by[k] || []).push(m); } });
+    Object.keys(by).forEach(function(k){
+      var a = by[k]; if (a.length < 2) return;
+      var im = new T.InstancedMesh(C.UG, a[0].material, a.length);
+      a.forEach(function(m, j){ m.updateMatrix(); im.setMatrixAt(j, m.matrix); g.remove(m); });
+      im.instanceMatrix.needsUpdate = true; im.frustumCulled = false; g.add(im);
+    });
+  }
+  var rq977 = 0;
+  function req(){ if (rq977) return; rq977 = requestAnimationFrame(function(){ rq977 = 0; draw(); }); }   /* 指を動かしている間は1コマに1回だけ描く */
   function rebuild(){
     if (!C || !C.R) return;
     if (C.root){ C.scene.remove(C.root); }
@@ -65877,12 +65891,12 @@ window.AREA816 = { get: function(){
     cv.addEventListener("pointermove", function(e){
       var p = ptr.get(e.pointerId); if (!p) return; var dx = e.clientX - p.x, dy = e.clientY - p.y; p.x = e.clientX; p.y = e.clientY;
       if (Math.hypot(p.x - p.sx, p.y - p.sy) > 8) moved = true; var v = C.V;
-      if (ptr.size === 1 && moved){ v.az -= dx * 0.008; v.el = Math.max(0.08, Math.min(1.52, v.el + dy * 0.006)); draw(); }
-      else if (ptr.size === 2){ var ab = Array.from(ptr.values()), d = Math.hypot(ab[0].x - ab[1].x, ab[0].y - ab[1].y); if (pin > 0){ v.d = Math.max(1.5, Math.min(60, d0 * pin / d)); draw(); } }
+      if (ptr.size === 1 && moved){ v.az -= dx * 0.008; v.el = Math.max(0.08, Math.min(1.52, v.el + dy * 0.006)); req(); }
+      else if (ptr.size === 2){ var ab = Array.from(ptr.values()), d = Math.hypot(ab[0].x - ab[1].x, ab[0].y - ab[1].y); if (pin > 0){ v.d = Math.max(1.5, Math.min(60, d0 * pin / d)); req(); } }
     });
     var up = function(e){ if (!ptr.has(e.pointerId)) return; var was = ptr.size; ptr.delete(e.pointerId); if (e.type === "pointerup" && was === 1 && !moved && Date.now() - t0 < 500) tapRoom(e.clientX, e.clientY); };
     cv.addEventListener("pointerup", up); cv.addEventListener("pointercancel", up);
-    cv.addEventListener("wheel", function(e){ e.preventDefault(); C.V.d = Math.max(1.5, Math.min(60, C.V.d * (1 + e.deltaY * 0.001))); draw(); }, {passive: false});
+    cv.addEventListener("wheel", function(e){ e.preventDefault(); C.V.d = Math.max(1.5, Math.min(60, C.V.d * (1 + e.deltaY * 0.001))); req(); }, {passive: false});
     cv.addEventListener("contextmenu", function(e){ e.preventDefault(); });
   }
 
