@@ -280,7 +280,7 @@
     top.appendChild(mk("div", "flex:1 1 auto;min-width:0", "<div style='font-size:17px;font-weight:900'>🏠 家の骨組み</div><div style='font-size:12px;color:#5B6673;margin-top:2px'>部屋の床を押すと、その部屋の「③ どこからやり直す？」が開きます</div>"));
     var cb = mk("button", BB + ";flex:0 0 auto;padding:0 14px", "閉じる"); cb.type = "button"; cb.onclick = close; top.appendChild(cb);
     P.appendChild(top);
-    var mid = mk("div", "flex:1 1 auto;min-height:0;position:relative;overflow:hidden;background:linear-gradient(#F6F8FA,#EEF1F4)");
+    var mid = mk("div", "flex:1 1 auto;min-height:0;position:relative;overflow:hidden;touch-action:none;background:linear-gradient(#F6F8FA,#EEF1F4)");   /* CAD-978：指をさっと動かした時にページのスクロールに取られない（部屋の3Dと同じ） */
     mid.id = "ie968W";
     mid.innerHTML = "<div id='ie968T' style='position:absolute;inset:0;pointer-events:none'></div><div id='ie968Say' style='position:absolute;left:10px;right:10px;top:8px;text-align:center;font-size:13px;font-weight:800;color:#B45309;pointer-events:none'>立体を用意しています…</div>";
     P.appendChild(mid);
@@ -297,7 +297,7 @@
       try { R = new T.WebGLRenderer({antialias: true, alpha: true, preserveDrawingBuffer: true}); } catch(e){}
       if (!R || !R.getContext()){ say("この端末では立体が出せません"); return; }
       C.R = R; R.setClearColor(0x000000, 0); R.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
-      var wrap = $("ie968W"); wrap.insertBefore(R.domElement, wrap.firstChild); R.domElement.style.display = "block";
+      var wrap = $("ie968W"); wrap.insertBefore(R.domElement, wrap.firstChild); R.domElement.style.display = "block"; R.domElement.style.touchAction = "none";
       C.scene = new T.Scene(); C.cam = new T.PerspectiveCamera(35, 1, 0.05, 200); C.UG = new T.BoxGeometry(1, 1, 1);
       C.scene.add(new T.HemisphereLight(0xffffff, 0xa89f8f, 1.1));
       var s1 = new T.DirectionalLight(0xffffff, 1.0); s1.position.set(6, 12, 8); C.scene.add(s1);
