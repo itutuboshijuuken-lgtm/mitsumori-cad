@@ -960,7 +960,8 @@ document.querySelectorAll(".mo .mm button").forEach(function(b){b.addEventListen
     <div id="padStd"></div>
     <div id="padExtra"></div>
     <div id="padNav316" hidden><button id="padPrev316" type="button"></button><button id="padNext316" type="button"></button></div>
-    <div id="padLz932" style="margin:4px 0"><button id="padLzBtn932" type="button" style="width:100%;min-height:40px;font-weight:800">📏 距離計で入れる</button></div>
+    <div id="lzMap935" style="display:none;margin:4px 0"></div>
+    <div id="padLz932" style="margin:4px 0;display:flex;gap:6px"><button id="padLzBtn932" type="button" style="flex:1;min-height:40px;font-weight:800">📏 距離計で入れる</button><button id="padHand935" type="button" style="flex:0 0 auto;min-height:40px;padding:0 14px;font-weight:800;display:none">⌨ 手で打つ</button></div>
     <div class="padgrid">
       <button data-k="7" type="button">7</button><button data-k="8" type="button">8</button><button data-k="9" type="button">9</button><button data-k="bs" class="op" type="button" aria-label="1文字消す">⌫</button>
       <button data-k="4" type="button">4</button><button data-k="5" type="button">5</button><button data-k="6" type="button">6</button><button data-k="+" class="op" type="button">＋</button>
@@ -12116,9 +12117,37 @@ $("padClose").addEventListener("click", closePad);
   const bar = document.createElement("div");
   bar.id = "lzBar932"; bar.hidden = true;
   bar.style.cssText = "position:fixed;left:8px;right:8px;top:calc(env(safe-area-inset-top, 0px) + 6px);z-index:2147483000;background:#fff;border:2px solid #2563B0;border-radius:12px;padding:8px;box-shadow:0 4px 16px rgba(0,0,0,.18);font-size:14px";
-  bar.innerHTML = '<div style="display:flex;gap:6px;align-items:center"><b style="flex:1;color:#2563B0">📏 距離計の待ち受け中</b><button id="lzX932" type="button" style="min-height:36px;padding:0 12px">やめる</button></div>' +
-    '<input id="lzIn932" type="text" inputmode="decimal" autocomplete="off" autocorrect="off" spellcheck="false" placeholder="ここを押してから距離計で測る" style="width:100%;margin-top:6px;min-height:40px;font-size:18px;padding:0 10px;border:1px solid #9AA3AD;border-radius:8px">' +
-    '<div id="lzMsg932" style="margin-top:4px;font-size:13px;color:#5B6673">SerialMagic Keys のキーボードにして、距離計のボタンを押してください</div>';
+  bar.innerHTML = '<div style="display:flex;gap:6px;align-items:center"><span style="flex:0 0 auto;font-size:18px">📏</span><div id="lzMsg932" style="flex:1;min-width:0;font-size:13px;line-height:1.35;color:#5B6673">距離計の待ち受け中</div><button id="lzX932" type="button" style="flex:0 0 auto;min-height:36px;padding:0 12px">やめる</button></div>' +
+    '<input id="lzIn932" type="text" inputmode="decimal" autocomplete="off" autocorrect="off" spellcheck="false" placeholder="ここを押してから距離計で測る" style="width:100%;margin-top:6px;min-height:40px;font-size:18px;padding:0 10px;border:1px solid #9AA3AD;border-radius:8px">';
+  /* CAD-935：翔伍「画面が見えないから、どこの寸法を入れてるか分かりにくい」→ 距離計を使っている間は、寸法パッドを小さく（数字のボタンを隠す）、
+     空いた所に図面を大きく出して、今の辺を太いピンクで光らせる。手で打ちたい時は［⌨ 手で打つ］ */
+  bar.style.padding = "6px 8px";
+  const st935 = document.createElement("style");
+  st935.textContent = "body.lz935:not(.lz935hand) #padStd, body.lz935:not(.lz935hand) #padExtra, body.lz935:not(.lz935hand) #pad .padgrid{display:none !important} body.lz935 #padHand935{display:block !important} body.lz935 #lzMap935{display:block !important} body.lz935 #edgeBlink316{stroke-width:12px}";
+  document.head.appendChild(st935);
+  /* 家の形の見取り図：今の辺＝太いピンク、測り終えた辺＝緑、番号つき（図面の描き方に関係なく、辺の記録から描く） */
+  const map935 = () => { const box = $("lzMap935"); if (!box) return; try {
+    const P = (typeof pts === "function") ? pts() : [], E = S.edges || [], cur = HB.__edgeSel; if (P.length < 3){ box.innerHTML = ""; return; }
+    const xs = P.map(q => q[0]), ys = P.map(q => q[1]), x0 = Math.min(...xs), x1 = Math.max(...xs), y0 = Math.min(...ys), y1 = Math.max(...ys);
+    const W = 360, H = 130, m = 22, k = Math.min((W - 2 * m) / Math.max(1, x1 - x0), (H - 2 * m) / Math.max(1, y1 - y0)), ox = (W - (x1 - x0) * k) / 2 - x0 * k, oy = (H - (y1 - y0) * k) / 2 - y0 * k;
+    const T = q => [q[0] * k + ox, q[1] * k + oy], cx = (x0 + x1) / 2 * k + ox, cy = (y0 + y1) / 2 * k + oy;
+    let h = '<svg viewBox="0 0 ' + W + " " + H + '" style="width:100%;height:' + H + 'px;display:block;background:#fff;border-radius:10px"><polygon points="' + P.map(T).map(q => q.join(",")).join(" ") + '" fill="#EEF4FB" stroke="none"/>';
+    P.forEach((q, i) => { const a = T(q), b = T(P[(i + 1) % P.length]), on = i === cur, dn = E[i] && E[i].set;
+      h += '<line x1="' + a[0] + '" y1="' + a[1] + '" x2="' + b[0] + '" y2="' + b[1] + '" stroke="' + (on ? "#FF00C8" : dn ? "#16A34A" : "#9AA3AD") + '" stroke-width="' + (on ? 7 : 3) + '" stroke-linecap="round"/>';
+      const mx = (a[0] + b[0]) / 2, my = (a[1] + b[1]) / 2, dx = mx - cx, dy = my - cy, dl = Math.hypot(dx, dy) || 1, lx = mx + dx / dl * 12, ly = my + dy / dl * 12;
+      h += '<circle cx="' + lx + '" cy="' + ly + '" r="' + (on ? 10 : 8) + '" fill="' + (on ? "#FF00C8" : "#fff") + '" stroke="' + (on ? "#FF00C8" : "#9AA3AD") + '"/><text x="' + lx + '" y="' + (ly + 4) + '" text-anchor="middle" style="font-size:' + (on ? 12 : 10) + 'px;font-weight:900;fill:' + (on ? "#fff" : "#5B6673") + '">' + (i + 1) + "</text>"; });
+    box.innerHTML = h + "</svg>";
+  } catch(e){ box.innerHTML = ""; } };
+  const fit935 = () => { try {
+    if (!document.body.classList.contains("lz935") || $("pad").hidden) return;
+    map935();
+    const pl = $("plan"); if (!pl) return;
+    const top = bar.hidden ? 0 : bar.getBoundingClientRect().bottom + 4, padTop = $("pad").getBoundingClientRect().top;
+    pl.style.maxHeight = Math.max(180, Math.round(padTop - top - 12)) + "px"; pl.style.margin = "0 auto";
+    const card = pl.parentNode; window.scrollTo(0, window.scrollY + card.getBoundingClientRect().top - top);
+    const bl = document.getElementById("edgeBlink316"); if (bl) bl.setAttribute("stroke-width", "12");
+  } catch(e){} };
+  const lzOn935 = on => { document.body.classList.toggle("lz935", !!on); if (!on) document.body.classList.remove("lz935hand"); else setTimeout(fit935, 150); };
   document.body.appendChild(bar);
   const inp = $("lzIn932"), msg = $("lzMsg932"); let tm = 0;
   const parse = t => { t = String(t || "").replace(/[,，\s]/g, "").replace(/[０-９．]/g, c => String.fromCharCode(c.charCodeAt(0) - 0xFEE0));
@@ -12136,7 +12165,7 @@ $("padClose").addEventListener("click", closePad);
     const ttl = $("padTitle").textContent || "";
     padStr = String(mm); padFresh = false; padShow();
     try { if (navigator.vibrate) navigator.vibrate(30); } catch(e){}
-    if (padCfg.nav316){ padNavGo316(1); msg.textContent = (ttl ? ttl + "：" : "") + fmt(mm) + "mm を入れました → 次の辺"; }
+    if (padCfg.nav316){ padNavGo316(1); msg.textContent = (ttl ? ttl + "：" : "") + fmt(mm) + "mm を入れました → 次の辺"; setTimeout(fit935, 150); }
     else { const cfg = padCfg; closePad(); cfg.done(mm); msg.textContent = (ttl ? ttl + "：" : "") + fmt(mm) + "mm を入れました"; }
   };
   /* ===== CAD-933：距離計へ直接つなぐ（売る前提。使う人に有料アプリを入れさせない）=====
@@ -12228,7 +12257,7 @@ $("padClose").addEventListener("click", closePad);
   [0, 600, 2000].forEach(t => setTimeout(webbleOn, t));
   const SVC = "02a6c0d0-0451-4000-b000-fb3210111989", CHR = "02a6c0d1-0451-4000-b000-fb3210111989";
   let mode = "key", bleDev = null;
-  const setMode = m => { mode = m; inp.style.display = m === "key" ? "" : "none"; };
+  const setMode = m => { mode = m; inp.style.display = m === "key" ? "" : "none"; if (m === "key") document.body.classList.remove("lz935"); };
   const status = (st, t) => { msg.textContent = t; msg.style.color = st === "on" ? "#15803D" : st === "ng" ? "#B91C1C" : "#5B6673"; };
   const parseBle = dv => { if (!dv || dv.byteLength < 11) return null; if (dv.getUint8(0) !== 0xC0 || dv.getUint8(1) !== 0x55 || dv.getUint8(2) !== 0x10 || dv.getUint8(3) !== 0x06) return null; const m = dv.getFloat32(7, true); return (m > 0 && m < 300) ? Math.round(m * 1000) : null; };
   const webBle = async () => {
@@ -12246,15 +12275,17 @@ $("padClose").addEventListener("click", closePad);
   };
   inp.addEventListener("keydown", e => { if (e.key === "Enter" || e.key === "Tab"){ e.preventDefault(); take(); } });
   inp.addEventListener("input", () => { clearTimeout(tm); tm = setTimeout(take, 800); });   /* Enter が来ない設定でも、数字が止まったら入れる */
+  $("padHand935").addEventListener("click", () => { document.body.classList.toggle("lz935hand"); $("padHand935").textContent = document.body.classList.contains("lz935hand") ? "⌨ 隠す" : "⌨ 手で打つ"; setTimeout(fit935, 50); });
+  ["padPrev316", "padNext316"].forEach(id => $(id).addEventListener("click", () => setTimeout(fit935, 150)));
   $("padLzBtn932").addEventListener("click", () => {
-    bar.hidden = false;
+    bar.hidden = false; lzOn935(true);
     if (window.GLMNATIVE && window.webkit && window.webkit.messageHandlers && window.webkit.messageHandlers.glm){ setMode("app"); status("scan", "距離計を探しています…"); try { window.GLMNATIVE.connect(); } catch(e){ status("ng", "つなげませんでした"); } return; }
     webbleOn();   /* CAD-934：WebBLE が後から入った時も */
     if (navigator.bluetooth && navigator.bluetooth.requestDevice){ setMode("ble"); webBle(); return; }
     if (/iPhone|iPad|iPod/.test(navigator.userAgent || "")){ setMode("key"); status("ng", "この開き方では距離計とつながりません。①無料の「WebBLE」を入れて Safari の拡張機能をオン → Safari で開き直す、または ②iPhone アプリ版の見積即答CAD を使ってください（下の欄はキーボード入力用）"); return; }
     setMode("key"); status("scan", "距離計の数字をキーボードとして打ち込むアプリ（SerialMagic Keys など）のキーボードにして、距離計のボタンを押してください"); try { inp.focus(); } catch(e){}
   });
-  $("lzX932").addEventListener("click", () => { bar.hidden = true; try { inp.blur(); } catch(e){}
+  $("lzX932").addEventListener("click", () => { bar.hidden = true; lzOn935(false); try { inp.blur(); } catch(e){}
     if (mode === "app"){ try { window.GLMNATIVE.disconnect(); } catch(e){} }
     if (mode === "ble" && bleDev && bleDev.gatt && bleDev.gatt.connected){ try { bleDev.gatt.disconnect(); } catch(e){} } });
   window.LZ932 = { parse: parse, take: take, parseBle: parseBle,
@@ -61806,7 +61837,7 @@ window.AREA816 = { get: function(){
 <script id="upd855">
 /* CAD-855：新しい版へ自動で切り替える。公開のたびに、この番号と version.json の番号をそろえる */
 (function(){
-  var V = "CAD-934", K = "cadUpd855";
+  var V = "CAD-935", K = "cadUpd855";
   window.APP_VER = V;
   function num(v){ var m = String(v || "").match(/(\d+)/); return m ? +m[1] : 0; }
   function go(v){ try { if (typeof save === "function") save(); } catch(e){} try { sessionStorage.setItem(K, v); } catch(e){} var c = ""; try { c = new URLSearchParams(location.search).get("cat") || ""; } catch(e){} location.replace(location.pathname + "?v=" + encodeURIComponent(v) + (c ? "&cat=" + encodeURIComponent(c) : "") + location.hash); }
