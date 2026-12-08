@@ -7902,6 +7902,17 @@ function framePos(){
         const c = s0 + sg * f, k = (c - o0) / M2, kk = (sg * dir > 0) ? Math.ceil(k - 1e-6) : Math.floor(k + 1e-6), t = sg * (o0 + kk * M2 - s0); return (t >= -0.5 && t <= r.L + 0.5) ? Math.max(0, Math.min(r.L, t)) : null; }
       /* CAD-785：斜めの壁は、壁の始まりの柱から455ごとの割り付け（間柱の並びと同じ） */
       const k = f / M2, kk = dir > 0 ? Math.ceil(k - 1e-6) : Math.floor(k + 1e-6), t = kk * M2; return (t >= -0.5 && t <= r.L + 0.5) ? Math.max(0, Math.min(r.L, t)) : null; };
+    /* CAD-985（翔伍 12/08「なんで1820以上とばしてあるん？サッシ1820の内内でピッタリはいるやろ」・11/21「柱が窓に合わせて動く」）：
+       窓の両脇の柱は、サッシ＋両側の柱の面とすき間（52.5＋7.5）が納まる、いちばん狭い柱の間（455の倍数）にする。
+       455の割り付けでその間に納まる時はそのまま。窓が割り付けからずれていて広くなる時だけ、半端（227.5）の位置に立てて狭い方に納める（窓の真ん中に近い方）。
+       前は割り付けの外側の柱を取っていたので、割り付けからずれた1690の窓が 2,275 の柱の間になっていた */
+    const bay985 = (r, o) => { const hx = Math.abs(r.ux) > 0.99, hy = Math.abs(r.uy) > 0.99; if (!hx && !hy) return null;
+      const s0 = hx ? r.ax : r.ay, sg = hx ? Math.sign(r.ux) : Math.sign(r.uy), o0 = hx ? bb454.x0 : bb454.y0, w0 = s0 + sg * o[0], w1 = s0 + sg * o[1];
+      const lo = Math.min(w0, w1) - 60, hi = Math.max(w0, w1) + 60, bay = Math.max(2 * M2, Math.ceil((hi - lo) / M2 - 1e-6) * M2);
+      let best = [o0 + Math.floor((lo - o0) / M2 + 1e-6) * M2, o0 + Math.ceil((hi - o0) / M2 - 1e-6) * M2];
+      if (best[1] - best[0] > bay + 1){ let cd = null; for (let q = o0 + Math.ceil((hi - bay - o0) / M1 - 1e-6) * M1; q <= lo + 1e-6; q += M1){ const sc = Math.abs(q + bay / 2 - (lo + hi) / 2); if (!cd || sc < cd[2]) cd = [q, q + bay, sc]; } if (cd) best = [cd[0], cd[1]]; }
+      const tA = sg * (best[0] - s0), tB = sg * (best[1] - s0), t0 = Math.min(tA, tB), t1 = Math.max(tA, tB);
+      return (t0 >= -0.5 && t1 <= r.L + 0.5) ? [Math.max(0, t0), Math.min(r.L, t1)] : null; };
     // 交点・取り合い（他のランの端点が触れる所＋交差）
     for (let i = 0; i < runs.length; i++) for (let j = i + 1; j < runs.length; j++){
       const r = runs[i], q = runs[j];
@@ -7925,10 +7936,10 @@ function framePos(){
       r.junc.forEach(t => ts.add(t));
       const base = [...ts];
       // CAD-199: 新設間仕切りのドア・建具なし開口・クローゼット開口の両脇は柱ではなく間柱にする（本人の決定）。基礎柱から105mm以内は従来通り柱が兼ねる
-      r.ops.forEach((o, oi) => { const dc = r.opsD[oi] ? r.opsD[oi].cat : ""; const jambOp = r.kind === "p" && r.isNew && (dc === "室内ドア" || dc === "開口" || dc === "クローゼット"); [o[0], o[1]].forEach((f, side) => { if (base.some(t => Math.abs(t - f) <= 105)) return; if (jambOp){ r.jambs.push(f); return; }
+      r.ops.forEach((o, oi) => { const dc = r.opsD[oi] ? r.opsD[oi].cat : ""; const jambOp = r.kind === "p" && r.isNew && (dc === "室内ドア" || dc === "開口" || dc === "クローゼット"); const BY985 = (/窓|掃|FIX/.test(dc) && !/玄関|勝手口|ドア/.test(dc)) ? bay985(r, o) : null; [o[0], o[1]].forEach((f, side) => { if (base.some(t => Math.abs(t - f) <= 105)) return; if (jambOp){ r.jambs.push(f); return; }
         /* CAD-454（Opus）：窓・ドアの脇の柱は、455の割り付け（外形の角から）の上に立てる。開口の外側の一番近い割り付けへ（サッシは柱の間に納め、すき間は窓まぐさ・窓台・間柱で受ける）。
            割り付けから外れた所に柱を立てると、455より狭い柱の間ができて筋交いが入らず、構造図としても不自然になる */
-        const gT = snapT454(r, f, side ? 1 : -1); if (gT !== null && !base.some(t => Math.abs(t - gT) <= 105) && !inOp(r, gT)) ts.add(gT); else if (gT === null) ts.add(f);
+        const gT = BY985 ? BY985[side] : snapT454(r, f, side ? 1 : -1); if (gT !== null && !base.some(t => Math.abs(t - gT) <= 105) && !inOp(r, gT)) ts.add(gT); else if (gT === null) ts.add(f);
         const win487 = /窓|掃|FIX/.test(dc) && !/玄関|勝手口|ドア/.test(dc);
         /* CAD-487（本人の決定 2026-11-21「それが正規のやり方」）：窓は柱と柱の間に収める。柱は窓の外側の一番近い455の割り付けに立て（455か910かは窓の位置で決まる）、
            まぐさ・窓台は柱に欠き込んで掛けるので、窓の脇の受け（窓柱）は立てない。窓の所の間柱は窓台・まぐさの位置で切って納める（短い間柱は従来通り）。
@@ -7943,6 +7954,7 @@ function framePos(){
           let cand = Math.floor((a + cp) / M4 + 1e-9) * M4;
           if (cand <= a + 0.5) cand = a + cp;
           if (cand >= b - 0.5) break;
+          { const ok985 = c => c - a >= M2 - 0.5 && b - c >= M2 - 0.5 && c - a <= cp + 0.5 && !inOp(r, c); if (!ok985(cand)){ const alt = [cand - M2, cand + M2, cand - M1, cand + M1].find(ok985); if (alt !== undefined) cand = alt; } }   /* CAD-985：窓の柱が半端（227.5）に立った時も、455より狭い柱の間を作らない（筋交いが入らない） */
           if (inOp(r, cand)){
             const op = r.ops.find(o => cand > o[0] + 1 && cand < o[1] - 1);
             cand = op[1]; { const g454 = snapT454(r, op[1], 1); if (g454 !== null && !inOp(r, g454)) cand = g454; }   /* CAD-454：開口の先も割り付けの上に */
@@ -48916,12 +48928,13 @@ body #st2 #zRow button:is(#zUndoBtn,#zRedoBtn):disabled{opacity:.6}
   function tap(cx, cy){
     if (!R || !MODEL || !fp || POSE) return;
     if (V.sheet.style.display !== "none"){ sheetShow(false); return; }
-    if (TOUCH && !TWALK){ touchTap(cx, cy); return; }   /* 置く物を持っている間（RITTAI.touch）：歩かない */
+    if (TOUCH && !TWALK && !(KTD980 && STEP980 < 8)){ touchTap(cx, cy); return; }   /* 置く物を持っている間（RITTAI.touch）：歩かない。CAD-985：工程のつまみが下がっている間は、層を押す方が先 */
     if (V.ktSh && V.ktSh.style.display !== "none" && V.ktSh.dataset.mode !== "roof"){ ktSheetEnd980(); return; }   /* CAD-980：選ぶ板が出ている時は、閉じるだけ（屋根の範囲は続けて押せる） */
     if (KTD980 && STEP980 >= 5 && STEP980 < 8){ var rh = false; try { rh = roofTap980(cx, cy); } catch(e){ warn("屋根の面を選べませんでした", e); } if (rh) return; }   /* CAD-980：屋根の面を押して範囲を選ぶ */
     if (V.ktSh && V.ktSh.style.display !== "none"){ ktSheetEnd980(); return; }
     if (KTD980 && STEP980 < 8 && S.mode !== "zo"){ var rq = false; try { rq = rrTap980(cx, cy); } catch(e){ warn("押した部屋を調べられませんでした", e); } if (rq) return; }   /* CAD-980 段階4：リフォームは床を押して、その部屋を作り直す */
     if (KTD980 && STEP980 < 8){ var kh = false; try { kh = kt980Tap(cx, cy); } catch(e){ warn("押した層を調べられませんでした", e); } if (kh) return; }   /* CAD-980：層を押して変える */
+    if (TOUCH && !TWALK){ touchTap(cx, cy); return; }   /* CAD-985：層に当たらなかった時（床の仕上げ・建具など）は、今まで通り触った所の帯 */
     var rc = V.cvs.getBoundingClientRect(), nx = (cx - rc.left) / rc.width * 2 - 1, ny = -((cy - rc.top) / rc.height * 2 - 1);
     place(); cam.updateMatrixWorld(true);
     var ray = new T.Raycaster(); ray.setFromCamera(new T.Vector2(nx, ny), cam);
@@ -49404,7 +49417,8 @@ body #st2 #zRow button:is(#zUndoBtn,#zRedoBtn):disabled{opacity:.6}
     else if (!want && RF980){ var pv = RF980.prev; RF980 = null; if (R9.show3d() !== pv){ R9.show3d(pv); OUTSIG = ""; try { outBuild(); } catch(e){} } }
   }
   function step980(n){
-    n = Math.max(1, Math.min(8, Math.round(+n) || 8)); STEP980 = n; if (V && V.ktSh && V.ktSh.style.display !== "none") ktSheetEnd980(); try { roof980(n); } catch(e){}
+    n = Math.max(1, Math.min(8, Math.round(+n) || 8)); if (n !== STEP980){ try { barSet(null); markAt(null); } catch(e){} }   /* CAD-985：つまみを動かしたら、前に触った床・壁の帯は閉じる（工程が変わると押す物が変わる） */
+    STEP980 = n; if (V && V.ktSh && V.ktSh.style.display !== "none") ktSheetEnd980(); try { roof980(n); } catch(e){}
     try { kt980(); } catch(e){ warn("工程の切り替えで、うまくいきませんでした", e); }
     ktBar980(); try { labels(); } catch(e){} try { roofOvl980(); } catch(e){}
     var inf = SK980 && SK980.G && SK980.G.info;
@@ -49418,6 +49432,15 @@ body #st2 #zRow button:is(#zUndoBtn,#zRedoBtn):disabled{opacity:.6}
     ma: function(){ return { t: "間柱", sub: "柱壁伏図・見積の間柱と同じです", quick: ["全部 45×105 にする", { mabaSec: "45x105", mabaKata: "all" }],
       rows: [{ n: "太さ", k: "mabaSec", d: "45x105", o: [["45x105", "45×105"], ["30x105", "30×105"], ["30x90", "30×90"], ["45x90", "45×90"]] },
              { n: "数え方", k: "mabaKata", d: "all", o: [["all", "全部同じ太さ"], ["mix", "柱の間は30（継ぎ目だけ45）"]] }] }; },
+    /* CAD-985：外壁（間柱・耐力壁・断熱・ボード）／間仕切り（間柱・ボード）／基礎／小屋組／天井。どれも仕様と同じ記録＝見積も同じ */
+    kabe: function(){ var rw = KTO980.ma().rows.concat(KTO980.suji().rows); rw.push({ n: "断熱", k: "danW", d: true, b: 1, o: [[1, "入れる"], [0, "入れない"]] }); rw.push({ n: "ボード", k: "gbW", d: "石膏ボード 12.5", o: GBW.map(function(v){ return [v, v.replace("石膏ボード ", "PB ")]; }) });
+      return { t: "外壁", sub: "柱壁伏図・耐力壁の図・見積と同じです", quick: KTO980.ma().quick, rows: rw }; },
+    shikiri: function(){ var rw = KTO980.ma().rows.slice(); rw.push({ n: "ボード", k: "gbW", d: "石膏ボード 12.5", o: GBW.map(function(v){ return [v, v.replace("石膏ボード ", "PB ")]; }) });
+      return { t: "間仕切り", sub: "柱壁伏図・見積と同じです（ボードは家じゅうの壁で同じ）", quick: KTO980.ma().quick, rows: rw }; },
+    kiso: function(){ if (S.mode !== "zo") return { t: "基礎", sub: "リフォームは今ある基礎のままです", rows: [] };
+      return { t: "基礎", sub: "基礎伏図・基礎断面・見積と同じです", rows: [{ n: "基礎の形", k: "kisoType", d: "beta", o: [["beta", "ベタ基礎"], ["nuno", "布基礎"]] }, { n: "高さ（GLから土台の下まで）", k: "kiso", d: 400, o: [[300, "300"], [400, "400"], [450, "450"], [500, "500"], [600, "600"]] }] }; },
+    koya: function(){ return { t: "小屋組", sub: "小屋伏図・見積と同じです（小屋梁・飛び梁・束の並びは自動）", rows: [{ n: "母屋・棟木", k: "moya", d: 105, o: [[90, "90角"], [105, "105角"]] }, { n: "小屋束", k: "tsuka", d: 105, o: [[90, "90角"], [105, "105角"]] }] }; },
+    ten: function(){ return { t: "天井", sub: "見積の天井と同じです", rows: [{ n: "ボード", k: "gbC", d: "石膏ボード 9.5", o: GBC.map(function(v){ return [v, v.replace("石膏ボード ", "PB ")]; }) }, { n: "断熱", k: "danC", d: true, b: 1, o: [[1, "入れる"], [0, "入れない"]] }] }; },
     suji: function(){ var rw = [{ n: "耐力壁", k: "tr", d: "suji", o: [["suji", "筋交い"], ["menzai", "面材（構造用合板）"]] }];
       if (S.tr !== "menzai") rw.push({ n: "筋交い", k: "suji", d: "kata", o: [["kata", "片筋交い"], ["tasuki", "たすき掛け"]] });
       return { t: "耐力壁", sub: "耐力壁の図・壁量の計算と同じです", rows: rw }; },
@@ -49446,7 +49469,15 @@ body #st2 #zRow button:is(#zUndoBtn,#zRedoBtn):disabled{opacity:.6}
     var hs = ray.intersectObject(SK980.root, true).filter(function(h){ return vis980(h.object); });
     if (!hs.length) return false;
     var h = hs[0]; if (near && near.distance < h.distance - .01) return false;
-    var pp = partOf980(h.object), p = pp.part, key = p === "ma" ? "ma" : (p === "suji" || p === "menzai") ? "suji" : (p === "neda" || p === "plyF" || p === "ko" || p === "obiki") ? "neda" : /^dan[WFC]$/.test(p) ? p : "";
+    var pp = partOf980(h.object), p = pp.part, g = pp.grp, key = "";
+    /* CAD-985（翔伍 12/08「断熱とか剛床、間仕切り、触れたら必要な設定できる様にして」）：押した部材ごとに、その部材の設定 */
+    if (/^dan[WFC]$/.test(p)) key = p;
+    else if (p === "suji" || p === "menzai") key = "suji";
+    else if (g === "kiso" || p === "kiso" || p === "slab" || p === "doma") key = "kiso";
+    else if (g === "yuka" || p === "plyF" || p === "neda" || p === "ko" || p === "obiki" || p === "dodai" || p === "tsuka" || (g === "ten" && (p === "hari" || p === "keta"))) key = "neda";
+    else if (g === "koya" || g === "noji") key = "koya";
+    else if (g === "ten") key = "ten";
+    else if (g === "hone"){ var hx = h.point.x / K, hy = h.point.z / K, ext = false; try { var PP = pts(); for (var ei = 0; ei < PP.length && !ext; ei++){ var A = PP[ei], B = PP[(ei + 1) % PP.length], dx = B[0] - A[0], dy = B[1] - A[1], L2 = dx * dx + dy * dy, u = L2 ? Math.max(0, Math.min(1, ((hx - A[0]) * dx + (hy - A[1]) * dy) / L2)) : 0; if (Math.hypot(hx - A[0] - dx * u, hy - A[1] - dy * u) < 160) ext = true; } } catch(e){} key = ext ? "kabe" : "shikiri"; }
     if (!key) return false;
     ktSheet980(key); return true;
   }
@@ -49469,7 +49500,7 @@ body #st2 #zRow button:is(#zUndoBtn,#zRedoBtn):disabled{opacity:.6}
         b.onclick = function(){ if (on){ ktSheetEnd980(); return; } var ch = {}; ch[r.k] = r.b ? !!op[0] : op[0]; apply(ch, r.n + "を「" + op[1] + "」にしました"); }; w.appendChild(b); });
       box.appendChild(w);
     });
-    box.style.display = "flex"; lit980(key === "suji" ? "suji" : key === "neda" ? "neda" : key === "ma" ? "ma" : /^dan/.test(key) ? key : ""); renderNow();
+    box.style.display = "flex"; lit980(key === "suji" ? "suji" : key === "neda" ? "neda" : (key === "ma" || key === "kabe" || key === "shikiri") ? "ma" : key === "kiso" ? "kiso" : key === "koya" ? "moya" : key === "ten" ? "ten" : /^dan/.test(key) ? key : ""); renderNow();
   }
   function ktSheetEnd980(){ if (V && V.ktSh){ V.ktSh.style.display = "none"; V.ktSh.dataset.mode = ""; } lit980(""); renderNow(); }
   /* ===== CAD-980 段階3：屋根の面を押して「やり替える範囲」を選ぶ（翔伍 12/08「屋根も、ここからここまでと現場とほぼ同じ感覚で選べる」）=====
@@ -64405,7 +64436,7 @@ window.AREA816 = { get: function(){
 <script id="upd855">
 /* CAD-855：新しい版へ自動で切り替える。公開のたびに、この番号と version.json の番号をそろえる */
 (function(){
-  var V = "CAD-985", K = "cadUpd855";
+  var V = "CAD-986", K = "cadUpd855";
   window.APP_VER = V;
   function num(v){ var m = String(v || "").match(/(\d+)/); return m ? +m[1] : 0; }
   function go(v){ try { if (typeof save === "function") save(); } catch(e){} try { sessionStorage.setItem(K, v); } catch(e){} var c = ""; try { c = new URLSearchParams(location.search).get("cat") || ""; } catch(e){} location.replace(location.pathname + "?v=" + encodeURIComponent(v) + (c ? "&cat=" + encodeURIComponent(c) : "") + location.hash); }
