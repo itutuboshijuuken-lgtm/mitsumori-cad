@@ -56813,7 +56813,9 @@ body #st2 #zRow button:is(#zUndoBtn,#zRedoBtn):disabled{opacity:.6}
      押すたびに、立体・図面のその扉がその場で変わる（試しに見せるだけ。［これにする］で決まる／［やめる］で元に戻る）。
      商品名・メーカーは最後に小さく。細かく決めたい人は［くわしく］から今までの1つずつ決める画面へ。 */
   var GR1028 = [["普及", "お手頃"], ["中級", "標準"], ["高級", "こだわり"]];
-  function q1028On(){ return !!(st && st.ent && st.ent.group === "室内ドア" && st.q1028 !== 0 && st.exi == null); }
+  var Q1030 = ["室内ドア", "収納扉", "クローゼット", "襖・障子", "玄関ドア", "勝手口ドア", "風呂", "ユニットバス", "トイレ", "洗面化粧台", "手洗い器", "給湯器"];   /* CAD-1030（翔伍「ドアと同じ様な決め方を（ほかのカタログも）」）：かんたんな選ぶ画面を広げる。図面のキッチン（形で絞る）は今まで通り */
+  function q1028On(){ return !!(st && st.ent && st.q1028 !== 0 && !st.planOk && (Q1030.indexOf(st.ent.group) >= 0 || (st.exi != null && Q1030.indexOf(String(st.d && st.d.group || "")) >= 0))); }
+  function isSash1030(){ return st.exi == null && (S.sashes || []).indexOf(st.sa) >= 0; }
   function grade1028(e){ return (e && e.tags && e.tags.grade) || ""; }
   function lvOf1028(l, Lm){ var gc = {}; Lm.filter(function(e){ return lineOf(e) === l; }).forEach(function(e){ var g = grade1028(e); if (g) gc[g] = (gc[g] || 0) + 1; }); var g = Object.keys(gc).sort(function(a, b){ return gc[b] - gc[a]; })[0] || "中級"; for (var i = 0; i < GR1028.length; i++) if (GR1028[i][0] === g) return i; return 1; }
   function icon1028(k, on){ var c = on ? "#1F6FB5" : "#5B6673";
@@ -56832,11 +56834,12 @@ body #st2 #zRow button:is(#zUndoBtn,#zRedoBtn):disabled{opacity:.6}
   function restoreQ1028(){ var o = st && st.q1028o; if (!o) return; var sa = st.sa; if (o.has) sa.cat705 = o.c; else delete sa.cat705; sa.name = o.name; sa.w = o.w; sa.h = o.h; st.q1028o = null; }
   function sync1028(){ try { if (typeof drawPlan === "function") drawPlan(); } catch(e){} try { if (window.RITTAI && RITTAI.sync) RITTAI.sync(); } catch(e){} }
   function preview1028(){   /* その場で見せる（記録はしない。閉じる時に必ず元へ） */
+    if (!isSash1030()) return;   /* 設備などは図面の物を替えない（決めた時に替わる） */
     var sa = st.sa; if (!st.q1028o) st.q1028o = { has: sa.hasOwnProperty("cat705"), c: sa.cat705 ? JSON.parse(JSON.stringify(sa.cat705)) : null, name: sa.name, w: sa.w, h: sa.h };
     var o = st.q1028o, K = kind740(st.ent), dz = pickById740(st.d, "design"), cl = (st.d.pick || []).filter(function(x){ return isColPick941(x.id); })[0];
     var dv = dz && (dz.values || []).filter(function(v){ return v.id === st.sel.design; })[0], cv = cl && (cl.values || []).filter(function(v){ return v.id === st.sel[cl.id]; })[0], sz = size1028();
     sa.cat705 = Object.assign({}, o.c || {}, { shape: (dv && dv.shape) || "", colorName: (cv && cv.name) || "", colorHex: (cv && colHex941(cv)) || "", grp: st.ent.group, file: st.ent.file, preview1028: 1 });
-    sa.name = nameFor1028();
+    if (st.ent.group === "室内ドア") sa.name = nameFor1028();
     if (sz.w) sa.w = sz.w; else sa.w = o.w; if (sz.h) sa.h = sz.h; else sa.h = o.h;
     sync1028();
   }
@@ -56861,10 +56864,24 @@ body #st2 #zRow button:is(#zUndoBtn,#zRedoBtn):disabled{opacity:.6}
     var kinds = []; st.L.forEach(function(e){ var k = kind740(e); if (kinds.indexOf(k) < 0) kinds.push(k); }); kinds.sort(function(a, b){ return a === "ドア" ? -1 : 1; });
     var tile = "border:1.5px solid var(--line,#DCE3EB);background:#fff;border-radius:12px;font:inherit;font-weight:800;color:var(--ink,#18202A);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;", on = "border-color:#1F6FB5;background:#E6EFFA;color:#1F6FB5;";
     var head = function(t){ return "<div style='font-size:15px;font-weight:900;margin:12px 0 6px'>" + t + "</div>"; };
-    h += "<h3 style='margin-bottom:2px'>室内ドアを選ぶ</h3><div style='font-size:12.5px;color:var(--sub,#5B6673)'>押すと、上の立体と図面のドアがすぐ変わります</div>";
-    if (kinds.length > 1){ h += head("どう開く？") + "<div style='display:grid;grid-template-columns:repeat(" + kinds.length + ",1fr);gap:8px'>" + kinds.map(function(k){ return "<button type='button' data-q28='k' data-v='" + k + "' style='" + tile + "min-height:76px;" + (k === K ? on + "' aria-pressed='true" : "") + "'>" + icon1028(k, k === K) + "<span style='font-size:14px'>" + (k === "引戸" ? "横に引く" : "開く") + "</span></button>"; }).join("") + "</div>"; }
+    var gn30 = isUb741() ? "ユニットバス" : (st.ent.group || "商品"), dr30 = /ドア|扉|クローゼット|襖/.test(gn30);
+    h += "<h3 style='margin-bottom:2px'>" + esc(gn30) + "を選ぶ</h3><div style='font-size:12.5px;color:var(--sub,#5B6673)'>" + (isSash1030() ? "押すと、上の立体と図面がすぐ変わります" : "押すと、下の金額がすぐ変わります") + "</div>";
+    if (st.ent.group === "室内ドア" && kinds.length > 1){ h += head("どう開く？") + "<div style='display:grid;grid-template-columns:repeat(" + kinds.length + ",1fr);gap:8px'>" + kinds.map(function(k){ return "<button type='button' data-q28='k' data-v='" + k + "' style='" + tile + "min-height:76px;" + (k === K ? on + "' aria-pressed='true" : "") + "'>" + icon1028(k, k === K) + "<span style='font-size:14px'>" + (k === "引戸" ? "横に引く" : "開く") + "</span></button>"; }).join("") + "</div>"; }
     var ty28 = pickById740(st.d, "type"), tvals = ty28 ? okVals740("type") : [];   /* 標準・表示錠付・トイレ用など（名前がふつうの言葉の物） */
-    if (tvals.length > 1) h += head("どんなドア？") + "<div style='display:flex;flex-wrap:wrap;gap:6px'>" + tvals.map(function(v){ return "<button type='button' data-q28='type' data-v='" + esc(v.id) + "' style='" + tile + "min-height:40px;padding:4px 12px;font-size:13.5px;" + (v.id === st.sel.type ? on + "' aria-pressed='true" : "") + "'>" + esc(v.name) + "</button>"; }).join("") + "</div>";
+    var op30 = pickById740(st.d, "open"), ovals = op30 ? okVals740("open").filter(function(v){ return !RM740.test(v.name || ""); }) : [];   /* CAD-1030：玄関・勝手口の開き方（片開き・親子・両開きなど） */
+    if (ovals.length > 1){ var co30 = ovals.filter(function(v){ return v.id === st.sel.open || (RM740.test(String((op30.values || []).filter(function(x){ return x.id === st.sel.open; }).map(function(x){ return x.name; })[0] || "")) && String(v.name) === String((op30.values || []).filter(function(x){ return x.id === st.sel.open; })[0].name).replace(RM740, "")); })[0];
+      h += head("どう開く？") + "<div style='display:flex;flex-wrap:wrap;gap:6px'>" + ovals.map(function(v){ return "<button type='button' data-q28o='" + esc(v.id) + "' style='" + tile + "min-height:40px;padding:4px 12px;font-size:13.5px;" + (co30 === v ? on + "' aria-pressed='true" : "") + "'>" + esc(v.name) + "</button>"; }).join("") + "</div>"; }
+    if (tvals.length > 8){   /* 種類が多い時（トイレの型番など）は、2段に分ける：シリーズ → その中の型 */
+      var gk30 = function(v){ var n = String(v.name || "").trim(), i = n.lastIndexOf(" "); return i > 0 ? n.slice(0, i) : n; }, gs30 = [], cur30 = tvals.filter(function(v){ return v.id === st.sel.type; })[0], cg30 = cur30 ? gk30(cur30) : "";
+      tvals.forEach(function(v){ var g = gk30(v); if (gs30.indexOf(g) < 0) gs30.push(g); });
+      if (gs30.length > 1 && gs30.length < tvals.length){
+        h += head("種類") + "<div style='display:flex;flex-wrap:wrap;gap:6px'>" + gs30.map(function(g){ var v0 = tvals.filter(function(v){ return gk30(v) === g; })[0]; return "<button type='button' data-q28='type' data-v='" + esc(v0.id) + "' style='" + tile + "min-height:40px;padding:4px 12px;font-size:13.5px;" + (g === cg30 ? on + "' aria-pressed='true" : "") + "'>" + esc(g) + "</button>"; }).join("") + "</div>";
+        var sub30 = tvals.filter(function(v){ return gk30(v) === cg30; });
+        if (sub30.length > 1) h += "<div style='display:flex;flex-wrap:wrap;gap:6px;margin-top:6px'>" + sub30.map(function(v){ var n = String(v.name).slice(cg30.length).trim() || v.name; return "<button type='button' data-q28='type' data-v='" + esc(v.id) + "' style='" + tile + "min-height:36px;padding:3px 10px;font-size:13px;" + (v.id === st.sel.type ? on + "' aria-pressed='true" : "") + "'>" + esc(n) + "</button>"; }).join("") + "</div>";
+        tvals = [];
+      }
+    }
+    if (tvals.length > 1) h += head(dr30 ? "どんなドア？" : "種類") + "<div style='display:flex;flex-wrap:wrap;gap:6px'>" + tvals.map(function(v){ return "<button type='button' data-q28='type' data-v='" + esc(v.id) + "' style='" + tile + "min-height:40px;padding:4px 12px;font-size:13.5px;" + (v.id === st.sel.type ? on + "' aria-pressed='true" : "") + "'>" + esc(v.name) + "</button>"; }).join("") + "</div>";
     var dz = pickById740(st.d, "design"), dvals = dz ? okVals740("design") : [];
     var cl = (st.d.pick || []).filter(function(x){ return isColPick941(x.id); })[0], cvals = cl ? ((cl.values || []).some(function(v){ return v.only; }) ? (cl.values || []) : okVals740(cl.id)) : [];   /* CAD-1029：色はレーベルをまたいで全部見せる（押すとレーベルも替わる） */
     if (dvals.length > 1 || cvals.length > 1){
@@ -56882,10 +56899,11 @@ body #st2 #zRow button:is(#zUndoBtn,#zRedoBtn):disabled{opacity:.6}
     h += "<div style='display:flex;gap:6px;margin-top:10px'><button type='button' class='btn sub' id='q28more' style='flex:0 0 auto;width:auto;min-height:46px'>くわしく</button><button type='button' class='btn' id='c705ok' style='flex:1;min-height:46px'" + (T ? "" : " disabled") + ">これにする</button><button type='button' class='btn sub' id='c705x' style='flex:0 0 auto;width:auto;min-height:46px'>やめる</button></div>";
     $("mbox").innerHTML = h;
     $("mbox").querySelectorAll("[data-q28]").forEach(function(b){ b.onclick = function(){ pickQ1028(b.dataset.q28, b.dataset.v); }; });
+    $("mbox").querySelectorAll("[data-q28o]").forEach(function(b){ b.onclick = function(){ choose740("open", b.dataset.q28o); }; });
     $("q28more").onclick = function(){ restoreQ1028(); sync1028(); st.q1028 = 0; st.sd740 = {}; st.dn740 = {}; draw(); };
     bindEnd705();
     var okH = $("c705ok") && $("c705ok").onclick;
-    if (okH) $("c705ok").onclick = function(){ var sa = st.sa, o = st.q1028o, nm0 = o ? o.name : sa.name, nw = nameFor1028(), sz = size1028(); restoreQ1028(); okH(); try { if (nw !== nm0){ sa.name = nw; if (sz.w) sa.w = sz.w; if (sz.h) sa.h = sz.h; save(); } } catch(e){} sync1028(); };   /* 開き方を変えた時は、扉の形と大きさも選んだ物に */
+    if (okH) $("c705ok").onclick = function(){ var sa = st.sa, o = st.q1028o, nm0 = o ? o.name : sa.name, nw = st.ent.group === "室内ドア" ? nameFor1028() : nm0, sz = size1028(); restoreQ1028(); okH(); try { if (nw !== nm0){ sa.name = nw; if (sz.w) sa.w = sz.w; if (sz.h) sa.h = sz.h; save(); } } catch(e){} sync1028(); };   /* 開き方を変えた時は、扉の形と大きさも選んだ物に */
     if ($("c705x")) $("c705x").onclick = function(){ restoreQ1028(); $("modal").hidden = true; st = null; sync1028(); };
     preview1028();
   }
@@ -65059,7 +65077,7 @@ window.AREA816 = { get: function(){
 <script id="upd855">
 /* CAD-855：新しい版へ自動で切り替える。公開のたびに、この番号と version.json の番号をそろえる */
 (function(){
-  var V = "CAD-1029", K = "cadUpd855";
+  var V = "CAD-1030", K = "cadUpd855";
   window.APP_VER = V;
   function num(v){ var m = String(v || "").match(/(\d+)/); return m ? +m[1] : 0; }
   function go(v){ try { if (typeof save === "function") save(); } catch(e){} try { sessionStorage.setItem(K, v); } catch(e){} var c = ""; try { c = new URLSearchParams(location.search).get("cat") || ""; } catch(e){} location.replace(location.pathname + "?v=" + encodeURIComponent(v) + (c ? "&cat=" + encodeURIComponent(c) : "") + location.hash); }
