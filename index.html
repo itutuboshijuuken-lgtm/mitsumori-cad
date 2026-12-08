@@ -7671,7 +7671,7 @@ function sameOutline2F(a, b){
 function mergeUpperFloor(b){
   if (!b) return; const cl = v => JSON.parse(JSON.stringify(v));
   S.sashes = (S.sashes || []).concat((b.sashes || []).map(s => Object.assign(cl(s), {fl: 2, host: null, drawn: false})));
-  S.parts2D = (S.parts2D || []).concat(cl((b.parts2D || []).filter(q => pState(q) !== "remove")));
+  S.parts2D = (S.parts2D || []).concat(cl((b.parts2D || []).filter(q => pState(q) !== "remove")).map(q => Object.assign(q, {fl2: 1})));   /* CAD-1009：2階の間仕切りの印（壁のボードを階ごとに分けるため） */
   S.zones = (S.zones || []).concat(cl((b.zones || []).filter(z => z.k === "ub" || z.k === "toilet")));
   S.extras = (S.extras || []).concat(cl(b.extras || []));
   S.tenken = (S.tenken || []).concat(cl(b.tenken || []));
@@ -9349,7 +9349,11 @@ if (cut198 > 0){ const fo198 = Math.min(clOld, cut198); clOld -= fo198; clNew = 
   }
   const opF = f => S.sashes.filter(s => (s.fl || 1) === f).reduce((a, s) => a + opW308(s) * s.h * s.n, 0) / 1e6;   /* CAD-308：片引き（戸袋あり）は開口の半分だけ引く */
   const perI = S.noWall >= 0 && S.edges[S.noWall] ? per - S.edges[S.noWall].v : per;   // CAD-121: 開放辺の内側に壁はないので内壁ボード・断熱の周長から除く
-  const PI1 = partInfo(S.ch), inner1 = Math.max(0, perI * S.ch / 1e6 - opF(1)) + PI1.area, inner2 = two ? Math.max(0, perI * S.ch2 / 1e6 - opF(2)) : 0;
+  const PI1 = partInfo(S.ch);
+  /* CAD-1009：合算中（1階に2階の間仕切りを足した状態）でも、間仕切りの壁の面積は階ごとに分ける（前は2階の間仕切りも1階の天井高で1階の壁に入っていた）。
+     2階の間仕切りは印 fl2（mergeUpperFloor）。2階の分は2階の天井高・2階の窓（ドアの穴）で数える。合計はほぼ同じ（天井高が同じなら同じ） */
+  const PS1009 = (two && (S.parts2D || []).some(q => q && q.fl2)) ? (() => { const allP = S.parts2D, allS = S.sashes; try { S.parts2D = allP.filter(q => !q.fl2); const a1 = partInfo(S.ch).area; S.parts2D = allP.filter(q => q.fl2); S.sashes = (allS || []).filter(sa => sa.fl === 2); const a2 = partInfo(S.ch2).area; return {a1, a2}; } catch(e){ return null; } finally { S.parts2D = allP; S.sashes = allS; } })() : null;
+  const inner1 = Math.max(0, perI * S.ch / 1e6 - opF(1)) + (PS1009 ? PS1009.a1 : PI1.area), inner2 = two ? Math.max(0, perI * S.ch2 / 1e6 - opF(2)) + (PS1009 ? PS1009.a2 : 0) : 0;
   const topGL = Hk + R.topRise + 60 * n + 105 + S.kiso;
   let ashibaA = (wallLen + 2000) * (topGL + 1000) / 1e6, ashG = {L: wallLen, runs: 0, hh: topGL, full: true};
   if (S.gaiMode === "pick"){   // 選んだ面だけに足場を組む：長さは選んだ面＋端の分、高さは2階を張るなら全体・1階だけなら1階分
@@ -49588,7 +49592,7 @@ body #st2 #zRow button:is(#zUndoBtn,#zRedoBtn):disabled{opacity:.6}
   function red980(kind, x, y){ var r = null; try { r = window.roomAt(x, y); } catch(e){} if (!r) return false; var e = null; try { e = roomFinOf(r); } catch(x2){} var rr = e && e.rr, si = rr && rr.sel ? ["fin", "ply", "neda", "obiki", "tsuka"].indexOf(rr.sel) : -1; return kind === "neda" ? si >= 2 : kind === "obiki" ? si >= 3 : kind === "tsuka" ? si >= 4 : false; }
   function sk980(){
     if (!window.KT980 || !MODEL || !scene || !T) return null;
-    var sig = ""; try { sig = JSON.stringify([MODEL.rev, MODEL.fi, MODEL.pid, S.danW || 0, S.danF || 0, S.danC || 0, S.tr || "", S.kisoType || "", S.floor || "", S.ch || 0, S.fuko || 0, S.colPe || 0, S.colPi || 0, (S.sashes || []).length, (S.parts2D || []).length, S.mabaSec || "", S.mabaKata || "", S.floorKoho || "", S.joistSec || "", S.suji || "", JSON.stringify(S.roomFin || [])]); } catch(e){ sig = String(Math.random()); }
+    var sig = ""; try { sig = JSON.stringify([MODEL.rev, MODEL.fi, MODEL.pid, S.danW || 0, S.danF || 0, S.danC || 0, JSON.stringify(S.dk1006 || null), S.tr || "", S.kisoType || "", S.floor || "", S.ch || 0, S.fuko || 0, S.colPe || 0, S.colPi || 0, (S.sashes || []).length, (S.parts2D || []).length, S.mabaSec || "", S.mabaKata || "", S.floorKoho || "", S.joistSec || "", S.suji || "", JSON.stringify(S.roomFin || [])]); } catch(e){ sig = String(Math.random()); }
     if (SK980 && SKSIG980 === sig) return SK980;
     if (SK980){ scene.remove(SK980.root); try { KT980.dispose(SK980.G); } catch(e){} SK980 = null; }
     SKSIG980 = sig;
@@ -64891,7 +64895,7 @@ window.AREA816 = { get: function(){
 <script id="upd855">
 /* CAD-855：新しい版へ自動で切り替える。公開のたびに、この番号と version.json の番号をそろえる */
 (function(){
-  var V = "CAD-1008", K = "cadUpd855";
+  var V = "CAD-1009", K = "cadUpd855";
   window.APP_VER = V;
   function num(v){ var m = String(v || "").match(/(\d+)/); return m ? +m[1] : 0; }
   function go(v){ try { if (typeof save === "function") save(); } catch(e){} try { sessionStorage.setItem(K, v); } catch(e){} var c = ""; try { c = new URLSearchParams(location.search).get("cat") || ""; } catch(e){} location.replace(location.pathname + "?v=" + encodeURIComponent(v) + (c ? "&cat=" + encodeURIComponent(c) : "") + location.hash); }
@@ -68163,13 +68167,18 @@ window.UB976 = { geo: geo, svg: svg, band: band, boxes: boxes };
       ops.forEach(function(o){ if (o.s0 > at + 1) fn(at, o.s0, z0, z1); if (o.sill - pad0 > z0 + 1) fn(o.s0, o.s1, z0, o.sill - pad0); if (o.head + pad1 < z1 - 1) fn(o.s0, o.s1, o.head + pad1, z1); at = Math.max(at, o.s1); });
       if (r.L > at + 1) fn(at, r.L, z0, z1);
     }
+    /* CAD-1009：仕様の［断熱・気密］の場所（S.dk1006）に合わせる：柱の間⇄外張り⇄両方、床⇄基礎、天井⇄屋根（屋根は下の屋根の面で） */
+    var DK = { yuka: "yuka", kabe: "ju", ten: "tenjo" }; try { if (window.DK1006) DK = DK1006.st(); } catch(e){}
+    var cPS = [0x8ab8e6, "外張り・基礎の断熱（板）"];
     if (S.danW){ info.dan.w = true; var cW = [danCol("danW"), "danW"];
-      extRuns.forEach(function(r){ wallPieces(r, ZD, zb, 45, 45, function(s0, s1, za, zz){ beam(G.dan, [r.ax + r.ux * s0, r.ay + r.uy * s0], [r.ax + r.ux * s1, r.ay + r.uy * s1], 85, za, zz, cW); }); });
+      if (DK.kabe !== "soto") extRuns.forEach(function(r){ wallPieces(r, ZD, zb, 45, 45, function(s0, s1, za, zz){ beam(G.dan, [r.ax + r.ux * s0, r.ay + r.uy * s0], [r.ax + r.ux * s1, r.ay + r.uy * s1], 85, za, zz, cW); }); });
+      if (DK.kabe !== "ju") extRuns.forEach(function(r){ wallPieces(r, ZD - 105, zb, 0, 0, function(s0, s1, za, zz){ beam(G.dan, [r.ax + r.ux * s0, r.ay + r.uy * s0], [r.ax + r.ux * s1, r.ay + r.uy * s1], 30, za, zz, cPS, -OUTS * 76.5); }); });   /* 柱の外（芯から52.5＋面材9＋板の半分15） */
     }
     if (S.danF && low){ info.dan.f = true; var cF = [danCol("danF"), "danF"];
-      floorRects.forEach(function(q){ box(G.dan, q[0], q[1], q[2], q[3], ZD - 75, ZD - 6, cF); });
+      if (DK.yuka === "kiso") extRuns.forEach(function(r){ var a = [r.ax, r.ay], b = [r.bx, r.by]; beam(G.dan, a, b, 50, GL, TK, cPS, OUTS * 100); beam(G.dan, a, b, 910, GL, GL + 50, cPS, OUTS * (75 + 455)); });   /* 立ち上がりの内側＋底盤の折り返し910 */
+      else floorRects.forEach(function(q){ box(G.dan, q[0], q[1], q[2], q[3], ZD - 75, ZD - 6, cF); });
     }
-    if (S.danC && !up && RM){ info.dan.c = true; var cC = [danCol("danC"), "danC"];
+    if (S.danC && !up && RM && DK.ten !== "yane"){ info.dan.c = true; var cC = [danCol("danC"), "danC"];
       /* CAD-996（翔伍 12/08 赤丸「天井の断熱の隙間から空が見える」）：部屋ごとの四角だと間仕切りの上が抜けていた。
          天井の高さが全部の部屋で同じなら、外壁の内の面（芯から52.5内）まで1枚につなげる（剛床の合板と同じ作り）。高さが違う部屋がある家は今まで通り部屋ごと */
       var czs = RM.rooms.map(function(r){ return Math.round(chOfR(r)); }), czU = czs.length && czs.every(function(v){ return v === czs[0]; }), cR = null;
@@ -68301,7 +68310,13 @@ window.UB976 = { geo: geo, svg: svg, band: band, boxes: boxes };
           tri.forEach(function(t3){ t3.forEach(function(j){ var q = f.poly[j]; pos.push(q[0] * K, (zAt(f, q[0], q[1]) - 24) * K, q[1] * K); }); });
           var gg = new T.BufferGeometry(); gg.setAttribute("position", new T.Float32BufferAttribute(pos, 3)); gg.computeVertexNormals();
           var nm = MATS.noji || (MATS.noji = new T.MeshStandardMaterial({color: COL.ply, roughness: 0.85, side: T.DoubleSide})); nm.userData.part = "noji";
-          var me = new T.Mesh(gg, nm); G.noji.add(me); cnt("noji"); } catch(e){}
+          var me = new T.Mesh(gg, nm); G.noji.add(me); cnt("noji");
+          if (S.danC && DK.ten === "yane"){   /* CAD-1009：屋根断熱（垂木の間）。野地の下に1枚 */
+            var pos2 = []; tri.forEach(function(t3){ t3.forEach(function(j){ var q = f.poly[j]; pos2.push(q[0] * K, (zAt(f, q[0], q[1]) - 24 - Math.max(40, TH * 0.6)) * K, q[1] * K); }); });
+            var g2 = new T.BufferGeometry(); g2.setAttribute("position", new T.Float32BufferAttribute(pos2, 3)); g2.computeVertexNormals();
+            var dm = MATS.yane1009 || (MATS.yane1009 = new T.MeshStandardMaterial({color: danCol("danC"), roughness: 0.9, side: T.DoubleSide})); dm.userData.part = "屋根断熱";
+            G.danC.add(new T.Mesh(g2, dm)); info.dan.c = true; cnt("danYane"); }
+        } catch(e){}
       });
       /* 棟木・隅木・谷木 */
       (RR.lines || []).forEach(function(l){
