@@ -9406,6 +9406,7 @@ if (cut198 > 0){ const fo198 = Math.min(clOld, cut198); clOld -= fo198; clNew = 
     KZ769.rows.forEach(g => lum(g.key, g.name, g.a || 105, g.h, S.precut ? g.lens : g.lensJ, g.spec, g.name !== "2階床 小つなぎ"));   /* CAD-992：小つなぎは太さ g.a（1階の小つなぎと同じくプレカットに入れない） */
     if (!S.precut) window.__J406 += KZ769.joints;   /* 継ぎ目の数（柱の上で継ぐ所）。短冊金物・継手加工の数に使う */
     if (KZ769.kana > 0) work("hariUke769", "梁受け金物（梁が梁に掛かる力が大きい所）", KZ769.kana, "個");
+    if ((KZ769.hab1001 || 0) + (KZ769.habK1001 || 0) > 0) work("kanaNi", "2階床の羽子板ボルト（2階の壁が乗る床梁 " + (KZ769.hab1001 / 2) + "本・階段の穴に面した小つなぎ " + (KZ769.habK1001 / 2) + "本の両端）", KZ769.hab1001 + KZ769.habK1001, "個");   /* CAD-1001：単価は柱頭柱脚の羽子板ボルトと同じ（kanaNi） */
   } else if (two){
     lum("keta", "胴差", 105, S.dosa, jtA(lens, 300), `105×${fmt(S.dosa)}`, true);
     lum("yukabari", "2階床梁", 105, S.dosa, jtA(joistRuns(true).raw, 300), `105×${fmt(S.dosa)}・910間隔`, true);
@@ -59037,7 +59038,11 @@ window.WHY724 = function(why){
       g.spec = "105×" + g.h + "・" + nm + "・" + n + "本（いちばん長い所 " + mx.toLocaleString("ja-JP") + "）・乗る重さから計算"; out.push(g); });
     var ord = {"胴差": 0, "2階床梁": 1, "2階床梁（小梁）": 2, "2階床 小つなぎ": 3, "2階 戸袋の上の梁": 4}; out.sort(function(a, b){ return (ord[a.name] - ord[b.name]) || (b.h - a.h); });
     var jn = 0; K.lines.forEach(function(L){ (L.pcs || []).forEach(function(p){ if (p.jointA) jn++; }); });
-    return {rows: out, kana: K.joint.filter(function(j){ return j.kind === "kana"; }).length, joints: jn, add1: K.add1.length, mat: K.mat, matK: K.matK};
+    /* CAD-1001（翔伍 12/08 綾羅木の写真「小繋 階段じゃないところも金物ある」「壁はある！しかも壁の角がからむ」）：
+       2階の壁が乗る床の材（アプリでは2階の壁の下は床梁。実物の105の小つなぎに当たる）と、階段の穴に面した小つなぎは、両端を羽子板ボルトで留める。外まわりの胴差は数えない */
+    var hab = 0; K.lines.forEach(function(L){ (L.pcs || []).forEach(function(pc){ if (pc.role === "dosa") return; if (L.spans.some(function(sp){ return sp.w2 && sp.a >= pc.a - 1 && sp.b <= pc.b + 1; })) hab += 2; }); });
+    var habK = 0; (K.ko || []).forEach(function(q){ var m = q.ax === "x" ? [(q.a + q.b) / 2, q.c] : [q.c, (q.a + q.b) / 2]; if ((K.holes || []).some(function(h){ var dx = Math.max(h[0] - m[0], 0, m[0] - h[2]), dy = Math.max(h[1] - m[1], 0, m[1] - h[3]); return Math.hypot(dx, dy) <= 456; })) habK += 2; });
+    return {rows: out, hab1001: hab, habK1001: habK, kana: K.joint.filter(function(j){ return j.kind === "kana"; }).length, joints: jn, add1: K.add1.length, mat: K.mat, matK: K.matK};
   }
   /* ====================== ④-1 小屋：屋根を受ける通り（CAD-897） ======================
      前の決まり（intLines406）：梁間を「小屋梁105×180が飛ばせる長さ（約2.3m）」で等分して、その線に「内部の桁・柱・基礎」を通していた。
@@ -64726,7 +64731,7 @@ window.AREA816 = { get: function(){
 <script id="upd855">
 /* CAD-855：新しい版へ自動で切り替える。公開のたびに、この番号と version.json の番号をそろえる */
 (function(){
-  var V = "CAD-1000", K = "cadUpd855";
+  var V = "CAD-1001", K = "cadUpd855";
   window.APP_VER = V;
   function num(v){ var m = String(v || "").match(/(\d+)/); return m ? +m[1] : 0; }
   function go(v){ try { if (typeof save === "function") save(); } catch(e){} try { sessionStorage.setItem(K, v); } catch(e){} var c = ""; try { c = new URLSearchParams(location.search).get("cat") || ""; } catch(e){} location.replace(location.pathname + "?v=" + encodeURIComponent(v) + (c ? "&cat=" + encodeURIComponent(c) : "") + location.hash); }
