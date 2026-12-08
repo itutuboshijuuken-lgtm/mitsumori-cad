@@ -1,0 +1,110 @@
+// @block kk1012
+/* CAD-1013（翔伍 12/08）：
+   ① 対面キッチン（形＝ペニンシュラ・対面）の後ろ（ダイニング側）に腰壁を自動で立てる。見積忘れを防ぐ側
+      （「腰壁出来てると思って作らないで見積もり忘れに繋がりそう」）。
+      ・後ろにもう壁（天井までの袖壁・先に描いた腰壁）がある所には立てない＝二重にしない（「先に作ってしまってた場合2重にならないように」）。空いている所だけ
+      ・本物の間仕切り（形＝腰壁・高さ1,100・上はカウンター）として足すので、骨組み・ボード・クロス・立体・図面は今の腰壁と同じ数え方
+      ・要らない時は、その腰壁を消す（消したら、そのキッチンにはもう立てない）。カタログのプランが「フラット」の時は立てない
+   ② 腰壁の上（笠木かカウンター）と、端（小口）の納め（笠木おろし／クロス巻き）を見積に（「腰壁の縦をクロス巻きか笠木おろすかも忘れそう」）。
+      どちらで見ているかを見積の前のチェックにも出す。腰壁を押した「間仕切りの形」の画面で選ぶ。端＝ほかの壁に付いていない小口 */
+(function(){
+  var DV = { n: [0, -1], s: [0, 1], e: [1, 0], w: [-1, 0] }, KH = 1100;
+  function segD(px, py, ax, ay, bx, by){ var dx = bx - ax, dy = by - ay, L2 = dx * dx + dy * dy, t = L2 ? Math.max(0, Math.min(1, ((px - ax) * dx + (py - ay) * dy) / L2)) : 0; return Math.hypot(px - ax - dx * t, py - ay - dy * t); }
+  function gone(q){ try { return typeof pState === "function" && pState(q) === "remove"; } catch(e){ return false; } }
+  function form(q){ try { return partForm292(q); } catch(e){ return "full"; } }
+  function isFlat(o){ var s = ""; try { s = JSON.stringify([o.plan, o.pname, o.name, o.cat705, o.cat931]); } catch(e){} return /フラット/.test(s); }
+  function ksig(o){ return [Math.round(+o.x || 0), Math.round(+o.y || 0), Math.round(+o.w || 0), Math.round(+o.d || 0), o.dir || "n", o.fb ? 1 : 0].join(","); }
+  function want(o, P){   /* そのキッチンの後ろで、まだ壁の無い所（立てる腰壁の線） */
+    var b = (DV[o.dir || "n"] || DV.n).slice(); if (o.fb) b = [-b[0], -b[1]];
+    var hz = b[1] !== 0, half = (+o.d || 650) / 2, cx = +o.x || 0, cy = +o.y || 0, w = +o.w || 0;
+    var fx = cx + b[0] * half, fy = cy + b[1] * half, u0 = (hz ? cx : cy) - w / 2, u1 = (hz ? cx : cy) + w / 2, cov = [], lineC = null;
+    P.forEach(function(q){
+      if (!q || q.auto1012 === o.nid || gone(q) || form(q) === "open") return;
+      var qh = Math.abs(q.y1 - q.y2) < 1, qv = Math.abs(q.x1 - q.x2) < 1; if (hz ? !qh : !qv) return;
+      var d = (q.x1 - fx) * b[0] + (q.y1 - fy) * b[1]; if (d < -30 || d > 260) return;   /* キッチンの後ろの面から 260 以内に通っている壁 */
+      var a = hz ? Math.min(q.x1, q.x2) : Math.min(q.y1, q.y2), e = hz ? Math.max(q.x1, q.x2) : Math.max(q.y1, q.y2);
+      if (e <= u0 + 1 || a >= u1 - 1) return; cov.push([Math.max(a, u0), Math.min(e, u1)]); if (lineC === null) lineC = hz ? q.y1 : q.x1;
+    });
+    cov.sort(function(p, q){ return p[0] - q[0]; });
+    var free = [], at = u0; cov.forEach(function(v){ if (v[0] > at + 1) free.push([at, v[0]]); at = Math.max(at, v[1]); }); if (u1 > at + 1) free.push([at, u1]);
+    var c = lineC !== null ? lineC : (hz ? fy : fx) + (hz ? b[1] : b[0]) * 60;   /* 先に壁があればその線にそろえる。無ければ後ろの面＋60（壁の半分） */
+    return free.filter(function(v){ return v[1] - v[0] >= 300; }).map(function(v){ return hz ? { x1: Math.round(v[0]), y1: Math.round(c), x2: Math.round(v[1]), y2: Math.round(c) } : { x1: Math.round(c), y1: Math.round(v[0]), x2: Math.round(c), y2: Math.round(v[1]) }; });
+  }
+  function sync(){
+    if (typeof S === "undefined" || !S || !Array.isArray(S.tenken) || !Array.isArray(S.parts2D)) return false;
+    var P = S.parts2D, ch = false;
+    var drop = function(fn){ for (var i = P.length - 1; i >= 0; i--) if (P[i] && fn(P[i])){ P.splice(i, 1); ch = true; } };
+    S.tenken.forEach(function(o){
+      if (!o || o.k !== "kitchen" || !o.nid) return;
+      var mine = P.filter(function(q){ return q && q.auto1012 === o.nid; });
+      if (o.kf !== "peni" || isFlat(o)){ if (mine.length) drop(function(q){ return q.auto1012 === o.nid; }); delete o.ko1012ids; delete o.ko1012sig; return; }
+      if (o.ko1012 === "off") return;
+      var sg = ksig(o);
+      if (o.ko1012ids && o.ko1012sig === sg){
+        if (o.ko1012ids.some(function(id){ return !P.some(function(q){ return q && q.id === id; }); })){ o.ko1012 = "off"; drop(function(q){ return q.auto1012 === o.nid; }); delete o.ko1012ids; ch = true; }   /* 消した＝要らない */
+        return;
+      }
+      var h = mine.length ? (+mine[0].top || KH) : KH; if (mine.length) drop(function(q){ return q.auto1012 === o.nid; });   /* キッチンを動かした時は立て直す（高さはそのまま） */
+      var ids = [];
+      want(o, P).forEach(function(g, k){ var id = "k1012" + o.nid + "_" + k; ids.push(id); P.push(Object.assign(g, { isNew: true, id: id, wf: "koshi", wfh: h, top: h, koTop: "counter", auto1012: o.nid })); ch = true; });
+      o.ko1012ids = ids; o.ko1012sig = sg; ch = true;
+    });
+    drop(function(q){ return q.auto1012 && !S.tenken.some(function(o){ return o && o.nid === q.auto1012; }); });
+    return ch;
+  }
+  function floors(){
+    var out = [];
+    if (Array.isArray(S.fl) && S.fl.length > 1) S.fl.forEach(function(f, i){ var ps = i === S.fi ? S.parts2D : (f && f.snap && f.snap.parts2D); if (Array.isArray(ps)) out.push(ps); });
+    else out.push(S.parts2D || []);
+    return out;
+  }
+  function info(){
+    var poly = []; try { poly = pts(); } catch(e){}
+    var r = { kasa: 0, counter: 0, endK: 0, endC: 0, n: 0, auto: 0 };
+    floors().forEach(function(ps){ ps.forEach(function(q, i){
+      if (!q || gone(q) || form(q) !== "koshi") return;
+      var L = Math.hypot(q.x2 - q.x1, q.y2 - q.y1); r.n++; if (q.auto1012) r.auto++;
+      if (q.koTop === "counter") r.counter += L; else r.kasa += L;
+      [[q.x1, q.y1], [q.x2, q.y2]].forEach(function(e){
+        var on = false, k;
+        for (k = 0; k < poly.length && !on; k++){ var a = poly[k], b = poly[(k + 1) % poly.length]; if (segD(e[0], e[1], a[0], a[1], b[0], b[1]) <= 70) on = true; }
+        for (k = 0; k < ps.length && !on; k++){ var p2 = ps[k]; if (k === i || !p2 || gone(p2) || form(p2) === "open") continue; if (segD(e[0], e[1], p2.x1, p2.y1, p2.x2, p2.y2) <= 70) on = true; }
+        if (!on){ if (q.koEnd === "cloth") r.endC++; else r.endK++; }
+      });
+    }); });
+    return r;
+  }
+  function rows(){
+    var r = info(), o = [];
+    if (r.kasa > 0) o.push({ key: "koKasa1012", name: "腰壁の笠木", qty: r.kasa / 1000, unit: "m" });
+    if (r.counter > 0) o.push({ key: "koCounter1012", name: "腰壁のカウンター天板", qty: r.counter / 1000, unit: "m" });
+    if (r.endK) o.push({ key: "koEndK1012", name: "腰壁の端 笠木おろし", qty: r.endK, unit: "か所" });
+    if (r.endC) o.push({ key: "koEndC1012", name: "腰壁の端 クロス巻き（コーナー材）", qty: r.endC, unit: "か所" });
+    return o;
+  }
+  function notes(){
+    var r = info(), o = [];
+    if (r.auto) o.push({ lv: 1, t: "対面キッチンの後ろに腰壁（高さ1,100・上はカウンター）を自動で立てて見積しています。フラット対面で要らない時は、その腰壁を消してください（もう立てません）", p: null });
+    if (r.endK) o.push({ lv: 1, t: "腰壁の端（小口）" + r.endK + "か所：笠木おろしで見積しています。クロス巻きにする時は、腰壁を押して［間仕切りの形］で選んでください", p: null });
+    if (r.endC) o.push({ lv: 1, t: "腰壁の端（小口）" + r.endC + "か所：クロス巻き（コーナー材）で見積しています", p: null });
+    return o;
+  }
+  function sheetAdd(i, again){
+    var q = S.parts2D && S.parts2D[i]; if (!q || form(q) !== "koshi") return;
+    var box = document.getElementById("mbox"); if (!box || box.querySelector(".k1012")) return;
+    var ok = document.getElementById("pfOk292") || document.getElementById("psFit"), row = ok && ok.closest(".row"); if (!row) return;
+    var t = q.koTop === "counter" ? "counter" : "kasa", e = q.koEnd === "cloth" ? "cloth" : "kasa";
+    row.insertAdjacentHTML("beforebegin", '<div class="k1012"><div class="sub2" style="margin-top:10px">腰壁の上</div><div class="seg"><button data-kt1012="kasa" aria-pressed="' + (t === "kasa") + '" type="button">笠木</button><button data-kt1012="counter" aria-pressed="' + (t === "counter") + '" type="button">カウンター</button></div>' +
+      '<div class="sub2" style="margin-top:8px">端（小口）の納め</div><div class="seg"><button data-ke1012="kasa" aria-pressed="' + (e === "kasa") + '" type="button">笠木おろし</button><button data-ke1012="cloth" aria-pressed="' + (e === "cloth") + '" type="button">クロス巻き</button></div></div>');
+    box.querySelectorAll("[data-kt1012]").forEach(function(x){ x.onclick = function(){ try { pushUndo(); } catch(z){} q.koTop = x.dataset.kt1012; try { save(); } catch(z){} again(i); }; });
+    box.querySelectorAll("[data-ke1012]").forEach(function(x){ x.onclick = function(){ try { pushUndo(); } catch(z){} q.koEnd = x.dataset.ke1012; try { save(); } catch(z){} again(i); }; });
+  }
+  function install(){
+    try { if (typeof save === "function" && !save.__k1012){ var s0 = save; window.save = function(){ var c = false; try { c = sync(); } catch(e){} var r = s0.apply(this, arguments); if (c) setTimeout(function(){ try { if (typeof drawPlan === "function") drawPlan(); } catch(e){} }, 0); return r; }; window.save.__k1012 = 1; } } catch(e){}
+    ["partFormSheet292", "partSheet"].forEach(function(nm){ try { var f0 = window[nm]; if (typeof f0 !== "function" || f0.__k1012) return; window[nm] = function(i){ var r = f0.apply(this, arguments); try { sheetAdd(i, window[nm]); } catch(e){} return r; }; window[nm].__k1012 = 1; } catch(e){} });
+    try { if (window.HB && !HB.__k1012){ var c0 = HB.__kozoChk480; HB.__kozoChk480 = function(){ var out = []; try { out = c0 ? (c0() || []) : []; } catch(e){ out = []; } try { notes().forEach(function(n){ out.push(n); }); } catch(e){} return out; }; HB.__k1012 = 1; } } catch(e){}
+  }
+  install();
+  setTimeout(function(){ install(); try { if (sync()){ save(); if (typeof drawPlan === "function") drawPlan(); } } catch(e){} }, 1200);
+  window.KK1012 = { sync: sync, rows: rows, info: info, notes: notes, want: want };
+})();
