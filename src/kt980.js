@@ -84,6 +84,7 @@
     var Q = null; if (low){ try { Q = (window.KOZO && KOZO.kiso) ? KOZO.kiso() : null; } catch(e){ Q = null; } if (Q && !Q.ok) Q = null; }
     var goushou = Q ? !!Q.goushou : (S.mode === "zo" && S.floorKoho !== "neda" && !!S.kisoNew), NH = S.joistSec === "60" ? 60 : 45;   /* 根太 45×45／45×60（仕様の joistSec） */
     var PG = String(S.plyG) === "28" ? 28 : 24;   /* CAD-985：剛床の合板（標準24・28も選べる。見積の床合板と同じ） */
+    var gsF = !low || goushou;   /* CAD-995：この階の床が剛床（2階はいつも剛床） */
     var ZD = low ? (goushou ? -(PG + 12) : -(24 + NH)) : -(PG + 12);   /* 土台（2階は胴差・梁）の天＝床から。根太床：根太45＋合板12＋仕上げ12／剛床：合板24（28）＋仕上げ12 */
     var OB = S.mode === "rf" ? 90 : 105, KS = String(S.koSec || "105"), KO = KS === "90" ? {w: 90, h: 90} : KS === "45x60" ? {w: 60, h: 45} : {w: 105, h: 105};   /* CAD-985：大引105角（リフォームは90角）。小つなぎ＝45×60は60の面を上 */
     var P = pts(), area2 = 0; P.forEach(function(p, i){ var q = P[(i + 1) % P.length]; area2 += p[0] * q[1] - q[0] * p[1]; });
@@ -201,7 +202,8 @@
     (F.posts || []).forEach(function(p){ if (!p.k) return; post(G.hone, p.x, p.y, 1, 0, 105, 105, ZD, zTopP(p.k), COL.hashira); cnt("hashira"); });
     /* 間柱の太さ＝仕様の mabaSec（45×105 など）。数え方 mabaKata＝mix の時だけ、継ぎ目（thick）以外は30（framePos・見積と同じ） */
     var MS = [45, 105]; try { MS = mabaSecP(); } catch(e){} var mix = S.mabaKata === "mix", mw = function(th){ return mix ? (th ? MS[0] : 30) : MS[0]; }, MD = MS[1] || 105;
-    (F.studs || []).forEach(function(s){ if (!s.k) return; var w = mw(s.thick); post(G.hone, s.x, s.y, s.ux, s.uy, w, MD, ZD, s.k === "p" ? Math.min(zb, ch + 80) : zb, COL.ma); cnt("ma" + w); });
+    /* CAD-995（翔伍 12/08「中はごうしょうの上に間柱をたてます」）：剛床の階は、間仕切りの間柱を合板の上から立てる（柱・外周の間柱は合板を欠いて胴差・土台から） */
+    (F.studs || []).forEach(function(s){ if (!s.k) return; var w = mw(s.thick); post(G.hone, s.x, s.y, s.ux, s.uy, w, MD, (gsF && s.k === "p") ? ZD + PG : ZD, s.k === "p" ? Math.min(zb, ch + 80) : zb, COL.ma); cnt("ma" + w); });
     (F.opStuds || []).forEach(function(s){
       var w = mw(s.thick), sill = +s.sill || 0, head = sill + (+s.h || 0);
       if (s.seg === "dn" && sill > 60) post(G.hone, s.x, s.y, s.ux, s.uy, w, MD, ZD, sill - 45, COL.ma);
@@ -288,7 +290,44 @@
     }
 
     /* ---------- 合板（床の下地・耐力面材） ---------- */
-    floorRects.forEach(function(q){ if (low && !goushou) box(G.ply, q[0], q[1], q[2], q[3], ZD + NH, ZD + NH + 12, [COL.ply, "plyF"]); else box(G.ply, q[0], q[1], q[2], q[3], ZD, ZD + PG, [COL.ply, "plyF"]); cnt("plyF"); });
+    /* CAD-995（翔伍 12/08「ごうしょうも本来は柱と、外周まわりの間柱かぎ以外は全部潰れます。隙間ありません」）：
+       剛床の合板は、部屋ごとの四角（壁の下が抜けて隙間になっていた）をやめ、外形（胴差・土台の外の面＝芯から52.5外）から穴だけを抜いて1枚につなげる。
+       穴＝2階は階段の穴（KOZO.holes）、1階は土間・浴室（床組の無い所）。柱・外周の間柱は合板を欠いて通る（立体では柱がそのまま合板を通る）。
+       見積の床合板（外形の面積−穴）と同じ考え。斜めの壁がある家は今まで通り部屋ごと */
+    function plyHoles(){
+      var H = [];
+      if (!low){ if (KZ && KZ.holes) KZ.holes.forEach(function(h){ H.push([h[0], h[2], h[1], h[3]]); }); return H; }
+      if (Q) (Q.cells || []).forEach(function(c){ if (c.kind !== "floor") H.push([c.x0, c.x1, c.y0, c.y1]); });
+      else if (RM) RM.rooms.forEach(function(r){ if (roomKind(r)) rects(r).forEach(function(q){ H.push(q); }); });
+      return H;
+    }
+    function gsRects(H){
+      var Pp = [], i, n;
+      P.forEach(function(p){ var l = Pp[Pp.length - 1]; if (!l || Math.hypot(p[0] - l[0], p[1] - l[1]) > 0.5) Pp.push([p[0], p[1]]); });
+      if (Pp.length > 1 && Math.hypot(Pp[0][0] - Pp[Pp.length - 1][0], Pp[0][1] - Pp[Pp.length - 1][1]) <= 0.5) Pp.pop();
+      for (var ch2 = true; ch2 && Pp.length > 3;){ ch2 = false; for (i = 0; i < Pp.length; i++){ var a = Pp[(i + Pp.length - 1) % Pp.length], b = Pp[i], c = Pp[(i + 1) % Pp.length]; if (Math.abs((b[0] - a[0]) * (c[1] - b[1]) - (b[1] - a[1]) * (c[0] - b[0])) < 1){ Pp.splice(i, 1); ch2 = true; break; } } }   /* 一直線の点を除く */
+      n = Pp.length; if (n < 4) return null;
+      for (i = 0; i < n; i++){ var e0 = Pp[i], e1 = Pp[(i + 1) % n]; if (Math.abs(e0[0] - e1[0]) > 0.5 && Math.abs(e0[1] - e1[1]) > 0.5) return null; }   /* 斜めの壁 */
+      var nrm = function(a, b){ var L = Math.hypot(b[0] - a[0], b[1] - a[1]); return [(b[1] - a[1]) / L * OUTS, -(b[0] - a[0]) / L * OUTS]; }, O = [];
+      for (i = 0; i < n; i++){ var p0 = Pp[(i + n - 1) % n], p1 = Pp[i], p2 = Pp[(i + 1) % n], n1 = nrm(p0, p1), n2 = nrm(p1, p2); O.push([p1[0] + 52.5 * (n1[0] + n2[0]), p1[1] + 52.5 * (n1[1] + n2[1])]); }
+      var uq = function(a){ a.sort(function(p, q){ return p - q; }); var o = []; a.forEach(function(v){ if (!o.length || v - o[o.length - 1] > 0.5) o.push(v); }); return o; };
+      var xs = [], ys = []; O.forEach(function(p){ xs.push(p[0]); ys.push(p[1]); }); H.forEach(function(h){ xs.push(h[0], h[1]); ys.push(h[2], h[3]); }); xs = uq(xs); ys = uq(ys);
+      var inO = function(x, y){ var c = false; for (var a = 0, b = O.length - 1; a < O.length; b = a++){ if ((O[a][1] > y) !== (O[b][1] > y) && x < (O[b][0] - O[a][0]) * (y - O[a][1]) / (O[b][1] - O[a][1]) + O[a][0]) c = !c; } return c; };
+      var inH = function(x, y){ return H.some(function(h){ return x > h[0] && x < h[1] && y > h[2] && y < h[3]; }); };
+      var out = [], open = {};
+      for (var j = 0; j + 1 < ys.length; j++){
+        var y = (ys[j] + ys[j + 1]) / 2, row = [], cur = null, seen = {};
+        for (var k = 0; k + 1 < xs.length; k++){ var ok = inO((xs[k] + xs[k + 1]) / 2, y) && !inH((xs[k] + xs[k + 1]) / 2, y); if (ok && !cur) cur = [xs[k], xs[k + 1]]; else if (ok) cur[1] = xs[k + 1]; if (!ok && cur){ row.push(cur); cur = null; } }
+        if (cur) row.push(cur);
+        row.forEach(function(s){ var kk = s[0] + "," + s[1]; seen[kk] = 1; if (open[kk]) open[kk][3] = ys[j + 1]; else open[kk] = [s[0], s[1], ys[j], ys[j + 1]]; });
+        Object.keys(open).forEach(function(kk){ if (!seen[kk]){ out.push(open[kk]); delete open[kk]; } });
+      }
+      Object.keys(open).forEach(function(kk){ out.push(open[kk]); });
+      return out.length ? out : null;
+    }
+    var gsR = null; if (gsF){ try { gsR = gsRects(plyHoles()); } catch(e){ gsR = null; } } info.src.plyG = gsR ? "outline" : "rooms";
+    if (gsR) gsR.forEach(function(q){ box(G.ply, q[0], q[1], q[2], q[3], ZD, ZD + PG, [COL.ply, "plyF"]); cnt("plyF"); });
+    else floorRects.forEach(function(q){ if (low && !goushou) box(G.ply, q[0], q[1], q[2], q[3], ZD + NH, ZD + NH + 12, [COL.ply, "plyF"]); else box(G.ply, q[0], q[1], q[2], q[3], ZD, ZD + PG, [COL.ply, "plyF"]); cnt("plyF"); });
     menz.forEach(function(m){ var o = OUTS * 57, z0 = low ? ZD - 105 : ZD - 150; beam(G.ply, [m.A[0] - m.ux * 52.5, m.A[1] - m.uy * 52.5], [m.B[0] + m.ux * 52.5, m.B[1] + m.uy * 52.5], 9, z0, zb + (up ? 150 : 180), [COL.ply, "menzai"], -o * 1); cnt("menzai"); });
 
     /* ---------- サッシ・玄関ドア（合板〜床の間だけ。ボードからは本物の窓が出る） ---------- */
