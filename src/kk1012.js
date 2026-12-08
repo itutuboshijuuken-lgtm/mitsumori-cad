@@ -37,7 +37,7 @@
     S.tenken.forEach(function(o){
       if (!o || o.k !== "kitchen" || !o.nid) return;
       var mine = P.filter(function(q){ return q && q.auto1012 === o.nid; });
-      if (o.kf !== "peni" || isFlat(o)){ if (mine.length) drop(function(q){ return q.auto1012 === o.nid; }); delete o.ko1012ids; delete o.ko1012sig; return; }
+      if (o.kf !== "peni" || isFlat(o)){ if (mine.length) drop(function(q){ return q.auto1012 === o.nid; }); delete o.ko1012ids; delete o.ko1012sig; if (o.kf !== "peni") delete o.ko1012; return; }   /* CAD-1014：形を対面から外したら「消した」も忘れる（もう一度対面にすると立て直す） */
       if (o.ko1012 === "off") return;
       var sg = ksig(o);
       if (o.ko1012ids && o.ko1012sig === sg){
@@ -84,6 +84,7 @@
   }
   function notes(){
     var r = info(), o = [];
+    try { (S.tenken || []).forEach(function(k){ if (k && k.k === "kitchen" && k.kf === "peni" && (k.ko1012 === "off" || isFlat(k))) o.push({ lv: 1, t: "対面キッチン：腰壁なし（フラット対面）で見積しています。腰壁を作る時は、腰壁を描くか、キッチンの形を一度ほかにしてから対面に戻してください（自動で立ちます）", p: null }); }); } catch(e){}   /* CAD-1014：腰壁なしの時も忘れない様に */
     if (r.auto) o.push({ lv: 1, t: "対面キッチンの後ろに腰壁（高さ1,100・上はカウンター）を自動で立てて見積しています。フラット対面で要らない時は、その腰壁を消してください（もう立てません）", p: null });
     if (r.endK) o.push({ lv: 1, t: "腰壁の端（小口）" + r.endK + "か所：笠木おろしで見積しています。クロス巻きにする時は、腰壁を押して［間仕切りの形］で選んでください", p: null });
     if (r.endC) o.push({ lv: 1, t: "腰壁の端（小口）" + r.endC + "か所：クロス巻き（コーナー材）で見積しています", p: null });
