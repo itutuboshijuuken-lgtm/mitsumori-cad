@@ -8327,7 +8327,7 @@ function framePos(){
       if (c.f){ Z.studN++; if (S0.thick) Z.thick++; else Z.thin++; }
       else if (c.p){ Z.partStudN++; if (S0.thick){ Z.partThick++; Z.partThickLens.push(c.hq + 100); } else { Z.partThin++; Z.partThinLens.push(c.hq + 100); } }
     });
-    Z.runs = runs.map(r => ({ax: r.ax, ay: r.ay, bx: r.bx, by: r.by, L: r.L, ux: r.ux, uy: r.uy, kind: r.kind, ops: r.ops, opsD: r.opsD, postT: [...(r.postT || [])], op: (r.kind === "p" && r.q && typeof partForm292 === "function" && partForm292(r.q) === "open") ? 1 : 0}));  /* CAD-344：開口区間と開放形の印も控える（内部の柱の交点判定に使う） */
+    Z.runs = runs.map(r => ({ax: r.ax, ay: r.ay, bx: r.bx, by: r.by, L: r.L, ux: r.ux, uy: r.uy, kind: r.kind, ops: r.ops, opsD: r.opsD, postT: [...(r.postT || [])], op: (r.kind === "p" && r.q && typeof partForm292 === "function" && partForm292(r.q) === "open") ? 1 : 0, wf: (r.kind === "p" && r.q && typeof partForm292 === "function") ? partForm292(r.q) : "full", hq: (r.kind === "p" && r.q && typeof partHq292 === "function") ? partHq292(r.q, +S.ch || 2400) : 0}));   /* CAD-999：壁の形（full・koshi・tare・open・fuka）と高さ（骨組みの重さの流れで使う） */  /* CAD-344：開口区間と開放形の印も控える（内部の柱の交点判定に使う） */
     return Z;
   } catch(e){ Z.err = true; try { HB.__frameErr154 = true; } catch(_){} return Z; }
 }
@@ -14315,7 +14315,7 @@ function intLines406(){
     const R = roof(), b = bbox(); if (!(b.w > 0 && b.h > 0)) return out;
     const zi = zoInt(R.W, R.D, S.roof === "yose", R.two);
     const F = framePos(), M1 = (typeof MOD !== "undefined" && MOD) ? MOD : 227.5, M2 = M1 * 2, M4 = M1 * 4;
-    const pr = (F.runs || []).filter(r => r.kind === "p" && r.L >= 1365 && (r.ops || []).reduce((a, o) => a + (o[1] - o[0]), 0) < r.L * 0.6);
+    const pr = (F.runs || []).filter(r => r.kind === "p" && (!r.wf || r.wf === "full") && r.L >= 1365 &&   /* CAD-999：腰壁・垂れ壁・開放・ふかし壁の上に桁は通せない */ (r.ops || []).reduce((a, o) => a + (o[1] - o[0]), 0) < r.L * 0.6);
     const lo = ax => ax === "y" ? b.y0 : b.x0, hi = ax => ax === "y" ? b.y1 : b.x1;
     const snap = (ax, ideal, a, c, taken) => {
       let best = null;
@@ -58626,7 +58626,7 @@ window.WHY724 = function(why){
     RAWING++;
     try { return withSnap(pure(fl), function(){
       var F = framePos();
-      return {runs: (F.runs || []).map(function(r){ return {ax: r.ax, ay: r.ay, bx: r.bx, by: r.by, L: r.L, kind: r.kind, isNew: !!r.isNew, ops: (r.ops || []).map(function(o){ return [o[0], o[1]]; })}; }),
+      return {runs: (F.runs || []).map(function(r){ return {ax: r.ax, ay: r.ay, bx: r.bx, by: r.by, L: r.L, kind: r.kind, isNew: !!r.isNew, wf: r.wf || "full", hq: +r.hq || 0, ops: (r.ops || []).map(function(o){ return [o[0], o[1]]; })}; }),
         posts: (F.posts || []).map(function(p){ return {x: p.x, y: p.y}; }), poly: pts().map(function(p){ return [p[0], p[1]]; }), bb: bbox(), hang: (F.hang994 || []).slice(), warn994: (F.warn994 || []).slice()};
     }); } finally { RAWING--; }
   }
@@ -58652,9 +58652,12 @@ window.WHY724 = function(why){
   function walls(R, fl, skew){
     var out = [];
     R.runs.forEach(function(r, i){
+      /* CAD-999（翔伍 12/08「階段室。実際は壁はなく腰壁になります」）：開放・ふかし壁は壁に数えない。垂れ壁・腰壁は1階では2階を受けられない（床まで・天井までの柱が無い）。
+         2階の腰壁は、下に梁は要るが屋根は受けない・重さは高さの分だけ（w.low） */
+      var wf = r.kind === "p" ? (r.wf || "full") : "full"; if (wf === "open" || wf === "fuka") return; if (fl === 1 && (wf === "koshi" || wf === "tare")) return;
       var hx = Math.abs(r.ay - r.by) < 1, vy = Math.abs(r.ax - r.bx) < 1; if (!hx && !vy){ skew.push({fl: fl, r: r}); return; }
       var s = hx ? r.ax : r.ay, e = hx ? r.bx : r.by, dir = e >= s ? 1 : -1, a = Math.min(s, e), b = Math.max(s, e);
-      out.push({fl: fl, id: fl + (r.kind === "e" ? "e" : "p") + i, ax: hx ? "x" : "y", c: hx ? r.ay : r.ax, a: a, b: b, ext: r.kind === "e", isNew: r.isNew,
+      out.push({fl: fl, id: fl + (r.kind === "e" ? "e" : "p") + i, ax: hx ? "x" : "y", c: hx ? r.ay : r.ax, a: a, b: b, ext: r.kind === "e", isNew: r.isNew, low: (wf === "koshi" || wf === "tare") ? 1 : 0, hq: +r.hq || 0,
         ops: r.ops.map(function(o){ var p0 = s + dir * o[0], p1 = s + dir * o[1]; return [Math.min(p0, p1), Math.max(p0, p1)]; })});
     });
     return out;
@@ -58845,14 +58848,14 @@ window.WHY724 = function(why){
         sp.pl.push({a: t - sp.a, P: P * 1000, Pd: (Pd == null ? P : Pd) * 1000}); if (minH) sp.minH = Math.max(sp.minH, minH); return sp; };
       /* 2階の柱が運ぶ重さ：2階の壁（高さ分）＋屋根（屋根を受ける壁だけ。受け持ち幅×屋根の重さ） */
       var H2 = ((RF.Lc2 || RF.Lc || 2540) + 300) / 1000, bearAx = spanY ? "x" : "y", noki = +S.noki || 600;
-      var bearW = W2.filter(function(w){ return w.ax === bearAx && (w.ext || w.b - w.a >= 1819); });
+      var bearW = W2.filter(function(w){ return w.ax === bearAx && !w.low && (w.ext || w.b - w.a >= 1819); });   /* CAD-999：腰壁・垂れ壁は屋根を受けない */
       var tribRoof = function(w, t){ var cs = []; bearW.forEach(function(v){ if (t >= v.a - 1 && t <= v.b + 1 && cs.indexOf(Math.round(v.c)) < 0) cs.push(Math.round(v.c)); }); cs.sort(function(a, b){ return a - b; });
         var i = cs.indexOf(Math.round(w.c)), prev = i > 0 ? cs[i - 1] : null, next = (i >= 0 && i + 1 < cs.length) ? cs[i + 1] : null; return (prev === null ? noki : (w.c - prev) / 2) + (next === null ? noki : (next - w.c) / 2); };
       var PP994 = P2.concat(HG), nOf994 = function(q){ var N = 0;   /* CAD-994：となりの柱を探す時は、抜いた柱（HG）も区切りに数える（二重に数えない） */
         W2.forEach(function(w){ var c = w.ax === "x" ? q.y : q.x, t = w.ax === "x" ? q.x : q.y; if (Math.abs(c - w.c) > 1 || t < w.a - 1 || t > w.b + 1) return;
           var lo = w.a, hi = w.b; PP994.forEach(function(o){ var c2 = w.ax === "x" ? o.y : o.x, t2 = w.ax === "x" ? o.x : o.y; if (o === q || Math.abs(c2 - w.c) > 1 || t2 < w.a - 1 || t2 > w.b + 1) return; if (t2 < t - 1 && t2 > lo) lo = t2; if (t2 > t + 1 && t2 < hi) hi = t2; });
           var tl = ((t - lo) / 2 + (hi - t) / 2) / 1000; if (Math.abs(lo - w.a) < 1 && t - lo > 1 && !PP994.some(function(o){ return Math.abs((w.ax === "x" ? o.x : o.y) - w.a) <= 1 && Math.abs((w.ax === "x" ? o.y : o.x) - w.c) <= 1; })) tl += (t - lo) / 2000;
-          N += (w.ext ? LD.wExt : LD.wPart) * H2 * tl;
+          N += (w.ext ? LD.wExt : LD.wPart) * (w.low ? Math.max(0, w.hq) / 1000 : H2) * tl;   /* CAD-999：腰壁・垂れ壁は壁の高さの分だけ */
           if (bearW.indexOf(w) >= 0) N += LD.roof * tribRoof(w, t) / 1000 * tl; else if (w.ext) N += LD.roof * 0.6 * tl; });
         return N; };
       P2.forEach(function(q){ q.N = nOf994(q); addPoint(q.x, q.y, q.N, q.N); });
@@ -64720,7 +64723,7 @@ window.AREA816 = { get: function(){
 <script id="upd855">
 /* CAD-855：新しい版へ自動で切り替える。公開のたびに、この番号と version.json の番号をそろえる */
 (function(){
-  var V = "CAD-998", K = "cadUpd855";
+  var V = "CAD-999", K = "cadUpd855";
   window.APP_VER = V;
   function num(v){ var m = String(v || "").match(/(\d+)/); return m ? +m[1] : 0; }
   function go(v){ try { if (typeof save === "function") save(); } catch(e){} try { sessionStorage.setItem(K, v); } catch(e){} var c = ""; try { c = new URLSearchParams(location.search).get("cat") || ""; } catch(e){} location.replace(location.pathname + "?v=" + encodeURIComponent(v) + (c ? "&cat=" + encodeURIComponent(c) : "") + location.hash); }
