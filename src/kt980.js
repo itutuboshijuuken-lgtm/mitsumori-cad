@@ -190,6 +190,10 @@
         (F.runs || []).forEach(function(r){ if (r.kind === "e") beam(G.yuka, [r.ax, r.ay], [r.bx, r.by], 105, ZD - dosa, ZD, COL.keta); });
       }
       if (RM) RM.rooms.forEach(function(r){ rects(r).forEach(function(q){ floorRects.push(q); }); });
+      /* CAD-993：2階の床の合板は、階段の穴（KOZO の holes＝1階の階段の上）を抜く（前は穴の上にも合板が張られていた） */
+      if (KZ && KZ.holes && KZ.holes.length){ var cutH = function(q, h){ var x0 = q[0], x1 = q[1], y0 = q[2], y1 = q[3], hx0 = Math.max(x0, h[0]), hx1 = Math.min(x1, h[2]), hy0 = Math.max(y0, h[1]), hy1 = Math.min(y1, h[3]);
+          if (!(hx1 - hx0 > 1 && hy1 - hy0 > 1)) return [q]; var o = []; if (hy0 - y0 > 1) o.push([x0, x1, y0, hy0]); if (y1 - hy1 > 1) o.push([x0, x1, hy1, y1]); if (hx0 - x0 > 1) o.push([x0, hx0, hy0, hy1]); if (x1 - hx1 > 1) o.push([hx1, x1, hy0, hy1]); return o; };
+        KZ.holes.forEach(function(h){ var nx = []; floorRects.forEach(function(q){ cutH(q, h).forEach(function(r){ nx.push(r); }); }); floorRects = nx; }); }
     }
 
     /* ---------- 壁：柱・間柱・窓まわり（framePos＝柱壁伏図・見積と同じ） ---------- */

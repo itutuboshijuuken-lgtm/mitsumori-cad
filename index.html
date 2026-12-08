@@ -9436,7 +9436,10 @@ if (cut198 > 0){ const fo198 = Math.min(clOld, cut198); clOld -= fo198; clNew = 
   grp("合板・ボード・金物");
   { const zA897 = (KF775 && KF775.zoneA > 0) ? Math.min(area, KF775.zoneA) : 0, a897 = area - zA897;   /* CAD-897：浴室・土間（床組なし）には床合板を張らない */
     if (wood) sheet("構造用合板", banT264, `1階 床合板 ${banT264}mm`, 910, 1820, Math.ceil(a897 / 1.6562 * 1.05), `床 ${fmt(a897, 1)}㎡${zA897 > 0 ? `（浴室・土間 ${fmt(zA897, 1)}㎡を除く）` : ""}`); }
-  if (two) sheet("構造用合板", banT264, `2階 床合板 ${banT264}mm`, 910, 1820, Math.ceil(area / 1.6562 * 1.05), `床 ${fmt(area, 1)}㎡`);
+  if (two){ /* CAD-993：2階は剛床（立体と同じ合板 24・28。1階が根太工法でも2階は剛床）。階段の穴（KOZO の holes）は張らない */
+    const pg993 = String(S.plyG) === "28" ? 28 : 24; let hA993 = 0; try { const K993 = (window.KOZO && KOZO.build) ? KOZO.build() : null; if (K993 && K993.ok) (K993.holes || []).forEach(h => { hA993 += Math.max(0, h[2] - h[0]) * Math.max(0, h[3] - h[1]) / 1e6; }); } catch(e){}
+    const a993 = Math.max(0, area - hA993);
+    sheet("構造用合板", pg993, `2階 床合板 ${pg993}mm`, 910, 1820, Math.ceil(a993 / 1.6562 * 1.05), `床 ${fmt(a993, 1)}㎡${hA993 > 0 ? `（階段の穴 ${fmt(hA993, 1)}㎡を除く）` : ""}`); }
   if (wood){ const p = simplePrice("鋼製束"); rows.push({name: "鋼製束", spec: "910間隔" + (gridPostsEx264 ? `（内部の基礎の上${gridPostsEx264}本は除く）` : ""), qty: `${gridPosts264}本`, ...ap(p, gridPosts264), fix: {kind: "simple", cat: "鋼製束", name: "鋼製束"}}); }
   if (kata && S.parapet && !PT){
     const effH = paraEffH || Math.max(S.paraH || 1350, Math.round(R.topRise) + 300), len3 = D + 2 * W;
@@ -58645,6 +58648,14 @@ window.WHY724 = function(why){
         for (var i = 0; i <= n; i++){ var t = w.a + (w.b - w.a) * i / n, m = mid(w.ax, w.c, t), ins = inPoly(P2poly, m[0], m[1]);
           if (ins){ if (!cur) cur = [t, t]; else cur[1] = t; } if ((!ins || i === n) && cur){ if (cur[1] - cur[0] > 1) lineOf(w.ax, w.c).segs.push({a: cur[0], b: cur[1], w1: w}); cur = null; } } });
       W2.forEach(function(w){ lineOf(w.ax, w.c).segs.push({a: w.a, b: w.b, w2: w}); });
+      /* CAD-993（翔伍 12/08「なおしてください」＝2階の小梁が階段の穴の上を通っていた）：2階の床の階段の穴（1階の階段の上の四角）。
+         穴のふちで外まわりの壁でない所に梁の線（受け梁）を足す＝穴を通る小梁はそこで切れて受けられ、穴の中の小梁・小つなぎは pieces で入れない。大きさは他の梁と同じく計算 */
+      var STH = []; try { var t1h = (S.fi || 0) === 0 ? (S.tenken || []) : ((S.fl[0] && S.fl[0].snap && S.fl[0].snap.tenken) || []);
+        t1h.forEach(function(o){ if (!o || o.k !== "stair" || !HB.__stairGeo537) return; var g = HB.__stairGeo537(o); if (!g || !g.corners || !g.corners.length) return; var xs = g.corners.map(function(p){ return p[0]; }), ys = g.corners.map(function(p){ return p[1]; });
+          STH.push([Math.min.apply(null, xs), Math.min.apply(null, ys), Math.max.apply(null, xs), Math.max.apply(null, ys)]); }); } catch(e){ STH = []; }
+      var inHole = function(x, y){ return STH.some(function(h){ return x > h[0] + 1 && x < h[2] - 1 && y > h[1] + 1 && y < h[3] - 1; }); };
+      STH.forEach(function(h){ [["x", h[1], h[0], h[2]], ["x", h[3], h[0], h[2]], ["y", h[0], h[1], h[3]], ["y", h[2], h[1], h[3]]].forEach(function(e){ var m = mid(e[0], e[1], (e[2] + e[3]) / 2);
+        if (onEdge(P2poly, m[0], m[1]) || !inPoly(P2poly, m[0], m[1])) return; lineOf(e[0], e[1]).segs.push({a: e[2], b: e[3], gird: true, hole: true}); }); });
       var uni = function(L){ var s = L.segs.slice().sort(function(a, b){ return a.a - b.a; }), iv = []; s.forEach(function(g){ var last = iv[iv.length - 1]; if (last && g.a <= last[1] + 1) last[1] = Math.max(last[1], g.b); else iv.push([g.a, g.b]); }); L.iv = iv; };
       var ivAt = function(L, t){ for (var i = 0; i < L.iv.length; i++) if (t >= L.iv[i][0] - 1 && t <= L.iv[i][1] + 1) return L.iv[i]; return null; };
       var lines = function(ax){ return Object.keys(LN).map(function(k){ return LN[k]; }).filter(function(L){ return !ax || L.ax === ax; }); };
@@ -58666,7 +58677,7 @@ window.WHY724 = function(why){
           if ((u0 > c) !== (u1 > c)) xs.push(v0 + (c - u0) / (u1 - u0) * (v1 - v0)); } xs.sort(function(a, b){ return a - b; }); var iv = []; for (var k = 0; k + 1 < xs.length; k += 2) if (xs[k + 1] - xs[k] > 1) iv.push([xs[k], xs[k + 1]]); return iv; };
       var pieces = function(dir){ var res = [], bb = R2.bb, o = dir === "x" ? bb.y0 : bb.x0, e = dir === "x" ? bb.y1 : bb.x1, perp = lines(dir === "x" ? "y" : "x"), same = lines(dir);
         for (var c = o + PIT; c < e - 1; c += PIT){ scan(dir, c).forEach(function(iv){ var cuts = [iv[0], iv[1]]; perp.forEach(function(Pp){ if (Pp.c > iv[0] + 1 && Pp.c < iv[1] - 1 && ivAt(Pp, c)) cuts.push(Pp.c); }); cuts.sort(function(a, b){ return a - b; });
-            for (var k = 0; k + 1 < cuts.length; k++){ var a2 = cuts[k], b2 = cuts[k + 1], m = (a2 + b2) / 2; if (b2 - a2 < 2 || same.some(function(L){ return Math.abs(L.c - c) <= 1 && ivAt(L, m); })) continue; res.push({ax: dir, c: c, a: a2, b: b2, len: b2 - a2}); } }); }
+            for (var k = 0; k + 1 < cuts.length; k++){ var a2 = cuts[k], b2 = cuts[k + 1], m = (a2 + b2) / 2, mp = mid(dir, c, m); if (b2 - a2 < 2 || same.some(function(L){ return Math.abs(L.c - c) <= 1 && ivAt(L, m); }) || inHole(mp[0], mp[1])) continue; res.push({ax: dir, c: c, a: a2, b: b2, len: b2 - a2}); } }); }
         return res; };
       var mxLen = function(a){ return a.reduce(function(m, q){ return Math.max(m, q.len); }, 0); }, sq = function(a){ return a.reduce(function(m, q){ return m + q.len * q.len; }, 0); };
       var dir = null, J = [];
@@ -58765,17 +58776,14 @@ window.WHY724 = function(why){
           seq = []; };
         L.spans.forEach(function(sp, i){ var pv = L.spans[i - 1]; if (pv && (Math.abs(pv.b - sp.a) > 1 || !sp.na.col)) flush(); seq.push(sp); }); flush(); });
       out.lines.forEach(function(o, i){ o.pcs = lines()[i].pcs; });
-      out.joists = J.map(function(q){ return {ax: q.ax, c: q.c, a: q.a, b: q.b, len: q.len, h: q.h}; });
+      out.joists = J.map(function(q){ return {ax: q.ax, c: q.c, a: q.a, b: q.b, len: q.len, h: q.h}; }); out.holes = STH.slice();   /* CAD-993：階段の穴（2階床伏図に×で描く） */
       /* CAD-992（翔伍 12/08「2階床の小繋は？剛床どうやって止めるつもりなん？」）：2階の剛床（合板24・28）の長い辺を受ける小つなぎ。
          1階の田の字と同じく、小梁と直交に910ごと、梁・小梁と小梁の間（a・b＝梁の面から面）。同じ向きの梁がある所と、階段の穴（1階の階段の上）には入れない。天は梁とそろえる */
-      out.ko = (function(){ var kd = dir === "x" ? "y" : "x", res = [], holes = [];
-        try { var t1 = (S.fi || 0) === 0 ? (S.tenken || []) : ((S.fl[0] && S.fl[0].snap && S.fl[0].snap.tenken) || []);
-          t1.forEach(function(o){ if (!o || o.k !== "stair" || !HB.__stairGeo537) return; var g = HB.__stairGeo537(o); if (!g || !g.corners || !g.corners.length) return; var xs = g.corners.map(function(p){ return p[0]; }), ys = g.corners.map(function(p){ return p[1]; });
-            holes.push([Math.min.apply(null, xs), Math.min.apply(null, ys), Math.max.apply(null, xs), Math.max.apply(null, ys)]); }); } catch(e){}
+      out.ko = (function(){ var kd = dir === "x" ? "y" : "x", res = [];
         pieces(kd).forEach(function(q){ var cuts = [q.a, q.b];
           J.forEach(function(j){ if (j.c > q.a + 1 && j.c < q.b - 1 && q.c >= j.a - 1 && q.c <= j.b + 1) cuts.push(j.c); }); cuts.sort(function(a, b){ return a - b; });
           for (var k = 0; k + 1 < cuts.length; k++){ var a2 = cuts[k] + 52.5, b2 = cuts[k + 1] - 52.5; if (b2 - a2 < 150) continue; var m = mid(kd, q.c, (a2 + b2) / 2);
-            if (holes.some(function(h){ return m[0] > h[0] + 1 && m[0] < h[2] - 1 && m[1] > h[1] + 1 && m[1] < h[3] - 1; })) continue;
+            if (inHole(m[0], m[1])) continue;
             res.push({ax: kd, c: q.c, a: a2, b: b2, len: b2 - a2}); } });
         return res; })();
       var wOut = function(w){ return {fl: w.fl, ax: w.ax, c: w.c, a: w.a, b: w.b, ext: w.ext, ops: w.ops, bear: w.bear !== false, cand: !!w.cand, bwhy: w.bwhy || null}; };
@@ -58846,6 +58854,7 @@ window.WHY724 = function(why){
     /* 小梁（細い線） */
     K.joists.forEach(function(q){ g += H.line(fr, pt(q.ax, q.c, q.a), pt(q.ax, q.c, q.b), "fsKobari", "#111", 0.7); });
     (K.ko || []).forEach(function(q){ g += H.line(fr, pt(q.ax, q.c, q.a), pt(q.ax, q.c, q.b), "fsKotsunagi", "#111", 0.5); });   /* CAD-992：2階床の小つなぎ（細い1本線） */
+    (K.holes || []).forEach(function(h){ g += H.line(fr, [h[0], h[1]], [h[2], h[3]], "fsKotsunagi", "#111", 0.4) + H.line(fr, [h[0], h[3]], [h[2], h[1]], "fsKotsunagi", "#111", 0.4); });   /* CAD-993：階段の穴（床の無い所）は×（実物の伏図の書き方） */
     /* 梁（2本線の帯）。1本ずつ。継ぎ目は短い線 */
     var txt = "", big = [];
     K.lines.forEach(function(L){ (L.pcs || []).forEach(function(p){ g += H.band(fr, pt(L.ax, L.c, p.a), pt(L.ax, L.c, p.b), 105, "fsHari2");
@@ -64586,7 +64595,7 @@ window.AREA816 = { get: function(){
 <script id="upd855">
 /* CAD-855：新しい版へ自動で切り替える。公開のたびに、この番号と version.json の番号をそろえる */
 (function(){
-  var V = "CAD-992", K = "cadUpd855";
+  var V = "CAD-993", K = "cadUpd855";
   window.APP_VER = V;
   function num(v){ var m = String(v || "").match(/(\d+)/); return m ? +m[1] : 0; }
   function go(v){ try { if (typeof save === "function") save(); } catch(e){} try { sessionStorage.setItem(K, v); } catch(e){} var c = ""; try { c = new URLSearchParams(location.search).get("cat") || ""; } catch(e){} location.replace(location.pathname + "?v=" + encodeURIComponent(v) + (c ? "&cat=" + encodeURIComponent(c) : "") + location.hash); }
@@ -67769,6 +67778,10 @@ window.UB976 = { geo: geo, svg: svg, band: band, boxes: boxes };
         (F.runs || []).forEach(function(r){ if (r.kind === "e") beam(G.yuka, [r.ax, r.ay], [r.bx, r.by], 105, ZD - dosa, ZD, COL.keta); });
       }
       if (RM) RM.rooms.forEach(function(r){ rects(r).forEach(function(q){ floorRects.push(q); }); });
+      /* CAD-993：2階の床の合板は、階段の穴（KOZO の holes＝1階の階段の上）を抜く（前は穴の上にも合板が張られていた） */
+      if (KZ && KZ.holes && KZ.holes.length){ var cutH = function(q, h){ var x0 = q[0], x1 = q[1], y0 = q[2], y1 = q[3], hx0 = Math.max(x0, h[0]), hx1 = Math.min(x1, h[2]), hy0 = Math.max(y0, h[1]), hy1 = Math.min(y1, h[3]);
+          if (!(hx1 - hx0 > 1 && hy1 - hy0 > 1)) return [q]; var o = []; if (hy0 - y0 > 1) o.push([x0, x1, y0, hy0]); if (y1 - hy1 > 1) o.push([x0, x1, hy1, y1]); if (hx0 - x0 > 1) o.push([x0, hx0, hy0, hy1]); if (x1 - hx1 > 1) o.push([hx1, x1, hy0, hy1]); return o; };
+        KZ.holes.forEach(function(h){ var nx = []; floorRects.forEach(function(q){ cutH(q, h).forEach(function(r){ nx.push(r); }); }); floorRects = nx; }); }
     }
 
     /* ---------- 壁：柱・間柱・窓まわり（framePos＝柱壁伏図・見積と同じ） ---------- */
