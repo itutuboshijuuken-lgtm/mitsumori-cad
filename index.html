@@ -59077,7 +59077,7 @@ window.WHY724 = function(why){
     var bax = spanY ? "x" : "y", lo = spanY ? bb.y0 : bb.x0, hi = spanY ? bb.y1 : bb.x1, d0 = spanY ? bb.x0 : bb.y0, d1 = spanY ? bb.x1 : bb.y1, Dl = d1 - d0;
     if (!(hi - lo > 1) || !(Dl > 1)) return out;
     /* 候補：棟と平行な内部の壁（長さ1,820以上）を、通りごとにまとめる */
-    var G = {}; Wt.forEach(function(w){ if (w.ext || w.ax !== bax || w.b - w.a < 1819) return; var m = bax === "x" ? [(w.a + w.b) / 2, w.c] : [w.c, (w.a + w.b) / 2]; if (onEdge(poly, m[0], m[1])) return; if (w.c <= lo + 454 || w.c >= hi - 454) return;
+    var G = {}; Wt.forEach(function(w){ if (w.ext || w.low || w.ax !== bax || w.b - w.a < 1819) return;   /* CAD-1002：2階の腰壁・垂れ壁は屋根を受けない（KOZO の bearW と同じ）＝その上に「小屋梁の受け」の桁を通さない */ var m = bax === "x" ? [(w.a + w.b) / 2, w.c] : [w.c, (w.a + w.b) / 2]; if (onEdge(poly, m[0], m[1])) return; if (w.c <= lo + 454 || w.c >= hi - 454) return;
       var k = Math.round(w.c); (G[k] || (G[k] = {c: w.c, segs: []})).segs.push([w.a, w.b]); });
     var cands = Object.keys(G).map(function(k){ var g = G[k]; g.cov = mergeIv(g.segs); g.len = g.cov.reduce(function(m, v){ return m + v[1] - v[0]; }, 0); return g; }), lines = [];
     if (two) cands.forEach(function(g){ lines.push({c: g.c, cov: g.cov, len: g.len, wall: true}); });
@@ -59192,13 +59192,16 @@ window.WHY724 = function(why){
     checks().forEach(function(o){ out.push(o); }); return out;
   }
   /* 見積の前のチェックへ：骨組みの注意 */
+  /* CAD-1002：平屋（と階ごとに計算する家）は build1 が組まないので、「壁が開口の途中に当たる」赤字をここで出す（2階建ては build1 の中で K.warn に入れている） */
+  function w994flat(){ var o = []; try { if (typeof S === "undefined" || S.mode !== "zo") return o; var has2 = Array.isArray(S.fl) && S.fl.length > 1;
+      [1].concat(has2 ? [2] : []).forEach(function(fl){ (raw(fl).warn994 || []).forEach(function(w){ o.push({lv: 2, t: (has2 ? fl + "階：" : "") + "壁が「" + (w.cat || "開口") + (w.w ? " " + w.w : "") + "」の途中に当たっています（扉・窓の所に柱が立ちます）。開口か壁の位置を直してください", p: [w.x, w.y], k769: 1}); }); }); } catch(e){} return o; }
   function checks(){
     var o = []; try { if (naname()) o.push({lv: 1, t: "斜めの壁・斜めの外形がある家は、構造の計算（基礎・土台・大引・梁・柱の位置と本数）が、まだあてになりません：斜めの所は、四角い家の決まりで数えています。構造は設計士に確かめてください", p: null, k769: 6}); } catch(e){}
     try { var Q = kiso(); if (Q && Q.ok) Q.warn.forEach(function(w){ o.push({lv: w.lv, t: w.t, p: w.p, k769: 3}); }); } catch(e){}
     try { var KS = kisoSpec(); if (KS && KS.ok) KS.warn.forEach(function(w){ o.push({lv: w.lv, t: w.t, p: null, k769: 3}); }); } catch(e){}
     try { var CC = colCheck(); if (CC && CC.over.length) o.push({lv: 2, t: "1階の柱 " + CC.over.length + "本：" + CC.d + "角（" + CC.sp + "）では、乗る重さ（いちばん重い柱 約" + Math.round(CC.maxN) + "kN）に足りません（座屈の強さ 約" + Math.round(CC.cap) + "kN）：その柱を太くするか、近くに柱を足してください", p: CC.at, k769: 5}); } catch(e){}
     try { var KY = koyaOn(); if (KY) KY.warn.forEach(function(w){ o.push({lv: w.lv, t: w.t, p: w.p, k769: 4}); }); } catch(e){}
-    var K = build(); if (!K || !K.two) return o; if (!K.ok){ o.push({lv: 1, t: "2階の床の骨組みを組めませんでした（斜めの壁など）。構造の確認が要ります", p: null}); return o; }
+    var K = build(); if (!K || !K.two) return o.concat(w994flat()); if (!K.ok){ o.push({lv: 1, t: "2階の床の骨組みを組めませんでした（斜めの壁など）。構造の確認が要ります", p: null}); return o; }
     K.warn.forEach(function(w){ o.push({lv: w.lv, t: w.t, p: w.p, k769: 1}); });
     try { var mh = 0, at = null; K.lines.forEach(function(L){ L.spans.forEach(function(sp){ if (sp.h > mh){ mh = sp.h; at = L.ax === "x" ? [(sp.a + sp.b) / 2, L.c] : [L.c, (sp.a + sp.b) / 2]; } }); });
       var RF = roof(), ch = +S.ch || 2400, dosa = +S.dosa || 240, futo = Math.max(0, (RF.Lc || (ch + 140)) - ch - 40), fit = dosa + futo - 50;
@@ -64731,7 +64734,7 @@ window.AREA816 = { get: function(){
 <script id="upd855">
 /* CAD-855：新しい版へ自動で切り替える。公開のたびに、この番号と version.json の番号をそろえる */
 (function(){
-  var V = "CAD-1001", K = "cadUpd855";
+  var V = "CAD-1002", K = "cadUpd855";
   window.APP_VER = V;
   function num(v){ var m = String(v || "").match(/(\d+)/); return m ? +m[1] : 0; }
   function go(v){ try { if (typeof save === "function") save(); } catch(e){} try { sessionStorage.setItem(K, v); } catch(e){} var c = ""; try { c = new URLSearchParams(location.search).get("cat") || ""; } catch(e){} location.replace(location.pathname + "?v=" + encodeURIComponent(v) + (c ? "&cat=" + encodeURIComponent(c) : "") + location.hash); }
