@@ -183,6 +183,8 @@
       if (KZ){ info.src.yuka = "KOZO";
         (KZ.lines || []).forEach(function(L){ (L.pcs || []).forEach(function(p){ beam(G.yuka, pt(L.ax, L.c, p.a), pt(L.ax, L.c, p.b), 105, ZD - (p.h || 150), ZD, p.role === "dosa" ? COL.keta : COL.hari); cnt("hari"); }); });
         (KZ.joists || []).forEach(function(q){ beam(G.yuka, pt(q.ax, q.c, q.a), pt(q.ax, q.c, q.b), 105, ZD - (q.h || 105), ZD, COL.hari); cnt("kobari"); });
+        /* CAD-992（翔伍 12/08「2階床の小繋は？剛床どうやって止めるつもりなん？」）：剛床の合板の長い辺を受ける小つなぎ（小梁と直交・910ごと・天は梁とそろえる。KOZO.build の ko＝2階床伏図・見積と同じ） */
+        (KZ.ko || []).forEach(function(q){ beam(G.yuka, pt(q.ax, q.c, q.a), pt(q.ax, q.c, q.b), KO.w, ZD - KO.h, ZD, COL.obiki); cnt("ko2"); });
       } else { info.src.yuka = "rule";
         var dosa = num(S.dosa, 240);
         (F.runs || []).forEach(function(r){ if (r.kind === "e") beam(G.yuka, [r.ax, r.ay], [r.bx, r.by], 105, ZD - dosa, ZD, COL.keta); });
@@ -248,6 +250,7 @@
       /* 天井より上なので、天井と同じ組（「上から」見る時は消す） */
       (KZ.lines || []).forEach(function(L){ (L.pcs || []).forEach(function(p){ beam(G.ten, pt(L.ax, L.c, p.a), pt(L.ax, L.c, p.b), 105, ZT - (p.h || 150), ZT, p.role === "dosa" ? COL.keta : COL.hari); cnt("hari"); }); });
       (KZ.joists || []).forEach(function(q){ beam(G.ten, pt(q.ax, q.c, q.a), pt(q.ax, q.c, q.b), 105, ZT - (q.h || 105), ZT, COL.hari); cnt("kobari"); });
+      (KZ.ko || []).forEach(function(q){ beam(G.ten, pt(q.ax, q.c, q.a), pt(q.ax, q.c, q.b), KO.w, ZT - KO.h, ZT, COL.obiki); cnt("ko2"); });   /* CAD-992：2階床の小つなぎ（下から見た所） */
     }
 
     /* ---------- 筋交い・耐力面材（耐力壁の図と同じ） ---------- */
