@@ -286,7 +286,12 @@
       floorRects.forEach(function(q){ box(G.dan, q[0], q[1], q[2], q[3], ZD - 75, ZD - 6, cF); });
     }
     if (S.danC && !up && RM){ info.dan.c = true; var cC = [danCol("danC"), "danC"];
-      RM.rooms.forEach(function(r){ var cz = chOfR(r); rects(r).forEach(function(q){ box(G.danC, q[0], q[1], q[2], q[3], cz + 42, cz + 42 + 150, cC); }); });
+      /* CAD-996（翔伍 12/08 赤丸「天井の断熱の隙間から空が見える」）：部屋ごとの四角だと間仕切りの上が抜けていた。
+         天井の高さが全部の部屋で同じなら、外壁の内の面（芯から52.5内）まで1枚につなげる（剛床の合板と同じ作り）。高さが違う部屋がある家は今まで通り部屋ごと */
+      var czs = RM.rooms.map(function(r){ return Math.round(chOfR(r)); }), czU = czs.length && czs.every(function(v){ return v === czs[0]; }), cR = null;
+      if (czU){ try { cR = gsRects([], -52.5); } catch(e){ cR = null; } }
+      if (cR) cR.forEach(function(q){ box(G.danC, q[0], q[1], q[2], q[3], czs[0] + 42, czs[0] + 42 + 150, cC); });
+      else RM.rooms.forEach(function(r){ var cz = chOfR(r); rects(r).forEach(function(q){ box(G.danC, q[0], q[1], q[2], q[3], cz + 42, cz + 42 + 150, cC); }); });
     }
 
     /* ---------- 合板（床の下地・耐力面材） ---------- */
@@ -301,7 +306,8 @@
       else if (RM) RM.rooms.forEach(function(r){ if (roomKind(r)) rects(r).forEach(function(q){ H.push(q); }); });
       return H;
     }
-    function gsRects(H){
+    function gsRects(H, D){   /* D＝外形の芯から外へ（負＝内へ）。剛床の合板は52.5（胴差・土台の外の面） */
+      if (D == null) D = 52.5;
       var Pp = [], i, n;
       P.forEach(function(p){ var l = Pp[Pp.length - 1]; if (!l || Math.hypot(p[0] - l[0], p[1] - l[1]) > 0.5) Pp.push([p[0], p[1]]); });
       if (Pp.length > 1 && Math.hypot(Pp[0][0] - Pp[Pp.length - 1][0], Pp[0][1] - Pp[Pp.length - 1][1]) <= 0.5) Pp.pop();
@@ -309,7 +315,7 @@
       n = Pp.length; if (n < 4) return null;
       for (i = 0; i < n; i++){ var e0 = Pp[i], e1 = Pp[(i + 1) % n]; if (Math.abs(e0[0] - e1[0]) > 0.5 && Math.abs(e0[1] - e1[1]) > 0.5) return null; }   /* 斜めの壁 */
       var nrm = function(a, b){ var L = Math.hypot(b[0] - a[0], b[1] - a[1]); return [(b[1] - a[1]) / L * OUTS, -(b[0] - a[0]) / L * OUTS]; }, O = [];
-      for (i = 0; i < n; i++){ var p0 = Pp[(i + n - 1) % n], p1 = Pp[i], p2 = Pp[(i + 1) % n], n1 = nrm(p0, p1), n2 = nrm(p1, p2); O.push([p1[0] + 52.5 * (n1[0] + n2[0]), p1[1] + 52.5 * (n1[1] + n2[1])]); }
+      for (i = 0; i < n; i++){ var p0 = Pp[(i + n - 1) % n], p1 = Pp[i], p2 = Pp[(i + 1) % n], n1 = nrm(p0, p1), n2 = nrm(p1, p2); O.push([p1[0] + D * (n1[0] + n2[0]), p1[1] + D * (n1[1] + n2[1])]); }
       var uq = function(a){ a.sort(function(p, q){ return p - q; }); var o = []; a.forEach(function(v){ if (!o.length || v - o[o.length - 1] > 0.5) o.push(v); }); return o; };
       var xs = [], ys = []; O.forEach(function(p){ xs.push(p[0]); ys.push(p[1]); }); H.forEach(function(h){ xs.push(h[0], h[1]); ys.push(h[2], h[3]); }); xs = uq(xs); ys = uq(ys);
       var inO = function(x, y){ var c = false; for (var a = 0, b = O.length - 1; a < O.length; b = a++){ if ((O[a][1] > y) !== (O[b][1] > y) && x < (O[b][0] - O[a][0]) * (y - O[a][1]) / (O[b][1] - O[a][1]) + O[a][0]) c = !c; } return c; };
