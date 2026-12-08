@@ -8,7 +8,7 @@
    ② 腰壁の上（笠木かカウンター）と、端（小口）の納め（笠木おろし／クロス巻き）を見積に（「腰壁の縦をクロス巻きか笠木おろすかも忘れそう」）。
       どちらで見ているかを見積の前のチェックにも出す。腰壁を押した「間仕切りの形」の画面で選ぶ。端＝ほかの壁に付いていない小口 */
 (function(){
-  var DV = { n: [0, -1], s: [0, 1], e: [1, 0], w: [-1, 0] }, KH = 1100;
+  var DV = { n: [0, -1], s: [0, 1], e: [1, 0], w: [-1, 0] }, KH = 1100, FH1023 = 815;   /* CAD-1024（翔伍「天板が腰壁を突き抜けてる、あり得ない収まり」）：フラットの腰壁は天板（850・厚み35）の下まで＝815。天板が腰壁の上にのる */
   function segD(px, py, ax, ay, bx, by){ var dx = bx - ax, dy = by - ay, L2 = dx * dx + dy * dy, t = L2 ? Math.max(0, Math.min(1, ((px - ax) * dx + (py - ay) * dy) / L2)) : 0; return Math.hypot(px - ax - dx * t, py - ay - dy * t); }
   function gone(q){ try { return typeof pState === "function" && pState(q) === "remove"; } catch(e){ return false; } }
   function form(q){ try { return partForm292(q); } catch(e){ return "full"; } }
@@ -49,6 +49,7 @@
       var mine = P.filter(function(q){ return q && q.auto1012 === o.nid; });
       if (o.kf !== "peni"){ if (mine.length) drop(function(q){ return q.auto1012 === o.nid; }); delete o.ko1012ids; delete o.ko1012sig; if (o.kf !== "peni") delete o.ko1012; return; }   /* CAD-1014：形を対面から外したら「消した」も忘れる（もう一度対面にすると立て直す） */
       if (o.ko1012 === "off") return;
+      if (isFlat(o)) mine.forEach(function(q){ if (q.koTop === "none" && +q.top === 850){ q.top = q.wfh = FH1023; q.geo1012 = geo(q); ch = true; } });   /* CAD-1024：前の自動（850）は天板と同じ高さで突き抜けて見えた→天板の下（815）へ */
       var sg = ksig(o);
       if (o.ko1012ids && o.ko1012sig === sg){
         if (o.ko1012ids.some(function(id){ return !P.some(function(q){ return q && q.id === id; }); })){ o.ko1012 = "off"; drop(function(q){ return q.auto1012 === o.nid; }); delete o.ko1012ids; ch = true; return; }   /* 消した＝要らない */
@@ -57,7 +58,7 @@
         var hit = mine.some(function(q){ return P.some(function(z){ return z && z !== q && !z.auto1012 && !gone(z) && form(z) !== "open" && ovl(q, z) > 2; }); });   /* CAD-1021：上に壁を描いたら、動かした腰壁でもゆずる */
         if ((edited && !hit) || cur === nw) return;
       }
-      var fl1015 = isFlat(o), h = mine.length ? (+mine[0].top || KH) : (fl1015 ? 850 : KH); if (mine.length)   /* CAD-1015（翔伍「フラットでも腰壁いるんじゃない？」）：フラットは天板の高さ850まで・上は天板がのる */ drop(function(q){ return q.auto1012 === o.nid; });   /* キッチンを動かした時は立て直す（高さはそのまま） */
+      var fl1015 = isFlat(o), h = mine.length ? (+mine[0].top || KH) : (fl1015 ? FH1023 : KH); if (mine.length)   /* CAD-1015（翔伍「フラットでも腰壁いるんじゃない？」）：フラットは天板の高さ850まで・上は天板がのる */ drop(function(q){ return q.auto1012 === o.nid; });   /* キッチンを動かした時は立て直す（高さはそのまま） */
       var ids = [];
       want(o, P).forEach(function(g, k){ var id = "k1012" + o.nid + "_" + k; ids.push(id); var q1 = Object.assign(g, { isNew: true, id: id, wf: "koshi", wfh: h, top: h, koTop: fl1015 ? "none" : "counter", auto1012: o.nid }); q1.geo1012 = geo(q1); P.push(q1); ch = true; });
       o.ko1012ids = ids; o.ko1012sig = sg; ch = true;
@@ -98,7 +99,7 @@
   function notes(){
     var r = info(), o = [];
     try { (S.tenken || []).forEach(function(k){ if (k && k.k === "kitchen" && k.kf === "peni" && k.ko1012 === "off") o.push({ lv: 1, t: "対面キッチン：後ろは腰壁なし（メーカーの化粧パネル）で見積しています。化粧パネルの値段がキッチンに入っているか確かめてください。腰壁を作る時は、腰壁を描くか、キッチンの形を一度ほかにしてから対面に戻してください（自動で立ちます）", p: null }); }); } catch(e){}   /* CAD-1014：腰壁なしの時も忘れない様に */
-    if (r.auto) o.push({ lv: 1, t: "対面キッチンの後ろに腰壁を自動で立てて見積しています（ハイカウンターは1,100・上はカウンター／フラットは天板の高さ850・上は天板がのる）。メーカーの化粧パネルで仕上げて要らない時は、その腰壁を消してください（もう立てません）", p: null });
+    if (r.auto) o.push({ lv: 1, t: "対面キッチンの後ろに腰壁を自動で立てて見積しています（ハイカウンターは1,100・上はカウンター／フラットは天板の下815まで・上に天板がのる）。メーカーの化粧パネルで仕上げて要らない時は、その腰壁を消してください（もう立てません）", p: null });
     if (r.endK) o.push({ lv: 1, t: "腰壁の端（小口）" + r.endK + "か所：笠木おろしで見積しています。クロス巻きにする時は、腰壁を押して［間仕切りの形］で選んでください", p: null });
     if (r.endC) o.push({ lv: 1, t: "腰壁の端（小口）" + r.endC + "か所：クロス巻き（コーナー材）で見積しています", p: null });
     return o;

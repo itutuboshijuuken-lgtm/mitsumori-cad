@@ -46284,7 +46284,7 @@ body #st2 #zRow button:is(#zUndoBtn,#zRedoBtn):disabled{opacity:.6}
       if (f === "fuka"){ var fk896 = +q.fkD; if (fk896 >= 20 && fk896 <= 400) w.th = fk896; }   /* CAD-896（翔伍 12/03）：ふかし壁の厚み（q.fkD・mm）。無ければ今まで通り間仕切りと同じ */
       if (f === "open"){ w.z0 = 0; w.z1 = 0; }
       else if (f === "tare"){ w.z0 = Math.max(0, ch - (q.wfh || 600)); w.z1 = ch; }
-      else if (f === "koshi"){ w.z0 = 0; w.z1 = Math.min(q.top || q.wfh || ch, ch); }
+      else if (f === "koshi"){ w.z0 = 0; w.z1 = Math.min(q.top || q.wfh || ch, ch); w.kt = q.koTop || ""; }   /* CAD-1024：腰壁の上（笠木／カウンター／天板がのる） */
       if (q.rid) w.rid = q.rid;
       out.push(w);
     });
@@ -47446,12 +47446,12 @@ body #st2 #zRow button:is(#zUndoBtn,#zRedoBtn):disabled{opacity:.6}
       if ((low ? w.z0 : 0) < 1750 && top > 350){   /* 歩く時に当たる壁（歩いて通れる開口の所は除く） */
         var at = -e0;
         ops.concat(xop).filter(function(o){ return o.walk; }).map(function(o){ return [o.w0 + 30, o.w1 - 30]; }).sort(function(a, b){ return a[0] - b[0]; }).concat([[w.len + e1, w.len + e1]]).forEach(function(c){
-          if (c[0] - at > 5) M.col.push([w.a[0] + w.ux * at, w.a[1] + w.uy * at, w.a[0] + w.ux * c[0], w.a[1] + w.uy * c[0], w.th / 2]);
+          if (c[0] - at > 5) M.col.push([w.a[0] + w.ux * at, w.a[1] + w.uy * at, w.a[0] + w.ux * c[0], w.a[1] + w.uy * c[0], w.th / 2, top]);   /* 6番目＝壁の上端（CAD-1024：キッチンの後ろの腰壁の高さを見る） */
           at = Math.max(at, c[1]);
         });
       }
       if ((low ? w.z0 : 0) < EYE && top > EYE) M.segs.push([w.a[0] - w.ux * e0, w.a[1] - w.uy * e0, w.b[0] + w.ux * e1, w.b[1] + w.uy * e1, w.th / 2]);   /* 目の高さで視界をふさぐ壁 */
-      unit("w:" + w.id, "wall", { id: w.id, a: w.a, ux: w.ux, uy: w.uy, th: w.th, len: w.len, e0: e0, e1: e1, z0: low ? w.z0 : 0, top: top, form: w.form, sp: sideSegs(w, 1), sm: sideSegs(w, -1), ops: ops, xop: xop });
+      unit("w:" + w.id, "wall", { id: w.id, a: w.a, ux: w.ux, uy: w.uy, th: w.th, len: w.len, e0: e0, e1: e1, z0: low ? w.z0 : 0, top: top, form: w.form, kt: w.form === "koshi" ? (w.kt || "kasa") : "", sp: sideSegs(w, 1), sm: sideSegs(w, -1), ops: ops, xop: xop });
     });
 
     function mkEdges(t, d){   /* 見切り（Fable 701。CAD-755 の記録 mk）：その範囲の辺のうち、壁の面にも同じ材の範囲にも接していない所 [x0, y0, x1, y1]。道具（RITTAI.rect）の open と同じ決まり */
@@ -47494,8 +47494,8 @@ body #st2 #zRow button:is(#zUndoBtn,#zRedoBtn):disabled{opacity:.6}
         var hx = t.ext ? t.ext[0] : (t.w || 600) / 2, hy = t.ext ? t.ext[1] : (t.d || t.w || 600) / 2;
         if (!(hx > 0) || !(hy > 0)) return;
         var rw = (t.raw && typeof t.raw === "object") ? t.raw : {}, dr2 = String(t.dir || "n"), ro = { n: 0, e: 1, s: 2, w: 3 }[dr2] || 0, fux = [1, 0, -1, 0][ro], fuy = [0, 1, 0, -1][ro], fw = (fin(t.w) && t.w > 0) ? t.w : hx * 2, fd = (fin(t.d) && t.d > 0) ? t.d : hy * 2, bwn = 0;
-        if (t.kind === "kitchen") [-fw / 3, 0, fw / 3].forEach(function(s){ var tt = (rw.fb ? 1 : -1) * (fd / 2 + 70); if (colD(M, t.x + fux * s - fuy * tt, t.y + fuy * s + fux * tt) < 40) bwn++; });   /* 奥のすぐ後ろが壁か（壁付けのキッチン） */
-        d = { id: id, list: "tenken", k: t.kind, state: t.state, x: t.x, y: t.y, hx: hx, hy: hy, ch: roomCh(t.room), dir: dr2, w: fw, dd: fd, fb: rw.fb ? 1 : 0, lr: rw.lr ? 1 : 0, gs: String(rw.gs || ""), bw: bwn >= 2 ? 1 : 0, kf: (rw.kf === "island" || rw.kf === "peni") ? rw.kf : "" };
+        var bwt = 0; if (t.kind === "kitchen") [-fw / 3, 0, fw / 3].forEach(function(s){ var tt = (rw.fb ? 1 : -1) * (fd / 2 + 70), px = t.x + fux * s - fuy * tt, py = t.y + fuy * s + fux * tt; if (colD(M, px, py) < 40){ bwn++; M.col.forEach(function(c){ if (segD(px, py, c[0], c[1], c[2], c[3]) - c[4] < 40) bwt = Math.max(bwt, c[5] || 9999); }); } });   /* CAD-1024：後ろの壁の上端（腰壁なら低い） */   /* 奥のすぐ後ろが壁か（壁付けのキッチン） */
+        d = { id: id, list: "tenken", k: t.kind, state: t.state, x: t.x, y: t.y, hx: hx, hy: hy, ch: roomCh(t.room), dir: dr2, w: fw, dd: fd, fb: rw.fb ? 1 : 0, lr: rw.lr ? 1 : 0, gs: String(rw.gs || ""), bw: bwn >= 2 ? 1 : 0, bwt: bwt, kf: (rw.kf === "island" || rw.kf === "peni") ? rw.kf : "" };
         if (t.kind === "stair" && STG[id]){ d.st = STG[id]; M.blocks.push([d.st.bb[0] - 120, d.st.bb[1] - 120, d.st.bb[2] + 120, d.st.bb[3] + 120, "t:" + id]); }   /* 段の形（Fable 695）。階段は通り抜けない */
         if (d.st && d.st.hole){ var hr0 = []; try { hr0 = handRuns(M, d.st); } catch(e){ hr0 = []; } if (hr0.length) d.hr = hr0; }   /* 手すり（Fable 697） */
         var tdz = lvOf(M, t.x, t.y); if (tdz) d.dz = tdz;   /* 土間や小上がりの上の器具は、その床の高さに置く */
@@ -48231,6 +48231,10 @@ body #st2 #zRow button:is(#zUndoBtn,#zRedoBtn):disabled{opacity:.6}
         tsukePos841(g, carve).forEach(function(c){ var t0 = q3[1], t1 = q3[1] + q3[2] * 15; fbox(acc, fr, c - 52.5, c + 52.5, Math.min(t0, t1), Math.max(t0, t1), 0, g.ch - (g.tr ? 22 : 0), "tsuke841", { k: "face", wall: d.id, side: q3[2], room: g.room }); });
       });
     });
+    if (d.form === "koshi" && d.kt && d.kt !== "none" && d.top > 100){   /* CAD-1024（翔伍「カウンターつけてくれてるんかと思ってた」）：腰壁の上に笠木・カウンターを見せる（見積の「腰壁の上」と同じ） */
+      var ctr23 = d.kt === "counter", cw23 = ctr23 ? Math.max(300, d.th + 60) / 2 : h + 12, ct23 = ctr23 ? 30 : 22;
+      fbox(acc, fr, sA - (ctr23 ? 0 : 12), sB + (ctr23 ? 0 : 12), -cw23, cw23, d.top - ct23, d.top, "wood", { k: "edge", wall: d.id });
+    }
     return acc.mesh();
   }
   /* CAD-841：付け柱の位置（壁の芯の上の位置＝柱の真ん中）。面の両端（入隅は相手の壁の面から）と、柱の芯から910（こだわりで1820）ごと。窓・ドアに当たる所は立てない */
@@ -48575,7 +48579,11 @@ body #st2 #zRow button:is(#zUndoBtn,#zRedoBtn):disabled{opacity:.6}
         var hz = Math.min(1790, ch - 500);
         box(hc - 450, Math.min(w / 2, hc + 450), -300, 300, hz, hz + 70, "steel"); box(hc - 160, hc + 160, -160, 160, hz + 70, ch - 2, "steel");
         if (d.kf){   /* CAD-929：対面・アイランドは、後ろ（ダイニング側）を化粧パネルで仕上げ、天板を250張り出す。アイランドは両わきも化粧パネル */
-          box(-w / 2, w / 2, tb - 20, tb, 0, zt - 34, "cabF"); box(-w / 2 - 6, w / 2 + 6, tb - 270, tb - 20, zt - 34, zt, "ktop");
+          /* CAD-1024（翔伍 12/08「天板が伸びて腰壁を突き抜けてる、あり得ない収まり」）：後ろに腰壁・壁がある時は化粧パネルなし。
+             腰壁が天板より低い（フラット）→天板が腰壁の上にのって張り出す／腰壁が天板より高い（カウンター付き）・壁→天板は壁の手前で止める */
+          var bwLo = d.bw && d.bwt > 0 && d.bwt <= zt - 30;
+          if (!d.bw) box(-w / 2, w / 2, tb - 20, tb, 0, zt - 34, "cabF");
+          if (!d.bw || bwLo) box(-w / 2 - 6, w / 2 + 6, tb - 270, bwLo ? tb : tb - 20, zt - 34, zt, "ktop");
           if (d.kf === "island"){ box(-w / 2 - 20, -w / 2, tb - 20, dp / 2, 0, zt - 34, "cabF"); box(w / 2, w / 2 + 20, tb - 20, dp / 2, 0, zt - 34, "cabF"); }
         }
       }
@@ -64932,7 +64940,7 @@ window.AREA816 = { get: function(){
 <script id="upd855">
 /* CAD-855：新しい版へ自動で切り替える。公開のたびに、この番号と version.json の番号をそろえる */
 (function(){
-  var V = "CAD-1023", K = "cadUpd855";
+  var V = "CAD-1024", K = "cadUpd855";
   window.APP_VER = V;
   function num(v){ var m = String(v || "").match(/(\d+)/); return m ? +m[1] : 0; }
   function go(v){ try { if (typeof save === "function") save(); } catch(e){} try { sessionStorage.setItem(K, v); } catch(e){} var c = ""; try { c = new URLSearchParams(location.search).get("cat") || ""; } catch(e){} location.replace(location.pathname + "?v=" + encodeURIComponent(v) + (c ? "&cat=" + encodeURIComponent(c) : "") + location.hash); }
@@ -69342,7 +69350,7 @@ window.UB976 = { geo: geo, svg: svg, band: band, boxes: boxes };
    ② 腰壁の上（笠木かカウンター）と、端（小口）の納め（笠木おろし／クロス巻き）を見積に（「腰壁の縦をクロス巻きか笠木おろすかも忘れそう」）。
       どちらで見ているかを見積の前のチェックにも出す。腰壁を押した「間仕切りの形」の画面で選ぶ。端＝ほかの壁に付いていない小口 */
 (function(){
-  var DV = { n: [0, -1], s: [0, 1], e: [1, 0], w: [-1, 0] }, KH = 1100;
+  var DV = { n: [0, -1], s: [0, 1], e: [1, 0], w: [-1, 0] }, KH = 1100, FH1023 = 815;   /* CAD-1024（翔伍「天板が腰壁を突き抜けてる、あり得ない収まり」）：フラットの腰壁は天板（850・厚み35）の下まで＝815。天板が腰壁の上にのる */
   function segD(px, py, ax, ay, bx, by){ var dx = bx - ax, dy = by - ay, L2 = dx * dx + dy * dy, t = L2 ? Math.max(0, Math.min(1, ((px - ax) * dx + (py - ay) * dy) / L2)) : 0; return Math.hypot(px - ax - dx * t, py - ay - dy * t); }
   function gone(q){ try { return typeof pState === "function" && pState(q) === "remove"; } catch(e){ return false; } }
   function form(q){ try { return partForm292(q); } catch(e){ return "full"; } }
@@ -69383,6 +69391,7 @@ window.UB976 = { geo: geo, svg: svg, band: band, boxes: boxes };
       var mine = P.filter(function(q){ return q && q.auto1012 === o.nid; });
       if (o.kf !== "peni"){ if (mine.length) drop(function(q){ return q.auto1012 === o.nid; }); delete o.ko1012ids; delete o.ko1012sig; if (o.kf !== "peni") delete o.ko1012; return; }   /* CAD-1014：形を対面から外したら「消した」も忘れる（もう一度対面にすると立て直す） */
       if (o.ko1012 === "off") return;
+      if (isFlat(o)) mine.forEach(function(q){ if (q.koTop === "none" && +q.top === 850){ q.top = q.wfh = FH1023; q.geo1012 = geo(q); ch = true; } });   /* CAD-1024：前の自動（850）は天板と同じ高さで突き抜けて見えた→天板の下（815）へ */
       var sg = ksig(o);
       if (o.ko1012ids && o.ko1012sig === sg){
         if (o.ko1012ids.some(function(id){ return !P.some(function(q){ return q && q.id === id; }); })){ o.ko1012 = "off"; drop(function(q){ return q.auto1012 === o.nid; }); delete o.ko1012ids; ch = true; return; }   /* 消した＝要らない */
@@ -69391,7 +69400,7 @@ window.UB976 = { geo: geo, svg: svg, band: band, boxes: boxes };
         var hit = mine.some(function(q){ return P.some(function(z){ return z && z !== q && !z.auto1012 && !gone(z) && form(z) !== "open" && ovl(q, z) > 2; }); });   /* CAD-1021：上に壁を描いたら、動かした腰壁でもゆずる */
         if ((edited && !hit) || cur === nw) return;
       }
-      var fl1015 = isFlat(o), h = mine.length ? (+mine[0].top || KH) : (fl1015 ? 850 : KH); if (mine.length)   /* CAD-1015（翔伍「フラットでも腰壁いるんじゃない？」）：フラットは天板の高さ850まで・上は天板がのる */ drop(function(q){ return q.auto1012 === o.nid; });   /* キッチンを動かした時は立て直す（高さはそのまま） */
+      var fl1015 = isFlat(o), h = mine.length ? (+mine[0].top || KH) : (fl1015 ? FH1023 : KH); if (mine.length)   /* CAD-1015（翔伍「フラットでも腰壁いるんじゃない？」）：フラットは天板の高さ850まで・上は天板がのる */ drop(function(q){ return q.auto1012 === o.nid; });   /* キッチンを動かした時は立て直す（高さはそのまま） */
       var ids = [];
       want(o, P).forEach(function(g, k){ var id = "k1012" + o.nid + "_" + k; ids.push(id); var q1 = Object.assign(g, { isNew: true, id: id, wf: "koshi", wfh: h, top: h, koTop: fl1015 ? "none" : "counter", auto1012: o.nid }); q1.geo1012 = geo(q1); P.push(q1); ch = true; });
       o.ko1012ids = ids; o.ko1012sig = sg; ch = true;
@@ -69432,7 +69441,7 @@ window.UB976 = { geo: geo, svg: svg, band: band, boxes: boxes };
   function notes(){
     var r = info(), o = [];
     try { (S.tenken || []).forEach(function(k){ if (k && k.k === "kitchen" && k.kf === "peni" && k.ko1012 === "off") o.push({ lv: 1, t: "対面キッチン：後ろは腰壁なし（メーカーの化粧パネル）で見積しています。化粧パネルの値段がキッチンに入っているか確かめてください。腰壁を作る時は、腰壁を描くか、キッチンの形を一度ほかにしてから対面に戻してください（自動で立ちます）", p: null }); }); } catch(e){}   /* CAD-1014：腰壁なしの時も忘れない様に */
-    if (r.auto) o.push({ lv: 1, t: "対面キッチンの後ろに腰壁を自動で立てて見積しています（ハイカウンターは1,100・上はカウンター／フラットは天板の高さ850・上は天板がのる）。メーカーの化粧パネルで仕上げて要らない時は、その腰壁を消してください（もう立てません）", p: null });
+    if (r.auto) o.push({ lv: 1, t: "対面キッチンの後ろに腰壁を自動で立てて見積しています（ハイカウンターは1,100・上はカウンター／フラットは天板の下815まで・上に天板がのる）。メーカーの化粧パネルで仕上げて要らない時は、その腰壁を消してください（もう立てません）", p: null });
     if (r.endK) o.push({ lv: 1, t: "腰壁の端（小口）" + r.endK + "か所：笠木おろしで見積しています。クロス巻きにする時は、腰壁を押して［間仕切りの形］で選んでください", p: null });
     if (r.endC) o.push({ lv: 1, t: "腰壁の端（小口）" + r.endC + "か所：クロス巻き（コーナー材）で見積しています", p: null });
     return o;
