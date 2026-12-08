@@ -1025,6 +1025,39 @@ document.querySelectorAll(".mo .mm button").forEach(function(b){b.addEventListen
   window.HAS912 = { upd: upd };
 })();
 </script>
+<script id="bd998">
+// @block bd998
+/* CAD-998（翔伍 12/08「新築の壁のボードは、床から桁の下＋30まで届く一番短い定尺。6尺で継ぐのはやめる」）
+   ・壁のボードの長さ＝床から「桁（2階建の1階は胴差）の下＋30」まで届く、いちばん短い定尺（3×8＝2420／3×9＝2730／3×10＝3030）
+   ・桁の下＝天井高＋ふところ（ふところは最低40）。骨組みの立体（kt980 の zb）・見積の柱の長さと同じ決まり。2階建の2階は ch2・fuko2
+   ・3,030でも届かない時（天井が高い・ふところが深い）は 3×10＋足りない分を3×6から切って継ぎ足す（short）
+   ・リフォームは天井まで（今まで通り：天井高≦2420なら3×8、それより高ければ3×9）
+   見積（壁のボードの大きさ・枚数）と、歩く立体の工程のつまみ［ボード］の継ぎ目が、ここの同じ答えを使う */
+(function(){
+  var STD = [2420, 2730, 3030], NM = {1820: 6, 2420: 8, 2730: 9, 3030: 10};
+  var nv = function(v, d){ v = +v; return isFinite(v) && v > 0 ? v : d; };
+  function top2(f){ return f === 2 && S.floors === 2 && S.mode !== "rf"; }
+  /* 床からボードの上の端まで（mm）。ch を渡した時はその天井高で（立体の今の階） */
+  function need(f, ch){
+    var t2 = top2(f), c = +ch > 0 ? +ch : t2 ? nv(S.ch2, nv(S.ch, 2400)) : nv(S.ch, 2400);
+    if (S.mode === "rf") return c;
+    var fk = t2 ? (S.fuko2 != null ? +S.fuko2 : nv(S.fuko, 100)) : nv(S.fuko, 100);
+    return c + Math.max(+fk || 0, 40) + 30;
+  }
+  function len(f, ch){
+    var n = need(f, ch);
+    if (S.mode === "rf") return n <= 2420 ? 2420 : 2730;
+    for (var i = 0; i < STD.length; i++) if (STD[i] >= n) return STD[i];
+    return 3030;
+  }
+  window.BD998 = {
+    STD: STD, need: need, len: len,
+    short: function(f, ch){ return S.mode !== "rf" && need(f, ch) > 3030 ? Math.round(need(f, ch) - 3030) : 0; },   /* 3×10でも足りない長さ（mm） */
+    nm: function(L){ return "3×" + (NM[L] || Math.round(L / 303)); },
+    what: function(f){ return f === 2 || S.floors !== 2 ? "桁" : "胴差"; }
+  };
+})();
+</script>
 <script>
 const $ = id => document.getElementById(id);
 const fmt = (v, d = 0) => { if (!isFinite(v)) return "—"; const r = Math.round(v * 10 ** d) / 10 ** d; const [i, f] = String(r).split("."); return i.replace(/\B(?=(\d{3})+(?!\d))/g, ",") + (f ? "." + f : ""); };
@@ -1976,6 +2009,22 @@ if ((PR.fixVer || 0) < 7){
   PR.myw = PR.myw || {}; if (!PR.myw.danF){ PR.work.danF = 1070; PR.myw.danF = 1; }
   PR.fixVer = 7; try { localStorage.setItem("zochiku-price-v1", JSON.stringify(PR)); } catch(e){}
 }
+if ((PR.fixVer || 0) < 8){
+  /* CAD-998（翔伍 12/08「単価表に無い大きさは仮の値段で入れる」）：壁のボードを床から桁の下＋30まで1枚にしたので、3×8・3×9・3×10 を使う。
+     単価表に無い大きさは、同じ厚さの3×6の値段（自分の値段があればそれ）から面積で出した仮の値段（10円単位）で入れる。
+     自分で入れた値段（仮でない物）はさわらない。前からある仮の値段も、今の3×6から出し直す */
+  [["石膏ボード", 9.5], ["石膏ボード", 12.5], ["石膏ボード", 15], ["強化石膏ボード", 12.5], ["強化石膏ボード", 15], ["シージングボード", 9.5], ["シージングボード", 12.5]].forEach(([cat, t]) => {
+    const same = it => it.cat === cat && Math.abs((+it.t || 0) - t) < 0.3, b6 = PR.items.filter(it => same(it) && Math.abs((+it.len || 0) - 1820) < 15 && Math.abs((+it.w || 0) - 910) < 15);
+    const own = b6.find(it => !it.kari), b = own || b6[0], base = b ? unitP(b) : ((AVG_SHEET[cat] || {})[t] || 0); if (!(base > 0)) return;
+    [[2420, 8], [2730, 9], [3030, 10]].forEach(([L, n]) => {
+      const hit = PR.items.filter(it => same(it) && Math.abs((+it.len || 0) - L) < 15), pr = Math.round(base * L / 1820 / 10) * 10;
+      if (hit.some(it => !it.kari)) return;
+      if (hit.length) hit.forEach(it => { it.price = pr; it.qty = 1; it.src = "3×6の値段から面積で（仮）"; });
+      else PR.items.push({name: `${cat} ${t}mm 3×${n}（仮）`, cat: cat, sp: "", t: t, w: 910, len: L, unit: "枚", qty: 1, price: pr, kari: true, src: "3×6の値段から面積で（仮）"});
+    });
+  });
+  PR.fixVer = 8; try { localStorage.setItem("zochiku-price-v1", JSON.stringify(PR)); } catch(e){}
+}
 function simplePrice(cat){ const it = PR.items.find(x => x.cat === cat && !x.kari) || PR.items.find(x => x.cat === cat); return it ? {p: unitP(it), it, avg: !!it.kari} : AVG_SIMPLE[cat] ? {p: AVG_SIMPLE[cat], it: {qty: 1, price: AVG_SIMPLE[cat]}, avg: true} : null; }
 /* ===== CAD-266：断熱の厚さは地域区分で変わる（翔伍の承認 2026-11-15。根拠：国交省告示266号の仕様基準＝~/workspace/knowledge/断熱材-地域区分と厚さ-2026-11-15.md） =====
    ・地域区分は端末に覚える（localStorage gosei-region-v1、初期値6＝山口・宇部）。
@@ -2123,7 +2172,7 @@ function newProject(name){
   const keep = {sp: S.sp, margin: S.margin, gbW: S.gbW, gbC: S.gbC, tr: S.tr, precut: S.precut, flType: S.flType, shokei: S.shokei, mode: S.mode};
   const id = "p" + Date.now().toString(36);
   PJ.list.unshift({id, name: name || "新しい現場", upd: Date.now()});
-  S = Object.assign({}, DEF, keep, {sashes: [], extras: [], geya: [], parts2D: [], wallLines: [], genba: name || "", dan266: false, danNew266: true, flSync270: true, danFT: 0, danWT: 0, danCT: 0, danFMat: "xps", hariGrade: "E110"}); PJ.cur = id; save(); clearInk();   /* CAD-997（翔伍 12/08）：新しい現場の梁の等級は E110 が標準（綾羅木の実物＝米松 SD20 E110。E110 で計算すると2階床梁のいちばん大きい所が実物と同じ 330 になった）。前からある現場はそのまま */
+  S = Object.assign({}, DEF, keep, {sashes: [], extras: [], geya: [], parts2D: [], wallLines: [], genba: name || "", dan266: false, danNew266: true, flSync270: true, danFT: 0, danWT: 0, danCT: 0, danFMat: "xps", hariGrade: "E110"}); PJ.cur = id; save(); clearInk();   /* CAD-998（翔伍 12/08）：新しい現場の梁の等級は E110 が標準（綾羅木の実物＝米松 SD20 E110。E110 で計算すると2階床梁のいちばん大きい所が実物と同じ 330 になった）。前からある現場はそのまま */
 }
 /* ---------- 会社名・担当・電話（お客さんに送る文面に入る） ---------- */
 const CO_KEY = "yubi-company-v1";
@@ -9192,10 +9241,14 @@ if (cut198 > 0){ const fo198 = Math.min(clOld, cut198); clOld -= fo198; clNew = 
   // 柱・間柱（階ごと）
   const corners = S.edges.length; const F6 = framePos(); let colsEach = F6.frameN, studsPer = F6.studN, studThick = F6.thick, studThin = F6.thin;
   // CAD-161: 開口まわりの短い間柱の長さ（階ごとに出し直す。2階の床の立ち上がりは Lc2 と同じ 40）
+  /* CAD-998（翔伍 12/08「2階の窓のまぐさ上の短い間柱の見積の長さが、1階の天井高・ふところで出ている」）：
+     2階は2階の窓（2階の framePos）を、2階の天井高 ch2・ふところ fuko2 で（立体 kt980 の zb と同じ：ふところは最低40） */
+  const F62x998 = (two && Array.isArray(S.fl) && S.fl.length > 1) ? (() => { try { return withFloor416(2, () => framePos()); } catch(e){ return F6; } })() : F6;
+  const fk998 = f => f === 2 ? (S.fuko2 != null ? +S.fuko2 : (+S.fuko || 100)) : (+S.fuko || 100);
   const opLens161 = f => {
     const th = [], tn = [];
-    (F6.opStuds || []).forEach(p => {
-      const L = p.seg === "side" ? p.len : p.seg === "dn" ? (f === 2 ? 40 : (+S.dfl || 40)) + p.sill : (f === 2 ? (+S.ch2 || 2400) : (+S.ch || 2400)) + (+S.fuko || 100) - p.sill - p.h;   /* CAD-222: seg "side"＝枠の真横の間柱（まぐさ〜床、長さは p.len のまま） */
+    ((f === 2 ? F62x998 : F6).opStuds || []).forEach(p => {
+      const L = p.seg === "side" ? p.len : p.seg === "dn" ? (f === 2 ? 40 : (+S.dfl || 40)) + p.sill : (f === 2 ? (+S.ch2 || 2400) : (+S.ch || 2400)) + Math.max(fk998(f), 40) - p.sill - p.h;   /* CAD-222: seg "side"＝枠の真横の間柱（まぐさ〜床、長さは p.len のまま） */
       if (L > 0) (p.thick ? th : tn).push(Math.round(L));
     });
     return {th, tn};
@@ -9314,7 +9367,7 @@ if (cut198 > 0){ const fo198 = Math.min(clOld, cut198); clOld -= fo198; clNew = 
     lum("hashira", "通し柱", 105, 105, Array(corners).fill(Lc + S.dosa + Lc2 + 120), `105角・長さ${fmt(Lc + S.dosa + Lc2)}`, true);
     lum("hashira", "1階 管柱", 105, 105, Array(colsEach - corners).fill(Lc + 120), `105角・長さ${fmt(Lc)}`, true);
     /* CAD-458：2階の間取りがある時は、2階の柱は2階の配置から数える（今までは1階と同じ本数） */
-    const F62 = (Array.isArray(S.fl) && S.fl.length > 1) ? (() => { try { return withFloor416(2, () => framePos()); } catch(e){ return F6; } })() : F6;
+    const F62 = F62x998;   /* CAD-998：上で1回だけ出した2階の配置 */
     lum("hashira", "2階 管柱", 105, 105, Array(Math.max(0, (F62.frameN || colsEach) - corners)).fill(Lc2 + 120), `105角・長さ${fmt(Lc2)}`, true);
     if (S.mabaKata === "mix" && (studThin > 0 || op1161.tn.length + op2161.tn.length > 0)){ const [ta, tb] = mabaSecP(), [na, nb] = mabaThinP(); lum("mabashira", "間柱", ta, tb, Array(studThick).fill(Lc).concat(Array(studThick).fill(Lc2), op1161.th, op2161.th), `${ta}×${tb}・910の位置（継目）・1〜2階${op1161.th.length + op2161.th.length ? "・開口の上下含む" : ""}`, false); lum("mabashira", "間柱", na, nb, Array(studThin).fill(Lc).concat(Array(studThin).fill(Lc2), op1161.tn, op2161.tn), `${na}×${nb}・455の位置・1〜2階${op1161.tn.length + op2161.tn.length ? "・開口の上下含む" : ""}`, false); }
     else { const [ta, tb] = mabaSecP(); lum("mabashira", "間柱", ta, tb, Array(studsPer).fill(Lc).concat(Array(studsPer).fill(Lc2), op1161.th, op1161.tn, op2161.th, op2161.tn), `${ta}×${tb}・455間隔・1〜2階${opNote161}`, false); }
@@ -9337,7 +9390,7 @@ if (cut198 > 0){ const fo198 = Math.min(clOld, cut198); clOld -= fo198; clNew = 
     if (ukF > 0 || ukS.length){
       const needs = [];
       for (let i = 0; i < ukF; i++){ needs.push(Lc); if (two) needs.push(Lc2); }
-      ukS.forEach(h => { needs.push(Math.max(0, (+S.ch || 2400) + (+S.fuko || 100) - h)); if (two) needs.push(Math.max(0, (+S.ch2 || 2400) + (+S.fuko || 100) - h)); });
+      ukS.forEach(h => { needs.push(Math.max(0, (+S.ch || 2400) + (+S.fuko || 100) - h)); if (two) needs.push(Math.max(0, (+S.ch2 || 2400) + (S.fuko2 != null ? +S.fuko2 : (+S.fuko || 100)) - h)); });   /* CAD-998：2階は fuko2 */
       if (window.__capCut368) window.__capCut368.push({key: "uke", name: "入隅 ボード受け", sp: "スギ", a: 36, b: 45, needs: needs.slice(), spec: ""});   /* CAD-368：カット寸法画面の材料取り */
       const pk = packStock(needs, []); let cost = null, miss = false, avg = false, conv = false;
       Object.keys(pk.m).forEach(L => { const pr = lumberPrice("スギ", 36, 45, +L); if (!pr) miss = true; else { cost = (cost || 0) + pr.p * pk.m[L]; avg = avg || !!pr.avg; conv = conv || !!pr.conv; } });
@@ -9517,8 +9570,12 @@ if (cut198 > 0){ const fo198 = Math.min(clOld, cut198); clOld -= fo198; clNew = 
   const [wc, wt] = gbParse(S.gbW), [cc, ct] = gbParse(S.gbC);
   [[1, S.ch, inner1], [2, S.ch2, inner2]].forEach(([f, ch, inner]) => {
     if (f === 2 && !two) return;
-    const gs = ch <= 2420 ? 2420 : 2730, pre = two ? f + "階 " : "";
-    sheet(wc, wt, `${pre}壁 ${S.gbW}（3×${gs === 2420 ? 8 : 9}）`, 910, gs, Math.ceil(inner / (0.91 * gs / 1000) * 1.05), `壁 ${fmt(inner, 1)}㎡（窓を引いた）`);
+    /* CAD-998（翔伍 12/08）：壁のボードは床から「桁（1階は胴差）の下＋30」まで届くいちばん短い定尺（BD998）。6尺で継がない。
+       枚数＝壁を910の幅で割った列の数（1列に1枚。上の余りは使わない）＝天井高までの壁の面積÷（0.91×天井高） */
+    const B998 = window.BD998, gs = B998 ? B998.len(f, ch) : (ch <= 2420 ? 2420 : 2730), nd998 = B998 ? Math.round(B998.need(f, ch)) : gs, sh998 = B998 ? B998.short(f, ch) : 0, pre = two ? f + "階 " : "";
+    const col998 = Math.ceil(inner / (0.91 * Math.max(1, +ch || 2400) / 1000) * 1.05);
+    sheet(wc, wt, `${pre}壁 ${S.gbW}（${B998 ? B998.nm(gs) : "3×" + (gs === 2420 ? 8 : 9)}）`, 910, gs, col998, `壁 ${fmt(inner, 1)}㎡（窓を引いた）・床から${B998 ? B998.what(f) : "桁"}の下＋30＝${fmt(nd998)}まで1枚${sh998 ? `（${fmt(gs)}では${fmt(sh998)}足りない）` : ""}`);
+    if (sh998 > 0){ const per998 = Math.max(1, Math.floor(1820 / (sh998 + 5))); sheet(wc, wt, `${pre}壁 ${S.gbW}（3×6・上の継ぎ足し）`, 910, 1820, Math.ceil(col998 / per998), `${fmt(sh998)}の切れ端を1枚から${per998}本`); }
     if (S.rfCeilMat === "lami") sheet("ラミテン", S.lamiT || 5.5, `${pre}天井 ラミテン ${S.lamiT || 5.5}mm（3×6）`, 910, 1820, Math.ceil(area / 1.6562 * 1.05), `天井 ${fmt(area, 1)}㎡（石膏ボード・クロスの代わり）`);   /* CAD-837：新築でもラミテン */
     else if (!CM959[S.rfCeilMat]) sheet(cc, ct, `${pre}天井 ${S.gbC}（3×6）`, 910, 1820, Math.ceil(area / 1.6562 * 1.05), `天井 ${fmt(area, 1)}㎡`);   /* CAD-959：板張り・目透し・ジプトーンは石膏ボード無し */
   });
@@ -9535,7 +9592,8 @@ if (cut198 > 0){ const fo198 = Math.min(clOld, cut198); clOld -= fo198; clNew = 
     sheet("構造用合板", 12, "下屋 野地合板 12mm", 910, 1820, Math.ceil(ra / 1.6562 * 1.05), `屋根 ${fmt(ra, 1)}㎡`);
     if (wood) sheet("構造用合板", banT264, `下屋 床合板 ${banT264}mm`, 910, 1820, Math.ceil(g.L * g.d / 1e6 / 1.6562 * 1.05), `床 ${fmt(g.L * g.d / 1e6, 1)}㎡`);
     const [wc2, wt2] = gbParse(S.gbW), [cc2, ct2] = gbParse(S.gbC), iw = (g.L + 2 * g.d) * S.ch / 1e6;
-    sheet(wc2, wt2, `下屋 壁 ${S.gbW}`, 910, S.ch <= 2420 ? 2420 : 2730, Math.ceil(iw / (0.91 * (S.ch <= 2420 ? 2.42 : 2.73)) * 1.05), `壁 ${fmt(iw, 1)}㎡`);
+    const gs998 = window.BD998 ? BD998.len(1, S.ch) : (S.ch <= 2420 ? 2420 : 2730);   /* CAD-998：下屋の壁も床から桁の下＋30まで1枚（枚数は910の列の数） */
+    sheet(wc2, wt2, `下屋 壁 ${S.gbW}（${window.BD998 ? BD998.nm(gs998) : ""}）`, 910, gs998, Math.ceil(iw / (0.91 * Math.max(1, +S.ch || 2400) / 1000) * 1.05), `壁 ${fmt(iw, 1)}㎡`);
     sheet(cc2, ct2, `下屋 天井 ${S.gbC}`, 910, 1820, Math.ceil(g.L * g.d / 1e6 / 1.6562 * 1.05), `天井 ${fmt(g.L * g.d / 1e6, 1)}㎡`);
     work(roofKey(), roofLbl("下屋 屋根"), ra, "㎡");
     work("roofYaku", "下屋 雨押え（2階壁との取り合い）", g.L / 1000, "m");
@@ -49523,25 +49581,29 @@ body #st2 #zRow button:is(#zUndoBtn,#zRedoBtn):disabled{opacity:.6}
     ["kiso", "yuka", "hone", "ten", "koya", "dan", "danC", "ply", "noji", "sash"].forEach(function(k){ G[k].name = "kt_" + k; g.add(G[k]); });
     scene.add(g); SK980 = { root: g, G: G }; return SK980;
   }
-  function brdTex980(){
-    if (BTEX980) return BTEX980;
+  /* CAD-998（翔伍 12/08）：ボードの継ぎ目。L＝ボードの長さ（壁＝床から桁・胴差の下＋30まで届く定尺 BD998、天井＝3×6の1820）。
+     縦の継ぎ目は910ごと、横の継ぎ目は床（v=0）と L ごと＝壁は天井より上に来るので、部屋の中には縦の継ぎ目だけ見える */
+  function brdTex980(L){
+    L = +L > 0 ? Math.round(+L) : 1820; BTEX980 = BTEX980 || {}; if (BTEX980[L]) return BTEX980[L];
     var c = document.createElement("canvas"); c.width = 256; c.height = 512; var g = c.getContext("2d"), r = rng(980);
     g.fillStyle = "#e7e4dd"; g.fillRect(0, 0, 256, 512);
     for (var i = 0; i < 2600; i++){ g.fillStyle = "rgba(" + (r() < .5 ? "255,255,255" : "120,112,100") + "," + (r() * .07).toFixed(3) + ")"; g.fillRect(r() * 256, r() * 512, 2, 2); }
-    g.fillStyle = "rgba(110,104,95,.55)"; g.fillRect(0, 0, 256, 2); g.fillRect(0, 0, 2, 512);   /* ボードの継ぎ目（910×1820） */
-    g.fillStyle = "rgba(90,86,80,.5)"; for (var y = 18; y < 512; y += 56) [12, 128, 244].forEach(function(x){ g.fillRect(x - 1.5, y - 1.5, 3, 3); });   /* ビス */
-    BTEX980 = new T.CanvasTexture(c); BTEX980.wrapS = BTEX980.wrapT = T.RepeatWrapping; BTEX980.repeat.set(1 / .91, 1 / 1.82); if ("colorSpace" in BTEX980) BTEX980.colorSpace = T.SRGBColorSpace; BTEX980.anisotropy = 4;
-    return BTEX980;
+    g.fillStyle = "rgba(110,104,95,.55)"; g.fillRect(0, 0, 256, 2); g.fillRect(0, 0, 2, 512);   /* ボードの継ぎ目（910×L） */
+    var sy = 56 * 1820 / L;   /* ビスは長さが変わっても約200間隔 */
+    g.fillStyle = "rgba(90,86,80,.5)"; for (var y = 18; y < 512; y += sy) [12, 128, 244].forEach(function(x){ g.fillRect(x - 1.5, y - 1.5, 3, 3); });   /* ビス */
+    var t = new T.CanvasTexture(c); t.wrapS = t.wrapT = T.RepeatWrapping; t.repeat.set(1 / .91, 1000 / L); if ("colorSpace" in t) t.colorSpace = T.SRGBColorSpace; t.anisotropy = 4;
+    return (BTEX980[L] = t);
   }
+  function brdLen980(){ try { return window.BD998 ? BD998.len((S.fi || 0) > 0 ? 2 : 1, MODEL && MODEL.ch) : 1820; } catch(e){ return 1820; } }
   function mat980(st){
-    var on = st === 7, keys = { cloth: 1, ceil: 1, cap: 1, cut: 1, bare: 1 };
+    var on = st === 7, keys = { cloth: 1, ceil: 1, cap: 1, cut: 1, bare: 1 }, wk = { cloth: 1, cap: 1, cut: 1, bare: 1 }, bL = on ? brdLen980() : 1820;   /* CAD-998：壁の材料（wk）は壁のボードの長さ、天井だけの材料は3×6 */
     if (MODEL) MODEL.units.forEach(function(u){
-      if (u.kind === "wall" && u.d) (u.d.sp || []).concat(u.d.sm || []).forEach(function(g){ if (g && g.m && g.m !== "ext" && g.m !== "ubw") keys[g.m] = 1; });
+      if (u.kind === "wall" && u.d) (u.d.sp || []).concat(u.d.sm || []).forEach(function(g){ if (g && g.m && g.m !== "ext" && g.m !== "ubw"){ keys[g.m] = 1; wk[g.m] = 1; } });
       if (u.kind === "room" && u.d && u.d.cf) keys[u.d.cf] = 1;
     });
     Object.keys(MATS).forEach(function(k){
       var m = MATS[k]; if (!m || !m.color || !m.userData) return;
-      if (keys[k] && on){ if (!m.userData.b980) m.userData.b980 = { c: m.color.getHex(), map: m.map, r: m.roughness }; m.color.setHex(0xffffff); m.map = brdTex980(); m.roughness = .95; m.needsUpdate = true; }
+      if (keys[k] && on){ if (!m.userData.b980) m.userData.b980 = { c: m.color.getHex(), map: m.map, r: m.roughness }; m.color.setHex(0xffffff); m.map = brdTex980(wk[k] ? bL : 1820); m.roughness = .95; m.needsUpdate = true; }
       else if (m.userData.b980){ var b = m.userData.b980; m.color.setHex(b.c); m.map = b.map; m.roughness = b.r; delete m.userData.b980; m.needsUpdate = true; }
     });
     ["base", "crown", "tsuke841", "ao", "domaHaba"].forEach(function(k){ var m = MATS[k]; if (m) m.visible = st >= 8; });   /* 巾木・廻り縁・付け柱・陰の帯はクロスの後 */
@@ -49623,7 +49685,9 @@ body #st2 #zRow button:is(#zUndoBtn,#zRedoBtn):disabled{opacity:.6}
     dan: function(k){ var nm = { danW: "壁", danF: "床", danC: "天井" }[k], st = { danW: "グラスウール 105mm", danF: "押出法ポリスチレン", danC: "グラスウール 155mm" }[k], n2 = st; try { n2 = danName266(k, "") || st; } catch(e){}
       return { t: "断熱（" + nm + "）", sub: String(n2).replace(/^（|）$/g, "") + "。商品は、じゅうちゃんの定価データが届いたらカタログから選べるようにします", rows: [{ n: nm, k: k, d: true, b: 1, o: [[1, "入れる"], [0, "入れない"]] }] }; },
     board: function(w){ var L = w ? GBW : GBC, k = w ? "gbW" : "gbC";
-      return { t: "ボード（" + (w ? "壁" : "天井") + "）", sub: "見積のボードと同じです", rows: [{ n: w ? "壁" : "天井", k: k, d: w ? "石膏ボード 12.5" : "石膏ボード 9.5", o: L.map(function(v){ return [v, v.replace("石膏ボード ", "PB ")]; }) }] }; }
+      var sub = "見積のボードと同じです";
+      if (w && window.BD998){ try { var f9 = (S.fi || 0) > 0 ? 2 : 1, L9 = BD998.len(f9, MODEL && MODEL.ch); sub = BD998.nm(L9) + "（" + L9 + "）：" + (S.mode === "rf" ? "床から天井まで" : "床から" + BD998.what(f9) + "の下＋30（" + Math.round(BD998.need(f9, MODEL && MODEL.ch)) + "）まで1枚") + "・見積と同じです"; } catch(e){} }   /* CAD-998 */
+      return { t: "ボード（" + (w ? "壁" : "天井") + "）", sub: sub, rows: [{ n: w ? "壁" : "天井", k: k, d: w ? "石膏ボード 12.5" : "石膏ボード 9.5", o: L.map(function(v){ return [v, v.replace("石膏ボード ", "PB ")]; }) }] }; }
   };
   function partOf980(o){ var g = o, grp = ""; while (g){ if (g.name && /^kt_/.test(g.name)){ grp = g.name.slice(3); break; } g = g.parent; } var p = (o.material && o.material.userData && o.material.userData.part) || ""; return { grp: grp, part: p }; }
   function lit980(part){   /* 押した層の部材を青く光らせる（選ぶ板を閉じたら戻す） */
@@ -64656,7 +64720,7 @@ window.AREA816 = { get: function(){
 <script id="upd855">
 /* CAD-855：新しい版へ自動で切り替える。公開のたびに、この番号と version.json の番号をそろえる */
 (function(){
-  var V = "CAD-997", K = "cadUpd855";
+  var V = "CAD-998", K = "cadUpd855";
   window.APP_VER = V;
   function num(v){ var m = String(v || "").match(/(\d+)/); return m ? +m[1] : 0; }
   function go(v){ try { if (typeof save === "function") save(); } catch(e){} try { sessionStorage.setItem(K, v); } catch(e){} var c = ""; try { c = new URLSearchParams(location.search).get("cat") || ""; } catch(e){} location.replace(location.pathname + "?v=" + encodeURIComponent(v) + (c ? "&cat=" + encodeURIComponent(c) : "") + location.hash); }
