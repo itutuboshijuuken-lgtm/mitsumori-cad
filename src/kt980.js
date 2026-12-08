@@ -248,6 +248,9 @@
       else if (r.kind === "e" && KJ987){ TSUGI987.split(-52.5, r.L + 52.5, KJ987[(F.runs || []).indexOf(r)], 6).forEach(function(v){ beam(G.hone, at(v[0]), at(v[1]), 105, zb, zb + KH, COL.keta); }); }   /* CAD-987：桁は柱の真上で継ぐ（見積・小屋伏図と同じ継ぎ目） */
       else beam(G.hone, at(-52.5), at(r.L + 52.5), 105, zb, zb + (r.kind === "e" ? KH : 105), COL.keta);
     });
+    /* CAD-994：いちばん上の階で、引き戸の戸袋の中の柱を抜いた所は、開口の上の梁（柱から柱。大きさは KOZO の obeam＝見積と同じ）。天は頭つなぎ・桁にそろえて下へ */
+    if (!up) (F.hang994 || []).forEach(function(h, i){ var ob = (KZ && KZ.obeam && KZ.obeam.length === F.hang994.length) ? KZ.obeam[i] : null, hh = ob ? +ob.h || 150 : 150, top = zb + (h.kind === "e" ? KH : 105);
+      beam(G.hone, [h.ax, h.ay], [h.bx, h.by], 105, top - hh, top + 1, COL.hari); cnt("obeam"); });
     /* 2階建の1階：2階の床の胴差・梁・小梁（2階床伏図と同じ）。天＝胴差の上 */
     if (up && low && KZ && !opt.skipUp){   /* 家の骨組みの画面（階を重ねる）は、上の階の番で描くので skipUp */
       var ZT = zb + 150;
