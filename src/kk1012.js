@@ -14,6 +14,9 @@
   function form(q){ try { return partForm292(q); } catch(e){ return "full"; } }
   function isFlat(o){ var s = ""; try { s = JSON.stringify([o.plan, o.pname, o.name, o.cat705, o.cat931]); } catch(e){} return /フラット/.test(s); }
   function ksig(o){ return [Math.round(+o.x || 0), Math.round(+o.y || 0), Math.round(+o.w || 0), Math.round(+o.d || 0), o.dir || "n", o.fb ? 1 : 0].join(","); }
+  function ovl(a, b){ var ah = Math.abs(a.y1 - a.y2) < 1, bh = Math.abs(b.y1 - b.y2) < 1; if (ah !== bh) return 0;
+    if (ah){ if (Math.abs(a.y1 - b.y1) > 2) return 0; return Math.min(Math.max(a.x1, a.x2), Math.max(b.x1, b.x2)) - Math.max(Math.min(a.x1, a.x2), Math.min(b.x1, b.x2)); }
+    if (Math.abs(a.x1 - b.x1) > 2) return 0; return Math.min(Math.max(a.y1, a.y2), Math.max(b.y1, b.y2)) - Math.max(Math.min(a.y1, a.y2), Math.min(b.y1, b.y2)); }
   function geo0(q){ return [Math.round(q.x1), Math.round(q.y1), Math.round(q.x2), Math.round(q.y2)].join(","); }
   function geo(q){ return geo0(q) + "," + Math.round(+q.top || 0); }
   function want(o, P){   /* そのキッチンの後ろで、まだ壁の無い所（立てる腰壁の線） */
@@ -51,7 +54,8 @@
         if (o.ko1012ids.some(function(id){ return !P.some(function(q){ return q && q.id === id; }); })){ o.ko1012 = "off"; drop(function(q){ return q.auto1012 === o.nid; }); delete o.ko1012ids; ch = true; return; }   /* 消した＝要らない */
         /* CAD-1019（翔伍 12/08「ここの壁実際は910」）：後ろの壁を縮めた・伸ばした時は、自動の腰壁も空いた所に合わせ直す（翔伍が腰壁を動かした・高さを変えた時はそのまま） */
         var edited = mine.some(function(q){ return q.geo1012 && q.geo1012 !== geo(q); }), cur = mine.map(geo0).sort().join("|"), nw = want(o, P).map(geo0).sort().join("|");
-        if (edited || cur === nw) return;
+        var hit = mine.some(function(q){ return P.some(function(z){ return z && z !== q && !z.auto1012 && !gone(z) && form(z) !== "open" && ovl(q, z) > 2; }); });   /* CAD-1021：上に壁を描いたら、動かした腰壁でもゆずる */
+        if ((edited && !hit) || cur === nw) return;
       }
       var fl1015 = isFlat(o), h = mine.length ? (+mine[0].top || KH) : (fl1015 ? 850 : KH); if (mine.length)   /* CAD-1015（翔伍「フラットでも腰壁いるんじゃない？」）：フラットは天板の高さ850まで・上は天板がのる */ drop(function(q){ return q.auto1012 === o.nid; });   /* キッチンを動かした時は立て直す（高さはそのまま） */
       var ids = [];
