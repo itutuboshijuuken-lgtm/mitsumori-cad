@@ -233,6 +233,12 @@
         var s0 = Math.max(0, o[0] - 45), s1 = Math.min(r.L, o[1] + 45), a0 = null, c0 = null;
         if (r.kind === "e"){ PT.forEach(function(t){ if (t <= o[0] + 1) a0 = t; if (c0 === null && t >= o[1] - 1) c0 = t; }); if (a0 !== null) s0 = Math.min(a0 + 52.5, s0); if (c0 !== null) s1 = Math.max(c0 - 52.5, s1); }
         if (head < zb - 50){ beam(G.hone, at(s0), at(s1), 105, head, head + 45, COL.uke); cnt("magusa"); }   /* まぐさ 105×45 */
+        /* CAD-1018（翔伍 12/08「ドア枠の上のまぐさ間柱ないし」）：間仕切りのドア・開口の上にも、まぐさの上に短い間柱（通り芯から455ごと）。外壁は framePos の opStuds が持っている */
+        if (r.kind === "p" && head < zb - 120){
+          var top18 = Math.min(zb, ch + 80), hx18 = Math.abs(r.ux) > 0.99, hy18 = Math.abs(r.uy) > 0.99, ph18 = 0;
+          try { if (hx18 || hy18){ var bb18 = bbox(), s18 = hx18 ? r.ax : r.ay, sg18 = hx18 ? Math.sign(r.ux) : Math.sign(r.uy), o18 = hx18 ? bb18.x0 : bb18.y0; ph18 = ((sg18 * (o18 - s18)) % 455 + 455) % 455; } } catch(e18){}
+          if (top18 - head > 120) for (var t18 = ph18; t18 < r.L; t18 += 455){ if (t18 <= o[0] + 50 || t18 >= o[1] - 50) continue; var q18 = at(t18); post(G.hone, q18[0], q18[1], r.ux, r.uy, mw(false), MD, head + 45, top18, COL.ma); cnt("ma" + mw(false)); }
+        }
         if (sill > 60){ beam(G.hone, at(s0), at(s1), 105, sill - 45, sill, COL.uke); cnt("madodai"); }   /* 窓台 105×45 */
         /* 窓の横のすき間（窓台とまぐさの間）＝見積 CAD-494 と同じ決まり。片側＝柱の面から窓まで−7.5（クリアランス両側15）
            9未満＝無し／9〜30＝合板12か9／30〜135＝間柱45・30を3本まで＋残りに合板／135超＝サッシの横に間柱1本＋柱との間に上下2本の水平の受け */
