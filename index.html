@@ -7876,14 +7876,19 @@ function framePos(){
     };
     const byKey = {};
     S.edges.forEach((e, i) => { if (i === S.noWall) return; const r = addRun(pv[i], pv[(i + 1) % pv.length], "e", false); if (r) byKey["e" + i] = r; });
-    (S.parts2D || []).forEach((q, j) => { const st = pState(q); if (st === "remove") return; const r = addRun([q.x1, q.y1], [q.x2, q.y2], "p", st === "new"); if (r){ byKey["p" + j] = r; r.q = q; } });
+    /* CAD-988（翔伍 12/08 綾羅木1-2の2階「間柱間隔おかしい」）：外壁の線の上にそっくり重なって描かれた間仕切りは、外壁そのもの＝別の壁として数えない。
+       前は重なった間仕切りの端に柱が立ち、その間仕切りの間柱も外壁に並んで、柱のすぐ横に間柱が来ていた。そこに付いた建具は外壁に付け替える */
+    const onExt987 = (a, c) => { for (const e of runs){ if (e.kind !== "e") continue; const tA = (a[0] - e.ax) * e.ux + (a[1] - e.ay) * e.uy, tB = (c[0] - e.ax) * e.ux + (c[1] - e.ay) * e.uy, dA = Math.abs((a[0] - e.ax) * e.uy - (a[1] - e.ay) * e.ux), dB = Math.abs((c[0] - e.ax) * e.uy - (c[1] - e.ay) * e.ux);
+        if (dA <= 1.5 && dB <= 1.5 && Math.min(tA, tB) >= -1.5 && Math.max(tA, tB) <= e.L + 1.5) return {e, t0: tA, dir: tB >= tA ? 1 : -1}; } return null; };
+    const alias987 = {};
+    (S.parts2D || []).forEach((q, j) => { const st = pState(q); if (st === "remove") return; const ov = onExt987([q.x1, q.y1], [q.x2, q.y2]); if (ov){ alias987[j] = ov; return; } const r = addRun([q.x1, q.y1], [q.x2, q.y2], "p", st === "new"); if (r){ byKey["p" + j] = r; r.q = q; } });
     if (!runs.length) return Z;
     // 開口: サッシのホスト先のランに pos〜pos+w（pvSashes と同じクランプ）
     (S.sashes || []).forEach((sa, si987) => {
       if (!sa.drawn || !sa.host) return;
-      const r = byKey[(sa.host.t === "p" ? "p" : "e") + sa.host.i]; if (!r) return;
+      const al = sa.host.t === "p" ? alias987[sa.host.i] : null, r = al ? al.e : byKey[(sa.host.t === "p" ? "p" : "e") + sa.host.i]; if (!r) return;
       const w = +sa.w || 0; if (!(w > 1) || w >= r.L + 1) return;
-      const o0 = Math.max(0, Math.min(+sa.pos || 0, Math.max(0, r.L - w)));
+      const o0 = al ? Math.max(0, Math.min(al.dir > 0 ? al.t0 + (+sa.pos || 0) : al.t0 - (+sa.pos || 0) - w, Math.max(0, r.L - w))) : Math.max(0, Math.min(+sa.pos || 0, Math.max(0, r.L - w)));   /* CAD-988：重なった間仕切りの建具は外壁の上で同じ場所に */
       r.ops.push([o0, Math.min(r.L, o0 + w)]);
       r.opsD.push({h: +sa.h || 0, cat: sa.cat || "", sill: MS966(sa), si: si987, g987: !!sa.g987});   /* CAD-987：si＝S.sashes の番号、g987＝この窓は柱を455の割り付けのまま（227.5にずらさない） */   // CAD-161: 短い間柱の長さの根拠（サッシの高さ・種類）
     });
@@ -7910,7 +7915,11 @@ function framePos(){
       const s0 = hx ? r.ax : r.ay, sg = hx ? Math.sign(r.ux) : Math.sign(r.uy), o0 = hx ? bb454.x0 : bb454.y0, w0 = s0 + sg * o[0], w1 = s0 + sg * o[1];
       const lo = Math.min(w0, w1) - 60, hi = Math.max(w0, w1) + 60, bay = Math.max(2 * M2, Math.ceil((hi - lo) / M2 - 1e-6) * M2);
       let best = [o0 + Math.floor((lo - o0) / M2 + 1e-6) * M2, o0 + Math.ceil((hi - o0) / M2 - 1e-6) * M2];
-      if (best[1] - best[0] > bay + 1){ let cd = null; for (let q = o0 + Math.ceil((hi - bay - o0) / M1 - 1e-6) * M1; q <= lo + 1e-6; q += M1){ const sc = Math.abs(q + bay / 2 - (lo + hi) / 2); if (!cd || sc < cd[2]) cd = [q, q + bay, sc]; } if (cd) best = [cd[0], cd[1]]; }
+      if (best[1] - best[0] > bay + 1){ let cd = null; for (let q = o0 + Math.ceil((hi - bay - o0) / M1 - 1e-6) * M1; q <= lo + 1e-6; q += M1){ const sc = Math.abs(q + bay / 2 - (lo + hi) / 2); if (!cd || sc < cd[2]) cd = [q, q + bay, sc]; }
+        /* CAD-988（綾羅木1-2：1690の窓が227.5の割り付けから12〜17mmずれていて、1,820に入らず2,275のままだった）：
+           227.5の上で納まらない時は、納まる範囲（柱の面＋すき間7.5を守る）の中で、227.5の割り付けにいちばん近い所へ柱を寄せる（数mmずらす） */
+        if (!cd && hi - bay <= lo + 1e-6){ const g = o0 + Math.round((lo - o0) / M1) * M1, q = Math.round(Math.max(hi - bay, Math.min(lo, g)) * 2) / 2; cd = [q, q + bay]; }
+        if (cd) best = [cd[0], cd[1]]; }
       const tA = sg * (best[0] - s0), tB = sg * (best[1] - s0), t0 = Math.min(tA, tB), t1 = Math.max(tA, tB);
       return (t0 >= -0.5 && t1 <= r.L + 0.5) ? [Math.max(0, t0), Math.min(r.L, t1)] : null; };
     // 交点・取り合い（他のランの端点が触れる所＋交差）
@@ -7941,7 +7950,9 @@ function framePos(){
         if (BY985){ const gA987 = snapT454(r, o[0], -1), gB987 = snapT454(r, o[1], 1); if (gA987 !== null && gB987 !== null && (Math.abs(BY985[0] - gA987) > 1 || Math.abs(BY985[1] - gB987) > 1)) (Z.sh987 = Z.sh987 || []).push({si: r.opsD[oi] ? r.opsD[oi].si : -1, kind: r.kind, hx: Math.abs(r.ux) > 0.99, bay: [BY985[0], BY985[1]], grid: [gA987, gB987], pa: [r.ax + r.ux * BY985[0], r.ay + r.uy * BY985[0]], pb: [r.ax + r.ux * BY985[1], r.ay + r.uy * BY985[1]]}); } [o[0], o[1]].forEach((f, side) => { if (base.some(t => Math.abs(t - f) <= 105)) return; if (jambOp){ r.jambs.push(f); return; }
         /* CAD-454（Opus）：窓・ドアの脇の柱は、455の割り付け（外形の角から）の上に立てる。開口の外側の一番近い割り付けへ（サッシは柱の間に納め、すき間は窓まぐさ・窓台・間柱で受ける）。
            割り付けから外れた所に柱を立てると、455より狭い柱の間ができて筋交いが入らず、構造図としても不自然になる */
-        const gT = BY985 ? BY985[side] : snapT454(r, f, side ? 1 : -1); if (gT !== null && !base.some(t => Math.abs(t - gT) <= 105) && !inOp(r, gT)) ts.add(gT); else if (gT === null) ts.add(f);
+        const gT = BY985 ? BY985[side] : snapT454(r, f, side ? 1 : -1);
+        if (BY985 && gT !== null && base.some(t => side ? (t >= gT - 0.5 && t - gT < M2 - 0.5) : (t <= gT + 0.5 && gT - t < M2 - 0.5))) return;   /* CAD-988：窓の柱の外側455以内に取り合いの柱がある時は、その柱が窓の柱を兼ねる（455より狭い柱の間を作らない） */
+        if (gT !== null && !base.some(t => Math.abs(t - gT) <= 105) && !inOp(r, gT)) ts.add(gT); else if (gT === null) ts.add(f);
         const win487 = /窓|掃|FIX/.test(dc) && !/玄関|勝手口|ドア/.test(dc);
         /* CAD-487（本人の決定 2026-11-21「それが正規のやり方」）：窓は柱と柱の間に収める。柱は窓の外側の一番近い455の割り付けに立て（455か910かは窓の位置で決まる）、
            まぐさ・窓台は柱に欠き込んで掛けるので、窓の脇の受け（窓柱）は立てない。窓の所の間柱は窓台・まぐさの位置で切って納める（短い間柱は従来通り）。
@@ -7961,6 +7972,7 @@ function framePos(){
             const op = r.ops.find(o => cand > o[0] + 1 && cand < o[1] - 1);
             cand = op[1]; { const g454 = snapT454(r, op[1], 1); if (g454 !== null && !inOp(r, g454)) cand = g454; }   /* CAD-454：開口の先も割り付けの上に */
             if (cand <= a + 0.5 || cand >= b - 0.5) break;
+            if (b - cand < M2 - 0.5) break;   /* CAD-988：開口の先に、もう窓の柱が立っている（10mm横に2本立っていた） */
           }
           ts.add(cand); a = cand;
         }
@@ -64490,7 +64502,7 @@ window.AREA816 = { get: function(){
 <script id="upd855">
 /* CAD-855：新しい版へ自動で切り替える。公開のたびに、この番号と version.json の番号をそろえる */
 (function(){
-  var V = "CAD-987", K = "cadUpd855";
+  var V = "CAD-988", K = "cadUpd855";
   window.APP_VER = V;
   function num(v){ var m = String(v || "").match(/(\d+)/); return m ? +m[1] : 0; }
   function go(v){ try { if (typeof save === "function") save(); } catch(e){} try { sessionStorage.setItem(K, v); } catch(e){} var c = ""; try { c = new URLSearchParams(location.search).get("cat") || ""; } catch(e){} location.replace(location.pathname + "?v=" + encodeURIComponent(v) + (c ? "&cat=" + encodeURIComponent(c) : "") + location.hash); }
