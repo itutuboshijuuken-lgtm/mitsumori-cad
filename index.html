@@ -58657,7 +58657,7 @@ window.WHY724 = function(why){
       var wf = r.kind === "p" ? (r.wf || "full") : "full"; if (wf === "open" || wf === "fuka") return; if (fl === 1 && (wf === "koshi" || wf === "tare")) return;
       var hx = Math.abs(r.ay - r.by) < 1, vy = Math.abs(r.ax - r.bx) < 1; if (!hx && !vy){ skew.push({fl: fl, r: r}); return; }
       var s = hx ? r.ax : r.ay, e = hx ? r.bx : r.by, dir = e >= s ? 1 : -1, a = Math.min(s, e), b = Math.max(s, e);
-      out.push({fl: fl, id: fl + (r.kind === "e" ? "e" : "p") + i, ax: hx ? "x" : "y", c: hx ? r.ay : r.ax, a: a, b: b, ext: r.kind === "e", isNew: r.isNew, low: (wf === "koshi" || wf === "tare") ? 1 : 0, hq: +r.hq || 0,
+      out.push({fl: fl, id: fl + (r.kind === "e" ? "e" : "p") + i, ax: hx ? "x" : "y", c: hx ? r.ay : r.ax, a: a, b: b, ext: r.kind === "e", isNew: r.isNew, low: (wf === "koshi" || wf === "tare") ? 1 : 0, ko: wf === "koshi" ? 1 : 0, hq: +r.hq || 0,
         ops: r.ops.map(function(o){ var p0 = s + dir * o[0], p1 = s + dir * o[1]; return [Math.min(p0, p1), Math.max(p0, p1)]; })});
     });
     return out;
@@ -58769,6 +58769,9 @@ window.WHY724 = function(why){
       var STH = []; try { var t1h = (S.fi || 0) === 0 ? (S.tenken || []) : ((S.fl[0] && S.fl[0].snap && S.fl[0].snap.tenken) || []);
         t1h.forEach(function(o){ if (!o || o.k !== "stair" || !HB.__stairGeo537) return; var g = HB.__stairGeo537(o); if (!g || !g.corners || !g.corners.length) return; var xs = g.corners.map(function(p){ return p[0]; }), ys = g.corners.map(function(p){ return p[1]; });
           STH.push([Math.min.apply(null, xs), Math.min.apply(null, ys), Math.max.apply(null, xs), Math.max.apply(null, ys)]); }); } catch(e){ STH = []; }
+      /* CAD-1000（綾羅木：穴のふち 910 と階段の腰壁 937.5 の2本の梁が並んでいた）：穴のふちから60以内に同じ向きの壁の線があれば、そこへそろえて1本の梁にする */
+      STH = STH.map(function(h){ var snap = function(ax, c, a, b){ var best = null, m = (a + b) / 2; Object.keys(LN).forEach(function(k){ var L = LN[k]; if (L.ax !== ax || Math.abs(L.c - c) > 60) return; if (!L.segs.some(function(g){ return m >= g.a - 1 && m <= g.b + 1; })) return; if (best === null || Math.abs(L.c - c) < Math.abs(best - c)) best = L.c; }); return best === null ? c : best; };
+        return [snap("y", h[0], h[1], h[3]), snap("x", h[1], h[0], h[2]), snap("y", h[2], h[1], h[3]), snap("x", h[3], h[0], h[2])]; });
       var inHole = function(x, y){ return STH.some(function(h){ return x > h[0] + 1 && x < h[2] - 1 && y > h[1] + 1 && y < h[3] - 1; }); };
       STH.forEach(function(h){ [["x", h[1], h[0], h[2]], ["x", h[3], h[0], h[2]], ["y", h[0], h[1], h[3]], ["y", h[2], h[1], h[3]]].forEach(function(e){ var m = mid(e[0], e[1], (e[2] + e[3]) / 2);
         if (onEdge(P2poly, m[0], m[1]) || !inPoly(P2poly, m[0], m[1])) return; lineOf(e[0], e[1]).segs.push({a: e[2], b: e[3], gird: true, hole: true}); }); });
@@ -58885,7 +58888,7 @@ window.WHY724 = function(why){
         sp.kids.forEach(function(k){ if (!k.sp.done) return; var c = k.sp.cal; sp.pl.push({a: k.t, P: k.end === "a" ? c.RA : c.RB, Pd: k.end === "a" ? c.RAd : c.RBd}); sp.minH = Math.max(sp.minH, k.sp.h); });
         var m = (sp.a + sp.b) / 2, w1 = wallAt(W1b, sp.L.ax, sp.L.c, m, 2), w2 = wallAt(W2, sp.L.ax, sp.L.c, m, 2);
         sp.role = w1 && w1.w.ext ? "dosa" : (w2 && w2.w.ext) ? "dosa" : w1 ? "maji" : w2 ? "uke2" : "uke"; sp.open1 = !!(w1 && !w1.solid); sp.w2 = !!w2;
-        sp.hung = !sp.na.col || !sp.nb.col; sp.cal = beamCalc(sp.len, sp.pl); sp.need = needH(sp.len, sp.cal, sp.role === "dosa" ? MTk : MT, sp.hung, Math.max(sp.minH, minRole[sp.role] || 0)); sp.h = sp.need.h; sp.done = true; done++;
+        sp.hung = !sp.na.col || !sp.nb.col; sp.cal = beamCalc(sp.len, sp.pl); sp.ko = !!(w2 && w2.w && w2.w.ko); sp.need = needH(sp.len, sp.cal, sp.role === "dosa" ? MTk : MT, sp.hung, Math.max(sp.minH, minRole[sp.role] || 0, sp.ko ? 150 : 0));   /* CAD-1000（翔伍 12/08「ここは腰壁のホゾがあるから」＝綾羅木の実物 105×150）：上に腰壁が乗る床梁は、腰壁の柱のほぞを受けるので150以上 */ sp.h = sp.need.h; sp.done = true; done++;
         if (sp.na.col) addColN(sp.na.x, sp.na.y, sp.cal.RA / 1000); if (sp.nb.col) addColN(sp.nb.x, sp.nb.y, sp.cal.RB / 1000);
         [["a", sp.na, sp.cal.RA], ["b", sp.nb, sp.cal.RB]].forEach(function(e){ if (e[1].col) return; var R = e[2] / 1000; if (R > 8) out.joint.push({x: e[1].x, y: e[1].y, R: R, kind: R > 20 ? "col" : "kana"});
           if (R > 20) out.warn.push({lv: 2, t: "梁が梁に掛かる所の力が大きすぎます（約" + Math.round(R) + "kN）：この下（1階）に柱を足してください", p: [e[1].x, e[1].y]}); });
@@ -64723,7 +64726,7 @@ window.AREA816 = { get: function(){
 <script id="upd855">
 /* CAD-855：新しい版へ自動で切り替える。公開のたびに、この番号と version.json の番号をそろえる */
 (function(){
-  var V = "CAD-999", K = "cadUpd855";
+  var V = "CAD-1000", K = "cadUpd855";
   window.APP_VER = V;
   function num(v){ var m = String(v || "").match(/(\d+)/); return m ? +m[1] : 0; }
   function go(v){ try { if (typeof save === "function") save(); } catch(e){} try { sessionStorage.setItem(K, v); } catch(e){} var c = ""; try { c = new URLSearchParams(location.search).get("cat") || ""; } catch(e){} location.replace(location.pathname + "?v=" + encodeURIComponent(v) + (c ? "&cat=" + encodeURIComponent(c) : "") + location.hash); }
