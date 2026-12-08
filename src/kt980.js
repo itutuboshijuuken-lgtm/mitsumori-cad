@@ -198,12 +198,21 @@
     }
 
     /* ---------- 壁：柱・間柱・窓まわり（framePos＝柱壁伏図・見積と同じ） ---------- */
+    /* CAD-1017（翔伍 12/08「腰壁上まで行ってるし」）：腰壁の柱・間柱は腰壁の高さまで、垂れ壁は天井から下がった所から上だけ。
+       取り合いの柱（天井までの壁にも乗っている柱）は今まで通り上まで */
+    var LOW17 = [], FULL17 = [];
+    (F.runs || []).forEach(function(r){ if (r.wf === "open") return; ((r.wf === "koshi" || r.wf === "tare") ? LOW17 : FULL17).push(r); });
+    var onR17 = function(r, x, y){ var dx = r.bx - r.ax, dy = r.by - r.ay, L2 = dx * dx + dy * dy; if (!L2) return false; var t = ((x - r.ax) * dx + (y - r.ay) * dy) / L2; if (t < -0.002 || t > 1.002) return false; return Math.hypot(r.ax + dx * t - x, r.ay + dy * t - y) <= 2; };
+    var span17 = function(x, y){ if (!LOW17.length || FULL17.some(function(r){ return onR17(r, x, y); })) return null; var r = LOW17.filter(function(q){ return onR17(q, x, y); })[0]; if (!r) return null;
+      var h = +r.hq || 900; return r.wf === "koshi" ? { lo: null, hi: Math.max(ZD + 200, h - 25) } : { lo: Math.max(ZD + 200, (ch || 2400) - h + 25), hi: null }; };
     var zTopP = function(k){ return k === "p" && !up ? zb : zb; };
-    (F.posts || []).forEach(function(p){ if (!p.k) return; post(G.hone, p.x, p.y, 1, 0, 105, 105, ZD, zTopP(p.k), COL.hashira); cnt("hashira"); });
+    (F.posts || []).forEach(function(p){ if (!p.k) return; var s17 = span17(p.x, p.y); post(G.hone, p.x, p.y, 1, 0, 105, 105, (s17 && s17.lo !== null) ? s17.lo : ZD, (s17 && s17.hi !== null) ? s17.hi : zTopP(p.k), COL.hashira); cnt("hashira"); });
     /* 間柱の太さ＝仕様の mabaSec（45×105 など）。数え方 mabaKata＝mix の時だけ、継ぎ目（thick）以外は30（framePos・見積と同じ） */
     var MS = [45, 105]; try { MS = mabaSecP(); } catch(e){} var mix = S.mabaKata === "mix", mw = function(th){ return mix ? (th ? MS[0] : 30) : MS[0]; }, MD = MS[1] || 105;
     /* CAD-995（翔伍 12/08「中はごうしょうの上に間柱をたてます」）：剛床の階は、間仕切りの間柱を合板の上から立てる（柱・外周の間柱は合板を欠いて胴差・土台から） */
-    (F.studs || []).forEach(function(s){ if (!s.k) return; var w = mw(s.thick); post(G.hone, s.x, s.y, s.ux, s.uy, w, MD, (gsF && s.k === "p") ? ZD + PG : ZD, s.k === "p" ? Math.min(zb, ch + 80) : zb, COL.ma); cnt("ma" + w); });
+    (F.studs || []).forEach(function(s){ if (!s.k) return; var w = mw(s.thick), s17 = span17(s.x, s.y), z0 = (gsF && s.k === "p") ? ZD + PG : ZD, z1 = s.k === "p" ? Math.min(zb, ch + 80) : zb;
+      if (s17){ if (s17.hi !== null) z1 = s17.hi; if (s17.lo !== null) z0 = s17.lo; }
+      post(G.hone, s.x, s.y, s.ux, s.uy, w, MD, z0, z1, COL.ma); cnt("ma" + w); });
     (F.opStuds || []).forEach(function(s){
       var w = mw(s.thick), sill = +s.sill || 0, head = sill + (+s.h || 0);
       if (s.seg === "dn" && sill > 60) post(G.hone, s.x, s.y, s.ux, s.uy, w, MD, ZD, sill - 45, COL.ma);
