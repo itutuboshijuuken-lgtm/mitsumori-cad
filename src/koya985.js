@@ -112,6 +112,25 @@
     var d = t.k * (+S.moyaP || 910), best = null; R.ms.forEach(function(m){ if (m.top) return; var x = Math.min(m.x, R.W - m.x), e = Math.abs(x - d); if (!best || e < best.e) best = {e: e, L: m.L}; });
     return best && best.e < 30 ? best.L : 0;
   }
+  /* CAD-987（翔伍 12/08）：小屋束の振れ止めと桁行筋交い。どちらも 15×90 の貫。切妻・片流れ・寄棟とも同じ決まり（前は切妻・片流れの見積に雲筋交いだけ）
+     ・振れ止め：小屋梁（飛び梁も）の上に立つ束を、梁間の向き（梁に沿って）に水平につなぐ。束の高さ300以上の束だけ（短い束は母屋・梁で足りる）
+     ・桁行筋交い：母屋・棟木の通りごとに、束から束へ斜め（束の頭→となりの束の足、向きを交互に）。束の高さ400以上のところ
+     ・壁の上の束（妻壁など）は壁で振れが止まるので入れない
+     hOf(t)＝束の長さ。返す：fure [{a, b, L, ts}]・suji [{a, b, ta, tb, g, L}]（a・b は平面の点） */
+  function brace(KC, hOf){
+    var out = {fure: [], suji: []}; if (!KC || !KC.ok) return out;
+    var H = function(t){ var h = 0; try { h = +hOf(t) || 0; } catch(e){ h = 0; } return h; };
+    var lines = KC.beams.concat(KC.tobi || []);
+    lines.forEach(function(B){ var dx = B.b[0] - B.a[0], dy = B.b[1] - B.a[1], L = Math.hypot(dx, dy); if (L < 300) return; var ux = dx / L, uy = dy / L;
+      var on = KC.tsuka.filter(function(t){ return t.on !== "wall" && segD([t.x, t.y], B.a, B.b) < TOL && H(t) >= 300; }).map(function(t){ return {t: t, s: (t.x - B.a[0]) * ux + (t.y - B.a[1]) * uy}; }).sort(function(p, q){ return p.s - q.s; });
+      if (on.length < 2) return; var s0 = on[0].s - 75, s1 = on[on.length - 1].s + 75;
+      out.fure.push({a: [B.a[0] + ux * s0, B.a[1] + uy * s0], b: [B.a[0] + ux * s1, B.a[1] + uy * s1], L: Math.round(s1 - s0), ts: on.map(function(o){ return o.t; })}); });
+    KC.mem.forEach(function(m){ var dx = m.b[0] - m.a[0], dy = m.b[1] - m.a[1], L = Math.hypot(dx, dy); if (L < 300) return; var ux = dx / L, uy = dy / L, k = 0;
+      var on = KC.tsuka.filter(function(t){ return t.on !== "wall" && segD([t.x, t.y], m.a, m.b) < 30; }).map(function(t){ return {t: t, s: (t.x - m.a[0]) * ux + (t.y - m.a[1]) * uy}; }).sort(function(p, q){ return p.s - q.s; });
+      for (var i = 0; i + 1 < on.length; i++){ var A = on[i], C = on[i + 1], g = C.s - A.s, h = Math.min(H(A.t), H(C.t)) - 100; if (g < 300 || g > MAXS + 1 || h < 300) continue;
+        var dn = (k++ % 2) === 0; out.suji.push({a: [A.t.x, A.t.y], b: [C.t.x, C.t.y], ta: dn ? A.t : C.t, tb: dn ? C.t : A.t, g: Math.round(g), L: Math.round(Math.hypot(g, h) + 100)}); } });
+    return out;
+  }
   window.koyaPos985 = pos;
-  window.KOYA985 = {calc: calc, pos: pos, lenOf: lenOf, v: 985};
+  window.KOYA985 = {calc: calc, pos: pos, lenOf: lenOf, brace: brace, v: 987};
 })();
