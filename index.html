@@ -56577,6 +56577,7 @@ body #st2 #zRow button:is(#zUndoBtn,#zRedoBtn):disabled{opacity:.6}
   }
   function draw(){
     if (st.planOk){ var pp931 = (st.d.pick || []).filter(function(p){ return p.id === "plan"; })[0]; if (pp931){ var cv931 = (pp931.values || []).filter(function(v){ return v.id === st.sel.plan; })[0]; if (!cv931 || !st.planOk(cv931)){ var o931 = (pp931.values || []).filter(st.planOk), f931 = o931.filter(function(v){ return !/II型|2列|コンロ側|シンク側/.test(v.name || ""); })[0] || o931[0]; if (f931){ st.sel.plan = f931.id; if (!stepOn740()) fix(st.d, st.sel); } } } }   /* CAD-931 */
+    if (q1028On()){ if (!st.sd740){ var e28 = start740(); if (e28){ goFile740(e28); return; } } drawQ1028(); return; }   /* CAD-1028：室内ドアは、絵で選ぶかんたんな画面から */
     if (stepOn740()){ if (!st.sd740){ var e740 = start740(); if (e740){ goFile740(e740); return; } }
       if (st.planOk && st.pk931 !== st.ent.file && (st.d.pick || []).some(function(p){ return p.id === "plan"; })){ st.pk931 = st.ent.file; st.dn740 = st.dn740 || {}; st.dn740.plan = 1; fix740(); }   /* CAD-931：形で決めたプランは「決めた事」に（選び直しは上から） */
       drawStep740(); return; }
@@ -56806,6 +56807,86 @@ body #st2 #zRow button:is(#zUndoBtn,#zRedoBtn):disabled{opacity:.6}
     if (!v.sub){ var ds1026 = desc1026(v.name); if (ds1026) v = Object.assign({}, v, { sub: ds1026 }); }
     return "<button type='button' class='btn sub' data-s740='" + esc(sid) + "' data-v='" + esc(v.id) + "' style='" + BTN740 + ";" + (on ? "background:#E6EFFA;border-color:var(--ai,#2563B0);color:var(--ai,#2563B0);" : "") + (im ? "display:inline-flex;align-items:center;gap:8px;padding:4px 12px 4px 6px;" : "") + "'>" + im + "<span>" + esc(v.name) + (v.sub ? "<br><span style='font-size:12px;font-weight:600;color:var(--sub,#5B6673)'>" + esc(v.sub) + "</span>" : "") + "</span></button>";
   }
+  /* ---------- CAD-1028（翔伍 12/08「アプリなんだからもっと直感的に選べる様に。カタログから選ぶのと一緒どころかそれ以下」→ 案に「いいやん。やって下さい」）----------
+     室内ドアは、商品名ではなく「どう開く？」「見た目（デザインの絵・色）」「お値段（お手頃・標準・こだわり）」を絵で選ぶ。
+     押すたびに、立体・図面のその扉がその場で変わる（試しに見せるだけ。［これにする］で決まる／［やめる］で元に戻る）。
+     商品名・メーカーは最後に小さく。細かく決めたい人は［くわしく］から今までの1つずつ決める画面へ。 */
+  var GR1028 = [["普及", "お手頃"], ["中級", "標準"], ["高級", "こだわり"]];
+  function q1028On(){ return !!(st && st.ent && st.ent.group === "室内ドア" && st.q1028 !== 0 && st.exi == null); }
+  function grade1028(e){ return (e && e.tags && e.tags.grade) || ""; }
+  function lvOf1028(l, Lm){ var gc = {}; Lm.filter(function(e){ return lineOf(e) === l; }).forEach(function(e){ var g = grade1028(e); if (g) gc[g] = (gc[g] || 0) + 1; }); var g = Object.keys(gc).sort(function(a, b){ return gc[b] - gc[a]; })[0] || "中級"; for (var i = 0; i < GR1028.length; i++) if (GR1028[i][0] === g) return i; return 1; }
+  function icon1028(k, on){ var c = on ? "#1F6FB5" : "#5B6673";
+    return k === "引戸" ? "<svg width='44' height='40' viewBox='0 0 44 40'><rect x='9' y='4' width='14' height='26' fill='none' stroke='" + c + "' stroke-width='1.6'/><rect x='19' y='6' width='14' height='24' fill='#fff' stroke='" + c + "' stroke-width='1.6'/><path d='M14 36H32M28 33L32 36L28 39' fill='none' stroke='" + c + "' stroke-width='1.4'/></svg>"
+      : "<svg width='44' height='40' viewBox='0 0 44 40'><rect x='12' y='4' width='16' height='28' fill='none' stroke='" + c + "' stroke-width='1.6'/><path d='M28 32A16 16 0 0 0 14 16' fill='none' stroke='" + c + "' stroke-width='1.2' stroke-dasharray='3 2'/></svg>"; }
+  function size1028(){ var pw = pickById740(st.d, "sizeW") || pickById740(st.d, "size"), ph = pickById740(st.d, "sizeH"), vw = pw && (pw.values || []).filter(function(x){ return x.id === st.sel[pw.id]; })[0], vh = ph && (ph.values || []).filter(function(x){ return x.id === st.sel.sizeH; })[0];
+    var m = vw && String(vw.name || "").match(/(\d{3,4})\s*[×xX]\s*(\d{3,4})/);   /* 「W09（868×2023）」の様に名前に寸法がある時 */
+    return { w: vw && +vw.outW > 0 ? +vw.outW : (m ? +m[1] : 0), h: vh && +vh.outH > 0 ? +vh.outH : (m ? +m[2] : 0) }; }
+  function nameFor1028(){   /* 選んだ物に合う図面の扉の形（アプリの扉の名前） */
+    var K = kind740(st.ent), tp = pickById740(st.d, "type"), tv = tp && (tp.values || []).filter(function(v){ return v.id === st.sel.type; })[0], tn = tv ? String(tv.name || "") : "", fn = nm(st.ent);
+    if (K === "ドア") return /親子/.test(tn) ? "親子ドア" : "片開き";
+    if (/引違/.test(tn)) return "引違い戸";
+    return /上吊|アウトセット|天井/.test(fn) ? "片引き戸（上吊り）" : "片引き戸";
+  }
+  function kindOfSa1028(sa){ return /引/.test(String(sa.name || "")) ? "引戸" : "ドア"; }
+  function restoreQ1028(){ var o = st && st.q1028o; if (!o) return; var sa = st.sa; if (o.has) sa.cat705 = o.c; else delete sa.cat705; sa.name = o.name; sa.w = o.w; sa.h = o.h; st.q1028o = null; }
+  function sync1028(){ try { if (typeof drawPlan === "function") drawPlan(); } catch(e){} try { if (window.RITTAI && RITTAI.sync) RITTAI.sync(); } catch(e){} }
+  function preview1028(){   /* その場で見せる（記録はしない。閉じる時に必ず元へ） */
+    var sa = st.sa; if (!st.q1028o) st.q1028o = { has: sa.hasOwnProperty("cat705"), c: sa.cat705 ? JSON.parse(JSON.stringify(sa.cat705)) : null, name: sa.name, w: sa.w, h: sa.h };
+    var o = st.q1028o, K = kind740(st.ent), dz = pickById740(st.d, "design"), cl = (st.d.pick || []).filter(function(x){ return isColPick941(x.id); })[0];
+    var dv = dz && (dz.values || []).filter(function(v){ return v.id === st.sel.design; })[0], cv = cl && (cl.values || []).filter(function(v){ return v.id === st.sel[cl.id]; })[0], sz = size1028();
+    sa.cat705 = Object.assign({}, o.c || {}, { shape: (dv && dv.shape) || "", colorName: (cv && cv.name) || "", colorHex: (cv && colHex941(cv)) || "", grp: st.ent.group, file: st.ent.file, preview1028: 1 });
+    sa.name = nameFor1028();
+    if (sz.w) sa.w = sz.w; else sa.w = o.w; if (sz.h) sa.h = sz.h; else sa.h = o.h;
+    sync1028();
+  }
+  function pickQ1028(kind, v){   /* kind＝"k"（開き方）／"lv"（お値段）／ピックのid */
+    if (kind === "k" || kind === "lv"){
+      var mk = st.ent.maker, K = kind === "k" ? v : kind740(st.ent), LK = st.L.filter(function(e){ return kind740(e) === K && e.maker === mk; }); if (!LK.length) LK = st.L.filter(function(e){ return kind740(e) === K; });
+      var lines = []; LK.forEach(function(e){ var l = lineOf(e); if (lines.indexOf(l) < 0) lines.push(l); });
+      var want = kind === "lv" ? +v : lvOf1028(lineOf(st.ent), st.L.filter(function(e){ return e.maker === st.ent.maker; }));
+      var ln = lines.filter(function(l){ return lvOf1028(l, LK) === want; })[0] || (lines.indexOf(lineOf(st.ent)) >= 0 ? lineOf(st.ent) : lines[0]);
+      var e = LK.filter(function(x){ return lineOf(x) === ln && x.file === st.ent.file; })[0] || LK.filter(function(x){ return lineOf(x) === ln; })[0];
+      if (!e) return; if (e.file === st.ent.file){ draw(); return; }
+      goFile740(e); return;
+    }
+    st.sel[kind] = v; done740(kind); fix740(); draw();
+  }
+  function drawQ1028(){
+    if (!st.q1028t){ st.q1028t = 1; var tp0 = pickById740(st.d, "type"), on0 = String((st.q1028o && st.q1028o.name) || st.sa.name || "");   /* 最初は、今の図面の扉の形（引違い戸など）に合う種類を選んでおく */
+      if (tp0 && /引違/.test(on0)){ var v0 = okVals740("type").filter(function(v){ return /引違/.test(v.name || ""); })[0]; if (v0){ st.sel.type = v0.id; done740("type"); fix740(); } } }
+    var h = "", K = kind740(st.ent), mk = st.ent.maker, Lm = st.L.filter(function(e){ return e.maker === mk; });
+    var kinds = []; st.L.forEach(function(e){ var k = kind740(e); if (kinds.indexOf(k) < 0) kinds.push(k); }); kinds.sort(function(a, b){ return a === "ドア" ? -1 : 1; });
+    var tile = "border:1.5px solid var(--line,#DCE3EB);background:#fff;border-radius:12px;font:inherit;font-weight:800;color:var(--ink,#18202A);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;", on = "border-color:#1F6FB5;background:#E6EFFA;color:#1F6FB5;";
+    var head = function(t){ return "<div style='font-size:15px;font-weight:900;margin:12px 0 6px'>" + t + "</div>"; };
+    h += "<h3 style='margin-bottom:2px'>室内ドアを選ぶ</h3><div style='font-size:12.5px;color:var(--sub,#5B6673)'>押すと、上の立体と図面のドアがすぐ変わります</div>";
+    if (kinds.length > 1){ h += head("どう開く？") + "<div style='display:grid;grid-template-columns:repeat(" + kinds.length + ",1fr);gap:8px'>" + kinds.map(function(k){ return "<button type='button' data-q28='k' data-v='" + k + "' style='" + tile + "min-height:76px;" + (k === K ? on + "' aria-pressed='true" : "") + "'>" + icon1028(k, k === K) + "<span style='font-size:14px'>" + (k === "引戸" ? "横に引く" : "開く") + "</span></button>"; }).join("") + "</div>"; }
+    var ty28 = pickById740(st.d, "type"), tvals = ty28 ? okVals740("type") : [];   /* 標準・表示錠付・トイレ用など（名前がふつうの言葉の物） */
+    if (tvals.length > 1) h += head("どんなドア？") + "<div style='display:flex;flex-wrap:wrap;gap:6px'>" + tvals.map(function(v){ return "<button type='button' data-q28='type' data-v='" + esc(v.id) + "' style='" + tile + "min-height:40px;padding:4px 12px;font-size:13.5px;" + (v.id === st.sel.type ? on + "' aria-pressed='true" : "") + "'>" + esc(v.name) + "</button>"; }).join("") + "</div>";
+    var dz = pickById740(st.d, "design"), dvals = dz ? okVals740("design") : [];
+    var cl = (st.d.pick || []).filter(function(x){ return isColPick941(x.id); })[0], cvals = cl ? okVals740(cl.id) : [];
+    if (dvals.length > 1 || cvals.length > 1){
+      h += head("見た目");
+      if (dvals.length > 1) h += "<div style='display:flex;gap:6px;overflow-x:auto;padding-bottom:4px;-webkit-overflow-scrolling:touch'>" + dvals.map(function(v){ var o2 = v.id === st.sel.design; return "<button type='button' data-q28='design' data-v='" + esc(v.id) + "' style='" + tile + "flex:0 0 auto;min-width:64px;padding:6px 4px;" + (o2 ? on + "' aria-pressed='true" : "") + "'>" + (pic941("design", v, true) || "<span style='font-size:11px;font-weight:700;max-width:70px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap'>" + esc(v.name) + "</span>") + "</button>"; }).join("") + "</div>";
+      if (cvals.length > 1) h += "<div style='display:flex;gap:8px;overflow-x:auto;padding:6px 0 4px;-webkit-overflow-scrolling:touch'>" + cvals.map(function(v){ var hx = colHex941(v), o3 = v.id === st.sel[cl.id]; return "<button type='button' data-q28='" + esc(cl.id) + "' data-v='" + esc(v.id) + "' aria-label='" + esc(v.name) + "'" + (o3 ? " aria-pressed='true'" : "") + " style='flex:0 0 auto;border:" + (o3 ? "3px solid #1F6FB5" : "1px solid var(--line,#DCE3EB)") + ";background:#fff;border-radius:12px;padding:3px;display:flex;flex-direction:column;align-items:center;gap:2px;width:62px'>" + (hx ? swatch941(hx, 40) : "<span style='width:40px;height:40px'></span>") + "<span style='font-size:10px;font-weight:700;line-height:1.2;max-width:56px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap'>" + esc(v.name) + "</span></button>"; }).join("") + "</div>";
+    }
+    var LK = Lm.filter(function(e){ return kind740(e) === K; }), lines = []; LK.forEach(function(e){ var l = lineOf(e); if (lines.indexOf(l) < 0) lines.push(l); });
+    var lvs = []; lines.forEach(function(l){ var i = lvOf1028(l, LK); if (lvs.indexOf(i) < 0) lvs.push(i); }); lvs.sort();
+    var curLv = lvOf1028(lineOf(st.ent), LK);
+    if (lvs.length > 1) h += head("お値段") + "<div style='display:grid;grid-template-columns:repeat(" + lvs.length + ",1fr);gap:8px'>" + lvs.map(function(i){ return "<button type='button' data-q28='lv' data-v='" + i + "' style='" + tile + "min-height:46px;font-size:15px;" + (i === curLv ? on + "' aria-pressed='true" : "") + "'>" + GR1028[i][1] + "</button>"; }).join("") + "</div>";
+    var T = total(st.d, st.sel, st.ad), rt = rate(mkName(st.d.maker), st.d.group || st.ent.group);
+    h += "<div style='margin-top:12px;padding:8px 10px;border-radius:10px;background:#F3F7FC;font-size:13px;line-height:1.5'>" + (T ? "定価 <b>" + T.teika.toLocaleString("ja-JP") + "円</b> → 見積 <b>" + Math.round(T.teika * rt / 100).toLocaleString("ja-JP") + "円</b>（掛率" + rt + "%）" : "この組み合わせは値段がありません") +
+      "<div style='font-size:11.5px;color:var(--sub,#5B6673);margin-top:2px'>" + esc(label(st.d, st.ent, st.sel, st.ad)) + "</div></div>";
+    h += "<div style='display:flex;gap:6px;margin-top:10px'><button type='button' class='btn sub' id='q28more' style='flex:0 0 auto;width:auto;min-height:46px'>くわしく</button><button type='button' class='btn' id='c705ok' style='flex:1;min-height:46px'" + (T ? "" : " disabled") + ">これにする</button><button type='button' class='btn sub' id='c705x' style='flex:0 0 auto;width:auto;min-height:46px'>やめる</button></div>";
+    $("mbox").innerHTML = h;
+    $("mbox").querySelectorAll("[data-q28]").forEach(function(b){ b.onclick = function(){ pickQ1028(b.dataset.q28, b.dataset.v); }; });
+    $("q28more").onclick = function(){ restoreQ1028(); sync1028(); st.q1028 = 0; st.sd740 = {}; st.dn740 = {}; draw(); };
+    bindEnd705();
+    var okH = $("c705ok") && $("c705ok").onclick;
+    if (okH) $("c705ok").onclick = function(){ var sa = st.sa, o = st.q1028o, nm0 = o ? o.name : sa.name, nw = nameFor1028(), sz = size1028(); restoreQ1028(); okH(); try { if (nw !== nm0){ sa.name = nw; if (sz.w) sa.w = sz.w; if (sz.h) sa.h = sz.h; save(); } } catch(e){} sync1028(); };   /* 開き方を変えた時は、扉の形と大きさも選んだ物に */
+    if ($("c705x")) $("c705x").onclick = function(){ restoreQ1028(); $("modal").hidden = true; st = null; sync1028(); };
+    preview1028();
+  }
+  try { new MutationObserver(function(){ if ($("modal") && $("modal").hidden && st && st.q1028o){ restoreQ1028(); st = null; sync1028(); } }).observe(document.getElementById("modal"), { attributes: true, attributeFilter: ["hidden"] }); } catch(e){}   /* CAD-1028：ほかの閉じ方でも、見せていた扉を必ず元に戻す */
   function drawStep740(){
     var S = steps740(), k = st.at740 != null && st.at740 < S.length ? st.at740 : curStep740(S), s = S[k], h = "";
     st.at740 = null;
@@ -64975,7 +65056,7 @@ window.AREA816 = { get: function(){
 <script id="upd855">
 /* CAD-855：新しい版へ自動で切り替える。公開のたびに、この番号と version.json の番号をそろえる */
 (function(){
-  var V = "CAD-1027", K = "cadUpd855";
+  var V = "CAD-1028", K = "cadUpd855";
   window.APP_VER = V;
   function num(v){ var m = String(v || "").match(/(\d+)/); return m ? +m[1] : 0; }
   function go(v){ try { if (typeof save === "function") save(); } catch(e){} try { sessionStorage.setItem(K, v); } catch(e){} var c = ""; try { c = new URLSearchParams(location.search).get("cat") || ""; } catch(e){} location.replace(location.pathname + "?v=" + encodeURIComponent(v) + (c ? "&cat=" + encodeURIComponent(c) : "") + location.hash); }
