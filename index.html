@@ -8010,6 +8010,11 @@ function framePos(){
         const c = s0 + sg * f, k = (c - o0) / M2, kk = (sg * dir > 0) ? Math.ceil(k - 1e-6) : Math.floor(k + 1e-6), t = sg * (o0 + kk * M2 - s0); return (t >= -0.5 && t <= r.L + 0.5) ? Math.max(0, Math.min(r.L, t)) : null; }
       /* CAD-785：斜めの壁は、壁の始まりの柱から455ごとの割り付け（間柱の並びと同じ） */
       const k = f / M2, kk = dir > 0 ? Math.ceil(k - 1e-6) : Math.floor(k + 1e-6), t = kk * M2; return (t >= -0.5 && t <= r.L + 0.5) ? Math.max(0, Math.min(r.L, t)) : null; };
+    /* CAD-1010（翔伍 12/08「まくずれしすぎ。これじゃボードも外の金物も打ちにくい」「壁の端の半端455にも柱」）：柱の埋め・間柱の割り付けを、壁の始まりからでなく
+       家の通り芯（外形の左上の角から 455・910 ごと）で数える。前は壁の始まりの角から数えていたので、長さが910で割り切れない壁（7,735 など）で
+       反対の角からの柱が455おきに混ざり、間柱は窓の柱から数え直して182で消され、半分に割った319おきになっていた。斜めの壁は今まで通り壁の始まりから */
+    const ph454 = (r, P) => { const hx = Math.abs(r.ux) > 0.99, hy = Math.abs(r.uy) > 0.99; if (!hx && !hy) return 0; const s0 = hx ? r.ax : r.ay, sg = hx ? Math.sign(r.ux) : Math.sign(r.uy), o0 = hx ? bb454.x0 : bb454.y0; return ((sg * (o0 - s0)) % P + P) % P; };
+    const on910 = (r, t) => { const p = ph454(r, M4), d = ((t - p) % M4 + M4) % M4; return d < 1 || d > M4 - 1; };
     /* CAD-985（翔伍 12/08「なんで1820以上とばしてあるん？サッシ1820の内内でピッタリはいるやろ」・11/21「柱が窓に合わせて動く」）：
        窓の両脇の柱は、サッシ＋両側の柱の面とすき間（52.5＋7.5）が納まる、いちばん狭い柱の間（455の倍数）にする。
        455の割り付けでその間に納まる時はそのまま。窓が割り付けからずれていて広くなる時だけ、半端（227.5）の位置に立てて狭い方に納める（窓の真ん中に近い方）。
@@ -8067,10 +8072,10 @@ function framePos(){
         let a = arr[i]; const b = arr[i + 1]; let guard = 0;
         const cp = r.kind === "e" ? colPe : (S.mode === "zo" ? colPi : colP);
         while (b - a > cp + 0.5 && guard++ < 60){
-          let cand = Math.floor((a + cp) / M4 + 1e-9) * M4;
+          const ph4 = ph454(r, M4); let cand = ph4 + Math.floor((a + cp - ph4) / M4 + 1e-9) * M4;   /* CAD-1010：通り芯の910の上 */
           if (cand <= a + 0.5) cand = a + cp;
           if (cand >= b - 0.5) break;
-          { const ok985 = c => c - a >= M2 - 0.5 && b - c >= M2 - 0.5 && c - a <= cp + 0.5 && !inOp(r, c); if (!ok985(cand)){ const alt = [cand - M2, cand + M2, cand - M1, cand + M1].find(ok985); if (alt !== undefined) cand = alt; } }   /* CAD-985：窓の柱が半端（227.5）に立った時も、455より狭い柱の間を作らない（筋交いが入らない） */
+          { const ok985 = c => c - a >= M2 - 0.5 && b - c >= M2 - 0.5 && c - a <= cp + 0.5 && !inOp(r, c); if (!ok985(cand)){ const alt = [cand - M2, cand + M2, cand - M1, cand + M1].find(ok985); if (alt !== undefined) cand = alt; else if (b - a <= cp + M1 + 0.5) break; else if (cand - a < M2 - 0.5) cand += M4; else if (b - cand < M2 - 0.5) break; } }   /* CAD-1010：910を少し超えるだけの間（窓の柱が半端に立った所）は、通り芯の柱を窓の柱の10mm横に立てない   /* CAD-985：窓の柱が半端（227.5）に立った時も、455より狭い柱の間を作らない（筋交いが入らない） */
           if (inOp(r, cand)){
             const op = r.ops.find(o => cand > o[0] + 1 && cand < o[1] - 1);
             cand = op[1]; { const g454 = snapT454(r, op[1], 1); if (g454 !== null && !inOp(r, g454)) cand = g454; }   /* CAD-454：開口の先も割り付けの上に */
@@ -8229,8 +8234,9 @@ function framePos(){
         r.ops.forEach((o, oi) => {
           const d = r.opsD[oi]; if (!d || !(d.h > 0)) return;
           const sill = d.sill != null ? d.sill : sillOf(d.cat, d.h), upLen = ch1 + fuko1 - sill - d.h;
-          for (let k = 1; k * M2 < r.L - 1; k++){
-            const t = k * M2;
+          const ph2o = ph454(r, M2);
+          for (let t = ph2o > 1 ? ph2o : ph2o + M2, k = 1; t < r.L - 1; t += M2){   /* CAD-1010：通り芯の455の上（910の上が太い方） */
+            k = on910(r, t) ? 2 : 1;
             if (!(t > o[0] + 1 && t < o[1] - 1)) continue;
             let nearPost = false;
             r.postT.forEach(pt2 => { if (Math.abs(pt2 - t) < M1 - 1) nearPost = true; });
@@ -8275,7 +8281,7 @@ function framePos(){
       /* CAD-987（翔伍 12/07「ボードのジョイントは455の所に来ることがよくある。ジョイント部の間柱は30ではなく45にし、その次からは910ピッチに戻れるように」）：
          間柱は、壁の始まりと「窓の先の柱」（ボードを張り始める所）から455ごと。ボードの継ぎ目＝そこから910ごとの間柱を太い方（45）にする。
          窓の柱が455の割り付けの半分（227.5）にずれた時も、窓の先からボードの継ぎ目に間柱が来る */
-      const tl987 = []; { const an = [0].concat((r.anc987 || []).filter(v => v > 1 && v < r.L - 1)).sort((p, q) => p - q); an.forEach((A, ai) => { const B = ai + 1 < an.length ? an[ai + 1] : r.L; for (let k = 1; A + k * M2 < B - 1; k++) tl987.push([A + k * M2, k]); }); }
+      const tl987 = []; { const ph2 = ph454(r, M2); for (let t = ph2 > 1 ? ph2 : ph2 + M2; t < r.L - 1; t += M2) tl987.push([t, on910(r, t) ? 2 : 1]); }   /* CAD-1010：間柱は通り芯から455ごと・910の上（ボードの継ぎ目）が太い方。窓の柱からの数え直し（CAD-987）はやめた＝まくずれの元 */
       for (const [t, k] of tl987){
         const x = r.ax + r.ux * t, y = r.ay + r.uy * t, kk = key(x, y);
         if (postMap.has(kk)) continue;
@@ -64895,7 +64901,7 @@ window.AREA816 = { get: function(){
 <script id="upd855">
 /* CAD-855：新しい版へ自動で切り替える。公開のたびに、この番号と version.json の番号をそろえる */
 (function(){
-  var V = "CAD-1009", K = "cadUpd855";
+  var V = "CAD-1010", K = "cadUpd855";
   window.APP_VER = V;
   function num(v){ var m = String(v || "").match(/(\d+)/); return m ? +m[1] : 0; }
   function go(v){ try { if (typeof save === "function") save(); } catch(e){} try { sessionStorage.setItem(K, v); } catch(e){} var c = ""; try { c = new URLSearchParams(location.search).get("cat") || ""; } catch(e){} location.replace(location.pathname + "?v=" + encodeURIComponent(v) + (c ? "&cat=" + encodeURIComponent(c) : "") + location.hash); }
