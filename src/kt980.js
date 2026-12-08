@@ -375,8 +375,112 @@
     /* ---------- 天井下地（翔伍の決まり：野縁受け＠910・吊木＠910・野縁＠303・縁） ---------- */
     /* CAD-984（翔伍 12/08「ボードが透けて下地が見える」）：天井高＝ボードの下の面。野縁の下はボードの厚み（仕様の gbC）だけ上。
        前は野縁の下＝天井高で、ボードと同じ面に重なって透けて見えていた。部屋ごとの天井高（③で変えた部屋）にも合わせる */
+    /* CAD-987（翔伍 12/08「なんで所々とぎれてる？」「周りの野縁はぐるりと最初に切れ目なく回すんだよ」）：
+       天井下地は、部屋の形を壁の芯の線にそろえた輪から作る。
+       ① 縁を最初に、部屋のまわりを切れ目なく一周（柱面から。長手の縁は壁いっぱい・短手は突き付け）
+       ② 野縁・野縁受けは縁の内側だけに入れる（両端は縁に突き付け＝柱面−90。縁と重ならない）
+       前は部屋の升目（50mm）を四角に分けて四角ごとに縁を回していたので、L字の部屋や、間仕切りの判定の延長（300）が
+       食い込んだ所で、縁が途中で切れたり部屋の中に縁が出たり、野縁が途中で途切れていた */
+    var WL = null;
+    function wallLines(){   /* 壁の芯の線（縦横だけ）{ax:"x"＝x方向に走る（y＝c）／"y", c, a, b}。部屋を分ける線（roomsCalc）と同じ所から */
+      if (WL) return WL; WL = [];
+      var add = function(x1, y1, x2, y2){ var dx = x2 - x1, dy = y2 - y1;
+        if (Math.abs(dy) <= 30 && Math.abs(dx) >= 100) WL.push({ax: "x", c: (y1 + y2) / 2, a: Math.min(x1, x2), b: Math.max(x1, x2)});
+        else if (Math.abs(dx) <= 30 && Math.abs(dy) >= 100) WL.push({ax: "y", c: (x1 + x2) / 2, a: Math.min(y1, y2), b: Math.max(y1, y2)}); };
+      P.forEach(function(p, i){ var q = P[(i + 1) % P.length]; add(p[0], p[1], q[0], q[1]); });
+      try { (S.parts2D || []).forEach(function(q){ if (typeof pState === "function" && pState(q) === "remove") return; add(+q.x1, +q.y1, +q.x2, +q.y2); }); } catch(e){}
+      try { if (typeof zoneWallSegs === "function") zoneWallSegs().forEach(function(q){ add(+q.x1, +q.y1, +q.x2, +q.y2); }); } catch(e){}
+      return WL;
+    }
+    function coreLoops(r){   /* 部屋の形（壁の芯の線）：[[x,y]…] の輪（中を左に見て回る）の配列 */
+      var NX = RM.NX, st = RM.st, R = 2, i0 = 1e9, i1 = -1, j0 = 1e9, j1 = -1;
+      r.cells.forEach(function(c){ var i = c % NX, j = (c - i) / NX; if (i < i0) i0 = i; if (i > i1) i1 = i; if (j < j0) j0 = j; if (j > j1) j1 = j; });
+      if (i1 < 0) return [];
+      var off = R + 1, W = i1 - i0 + 1 + 2 * off, H = j1 - j0 + 1 + 2 * off, m = new Uint8Array(W * H);
+      r.cells.forEach(function(c){ var i = c % NX, j = (c - i) / NX; m[(j - j0 + off) * W + (i - i0 + off)] = 1; });
+      /* 判定のくせ（2升＝100mmくらいの出っ張り・へこみ）を消す：開いてから閉じる（5升の四角） */
+      var mor = function(a, mx){ var t = new Uint8Array(W * H), o = new Uint8Array(W * H), x, y, k, e;
+        for (y = 0; y < H; y++) for (x = 0; x < W; x++){ var v = mx ? 0 : 1; for (k = -R; k <= R; k++){ e = (x + k < 0 || x + k >= W) ? 0 : a[y * W + x + k]; if (mx ? e : !e){ v = mx ? 1 : 0; break; } } t[y * W + x] = v; }
+        for (y = 0; y < H; y++) for (x = 0; x < W; x++){ var v2 = mx ? 0 : 1; for (k = -R; k <= R; k++){ e = (y + k < 0 || y + k >= H) ? 0 : t[(y + k) * W + x]; if (mx ? e : !e){ v2 = mx ? 1 : 0; break; } } o[y * W + x] = v2; }
+        return o; };
+      m = mor(mor(mor(mor(m, false), true), true), false);
+      var inM = function(x, y){ return x >= 0 && y >= 0 && x < W && y < H && m[y * W + x] === 1; };
+      /* 升目の外の辺（中を左に見る向き） */
+      var E = {}, used = {}, keys = [], X = function(x){ return RM.b.x0 + (x - off + i0) * st; }, Y = function(y){ return RM.b.y0 + (y - off + j0) * st; };
+      var add = function(a, b2, c, d){ var k = a + "," + b2; (E[k] = E[k] || []).push([c, d]); keys.push(k); };
+      for (var y = 0; y < H; y++) for (var x = 0; x < W; x++){ if (!inM(x, y)) continue;
+        if (!inM(x, y - 1)) add(x, y, x + 1, y); if (!inM(x + 1, y)) add(x + 1, y, x + 1, y + 1);
+        if (!inM(x, y + 1)) add(x + 1, y + 1, x, y + 1); if (!inM(x - 1, y)) add(x, y + 1, x, y); }
+      var out = [], WLs = wallLines();
+      keys.forEach(function(k0){
+        if (!E[k0] || !E[k0].length) return;
+        var p0 = k0.split(",").map(Number), cur = p0, dir = null, pts0 = [];
+        for (var guard = 0; guard < 100000; guard++){
+          var k = cur[0] + "," + cur[1], L = E[k]; if (!L || !L.length) break;
+          var pick = 0;
+          if (L.length > 1 && dir){ var best = -9; L.forEach(function(q, ii){ var ux = q[0] - cur[0], uy = q[1] - cur[1], cr = dir[0] * uy - dir[1] * ux, sc = cr > 0 ? 2 : cr === 0 ? 1 : 0; if (sc > best){ best = sc; pick = ii; } }); }
+          var nx = L.splice(pick, 1)[0], nd = [nx[0] - cur[0], nx[1] - cur[1]];
+          if (!dir || nd[0] !== dir[0] || nd[1] !== dir[1]) pts0.push(cur);
+          dir = nd; cur = nx; if (cur[0] === p0[0] && cur[1] === p0[1]) break;
+        }
+        /* 角だけ残す（始点が辺の途中の時など、まっすぐ並んだ点を外す） */
+        pts0 = pts0.filter(function(p, i){ var a = pts0[(i - 1 + pts0.length) % pts0.length], b2 = pts0[(i + 1) % pts0.length]; return (p[0] - a[0]) * (b2[1] - p[1]) - (p[1] - a[1]) * (b2[0] - p[0]) !== 0; });
+        if (pts0.length < 4) return;
+        var V = pts0.map(function(p){ return [X(p[0]), Y(p[1])]; }), n = V.length;
+        /* 辺ごとに壁の芯へ寄せる（間仕切りは升目が芯から35〜85内側、外壁は±25） */
+        var sc = V.map(function(p, i){ var q = V[(i + 1) % n], hx = Math.abs(q[1] - p[1]) < 0.5, ux = Math.sign(q[0] - p[0]), uy = Math.sign(q[1] - p[1]);
+          var c = hx ? p[1] : p[0], so = hx ? -ux : uy, t0 = hx ? Math.min(p[0], q[0]) : Math.min(p[1], q[1]), t1 = hx ? Math.max(p[0], q[0]) : Math.max(p[1], q[1]), need = Math.min(100, (t1 - t0) / 2), bd = 1e9, bc = c;
+          /* so＝外向き（中を左に見て回るので、x方向の辺の外は −ux・y方向の辺の外は +uy の向き） */
+          WLs.forEach(function(w){ if ((w.ax === "x") !== hx) return; var ov = Math.min(t1, w.b + 300) - Math.max(t0, w.a - 300); if (ov < need) return;
+            var dd = (w.c - c) * so; if (dd < -40 || dd > 130) return; if (Math.abs(dd) < bd){ bd = Math.abs(dd); bc = w.c; } });
+          return {h: hx, c: bc}; });
+        var Q = V.map(function(p, i){ var e0 = sc[(i - 1 + n) % n], e1 = sc[i]; return e1.h ? [e0.c, e1.c] : [e1.c, e0.c]; });
+        /* 寄せて長さ0になった辺・まっすぐ並んだ点を外す */
+        for (var pass = 0; pass < 8; pass++){ var Q2 = [];
+          Q.forEach(function(p){ var l = Q2[Q2.length - 1]; if (!l || Math.abs(l[0] - p[0]) > 0.5 || Math.abs(l[1] - p[1]) > 0.5) Q2.push(p); });
+          while (Q2.length > 1 && Math.abs(Q2[0][0] - Q2[Q2.length - 1][0]) <= 0.5 && Math.abs(Q2[0][1] - Q2[Q2.length - 1][1]) <= 0.5) Q2.pop();
+          var Q3 = Q2.filter(function(p, i){ var a = Q2[(i - 1 + Q2.length) % Q2.length], b2 = Q2[(i + 1) % Q2.length]; return Math.abs((p[0] - a[0]) * (b2[1] - p[1]) - (p[1] - a[1]) * (b2[0] - p[0])) > 1; });
+          var same = Q3.length === Q.length; Q = Q3; if (same) break; }
+        if (Q.length >= 4) out.push(Q);
+      });
+      return out;
+    }
+    function cutAt(L, alongX, k){   /* 輪 L の中を通る、線（alongX なら y＝k）の区間 [[a,b]…] */
+      var xs = []; L.forEach(function(Q){ Q.forEach(function(p, i){ var q = Q[(i + 1) % Q.length];
+        if (alongX){ if (Math.abs(p[0] - q[0]) < 0.5 && Math.min(p[1], q[1]) <= k && k < Math.max(p[1], q[1])) xs.push(p[0]); }
+        else if (Math.abs(p[1] - q[1]) < 0.5 && Math.min(p[0], q[0]) <= k && k < Math.max(p[0], q[0])) xs.push(p[1]); }); });
+      xs.sort(function(a, b){ return a - b; }); var o = []; for (var i = 0; i + 1 < xs.length; i += 2) if (xs[i + 1] - xs[i] > 1) o.push([xs[i], xs[i + 1]]); return o;
+    }
+    function isect(A, B){ var o = []; A.forEach(function(a){ B.forEach(function(b){ var lo = Math.max(a[0], b[0]), hi = Math.min(a[1], b[1]); if (hi > lo) o.push([lo, hi]); }); }); return o; }
+    /* 縁の内側に入る区間：材の芯 k から両側 hw＋97.5（柱面52.5＋縁45）が部屋の中にある所。両端は縁の内側の面（芯から97.5）まで */
+    function inner(L, alongX, k, hw){ var d = 97.5 + hw; return isect(isect(cutAt(L, alongX, k - d + 0.01), cutAt(L, alongX, k + 0.01)), cutAt(L, alongX, k + d - 0.01)).map(function(s){ return [s[0] + 97.5, s[1] - 97.5]; }); }
+    function ceilNew(r){
+      var L = coreLoops(r); if (!L.length) return false;
+      var ch = chOfR(r), O2 = P[0] || [0, 0], x0 = 1e9, x1 = -1e9, y0 = 1e9, y1 = -1e9;
+      L.forEach(function(Q){ Q.forEach(function(p){ if (p[0] < x0) x0 = p[0]; if (p[0] > x1) x1 = p[0]; if (p[1] < y0) y0 = p[1]; if (p[1] > y1) y1 = p[1]; }); });
+      var lx = x1 - x0 >= y1 - y0, oA = lx ? O2[1] : O2[0], oB = lx ? O2[0] : O2[1];
+      /* ① 縁：部屋のまわりを一周（柱面52.5から幅45。角は長手の縁が通し、短手の縁が突き付け） */
+      L.forEach(function(Q){ var n = Q.length, U = Q.map(function(p, i){ var q = Q[(i + 1) % n], l = Math.hypot(q[0] - p[0], q[1] - p[1]) || 1; return [(q[0] - p[0]) / l, (q[1] - p[1]) / l]; });
+        var N = U.map(function(u){ return [-u[1], u[0]]; });
+        var C = Q.map(function(p, i){ var a = N[(i - 1 + n) % n], b2 = N[i]; return [p[0] + 75 * (a[0] + b2[0]), p[1] + 75 * (a[1] + b2[1])]; });
+        Q.forEach(function(p, i){ var u = U[i], hx = Math.abs(u[1]) < 0.5, own = hx === lx, e = own ? 22.5 : -22.5, A = C[i], B = C[(i + 1) % n];
+          var s = [A[0] - u[0] * e, A[1] - u[1] * e], t = [B[0] + u[0] * e, B[1] + u[1] * e];
+          if ((t[0] - s[0]) * u[0] + (t[1] - s[1]) * u[1] < 30) return;
+          if (hx) box(G.ten, Math.min(s[0], t[0]), Math.max(s[0], t[0]), s[1] - 22.5, s[1] + 22.5, ch, ch + 40, COL.tuke);
+          else box(G.ten, s[0] - 22.5, s[0] + 22.5, Math.min(s[1], t[1]), Math.max(s[1], t[1]), ch, ch + 40, COL.tuke);
+          cnt("fuchi"); }); });
+      /* ② 野縁受け（長手）＠910・吊木＠910 */
+      grid(oA, lx ? y0 : x0, lx ? y1 : x1, 910, 0).forEach(function(kk){ inner(L, lx, kk, 22.5).forEach(function(s){ var lo = s[0], hi = s[1]; if (hi - lo < 300) return;
+        beam(G.ten, lx ? [lo, kk] : [kk, lo], lx ? [hi, kk] : [kk, hi], 45, ch + 40, ch + 80, COL.tuke);
+        grid(oB, lo, hi, 910, 150).forEach(function(t){ var x = lx ? t : kk, y = lx ? kk : t; box(G.ten, x - 20, x + 20, y - 22, y + 22, ch + 80, zb, COL.tsuri); }); }); });
+      /* ③ 野縁（短手）＠303：縁の内側だけ */
+      grid(oB, lx ? x0 : y0, lx ? x1 : y1, 910 / 3, 0).forEach(function(kk){ inner(L, !lx, kk, 22.5).forEach(function(s){ var lo = s[0], hi = s[1]; if (hi - lo < 200) return; beam(G.ten, lx ? [kk, lo] : [lo, kk], lx ? [kk, hi] : [hi, kk], 45, ch, ch + 40, COL.ten); }); });
+      return true;
+    }
     if (RM){ var O2 = P[0] || [0, 0];
       RM.rooms.forEach(function(r){
+        var okN = false; try { okN = ceilNew(r); } catch(e){ okN = false; try { console.warn("[CAD-987]", e); } catch(x){} }
+        if (okN) return;
         var ch = chOfR(r);
         var b = bb(r), lx = b.x1 - b.x0 >= b.y1 - b.y0, oA = lx ? O2[1] : O2[0], oB = lx ? O2[0] : O2[1], B0 = lx ? b.y0 : b.x0, B1 = lx ? b.y1 : b.x1;
         grid(oA, B0, B1, 910, 120).forEach(function(kk){ spans(r, lx, kk).forEach(function(s){ var lo = s[0] + 120, hi = s[1] - 120; if (hi - lo < 300) return;
