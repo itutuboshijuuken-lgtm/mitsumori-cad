@@ -56923,6 +56923,15 @@ body #st2 #zRow button:is(#zUndoBtn,#zRedoBtn):disabled{opacity:.6}
     if (!u && /^https?:/.test(d.designUrl || "")) u = d.designUrl;
     if (!u && /^https?:/.test(d.catalogUrl || "")) u = d.catalogUrl;
     return u; }
+  /* CAD-1043：測った枠の内法（sa.mw・sa.mh）に入る大きさを選ぶ。true＝選べた／false＝入る物が無い／null＝まだ測っていない */
+  function fit1043(P){
+    P = P || (st.d.pick || []).filter(function(p){ return /size/i.test(p.id) && (p.values || []).some(function(v){ return v.fit; }); });
+    var sa = st.sa, mw = +sa.mw || 0, mh = +sa.mh || 0; if (!mw && !mh) return null;
+    var inR = function(f, a, lo, hi){ return !a || (f[lo] == null || a >= f[lo]) && (f[hi] == null || a <= f[hi]); }, all = true;
+    P.forEach(function(p){ var V = (p.values || []).filter(function(v){ var f = v.fit; if (!f) return false; var useW = p.id !== "sizeH", useH = p.id !== "sizeW"; return (!useW || inR(f, mw, "wMin", "wMax")) && (!useH || inR(f, mh, "hMin", "hMax")); });
+      if (!V.length){ all = false; return; } if (!V.some(function(v){ return v.id === st.sel[p.id]; })){ st.sel[p.id] = V[0].id; try { done740(p.id); } catch(e){} } });
+    return all;
+  }
   function drawQ1028(){
     if (!st.q1028t){ st.q1028t = 1; var tp0 = pickById740(st.d, "type"), on0 = String((st.q1028o && st.q1028o.name) || st.sa.name || "");   /* 最初は、今の図面の扉の形（引違い戸など）に合う種類を選んでおく */
       if (tp0 && /引違/.test(on0)){ var v0 = okVals740("type").filter(function(v){ return /引違/.test(v.name || ""); })[0]; if (v0){ st.sel.type = v0.id; done740("type"); fix740(); } } }
@@ -56972,7 +56981,11 @@ body #st2 #zRow button:is(#zUndoBtn,#zRedoBtn):disabled{opacity:.6}
         h += head("ガラス") + ax35("断熱", [["ふつう", !lo35(cg35), best35(false, ku35(cg35))], ["Low-E（高断熱）", lo35(cg35), best35(true, ku35(cg35))]]) + ax35("見え方", [["透明", !ku35(cg35), best35(lo35(cg35), false)], ["くもり（型・すり）", ku35(cg35), best35(lo35(cg35), true)]]) + "<div style='font-size:11.5px;color:var(--sub,#5B6673);margin-top:4px'>" + esc(sn35(cg35.name)) + "（ほかのガラスは［くわしく］）</div>";
       }
     }
-    if (isWin1035() && st.sa && st.sa.w > 0) h += "<div style='font-size:12.5px;color:var(--sub,#5B6673);margin-top:10px'>大きさ：図面の窓（幅" + Math.round(st.sa.w).toLocaleString("ja-JP") + (st.sa.h > 0 ? "×高さ" + Math.round(st.sa.h).toLocaleString("ja-JP") : "") + "）に近い物を選んでいます。変える時は［くわしく］</div>";
+    var fz43 = S.mode !== "zo" && st.exi == null ? (st.d.pick || []).filter(function(p){ return /size/i.test(p.id) && (p.values || []).some(function(v){ return v.fit; }); }) : [];   /* CAD-1043：今の枠の内法（実測）から入る大きさ（データの fit があるリフォーム品だけ） */
+    var ok43 = null; if (fz43.length){ var sa43 = st.sa; ok43 = fit1043(fz43);
+      h += head("今の枠の内法（実測）") + "<div style='display:flex;gap:6px'><button type='button' data-q43='mw' style='" + tile + "flex:1;min-height:44px;font-size:14px'>幅 " + (sa43.mw > 0 ? Math.round(sa43.mw).toLocaleString("ja-JP") : "入れる") + "</button><button type='button' data-q43='mh' style='" + tile + "flex:1;min-height:44px;font-size:14px'>高さ " + (sa43.mh > 0 ? Math.round(sa43.mh).toLocaleString("ja-JP") : "入れる") + "</button></div>"
+        + "<div style='font-size:12.5px;margin-top:4px;color:" + (ok43 === false ? "#B91C1C" : "var(--sub,#5B6673)") + "'>" + (ok43 === true ? "測った寸法に入る大きさを選びました" : ok43 === false ? "この商品には、測った寸法に入る大きさがありません（ほかのシリーズ・メーカーを見てください）" : "測った寸法を入れると、入る大きさだけを選びます") + "</div>"; }
+    if (isWin1035() && st.sa && st.sa.w > 0 && ok43 !== true) h += "<div style='font-size:12.5px;color:var(--sub,#5B6673);margin-top:10px'>大きさ：図面の窓（幅" + Math.round(st.sa.w).toLocaleString("ja-JP") + (st.sa.h > 0 ? "×高さ" + Math.round(st.sa.h).toLocaleString("ja-JP") : "") + "）に近い物を選んでいます。変える時は［くわしく］</div>";
     var LK = Lm.filter(function(e){ return kq1035(e) === K; }), lines = []; LK.forEach(function(e){ var l = lineOf(e); if (lines.indexOf(l) < 0) lines.push(l); });
     var lvs = []; lines.forEach(function(l){ var i = lvOf1028(l, LK); if (lvs.indexOf(i) < 0) lvs.push(i); }); lvs.sort();
     var curLv = lvOf1028(lineOf(st.ent), LK);
@@ -56984,6 +56997,7 @@ body #st2 #zRow button:is(#zUndoBtn,#zRedoBtn):disabled{opacity:.6}
     $("mbox").innerHTML = h;
     $("mbox").querySelectorAll("[data-q28]").forEach(function(b){ b.onclick = function(){ pickQ1028(b.dataset.q28, b.dataset.v); }; });
     $("mbox").querySelectorAll("[data-q28o]").forEach(function(b){ b.onclick = function(){ choose740("open", b.dataset.q28o); }; });
+    $("mbox").querySelectorAll("[data-q43]").forEach(function(b){ b.onclick = function(){ var k = b.dataset.q43, sa = st.sa; if (typeof openPad !== "function") return; openPad({ title: k === "mw" ? "今の枠の内法：幅" : "今の枠の内法：高さ", sub: "古い窓・ドアの枠の内側を測った寸法", unit: "mm", value: sa[k] || "", done: function(v){ if (v > 0) sa[k] = Math.round(v); else delete sa[k]; try { save(); } catch(e){} fit1043(); fix740(); draw(); } }); }; });
     if ($("q28cat")) $("q28cat").onclick = function(){ var u = cat1032(); if (u) try { window.open(u, "_blank", "noopener"); } catch(e){ location.href = u; } };
     $("q28more").onclick = function(){ restoreQ1028(); sync1028(); st.q1028 = 0; st.sd740 = {}; st.dn740 = {}; draw(); };
     bindEnd705();
