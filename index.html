@@ -17759,7 +17759,7 @@ function applyShape(edges, sh, tol){
   const lo = [sh.x0, sh.y0], hi = [sh.x1, sh.y1];
   const A = [[...new Set(P.map(q => q[0]))], [...new Set(P.map(q => q[1]))]];
   const mode = sh.force ? sh.force : (inside(P, (lo[0] + hi[0]) / 2, (lo[1] + hi[1]) / 2) ? "cut" : "add");
-  const pullOf = k => Math.min(tol, (hi[k] - lo[k]) * 0.35);
+  const pullOf = k => Math.min(sh.pull != null ? sh.pull : tol, (hi[k] - lo[k]) * 0.35);   /* CAD-1058：sh.pull＝角に吸い付く近さ（新しい図面は 110mm。227.5 の目に止める） */
   if (open){
     const ax = (open === "D" || open === "U") ? 1 : 0, lat = 1 - ax, openHi = (open === "D" || open === "R");
     const o = openHi ? hi[ax] : lo[ax], far = openHi ? lo[ax] : hi[ax];
@@ -52654,8 +52654,29 @@ body #st2 #zRow button:is(#zUndoBtn,#zRedoBtn):disabled{opacity:.6}
       if (fixed < r0 - 1 || fixed > r1 + 1) return; var d = Math.abs(v - c); if (d < 110 && (!best || d < best.d)) best = { d: d, c: c }; });
     if (best) return best.c; var b = bbox(); return gSnap(v, horiz ? b.x0 : b.y0);
   }
+  function out58(P){ var poly = pts(), tol = Math.max(150, 14 * pxmm()), out = 0; for (var i = 0; i < P.length; i++){ if (!inPoly(P[i], poly) && edgeDist(P[i], poly) > tol) out++; } return out / P.length >= 0.2; }
+  function live58(){   /* CAD-1058：外形を広げる（切り取る）形を、描いている間に見せる。離した時と同じ計算 */
+    var K = kt(), o = po(), k = pxmm(); if (!K || !K.analyze || !K.applyShape) return false;
+    var q = ink.pts.map(function(p){ return [p[0] - o[0], p[1] - o[1]]; }), a = null, r = null;
+    try { a = K.analyze(q, 24 * k); } catch(e){} 
+    if (!g57 || !g57.parentNode){ g57 = S2("g", {}); g57.style.pointerEvents = "none"; }
+    while (g57.firstChild) g57.removeChild(g57.firstChild);
+    if (!a){ return true; }
+    if (a.bad){ say("コの字か四角で描いてください"); return true; }
+    a.pull = 110;
+    try { r = K.applyShape(S.edges.map(function(x){ return Object.assign({}, x); }), a, 28 * k); } catch(e){ r = null; }
+    if (!r || !r.ok){ say("⚠ " + ((r && r.msg) || "形をうまく作れません")); return true; }
+    var R = r.rect, add = r.mode === "add", col = add ? ADD : CUT;
+    S2("rect", { x: R.x0 + o[0], y: R.y0 + o[1], width: R.x1 - R.x0, height: R.y1 - R.y0, fill: "rgba(" + col + ",.30)", stroke: "rgb(" + col + ")", "stroke-width": 2, "vector-effect": "non-scaling-stroke" }, g57);
+    dim55([R.x0 + o[0], R.y0 + o[1]], [R.x1 + o[0], R.y0 + o[1]], fmt55(R.x1 - R.x0), -300, g57);
+    dim55([R.x0 + o[0], R.y1 + o[1]], [R.x0 + o[0], R.y0 + o[1]], fmt55(R.y1 - R.y0), -300, g57);
+    tick55(R.x0 + "," + R.y0 + "," + R.x1 + "," + R.y1);
+    say((add ? "増える " : "切り取る ") + fmt55(R.x1 - R.x0) + " × " + fmt55(R.y1 - R.y0) + " mm（離すと形が出ます）");
+    return true;
+  }
   function live57(){
     if (!ink || !A || ink.pts.length < 2 || typeof gSnap !== "function") return; var k = pxmm(), NZ = window.NAZORU794; if (ink.pts.length <= 3) tk55 = null;
+    if (ink.pts.length >= 5 && out58(ink.pts) && live58()) return;   /* CAD-1058：外へはみ出した＝外形を広げる形 */
     var px = ink.pts.map(function(p){ return [p[0] / k, p[1] / k]; }), sv = (NZ && NZ.straight) ? NZ.straight(px) : [px[0], px[px.length - 1]];
     var V = sv.map(function(p){ return [p[0] * k, p[1] * k]; }); if (V.length < 2) return;
     var b = bbox(), segs = [];
@@ -52811,6 +52832,7 @@ body #st2 #zRow button:is(#zUndoBtn,#zRedoBtn):disabled{opacity:.6}
     try { a = K.analyze(q, 24 * mm); } catch(e){ warn("analyze", e); a = null; }
     if (!a) return { ok: false, why: "small" };
     if (a.bad){ say("コの字か四角で描いてください"); return { ok: false, why: "bad" }; }
+    a.pull = 110;   /* CAD-1058：間仕切りと同じく、角に吸い付くのは近い時だけ（離れていれば 227.5 の目） */
     try { r = K.applyShape(S.edges.map(function(x){ return Object.assign({}, x); }), a, 28 * mm); } catch(e){ warn("applyShape", e); r = { ok: false, msg: "形をうまく作れませんでした" }; }
     if (!r || !r.ok){ say((r && r.msg) || "形をうまく作れませんでした"); return { ok: false, why: "shape" }; }
     prev = r; prevRev = rev(); drawPrev(); refresh();
@@ -65749,7 +65771,7 @@ window.AREA816 = { get: function(){
 <script id="upd855">
 /* CAD-855：新しい版へ自動で切り替える。公開のたびに、この番号と version.json の番号をそろえる */
 (function(){
-  var V = "CAD-1057", K = "cadUpd855";
+  var V = "CAD-1058", K = "cadUpd855";
   window.APP_VER = V;
   function num(v){ var m = String(v || "").match(/(\d+)/); return m ? +m[1] : 0; }
   function go(v){ try { if (typeof save === "function") save(); } catch(e){} try { sessionStorage.setItem(K, v); } catch(e){} var c = ""; try { c = new URLSearchParams(location.search).get("cat") || ""; } catch(e){} location.replace(location.pathname + "?v=" + encodeURIComponent(v) + (c ? "&cat=" + encodeURIComponent(c) : "") + location.hash); }
