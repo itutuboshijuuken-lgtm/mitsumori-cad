@@ -1,9 +1,9 @@
 // @block pen1048
 /* ===== CAD-1048（翔伍 12/09「ペンの先端や消しゴムの先端で描けたり消せたりなら、虫眼鏡もいらなくなりそう」「最初の書き出す位置が難しくなりそう」）=====
-   ［壁を描く］［消しゴム］の間だけ、指を置くと手前から手（鉛筆／消しゴムを持った手）がスッと出て、線は指の所ではなくペン先の所に引く。
-   ・置く＝ペンが浮く（線は出ない）。指をずらしてペン先を狙う
-   ・止める＝ペンが降りる（角・壁の端に吸い付いている時は 0.16秒で「カチッ」、壁の上 0.24秒・何も無い所 0.3秒で「トン」）→ なぞると描ける → 離すと手が引っ込む
-   ・画面の上・左右の端では、手の向きを変える（ペン先がはみ出さない）
+   ［壁を描く］［消しゴム］を押すと、鉛筆／消しゴムを持った手が出て待つ（今どの道具を持っているか分かる）。
+   ・手をつかんでずらす＝ペン先を合わせる（角・壁に吸い付くとカチッ）
+   ・手の外をなぞる＝なぞり始めた瞬間にペンが降りて（トン）、待っていた所から描ける。手は消えて、ペン先の印と線だけ（翔伍「0.3秒とか使いにくい。こっちのタイミングで」）
+   ・離す＝手がまた出て、描き終わりの所で待つ（続けてなぞれば、つながった壁）
    ・設定（立体の［設定］）：［描く・消す：ペン先で／指の所で］［利き手：右手／左手］。指の所で＝今まで通り（虫眼鏡）
    ・手の絵：じゅうちゃん jyuu/絵/te-enpitsu.png・te-keshigomu.png（12/09。真緑を抜いて、先→人差し指の先 291px を 90点に縮めた）
      tx,ty＝先、fx,fy＝人差し指の先（ここが翔伍の指の所）、pc/pa/pl/ph＝袖のワッペンの真ん中・向き・長さ・高さ
@@ -38,23 +38,14 @@
         g.save(); g.translate(px, py); g.rotate(ang); g.font = "bold " + fs.toFixed(1) + "px 'Hiragino Sans','Noto Sans JP',sans-serif"; g.textAlign = "center"; g.textBaseline = "middle";
         g.fillStyle = "rgba(255,255,255,.55)"; g.fillText(nm, 0, fs * 0.05); g.fillStyle = "#1d2b5a"; g.fillText(nm, 0, 0); g.restore();   /* 紺の糸の刺しゅう */
       }
-      art[key] = { url: c.toDataURL("image/png"), sx: sx, sy: sy };
+      art[key] = { url: c.toDataURL("image/png"), sx: sx, sy: sy, cv: c };
     } catch(e){ art[key] = { url: d.src, sx: 1, sy: 1, css: true }; }
     return art[key];
   }
-  /* 指を置いた時に1回だけ決める：ペン先のずれと手の向き（box＝図面の見えている枠） */
-  function begin(kind, cx, cy, box){
-    var d = IMG[kind] || IMG.wall, sx = left() ? -1 : 1, sy = 1, m = 14;
-    var ox = function(){ return (d.tx - d.fx) * sx; }, oy = function(){ return (d.ty - d.fy) * sy; };
-    if (box){
-      if (cx + ox() < box.left + m || cx + ox() > box.right - m) sx = -sx;
-      if (cy + oy() < box.top + m) sy = -1;
-    }
-    rawImg(kind); artOf(kind, sx, sy);
-    var o = { kind: IMG[kind] ? kind : "wall", ox: ox(), oy: oy(), sx: sx, sy: sy, fresh: true };
-    return o;
-  }
-  var el = null, wrap = null, img = null, ring = null, tmOut = 0, last = null;
+  /* 道具を持った時に1回だけ決める：手の向き（左手は左右に返す） */
+  function begin(kind){ return { kind: IMG[kind] ? kind : "wall", sx: left() ? -1 : 1, sy: 1, fresh: true }; }
+  var SC = 0.8;   /* 手の大きさ（絵の 0.8 倍） */
+  var el = null, wrap = null, img = null, ring = null, tmOut = 0, last = null, L = null, hitCv = {};
   function make(){
     el = document.createElement("div"); el.id = "pen1048";
     el.style.cssText = "position:fixed;left:0;top:0;width:0;height:0;z-index:2147483440;pointer-events:none;display:none";
@@ -62,38 +53,60 @@
     ring.style.cssText = "position:absolute;left:0;top:0;width:0;height:0;border-radius:50%;box-sizing:border-box;transition:width .1s,height .1s,margin .1s";
     wrap = document.createElement("div"); wrap.style.cssText = "position:absolute;left:0;top:0;transition:transform .16s ease-out,opacity .16s";
     img = document.createElement("img"); img.alt = ""; img.draggable = false;
-    img.style.cssText = "position:absolute;left:0;top:0;transform-origin:0 0;transition:filter .12s,opacity .12s;will-change:transform";
-    wrap.appendChild(img); el.appendChild(ring); el.appendChild(wrap); document.body.appendChild(el);
+    img.style.cssText = "position:absolute;left:0;top:0;transform-origin:0 0;transition:filter .12s;will-change:transform";
+    wrap.appendChild(img); el.appendChild(wrap); el.appendChild(ring); document.body.appendChild(el);
   }
-  /* o＝begin の答え。x,y＝ペン先（画面の点）。land＝降りた。sp＝吸い付いた所（画面の点）と種類 */
-  function draw(o, x, y, land, sp){
-    if (!o) return; if (!el) make(); clearTimeout(tmOut); last = o;
-    var d = IMG[o.kind], a = artOf(o.kind, o.sx, o.sy), fx = 1, fy = 1, src = d.src;
-    if (a && !a.css){ src = a.url; } else { fx = o.sx; fy = o.sy; }   /* 絵がまだ出来ていない時は、そのまま左右・上下に返す（ワッペンの字なし） */
-    if (img.dataset.u !== src){ img.src = src; img.dataset.u = src; img.style.width = d.w + "px"; img.style.height = d.h + "px"; }
-    var tx = (fx < 0 || o.sx > 0) ? d.tx : d.w - d.tx, ty = (fy < 0 || o.sy > 0) ? d.ty : d.h - d.ty, lift = land ? 1 : 1.04;
-    img.style.transform = "translate(" + x.toFixed(1) + "px," + y.toFixed(1) + "px) scale(" + (fx * lift) + "," + (fy * lift) + ") translate(" + (-tx) + "px," + (-ty) + "px)";
-    img.style.filter = land ? "drop-shadow(" + (2 * o.sx) + "px " + (3 * o.sy) + "px 2px rgba(40,28,10,.28))" : "drop-shadow(" + (10 * o.sx) + "px " + (14 * o.sy) + "px 7px rgba(40,28,10,.22))";
-    img.style.opacity = land ? ".9" : "1";
-    var r = 0, col = "";
-    if (!land){
-      if (sp && sp.k === "end"){ r = 15; col = "#B8923F"; } else if (sp && sp.k === "wall"){ r = 11; col = "#B8923F"; } else { r = 7; col = "#1565c0"; }
-      var px = sp ? sp.x : x, py = sp ? sp.y : y;
-      ring.style.left = px + "px"; ring.style.top = py + "px"; ring.style.width = ring.style.height = (r * 2) + "px"; ring.style.margin = (-r) + "px 0 0 " + (-r) + "px";
-      ring.style.border = (sp && sp.k ? 2.5 : 1.5) + "px solid " + col; ring.style.background = sp && sp.k ? "rgba(184,146,63,.12)" : "transparent"; ring.style.display = "";
-    } else ring.style.display = "none";
-    if (o.fresh){   /* 手前からスッと出てくる */
+  function hand(on, o){   /* 手を出す・消す（出す時は手前からスッと） */
+    if (on){
+      if (wrap.style.opacity === "1" && !o.fresh) return;
       o.fresh = false; wrap.style.transition = "none"; wrap.style.opacity = "0"; wrap.style.transform = "translate(" + (40 * o.sx) + "px," + (40 * o.sy) + "px)";
-      el.style.display = "block"; void wrap.offsetWidth; wrap.style.transition = ""; wrap.style.opacity = "1"; wrap.style.transform = "translate(0,0)";
-    }
-    el.style.display = "block";
+      void wrap.offsetWidth; wrap.style.transition = ""; wrap.style.opacity = "1"; wrap.style.transform = "translate(0,0)";
+    } else { wrap.style.transition = "opacity .1s"; wrap.style.opacity = "0"; }
   }
-  function end(){   /* 指を離した：手前へスッと引っ込む */
+  /* o＝begin の答え。x,y＝ペン先（画面の点）。mode：wait＝手が待つ／aim＝手をつかんで合わせている／draw＝描いている（手は消えて、ペン先の印だけ）。sp＝吸い付いた所 */
+  function draw(o, x, y, mode, sp){
+    if (!o) return; if (!el) make(); clearTimeout(tmOut); last = o; el.style.display = "block";
+    var d = IMG[o.kind], a = artOf(o.kind, o.sx, o.sy), fx = 1, fy = 1, src = d.src;
+    if (a && !a.css){ src = a.url; } else { fx = o.sx; fy = o.sy; }   /* 絵がまだ出来ていない時は、そのまま左右に返す（ワッペンの字なし） */
+    if (img.dataset.u !== src){ img.src = src; img.dataset.u = src; img.style.width = d.w + "px"; img.style.height = d.h + "px"; }
+    var tx = (fx < 0 || o.sx > 0) ? d.tx : d.w - d.tx, ty = (fy < 0 || o.sy > 0) ? d.ty : d.h - d.ty, k = SC * (mode === "aim" ? 1.04 : 1);
+    img.style.transform = "translate(" + x.toFixed(1) + "px," + y.toFixed(1) + "px) scale(" + (fx * k) + "," + (fy * k) + ") translate(" + (-tx) + "px," + (-ty) + "px)";
+    img.style.filter = mode === "aim" ? "drop-shadow(" + (10 * o.sx) + "px 14px 7px rgba(40,28,10,.22))" : "drop-shadow(" + (5 * o.sx) + "px 7px 4px rgba(40,28,10,.22))";
+    L = { x: x, y: y, tx: tx, ty: ty, fx: fx, fy: fy, k: k, key: (a && !a.css) ? a : null, kind: o.kind, on: mode !== "draw" };
+    hand(mode !== "draw", o);
+    var r, col, bw, bg = "transparent";
+    if (mode === "draw"){ r = 5; col = "#1565c0"; bw = 2; bg = "#fff"; }
+    else if (sp && sp.k === "end"){ r = 15; col = "#B8923F"; bw = 2.5; bg = "rgba(184,146,63,.12)"; }
+    else if (sp && sp.k === "wall"){ r = 11; col = "#B8923F"; bw = 2.5; bg = "rgba(184,146,63,.12)"; }
+    else { r = 6; col = "#1565c0"; bw = 2; }
+    var px = sp ? sp.x : x, py = sp ? sp.y : y;
+    ring.style.left = px + "px"; ring.style.top = py + "px"; ring.style.width = ring.style.height = (r * 2) + "px"; ring.style.margin = (-r) + "px 0 0 " + (-r) + "px";
+    ring.style.border = bw + "px solid " + col; ring.style.background = bg; ring.style.display = "";
+  }
+  /* 指が手の絵の上か（指・ペン・袖の描いてある所だけ。まわり6点の余裕） */
+  function hit(cx, cy){
+    if (!L || !L.on || !el || el.style.display === "none") return false;
+    var d = IMG[L.kind], key = L.key ? L.key.url : d.src, c = hitCv[key];
+    if (!c){
+      var cv = L.key && L.key.cv;
+      if (!cv){ var im = rawImg(L.kind); if (!im._ok) return false; cv = document.createElement("canvas"); cv.width = im.naturalWidth; cv.height = im.naturalHeight; cv.getContext("2d").drawImage(im, 0, 0); }
+      try { c = hitCv[key] = { a: cv.getContext("2d").getImageData(0, 0, cv.width, cv.height), R: cv.width / d.w }; } catch(e){ return false; }
+    }
+    var pts = [[0, 0], [6, 0], [-6, 0], [0, 6], [0, -6]];
+    for (var i = 0; i < pts.length; i++){
+      var lx = (cx + pts[i][0] - L.x) / (L.fx * L.k) + L.tx, ly = (cy + pts[i][1] - L.y) / (L.fy * L.k) + L.ty;
+      var X = Math.round(lx * c.R), Y = Math.round(ly * c.R);
+      if (X < 0 || Y < 0 || X >= c.a.width || Y >= c.a.height) continue;
+      if (c.a.data[(Y * c.a.width + X) * 4 + 3] > 60) return true;
+    }
+    return Math.hypot(cx - L.x, cy - L.y) < 14;   /* ペン先のまわりも手のうち */
+  }
+  function end(){   /* 道具をやめた：手前へスッと引っ込む */
     if (!el || el.style.display === "none") return;
-    var o = last || { sx: 1, sy: 1 }; ring.style.display = "none";
-    wrap.style.opacity = "0"; wrap.style.transform = "translate(" + (56 * o.sx) + "px," + (56 * o.sy) + "px)";
+    var o = last || { sx: 1, sy: 1 }; ring.style.display = "none"; L = null;
+    wrap.style.transition = ""; wrap.style.opacity = "0"; wrap.style.transform = "translate(" + (56 * o.sx) + "px," + (56 * o.sy) + "px)";
     clearTimeout(tmOut); tmOut = setTimeout(function(){ if (el) el.style.display = "none"; }, 170);
   }
   function shown(){ return !!(el && el.style.display !== "none" && wrap.style.opacity !== "0"); }
-  window.PEN1048 = { v: 2, on: on, left: left, set: set, begin: begin, draw: draw, end: end, shown: shown, img: IMG, art: artOf };
+  window.PEN1048 = { v: 3, on: on, left: left, set: set, begin: begin, draw: draw, hit: hit, end: end, shown: shown, img: IMG, art: artOf };
 })();
