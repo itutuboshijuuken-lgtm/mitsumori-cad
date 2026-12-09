@@ -18976,8 +18976,8 @@ if (typeof module !== "undefined" && module.exports) module.exports = {polyOf, a
       var best = null;
       lines.forEach(function(L){
         var a = L[0], c = L[1], vert = Math.abs(a[0] - c[0]) < 1, hor = Math.abs(a[1] - c[1]) < 1;
-        if (horiz && vert && fixed >= Math.min(a[1], c[1]) - 1 && fixed <= Math.max(a[1], c[1]) + 1){ var d = Math.abs(v - a[0]); if (d < 450 && (!best || d < best.d)) best = {d: d, val: a[0]}; }
-        if (!horiz && hor && fixed >= Math.min(a[0], c[0]) - 1 && fixed <= Math.max(a[0], c[0]) + 1){ var d2 = Math.abs(v - a[1]); if (d2 < 450 && (!best || d2 < best.d)) best = {d: d2, val: a[1]}; }
+        if (horiz && vert && fixed >= Math.min(a[1], c[1]) - 1 && fixed <= Math.max(a[1], c[1]) + 1){ var d = Math.abs(v - a[0]); if (d < (HB.__pdNear1057 || 450) && (!best || d < best.d)) best = {d: d, val: a[0]}; }
+        if (!horiz && hor && fixed >= Math.min(a[0], c[0]) - 1 && fixed <= Math.max(a[0], c[0]) + 1){ var d2 = Math.abs(v - a[1]); if (d2 < (HB.__pdNear1057 || 450) && (!best || d2 < best.d)) best = {d: d2, val: a[1]}; }
       });
       return best;
     };
@@ -52589,7 +52589,7 @@ body #st2 #zRow button:is(#zUndoBtn,#zRedoBtn):disabled{opacity:.6}
     e.preventDefault(); e.stopPropagation();
     var evs = e.getCoalescedEvents ? e.getCoalescedEvents() : null, step = 2 * pxmm(), i, p, l; if (!evs || !evs.length) evs = [e];
     for (i = 0; i < evs.length; i++){ p = toPlan(evs[i]); if (!p) continue; l = ink.pts[ink.pts.length - 1]; if (Math.hypot(p[0] - l[0], p[1] - l[1]) > step) ink.pts.push(p); }
-    putInk();
+    putInk(); if (tool === "wall") live57();   /* CAD-1057：描いている間、227.5 の目に止まった線と長さ・カチッ */
   }
   function onUp(e){
     delete downs[e.pointerId];
@@ -52604,7 +52604,7 @@ body #st2 #zRow button:is(#zUndoBtn,#zRedoBtn):disabled{opacity:.6}
     if (tool === "put" || tool === "grab"){ putUp(e); loupe55(e, false); if (tool === "grab") setTimeout(ends55, 30); return; }
     if (!ink || e.pointerId !== ink.id) return;
     e.stopPropagation();
-    var P = ink.pts; try { ink.el.remove(); } catch(x){} ink = null;
+    var P = ink.pts; live57off(); try { ink.el.remove(); } catch(x){} ink = null;
     if (e.type !== "pointerup") return;
     if ((tool === "era" || tool === "wall") && aim818 && aim818.set) aimEnd818();
     if (tool === "wall") finishWall(P); else if (tool === "era") finishEra2(P);
@@ -52644,6 +52644,39 @@ body #st2 #zRow button:is(#zUndoBtn,#zRedoBtn):disabled{opacity:.6}
   }
   function handOut48(){ try { if (window.PEN1048) PEN1048.end(); } catch(x){} }
   function penOff48(){ handOut48(); }
+  /* ---------- CAD-1057（翔伍 12/09「描く時もカチカチ音みたいなのあるとわかりやすい。起点も227.5ピッチで拾ってくれないと書きたいところに書けない」）----------
+     描いている間：線を 227.5 の目（メーターモジュールは 250）に止めた形で見せる（起点・曲がり角・終わり）。長さの寸法、目が1つ進むたびにカチッ。
+     端は、直角の壁から 110mm 以内ならその壁に吸い付く（離した時の間仕切りも同じ決まり＝finishPart） */
+  var g57 = null;
+  function live57off(){ if (g57){ try { g57.remove(); } catch(x){} g57 = null; } }
+  function snapE57(v, fixed, horiz){   /* 端：直角の壁から 110mm 以内ならその壁、でなければ目 */
+    var best = null; wallsNow().forEach(function(w){ var ax = axW55(w); if (!ax || (horiz ? ax !== "v" : ax !== "h")) return; var c = horiz ? w.a[0] : w.a[1], r0 = horiz ? Math.min(w.a[1], w.b[1]) : Math.min(w.a[0], w.b[0]), r1 = horiz ? Math.max(w.a[1], w.b[1]) : Math.max(w.a[0], w.b[0]);
+      if (fixed < r0 - 1 || fixed > r1 + 1) return; var d = Math.abs(v - c); if (d < 110 && (!best || d < best.d)) best = { d: d, c: c }; });
+    if (best) return best.c; var b = bbox(); return gSnap(v, horiz ? b.x0 : b.y0);
+  }
+  function live57(){
+    if (!ink || !A || ink.pts.length < 2 || typeof gSnap !== "function") return; var k = pxmm(), NZ = window.NAZORU794; if (ink.pts.length <= 3) tk55 = null;
+    var px = ink.pts.map(function(p){ return [p[0] / k, p[1] / k]; }), sv = (NZ && NZ.straight) ? NZ.straight(px) : [px[0], px[px.length - 1]];
+    var V = sv.map(function(p){ return [p[0] * k, p[1] * k]; }); if (V.length < 2) return;
+    var b = bbox(), segs = [];
+    for (var i = 0; i < V.length - 1; i++){ var a = V[i], c = V[i + 1], h = Math.abs(c[0] - a[0]) >= Math.abs(c[1] - a[1]); if (Math.hypot(c[0] - a[0], c[1] - a[1]) < 60) continue; segs.push({ h: h, a: a, c: c, at: gSnap(h ? (a[1] + c[1]) / 2 : (a[0] + c[0]) / 2, h ? b.y0 : b.x0) }); }
+    for (var j = segs.length - 1; j > 0; j--) if (segs[j].h === segs[j - 1].h){ segs[j - 1].c = segs[j].c; segs.splice(j, 1); }   /* 同じ向きが続いたら1本 */
+    if (!segs.length) return;
+    var P = [];   /* 目に止めた点 */
+    segs.forEach(function(s, n){
+      if (n === 0) P.push(s.h ? [snapE57(s.a[0], s.at, true), s.at] : [s.at, snapE57(s.a[1], s.at, false)]);
+      if (n < segs.length - 1){ var t = segs[n + 1]; P.push(s.h ? [t.at, s.at] : [s.at, t.at]); }
+      else P.push(s.h ? [snapE57(s.c[0], s.at, true), s.at] : [s.at, snapE57(s.c[1], s.at, false)]);
+    });
+    if (!g57 || !g57.parentNode){ g57 = S2("g", {}); g57.style.pointerEvents = "none"; }
+    while (g57.firstChild) g57.removeChild(g57.firstChild);
+    S2("polyline", { points: P.map(function(q){ return q[0].toFixed(1) + "," + q[1].toFixed(1); }).join(" "), fill: "none", stroke: "#1F9D63", "stroke-width": 5, "stroke-opacity": ".55", "stroke-linejoin": "round", "vector-effect": "non-scaling-stroke" }, g57);
+    S2("circle", { cx: P[0][0], cy: P[0][1], r: (6 * k).toFixed(1), fill: "#1F9D63", stroke: "#fff", "stroke-width": 2, "vector-effect": "non-scaling-stroke" }, g57);   /* 起点 */
+    var msg = [];
+    for (var m = 0; m < P.length - 1; m++){ var L = Math.hypot(P[m + 1][0] - P[m][0], P[m + 1][1] - P[m][1]); if (L < 1) continue; dim55(P[m], P[m + 1], fmt55(L), 300, g57); msg.push(fmt55(L)); }
+    var e2 = P[P.length - 1]; tick55(Math.round(e2[0]) + "," + Math.round(e2[1]) + "," + P.length);
+    if (msg.length) say("長さ " + msg.join(" ＋ ") + " mm（227.5 の目に止まります）");
+  }
   /* ---------- CAD-1055（翔伍 12/09「つかむわかりにくい。寸法出して、動かしてる間もどうなるか表示。小さい物は指で隠れるから虫眼鏡と寸法。壁の端をつかんで伸び縮み」）----------
      動かしている間ずっと：どこへ行くかの影と、寸法（間仕切り＝両側の壁までの芯々／ドア・窓・壁の物＝部屋の中の壁の面から／照明・置いた物＝近くの壁の面から）。
      小さい物は虫眼鏡（寸法も映る）。［つかむ］を持つと間仕切りの端に丸が出て、つかむと伸び縮み。値が変わるたびにカチッ。［置く］の中で動かす時も同じ */
@@ -52651,13 +52684,13 @@ body #st2 #zRow button:is(#zUndoBtn,#zRedoBtn):disabled{opacity:.6}
   function fmt55(v){ return Math.round(v).toLocaleString("ja-JP"); }
   function scr55(q){ var s = plan(), m = s && s.getScreenCTM(); if (!m || !q) return null; var pt = s.createSVGPoint(); pt.x = q[0]; pt.y = q[1]; pt = pt.matrixTransform(m); return [pt.x, pt.y]; }
   function tick55(v){ var k = String(Math.round(v)); if (tk55 !== null && tk55 !== k) try { if (window.SND1047) SND1047.play("tick"); } catch(x){} tk55 = k; }
-  function dim55(a, b, lab, off){   /* 寸法の線（図面の点 a→b、off＝線の横へのずらし mm）。字は白ふち */
+  function dim55(a, b, lab, off, par){   /* 寸法の線（図面の点 a→b、off＝線の横へのずらし mm）。字は白ふち */
     if (!A || !a || !b) return; var k = pxmm(), dx = b[0] - a[0], dy = b[1] - a[1], L = Math.hypot(dx, dy); if (L < 1) return;
     var ux = dx / L, uy = dy / L, nx = -uy, ny = ux, o = off || 0, A1 = [a[0] + nx * o, a[1] + ny * o], B1 = [b[0] + nx * o, b[1] + ny * o], c = "#C2410C";
     var st = { stroke: c, "stroke-width": 1.5, "vector-effect": "non-scaling-stroke" };
-    S2("line", Object.assign({ x1: A1[0], y1: A1[1], x2: B1[0], y2: B1[1] }, st));
-    [A1, B1].forEach(function(P){ S2("line", Object.assign({ x1: P[0] - nx * 5 * k, y1: P[1] - ny * 5 * k, x2: P[0] + nx * 5 * k, y2: P[1] + ny * 5 * k }, st)); });
-    var t = S2("text", { x: (A1[0] + B1[0]) / 2 + nx * 10 * k, y: (A1[1] + B1[1]) / 2 + ny * 10 * k, "font-size": (13 * k).toFixed(1), "font-weight": 800, fill: c, stroke: "#fff", "stroke-width": (4 * k).toFixed(1), "paint-order": "stroke", "text-anchor": "middle", "dominant-baseline": "central" });
+    S2("line", Object.assign({ x1: A1[0], y1: A1[1], x2: B1[0], y2: B1[1] }, st), par);
+    [A1, B1].forEach(function(P){ S2("line", Object.assign({ x1: P[0] - nx * 5 * k, y1: P[1] - ny * 5 * k, x2: P[0] + nx * 5 * k, y2: P[1] + ny * 5 * k }, st), par); });
+    var t = S2("text", { x: (A1[0] + B1[0]) / 2 + nx * 10 * k, y: (A1[1] + B1[1]) / 2 + ny * 10 * k, "font-size": (13 * k).toFixed(1), "font-weight": 800, fill: c, stroke: "#fff", "stroke-width": (4 * k).toFixed(1), "paint-order": "stroke", "text-anchor": "middle", "dominant-baseline": "central" }, par);
     t.textContent = lab; t.style.pointerEvents = "none";
   }
   function axW55(w){ return Math.abs(w.a[1] - w.b[1]) < 1 ? "h" : (Math.abs(w.a[0] - w.b[0]) < 1 ? "v" : ""); }
@@ -52767,7 +52800,7 @@ body #st2 #zRow button:is(#zUndoBtn,#zRedoBtn):disabled{opacity:.6}
     say("つまみました。指を動かすと動きます（寸法が出ます）");
   }
   function putInk(){ if (ink) ink.el.setAttribute("points", ink.pts.map(function(p){ return p[0].toFixed(1) + "," + p[1].toFixed(1); }).join(" ")); }
-  function cancelInk(){ if (!ink) return; try { ink.el.remove(); } catch(x){} ink = null; }
+  function cancelInk(){ live57off(); if (!ink) return; try { ink.el.remove(); } catch(x){} ink = null; }
   function selNow(){ try { var z = zumen(); return z ? z.selected() : null; } catch(e){ return null; } }
 
   /* ===== 4. 描き足す（今の描き足すと同じ計算） ===== */
@@ -53465,7 +53498,9 @@ body #st2 #zRow button:is(#zUndoBtn,#zRedoBtn):disabled{opacity:.6}
     var f = null; try { f = HB.__pdFinish127; } catch(e){}
     if (typeof f !== "function"){ say("間仕切りを描く部品が見つかりません"); return { ok: false, why: "no-pd" }; }
     var n0 = (S.parts2D || []).length, r0 = rev();
-    try { f(P); } catch(e){ warn("pdFinish", e); say("間仕切りを入れられませんでした"); return { ok: false, why: "error" }; }
+    HB.__pdNear1057 = 110;   /* CAD-1057：端は 227.5 の目に止める。壁へ吸い付くのは 110mm 以内（前は 450mm で、壁から 227.5 の所に描けなかった） */
+    try { f(P); } catch(e){ HB.__pdNear1057 = 0; warn("pdFinish", e); say("間仕切りを入れられませんでした"); return { ok: false, why: "error" }; }
+    HB.__pdNear1057 = 0;
     var n1 = (S.parts2D || []).length;
     if (n1 <= n0 && rev() === r0) return { ok: false, why: "none" };   /* 短すぎる・外だけ等。理由はアプリのお知らせ（同じ言葉）がこの画面にも出る */
     S.parts2D.slice(n0).forEach(function(q){ touch(q.nid); });
@@ -65714,7 +65749,7 @@ window.AREA816 = { get: function(){
 <script id="upd855">
 /* CAD-855：新しい版へ自動で切り替える。公開のたびに、この番号と version.json の番号をそろえる */
 (function(){
-  var V = "CAD-1056", K = "cadUpd855";
+  var V = "CAD-1057", K = "cadUpd855";
   window.APP_VER = V;
   function num(v){ var m = String(v || "").match(/(\d+)/); return m ? +m[1] : 0; }
   function go(v){ try { if (typeof save === "function") save(); } catch(e){} try { sessionStorage.setItem(K, v); } catch(e){} var c = ""; try { c = new URLSearchParams(location.search).get("cat") || ""; } catch(e){} location.replace(location.pathname + "?v=" + encodeURIComponent(v) + (c ? "&cat=" + encodeURIComponent(c) : "") + location.hash); }
