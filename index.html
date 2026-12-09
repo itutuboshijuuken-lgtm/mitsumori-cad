@@ -52462,8 +52462,10 @@ body #st2 #zRow button:is(#zUndoBtn,#zRedoBtn):disabled{opacity:.6}
     ov.style.cssText = "position:absolute;left:0;top:0;width:100%;height:100%;display:block;pointer-events:none;z-index:1";
     var msg = el("div", "position:absolute;left:10px;right:10px;top:10px;padding:8px 12px;border-radius:12px;background:rgba(24,32,42,.88);color:#fff;font-size:13px;font-weight:700;line-height:1.45;text-align:center;pointer-events:none;display:none;z-index:3");
     msg.id = "k2Msg";
-    mid.appendChild(ov); mid.appendChild(msg);
-    A = { root: root, row: row, row2: row2, mid: mid, ov: ov, msg: msg, b: b };
+    var gd = document.createElementNS(NS, "svg"); gd.id = "k2Grid"; gd.setAttribute("preserveAspectRatio", "xMidYMid meet");   /* CAD-1056：方眼（455ごと） */
+    gd.style.cssText = "position:absolute;left:0;top:0;width:100%;height:100%;display:none;pointer-events:none;z-index:1";
+    mid.appendChild(gd); mid.appendChild(ov); mid.appendChild(msg);
+    A = { root: root, row: row, row2: row2, mid: mid, ov: ov, gd: gd, msg: msg, b: b };
     mid.addEventListener("pointerdown", onDown, true); mid.addEventListener("pointermove", onMove, true);
     mid.addEventListener("pointerup", onUp, true); mid.addEventListener("pointercancel", onUp, true);
     obsVb = new MutationObserver(syncVb); obsVb.observe(svg, { attributes: true, attributeFilter: ["viewBox"] }); syncVb();
@@ -52475,11 +52477,25 @@ body #st2 #zRow button:is(#zUndoBtn,#zRedoBtn):disabled{opacity:.6}
     try { A.mid.removeEventListener("pointerdown", onDown, true); A.mid.removeEventListener("pointermove", onMove, true); A.mid.removeEventListener("pointerup", onUp, true); A.mid.removeEventListener("pointercancel", onUp, true); } catch(e){}
     if (obsVb){ obsVb.disconnect(); obsVb = null; }
     hiOff();
-    try { [A.b.wall, A.b.door, A.b.era, A.b.grab, A.row2, A.ov, A.msg].forEach(function(x){ x.remove(); }); } catch(e){}
+    try { [A.b.wall, A.b.door, A.b.era, A.b.grab, A.row2, A.ov, A.gd, A.msg].forEach(function(x){ if (x) x.remove(); }); } catch(e){}
     document.body.classList.remove("k2z");
     A = null;
   }
-  function syncVb(){ var s = plan(); if (A && s){ var v = s.getAttribute("viewBox"); if (v) A.ov.setAttribute("viewBox", v); } }
+  function syncVb(){ var s = plan(); if (A && s){ var v = s.getAttribute("viewBox"); if (v){ A.ov.setAttribute("viewBox", v); if (A.gd) A.gd.setAttribute("viewBox", v); } grid56(); } }
+  /* CAD-1056（翔伍 12/09「マス目が455ずつあればもっとわかりやすそう。方眼用紙みたいに」）：道具を持っている間だけ、図面にうっすら方眼。
+     455ごとに点線、910ごとに少し濃い線（通り芯と同じ所）。印刷・ふだんの図面には出さない */
+  function grid56(){
+    if (!A || !A.gd) return; var on = !!tool; A.gd.style.display = on ? "block" : "none"; if (!on) return;
+    var v = (A.gd.getAttribute("viewBox") || "").split(/[\s,]+/).map(Number); if (v.length < 4 || !(v[2] > 0)) return;
+    var key = v.join(","); if (A.gd.dataset.k === key) return; A.gd.dataset.k = key;
+    while (A.gd.firstChild) A.gd.removeChild(A.gd.firstChild);
+    var G = 455, k = pxmm(), x1 = v[0] + v[2], y1 = v[1] + v[3], NSg = "http://www.w3.org/2000/svg", f = document.createDocumentFragment();
+    var mk = function(xa, ya, xb, yb, maj){ var l = document.createElementNS(NSg, "line"); l.setAttribute("x1", xa); l.setAttribute("y1", ya); l.setAttribute("x2", xb); l.setAttribute("y2", yb);
+      l.setAttribute("stroke", maj ? "rgba(37,99,176,.30)" : "rgba(37,99,176,.22)"); l.setAttribute("stroke-width", ((maj ? 1 : 0.8) * k).toFixed(2)); if (!maj) l.setAttribute("stroke-dasharray", (2 * k).toFixed(1) + " " + (3 * k).toFixed(1)); f.appendChild(l); };
+    for (var x = Math.ceil(v[0] / G) * G; x <= x1; x += G) mk(x, v[1], x, y1, Math.round(x / G) % 2 === 0);
+    for (var y = Math.ceil(v[1] / G) * G; y <= y1; y += G) mk(v[0], y, x1, y, Math.round(y / G) % 2 === 0);
+    A.gd.appendChild(f);
+  }
   function say(t, keep){ if (!A) return; clearTimeout(tmMsg); if (t){ var k3 = document.getElementById("k3Msg"); if (k3) k3.style.display = "none"; }   /* CAD-1055：最初の案内の下に隠れないように */ A.msg.textContent = t || ""; A.msg.style.display = t ? "block" : "none"; if (t && !keep) tmMsg = setTimeout(function(){ if (A && !(tool === "wall" && prev)) A.msg.style.display = "none"; }, 2600); }
   function sayLong(t){ say(t, true); tmMsg = setTimeout(function(){ if (A && A.msg.textContent === t && !(tool === "wall" && prev)) A.msg.style.display = "none"; }, 5000); }   /* 道具を選んだ時の一言は、読めるよう少し長く出す */
   function show(e, on){ e.style.display = on ? "" : "none"; }
@@ -52487,6 +52503,7 @@ body #st2 #zRow button:is(#zUndoBtn,#zRedoBtn):disabled{opacity:.6}
     if (!A) return;
     var ok = usable();
     if (tool && !ok) off(true);
+    grid56();   /* CAD-1056：道具を持っている間だけ方眼 */
     [A.b.wall, A.b.door, A.b.era, A.b.grab].forEach(function(x){ show(x, ok); });
     document.body.classList.toggle("k2z", zopen());
     var map = { wall: A.b.wall, era: A.b.era, put: A.b.door, grab: A.b.grab };
@@ -65697,7 +65714,7 @@ window.AREA816 = { get: function(){
 <script id="upd855">
 /* CAD-855：新しい版へ自動で切り替える。公開のたびに、この番号と version.json の番号をそろえる */
 (function(){
-  var V = "CAD-1055", K = "cadUpd855";
+  var V = "CAD-1056", K = "cadUpd855";
   window.APP_VER = V;
   function num(v){ var m = String(v || "").match(/(\d+)/); return m ? +m[1] : 0; }
   function go(v){ try { if (typeof save === "function") save(); } catch(e){} try { sessionStorage.setItem(K, v); } catch(e){} var c = ""; try { c = new URLSearchParams(location.search).get("cat") || ""; } catch(e){} location.replace(location.pathname + "?v=" + encodeURIComponent(v) + (c ? "&cat=" + encodeURIComponent(c) : "") + location.hash); }
