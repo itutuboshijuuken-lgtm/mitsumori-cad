@@ -7936,23 +7936,27 @@ const C = calc0(); if (extra){ Object.assign(C, extra.fields); C.rows = extra.ro
 // CAD-198: 洗面台の立つ床が「床の範囲」の記録で仕上げを指定済みかどうか（その床は記録側で払う）
 function floorRecAt198(o){ return (S.tatami || []).some(r => r && r.fk && o.x > r.x0 && o.x < r.x1 && o.y > r.y0 && o.y < r.y1); }
 function calc0(...a){
-  const added = [];
+  const added = [], lent43 = [];
   try {
+    /* CAD-1043：見積の「設備」に手で足したトイレ・キッチンなどがある時も、図面・立体のその物で選んだ商品（cat705）を使う（計算の間だけ貸す。前から順に） */
+    try { const EQK43 = {kitchen: "kitchen", wc: "toilet", bath: "ub", senmen: "senmen", tearai: "tearai"};
+      Object.keys(EQK43).forEach(tk => { const T = (S.tenken || []).filter(o => o.k === tk); let j = 0; (S.extras || []).filter(e => e.k === EQK43[tk] && !e.auto).forEach(e => { const o = T[j]; j += Math.max(1, Math.round(e.n || 1)); if (!e.cat705 && o && o.cat705 && o.cat705.teika > 0){ e.cat705 = o.cat705; lent43.push(e); } }); }); } catch(e){}
     if (S.mode === "zo"){
       const zs = k => (S.zones || []).filter(z => z.k === k), exN = k => (S.extras || []).filter(e => e.k === k).reduce((s, e) => s + Math.max(1, Math.round(e.n || 1)), 0);
       const mk = (ek, over) => { const e = {k: ek, auto: true}; EXT[ek].f.forEach(([f, , , v]) => e[f] = v); Object.assign(e, JSON.parse(JSON.stringify(EXT[ek].d)), over); S.extras = S.extras || []; S.extras.push(e); added.push(e); };
-      zs("ub").slice(exN("ub")).forEach(z => { const w = Math.abs(z.x1 - z.x0), h = Math.abs(z.y1 - z.y0), lo = Math.min(w, h), hi = Math.max(w, h); mk("ub", {n: 1, tear: false, size: lo < 1500 ? "1216" : hi >= 2000 ? "1620" : "1616"}); });
-      const nt = zs("toilet").length - exN("toilet"); if (nt > 0) mk("toilet", {n: nt, nw: true, cf: false, cross: false, acc: false});
+      const in43 = (o, z) => o.x > Math.min(z.x0, z.x1) && o.x < Math.max(z.x0, z.x1) && o.y > Math.min(z.y0, z.y1) && o.y < Math.max(z.y0, z.y1);   /* CAD-1043：立体・図面の物で選んだ商品（cat705）を、その部屋の「図から」の設備へ */
+      zs("ub").slice(exN("ub")).forEach(z => { const w = Math.abs(z.x1 - z.x0), h = Math.abs(z.y1 - z.y0), lo = Math.min(w, h), hi = Math.max(w, h), tb = (S.tenken || []).filter(o => o.k === "bath" && o.cat705 && o.cat705.teika > 0 && in43(o, z))[0]; mk("ub", Object.assign({n: 1, tear: false, size: lo < 1500 ? "1216" : hi >= 2000 ? "1620" : "1616"}, tb ? {cat705: tb.cat705} : {})); });
+      const nt = zs("toilet").length - exN("toilet"); if (nt > 0){ const wc43 = (S.tenken || []).filter(o => o.k === "wc").slice(exN("toilet"), exN("toilet") + nt).filter(o => o.cat705 && o.cat705.teika > 0); wc43.forEach(o => mk("toilet", {n: 1, nw: true, cf: false, cross: false, acc: false, cat705: o.cat705})); if (nt > wc43.length) mk("toilet", {n: nt - wc43.length, nw: true, cf: false, cross: false, acc: false}); }
     }
     (() => {
       const mkE = (ek, over) => { const e = {k: ek, auto: true}; EXT[ek].f.forEach(([f, , , v]) => e[f] = v); Object.assign(e, JSON.parse(JSON.stringify(EXT[ek].d)), over); S.extras = S.extras || []; S.extras.push(e); added.push(e); };
       const nw = S.mode === "zo", man = k => (S.extras || []).filter(e => e.k === k && !e.auto).reduce((s, e) => s + Math.max(1, Math.round(e.n || 1)), 0);
       (S.tenken || []).filter(o => o.k === "kitchen").slice(man("kitchen")).forEach(o => mkE("kitchen", Object.assign({n: 1, w: o.w, tear: !nw, floor: false, kf: o.kf || ""}, o.kf ? {panel: false, kbase: false} : {}, o.cat705 ? {cat705: o.cat705} : {})));   /* CAD-931：図面のキッチンで選んだ商品 */   /* CAD-929：形（対面・アイランド） */
-      (S.tenken || []).filter(o => o.k === "tearai").slice(man("tearai")).forEach(o => mkE("tearai", {n: 1}));
-      (S.tenken || []).filter(o => o.k === "senmen").slice(man("senmen")).forEach(o => mkE("senmen", {n: 1, size: o.w < 700 ? "600" : "750", tear: !nw, cf: !nw && !floorRecAt198(o), tx: o.x, ty: o.y}));   // CAD-198: 床が記録で指定済みの部屋では床CF張替えの既定を付けない（記録側で払うため。tx/ty は見積側で部屋を特定するため）
+      (S.tenken || []).filter(o => o.k === "tearai").slice(man("tearai")).forEach(o => mkE("tearai", Object.assign({n: 1}, o.cat705 ? {cat705: o.cat705} : {})));   /* CAD-1043：選んだ商品 */
+      (S.tenken || []).filter(o => o.k === "senmen").slice(man("senmen")).forEach(o => mkE("senmen", Object.assign({n: 1, size: o.w < 700 ? "600" : "750", tear: !nw, cf: !nw && !floorRecAt198(o), tx: o.x, ty: o.y}, o.cat705 ? {cat705: o.cat705} : {})));   // CAD-198: 床が記録で指定済みの部屋では床CF張替えの既定を付けない（記録側で払うため。tx/ty は見積側で部屋を特定するため）
     })();
     return calc00(...a);
-  } finally { added.forEach(e => { const i = S.extras.indexOf(e); if (i >= 0) S.extras.splice(i, 1); }); }
+  } finally { added.forEach(e => { const i = S.extras.indexOf(e); if (i >= 0) S.extras.splice(i, 1); }); lent43.forEach(e => { delete e.cat705; }); }
 }
 
 /* ---------- CAD-146 柱・間柱の配置エンジン（見積と平面図で共用） ----------
@@ -56609,7 +56613,17 @@ body #st2 #zRow button:is(#zUndoBtn,#zRedoBtn):disabled{opacity:.6}
   function chips(pid, title, values, cur, okSet){
     return "<div style='margin:10px 0 4px;font-size:13px;font-weight:800;color:var(--sub,#5B6673)'>" + esc(title) + "</div><div style='display:flex;flex-wrap:wrap;gap:6px'>" + values.map(function(v){ var on = v.id === cur, ok = !okSet || okSet[v.id]; return "<button type='button' class='btn sub' data-c705='" + esc(pid) + "' data-v='" + esc(v.id) + "'" + (ok ? "" : " disabled") + " style='flex:0 1 auto;width:auto;max-width:100%;white-space:normal;text-align:left;min-height:40px;padding:4px 12px;font-size:14px;" + (on ? "background:#E6EFFA;border-color:var(--ai,#2563B0);color:var(--ai,#2563B0);" : "") + (ok ? "" : "opacity:.35;") + (pic941(pid, v) ? "display:inline-flex;align-items:center;gap:6px;padding:4px 10px 4px 6px;" : "") + "'>" + pic941(pid, v) + esc(v.name) + "</button>"; }).join("") + "</div>";
   }
+  /* CAD-1043（翔伍 12/09「色変わらないけど」）：2階建ての家では、見積の計算（calc）が階ごとの記録を写し直すので、
+     選ぶ画面を開いた時の物（st.sa）が古い写しになり、「これにする」で古い方に書いて消えていた（平屋では起きない）。書く前に今の S の物へ持ち替える */
+  function live705(){
+    if (!st || !st.sa || typeof S !== "object" || !S) return; var o = st.sa, L = ["sashes", "tenken", "extras"], i, A;
+    for (i = 0; i < L.length; i++){ A = S[L[i]]; if (Array.isArray(A) && A.indexOf(o) >= 0) return; }
+    if (st.exi != null && Array.isArray(S.extras) && S.extras[st.exi] && S.extras[st.exi].k === o.k){ st.sa = S.extras[st.exi]; return; }
+    var key = o.nid || o.id; if (!key) return;
+    for (i = 0; i < L.length; i++){ A = S[L[i]]; if (!Array.isArray(A)) continue; var f = A.filter(function(x){ return x && (x.nid === key || x.id === key); })[0]; if (f){ st.sa = f; return; } }
+  }
   function draw(){
+    live705();
     if (st.planOk){ var pp931 = (st.d.pick || []).filter(function(p){ return p.id === "plan"; })[0]; if (pp931){ var cv931 = (pp931.values || []).filter(function(v){ return v.id === st.sel.plan; })[0]; if (!cv931 || !st.planOk(cv931)){ var o931 = (pp931.values || []).filter(st.planOk), f931 = o931.filter(function(v){ return !/II型|2列|コンロ側|シンク側/.test(v.name || ""); })[0] || o931[0]; if (f931){ st.sel.plan = f931.id; if (!stepOn740()) fix(st.d, st.sel); } } } }   /* CAD-931 */
     if (k1038On()){ drawK1038(); return; }   /* CAD-1038：キッチンは「こんな感じ」で選べるかんたんな画面から */
     if (q1028On()){ if (!st.sd740){ var e28 = start740(); if (e28){ goFile740(e28); return; } } drawQ1028(); return; }   /* CAD-1028：室内ドアは、絵で選ぶかんたんな画面から */
@@ -56654,9 +56668,9 @@ body #st2 #zRow button:is(#zUndoBtn,#zRedoBtn):disabled{opacity:.6}
   }
   function bindEnd705(){
     if ($("c705x")) $("c705x").onclick = function(){ $("modal").hidden = true; st = null; };
-    if ($("c705rm")) $("c705rm").onclick = function(){ try { pushUndo(); var exi = st.exi; delete st.sa.cat705; save(); if (typeof drawPlan === "function") drawPlan(); if (exi != null && typeof drawExtras === "function") drawExtras(); } catch(e){} $("modal").hidden = true; st = null; };
+    if ($("c705rm")) $("c705rm").onclick = function(){ live705(); try { pushUndo(); var exi = st.exi; delete st.sa.cat705; save(); if (typeof drawPlan === "function") drawPlan(); if (exi != null && typeof drawExtras === "function") drawExtras(); } catch(e){} $("modal").hidden = true; st = null; };
     if ($("c705ok")) $("c705ok").onclick = function(){
-      var T2 = total(st.d, st.sel, st.ad); if (!T2) return;
+      live705(); var T2 = total(st.d, st.sel, st.ad); if (!T2) return;
       try {
         pushUndo();
         (function(){ var pw = (st.d.pick || []).filter(function(x){ return x.id === "sizeW"; })[0], ph = (st.d.pick || []).filter(function(x){ return x.id === "sizeH"; })[0];
@@ -56876,11 +56890,11 @@ body #st2 #zRow button:is(#zUndoBtn,#zRedoBtn):disabled{opacity:.6}
     return /上吊|アウトセット|天井/.test(fn) ? "片引き戸（上吊り）" : "片引き戸";
   }
   function kindOfSa1028(sa){ return /引/.test(String(sa.name || "")) ? "引戸" : "ドア"; }
-  function restoreQ1028(){ var o = st && st.q1028o; if (!o) return; var sa = st.sa; if (o.has) sa.cat705 = o.c; else delete sa.cat705; sa.name = o.name; sa.w = o.w; sa.h = o.h; st.q1028o = null; }
+  function restoreQ1028(){ var o = st && st.q1028o; if (!o) return; live705(); var sa = st.sa; if (o.has) sa.cat705 = o.c; else delete sa.cat705; sa.name = o.name; sa.w = o.w; sa.h = o.h; st.q1028o = null; }
   function sync1028(){ try { if (typeof drawPlan === "function") drawPlan(); } catch(e){} try { if (window.RITTAI && RITTAI.sync) RITTAI.sync(); } catch(e){} }
   function preview1028(){   /* その場で見せる（記録はしない。閉じる時に必ず元へ） */
     if (!isSash1030()) return;   /* 設備などは図面の物を替えない（決めた時に替わる） */
-    var sa = st.sa; if (!st.q1028o) st.q1028o = { has: sa.hasOwnProperty("cat705"), c: sa.cat705 ? JSON.parse(JSON.stringify(sa.cat705)) : null, name: sa.name, w: sa.w, h: sa.h };
+    live705(); var sa = st.sa; if (!st.q1028o) st.q1028o = { has: sa.hasOwnProperty("cat705"), c: sa.cat705 ? JSON.parse(JSON.stringify(sa.cat705)) : null, name: sa.name, w: sa.w, h: sa.h };
     var o = st.q1028o, K = kind740(st.ent), dz = pickById740(st.d, "design"), cl = (st.d.pick || []).filter(function(x){ return isColPick941(x.id); })[0];
     var dv = dz && (dz.values || []).filter(function(v){ return v.id === st.sel.design; })[0], cv = cl && (cl.values || []).filter(function(v){ return v.id === st.sel[cl.id]; })[0], sz = size1028();
     sa.cat705 = Object.assign({}, o.c || {}, { shape: (dv && dv.shape) || "", colorName: (cv && cv.name) || "", colorHex: (cv && colHex941(cv)) || "", grp: st.ent.group, file: st.ent.file, preview1028: 1 });
@@ -56974,7 +56988,7 @@ body #st2 #zRow button:is(#zUndoBtn,#zRedoBtn):disabled{opacity:.6}
     $("q28more").onclick = function(){ restoreQ1028(); sync1028(); st.q1028 = 0; st.sd740 = {}; st.dn740 = {}; draw(); };
     bindEnd705();
     var okH = $("c705ok") && $("c705ok").onclick;
-    if (okH) $("c705ok").onclick = function(){ var sa = st.sa, o = st.q1028o, nm0 = o ? o.name : sa.name, nw = st.ent.group === "室内ドア" ? nameFor1028() : nm0, sz = size1028(); restoreQ1028(); okH(); try { if (nw !== nm0){ sa.name = nw; if (sz.w) sa.w = sz.w; if (sz.h) sa.h = sz.h; save(); } } catch(e){} sync1028(); };   /* 開き方を変えた時は、扉の形と大きさも選んだ物に */
+    if (okH) $("c705ok").onclick = function(){ live705(); var sa = st.sa, o = st.q1028o, nm0 = o ? o.name : sa.name, nw = st.ent.group === "室内ドア" ? nameFor1028() : nm0, sz = size1028(); restoreQ1028(); okH(); try { if (nw !== nm0){ sa.name = nw; if (sz.w) sa.w = sz.w; if (sz.h) sa.h = sz.h; save(); } } catch(e){} sync1028(); };   /* 開き方を変えた時は、扉の形と大きさも選んだ物に */
     if ($("c705x")) $("c705x").onclick = function(){ restoreQ1028(); $("modal").hidden = true; st = null; sync1028(); };
     preview1028();
   }
@@ -57030,12 +57044,12 @@ body #st2 #zRow button:is(#zUndoBtn,#zRedoBtn):disabled{opacity:.6}
   }
   function kPrev1038(){   /* 立体の扉の色をその場で見せる（記録はしない。閉じる時に必ず元へ） */
     if (!st.planOk || st.exi != null) return;
-    var sa = st.sa; if (!st.k34o) st.k34o = { has: sa.hasOwnProperty("cat705"), c: sa.cat705 ? JSON.parse(JSON.stringify(sa.cat705)) : null };
+    live705(); var sa = st.sa; if (!st.k34o) st.k34o = { has: sa.hasOwnProperty("cat705"), c: sa.cat705 ? JSON.parse(JSON.stringify(sa.cat705)) : null };
     var cl = colPick1038(), cv = cl && (cl.values || []).filter(function(v){ return v.id === st.sel[cl.id]; })[0];
     sa.cat705 = Object.assign({}, st.k34o.c || {}, { colorName: (cv && cv.name) || "", colorHex: (cv && colHex941(cv)) || "", grp: "キッチン", file: st.ent.file, preview1038: 1 });
     sync1028();
   }
-  function kRestore1038(){ var o = st && st.k34o; if (!o) return; if (o.has) st.sa.cat705 = o.c; else delete st.sa.cat705; st.k34o = null; }
+  function kRestore1038(){ var o = st && st.k34o; if (!o) return; live705(); if (o.has) st.sa.cat705 = o.c; else delete st.sa.cat705; st.k34o = null; }
   function drawK1038(){
     if (!st.k34i){ st.k34i = 1; st.sd740 = st.sd740 || {}; var had = st.sa && st.sa.cat705 && st.sa.cat705.file === st.ent.file && st.sa.cat705.sel; if (!had){ st.sel = {}; st.dn740 = {}; } base1038(); fix740(); if (!had) sizeFit1038(); }
     var h = "", tile = "border:1.5px solid var(--line,#DCE3EB);background:#fff;border-radius:12px;font:inherit;font-weight:800;color:var(--ink,#18202A);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;", on = "border-color:#1F6FB5;background:#E6EFFA;color:#1F6FB5;";
@@ -57210,6 +57224,23 @@ body #st2 #zRow button:is(#zUndoBtn,#zRedoBtn):disabled{opacity:.6}
       });
     }).catch(function(x){ try { console.warn("[CAT705] キッチン", x); } catch(y){} none("カタログを読み込めませんでした（電波を確かめてください）。"); });
   }
+  /* CAD-1043（翔伍 12/09「該当するもの試して、無いものには追加して」）：立体・図面に置いたトイレ・ユニットバス・洗面化粧台・手洗い器も、
+     キッチンと同じく、その物からカタログの商品を選ぶ（記録は o.cat705。見積は calc0 の「図から」の設備がこの品の定価×掛率を使う） */
+  function openEq1043(o, ek, done){
+    $("mbox").innerHTML = "<h3>商品を選ぶ</h3><p class='hint'>読み込み中…</p>"; $("modal").hidden = false;
+    var none = function(msg){ $("mbox").innerHTML = "<h3>商品を選ぶ</h3><p class='hint'>" + msg + "</p><div class='row'><button type='button' class='btn' id='c705x' style='width:100%;min-height:46px'>閉じる</button></div>"; $("c705x").onclick = function(){ $("modal").hidden = true; }; };
+    loadIndex().then(function(){
+      var L = list({ k: ek }).filter(function(e){ return e.file && !/^tk379:/.test(e.file); });
+      if (!L.length){ none("この設備のカタログは、まだありません。"); return; }
+      var cur = o.cat705 || null, ent = (cur && L.filter(function(x){ return x.file === cur.file; })[0]) || L.filter(function(x){ return x.tags && x.tags.grade === "中級"; })[0] || L[0];
+      return loadFile(ent.file).then(function(d){
+        st = { si: -1, sa: o, L: L, ent: ent, d: d, sel: Object.assign({}, cur && cur.file === ent.file ? cur.sel : {}), ad: Object.assign({}, cur && cur.file === ent.file ? cur.adds : {}), exi: null, done931: done };
+        (d.adds || []).forEach(function(a){ if (st.ad[a.id] == null) st.ad[a.id] = addDefault(a); });
+        if (ek === "ub" && st.sel.size == null && o.ubSize && (d.pick || []).some(function(p){ return p.id === "size" && (p.values || []).some(function(v){ return v.id === o.ubSize; }); })) st.sel.size = o.ubSize;   /* 浴室の大きさ（図面の浴室の広さから） */
+        fix(d, st.sel); draw();
+      });
+    }).catch(function(x){ try { console.warn("[CAT705] 設備", x); } catch(y){} none("カタログを読み込めませんでした（電波を確かめてください）。"); });
+  }
   function openExtra(i){
     var e = (S.extras || [])[i]; if (!e || !EQG848[e.k]) return;
     $("mbox").innerHTML = "<h3>カタログから選ぶ</h3><p class='hint'>読み込み中…</p>"; $("modal").hidden = false;
@@ -57228,7 +57259,7 @@ body #st2 #zRow button:is(#zUndoBtn,#zRedoBtn):disabled{opacity:.6}
   var H849 = { fitSel: fitSel852, remap: remap852, noneOf: noneOf852, priced: priced, rowsFor: rowsFor, total: total, addDefault: addDefault, fix: fix, label: label, addDiff: addDiff, mkName: mkName, rate: rate,
     entries: function(){ var L = (idx || []).slice(); Object.keys(EQG848).forEach(function(k){ L = L.concat(tkList848({ k: k }, L.filter(function(e){ return EQG848[k].indexOf(e.group) >= 0; }))); }); return L; },
     eqOf: function(group){ for (var k in EQG848){ if (EQG848[k].indexOf(group) >= 0) return k; } return null; } };
-  window.CAT705 = { v: 1, h849: H849, eqKinds: function(){ return Object.keys(EQG848); }, openExtra: openExtra, openKitchen: openKitchen, base: function(){ return BASE; }, setBase: function(b){ BASE = b; idx = null; files = Object.create(null); }, groupOf: groupOf, open: open, loadIndex: loadIndex, loadFile: loadFile, makers: function(){ var m = seenMakers.slice(); (S && S.sashes || []).forEach(function(sa){ if (sa.cat705 && m.indexOf(sa.cat705.maker) < 0) m.push(sa.cat705.maker); }); return m; }, _total: total, _fix: fix };
+  window.CAT705 = { v: 1, h849: H849, eqKinds: function(){ return Object.keys(EQG848); }, openExtra: openExtra, openKitchen: openKitchen, openEq: openEq1043, base: function(){ return BASE; }, setBase: function(b){ BASE = b; idx = null; files = Object.create(null); }, groupOf: groupOf, open: open, loadIndex: loadIndex, loadFile: loadFile, makers: function(){ var m = seenMakers.slice(); (S && S.sashes || []).forEach(function(sa){ if (sa.cat705 && m.indexOf(sa.cat705.maker) < 0) m.push(sa.cat705.maker); }); return m; }, _total: total, _fix: fix };
   /* 単価表の掛率の一覧にカタログのメーカーを早めに出すため、静かに一覧だけ読む（失敗しても何もしない） */
   setTimeout(function(){ try { loadIndex().catch(function(){}); } catch(e){} }, 4000);
 })();
@@ -57427,7 +57458,9 @@ body #st2 #zRow button:is(#zUndoBtn,#zRedoBtn):disabled{opacity:.6}
     moving = null; closeBand(); }
   function nm(list, o){ var K = { bath: "ユニットバス（浴槽）", kitchen: "キッチン", wc: "トイレ", ub: "ユニットバス", senmen: "洗面化粧台", stair: "階段", down: "ダウンライト", ceil: "シーリング", outlet: "コンセント", switch: "スイッチ", tv: "テレビ端子" };
     if (list === "sashes") return (o.cat || "") + " " + (o.name || "") + "　" + o.w + "×" + o.h; if (list === "tenken" && (o.k === "ceil" || o.k === "floor")) return o.k === "ceil" ? "天井点検口" : "床下点検口";   /* CAD-1022：天井点検口が「シーリング」と出ていた */
-    var F0 = null; try { F0 = (typeof FK !== "undefined" && FK[o.k]) ? FK[o.k][0] : null; } catch(e){} return K[o.k] || F0 || o.k || "置いた物"; }   /* CAD-760：壁の物の名前は FK から（aircon などが英語で出ていた） */
+    var F0 = null; try { F0 = (typeof FK !== "undefined" && FK[o.k]) ? FK[o.k][0] : null; } catch(e){}
+    var T0 = null; try { T0 = (list === "tenken" && typeof TKN !== "undefined" && TKN[o.k]) ? TKN[o.k] : null; } catch(e){}   /* CAD-1043：下駄箱が「geta」と英語で出ていた。置いた物の名前は図面と同じ TKN から */
+    return K[o.k] || T0 || F0 || "置いた物"; }   /* CAD-760：壁の物の名前は FK から（aircon などが英語で出ていた） */
   /* CAD-929：種類を増やす（扉の色・キッチンの形・スイッチのデザイン）。色の見本つきで選ぶ帯。選んだら閉じる */
   function colBand929(title, pal, cur, fn){
     showBand(function(b){
@@ -57482,6 +57515,12 @@ body #st2 #zRow button:is(#zUndoBtn,#zRedoBtn):disabled{opacity:.6}
       edit(function(){ if (k) o.kf = k; else delete o.kf; if (o.cat705 && window.CAT705){ /* 違う形の商品は外す */ var pn = ""; try { pn = String(o.cat705.label || ""); } catch(e){} if (((/アイランド/.test(pn) ? "island" : /ペニンシュラ|対面/.test(pn) ? "peni" : "")) !== (k || "")) delete o.cat705; } }, "形を「" + ({ "": "壁付け", peni: "対面", island: "アイランド" })[k || ""] + "」にしました。続けて商品を選べます（閉じれば形だけ・商品はあとで）");
       if (window.CAT705 && CAT705.openKitchen) CAT705.openKitchen(o, k || "", function(sa, kf){ edit(function(){ if (kf) sa.kf = kf; else delete sa.kf; }, "キッチンを「" + (sa.cat705 ? sa.cat705.label : "") + "」にしました（見積は定価×掛率）"); });
     }); }]);   /* CAD-929/931 */
+    var EQ1043 = { wc: "toilet", bath: "ub", senmen: "senmen", tearai: "tearai" }, ek1043 = list === "tenken" ? EQ1043[o.k] : null;
+    if (ek1043 && (ek1043 === "senmen" || ek1043 === "tearai" || S.mode === "zo") && window.CAT705 && CAT705.openEq) B2.push(["商品・色", function(){   /* CAD-1043：トイレ・浴室・洗面・手洗いも、その物からカタログの商品へ（キッチンと同じ） */
+      closeBand(); if (ek1043 === "ub"){ try { var z43 = (S.zones || []).filter(function(z){ return z.k === "ub" && o.x > Math.min(z.x0, z.x1) && o.x < Math.max(z.x0, z.x1) && o.y > Math.min(z.y0, z.y1) && o.y < Math.max(z.y0, z.y1); })[0]; if (z43){ var w43 = Math.abs(z43.x1 - z43.x0), h43 = Math.abs(z43.y1 - z43.y0), lo43 = Math.min(w43, h43), hi43 = Math.max(w43, h43); o.ubSize = lo43 < 1500 ? "1216" : hi43 >= 2000 ? "1620" : "1616"; } } catch(e){} }
+      CAT705.openEq(o, ek1043, function(sa){ edit(function(){}, "「" + (sa.cat705 ? sa.cat705.label : "") + "」にしました（見積は定価×掛率）"); }); }]);
+    if (list === "tenken" && o.k === "geta") B2.push(["形", function(){ colBand929("下駄箱の形", [["I", "まっすぐ（箱ひとつ）"], ["2", "二の字（下と上の箱）"], ["K", "コの字（片側が背高）"]], o.gs === "2" || o.gs === "K" ? o.gs : "I", function(k){   /* CAD-1043（翔伍 12/09「下駄箱種類ないん？」）：図面の［形］（CAD-545）と同じ3つ。見積も同じ形で出る */
+      edit(function(){ o.gs = k; }, "下駄箱を「" + ({ I: "まっすぐ", 2: "二の字", K: "コの字" })[k] + "」にしました（見積も変わります）"); }); }]);
     if (o.k === "stair" && window.__st395 && __st395.open) B2.push(["形", function(){ try { __st395.open(o, null, false); } catch(e){} watchSync(); }]);   /* CAD-749 */
     if (o.k === "stair" && window.UB976) try { UB976.band(o, B2, edit, function(){ pick(h); }); } catch(e){}   /* CAD-976：階段下を物入に・扉の場所 */
     if (list === "tenken" && o.dir != null || list === "tenken") B2.push(["回す", function(){ edit(function(){ o.dir = ({ n: "e", e: "s", s: "w", w: "n" })[o.dir] || "e"; try { moveTenken(o, 0, 0); } catch(e){} }, "向きを替えました（押すたびに90°）"); }]);
@@ -58496,7 +58535,8 @@ body #st2 #zRow button:is(#zUndoBtn,#zRedoBtn):disabled{opacity:.6}
   function idx790(show){
     var bx = V && V.box, ix = document.getElementById("e7idx"); if (!bx) return;
     if (!show){ if (ix) ix.remove(); V.mid.style.paddingRight = ""; return; }
-    var hs = [].slice.call(V.mid.querySelectorAll(".e7h[data-c]")); if (hs.length < 4){ if (ix) ix.remove(); V.mid.style.paddingRight = ""; return; }
+    var hs = [].slice.call(V.mid.querySelectorAll(".e7h[data-c]")).filter(function(h){ var b = h.querySelector("b"), v = b ? +String(b.textContent).replace(/[^\d\-]/g, "") : 1; return v !== 0; });   /* CAD-1043（翔伍「見積もり項目がないのは出さなくていい」）：合計0円の工事は目次に出さない */
+    if (hs.length < 4){ if (ix) ix.remove(); V.mid.style.paddingRight = ""; return; }
     V.mid.style.paddingRight = "30px";   /* 目次の分、金額が隠れないように */
     if (!ix){
       ix = document.createElement("div"); ix.id = "e7idx"; bx.appendChild(ix);
@@ -65429,7 +65469,7 @@ window.AREA816 = { get: function(){
 <script id="upd855">
 /* CAD-855：新しい版へ自動で切り替える。公開のたびに、この番号と version.json の番号をそろえる */
 (function(){
-  var V = "CAD-1042", K = "cadUpd855";
+  var V = "CAD-1043", K = "cadUpd855";
   window.APP_VER = V;
   function num(v){ var m = String(v || "").match(/(\d+)/); return m ? +m[1] : 0; }
   function go(v){ try { if (typeof save === "function") save(); } catch(e){} try { sessionStorage.setItem(K, v); } catch(e){} var c = ""; try { c = new URLSearchParams(location.search).get("cat") || ""; } catch(e){} location.replace(location.pathname + "?v=" + encodeURIComponent(v) + (c ? "&cat=" + encodeURIComponent(c) : "") + location.hash); }
