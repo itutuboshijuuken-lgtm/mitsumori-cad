@@ -52595,13 +52595,13 @@ body #st2 #zRow button:is(#zUndoBtn,#zRedoBtn):disabled{opacity:.6}
     delete downs[e.pointerId];
     if (!Object.keys(downs).length && tool && tool !== "put") setTimeout(dock48, 160);   /* CAD-1053：指を全部離した＝手が隅に戻る */
     if (pinch && (e.pointerId == pinch.a || e.pointerId == pinch.b)){ pinch = null; e.stopPropagation(); return; }
-    if (pdrag && e.pointerId === pdrag.id){ e.stopPropagation(); endPdrag(e.type === "pointerup"); setTimeout(ends55, 30); return; }
+    if (pdrag && e.pointerId === pdrag.id){ e.stopPropagation(); var mvp = Math.abs(pdrag.d || 0) >= 1; endPdrag(e.type === "pointerup"); setTimeout(ends55, 30); if (mvp) last59 = null; else setTimeout(remark59, 40); return; }
     if (ed55 && e.pointerId === ed55.id){ e.stopPropagation(); endUp55(e.type === "pointerup"); return; }
     if (hold && hold.part != null && e.pointerId === hold.id) endHold();
     clearTimeout(aimTm818);
     if (aim818 && !aim818.set && e.pointerId === aim818.id){ e.stopPropagation(); aim818.set = true; aim818.id = null; aimMark818(aim818.q, ""); say("起点が決まりました。どこを触っても、線は起点から始まります。" + (tool === "era" ? "消したい所まで" : "描きたい所まで") + "なぞってください"); return; }
     if (tapK && e.pointerId === tapK.id){ var k = tapK; tapK = null; hiOff(); if (e.type === "pointerup" && Date.now() - k.t < 500){ e.stopPropagation(); cancelInk(); tapEdge(e, k.sel); return; } }
-    if (tool === "put" || tool === "grab"){ putUp(e); loupe55(e, false); if (tool === "grab") setTimeout(ends55, 30); return; }
+    if (tool === "put" || tool === "grab"){ var mv59 = drag && drag.moved; putUp(e); loupe55(e, false); if (tool === "grab"){ if (mv59) last59 = null; setTimeout(ends55, 30); if (!mv59) setTimeout(remark59, 40); } return; }
     if (!ink || e.pointerId !== ink.id) return;
     e.stopPropagation();
     var P = ink.pts; live57off(); try { ink.el.remove(); } catch(x){} ink = null;
@@ -52804,21 +52804,62 @@ body #st2 #zRow button:is(#zUndoBtn,#zRedoBtn):disabled{opacity:.6}
     say(bad ? "⚠ " + bad : "長さ " + fmt55(len) + " mm（離すと決まる）");
   }
   function endUp55(ok){ var d = ed55; ed55 = null; clearOv(); if (!d) return; if (ok && d.c != null && d.q){ var L5 = S.parts2D || [], q5 = L5.indexOf(d.q) >= 0 ? d.q : L5.filter(function(r){ return d.q.nid && r.nid === d.q.nid; })[0]; var r = q5 ? setPartEnd(q5, d.k, d.c) : null;   /* 2階建ての読み直しで物が入れ替わっていても、nid で探し直す */ if (r && r.ok) say("長さを変えました（戻すで戻せます）"); } setTimeout(ends55, 30); }
+  /* ---------- CAD-1059（翔伍 12/09「なにつかんでるかわからないし、壁動かしたいのに棚ばっかりすわれる」）----------
+     触った瞬間に、つまんだ物を緑で光らせて名前を出す（違う時の次の候補の名前も）。
+     指が壁（間仕切り）の線の上なら、棚・家具より壁を先につまむ。同じ所をもう一度触ると次の候補に切り替わる。
+     ［物を隠す］の間は、壁だけつまめる */
+  var last59 = null;
+  function key59(c){ return c ? c.t + ":" + c.i : ""; }
+  function putName59(t, k){ var r = ""; try { PUTS.forEach(function(g){ (g[1] || []).forEach(function(it){ if (!r && it[0] === t && it[1] === k) r = String(it[2]).replace(/（.*?）/g, ""); }); }); } catch(x){} return r; }
+  function name59(c){
+    if (!c) return ""; try {
+      if (c.t === "p") return "間仕切り"; if (c.t === "r") return "垂れ壁";
+      if (c.t === "o"){ var sa = S.sashes[c.i]; return (sa && typeof typeOf === "function" && typeOf(sa) === "door") ? "ドア" : "窓"; }
+      if (c.t === "k"){ var o = S.tenken[c.i]; return (o && (putName59("tk", o.k) || o.name)) || "置いた物"; }
+      if (c.t === "lt"){ var l = S.lights[c.i]; return (l && putName59("lt", l.k)) || "照明"; }
+      if (c.t === "fx"){ var f = (S.fx || [])[c.i]; return (f && putName59("fx", f.kind || f.k)) || "電気の物"; }
+    } catch(x){} return "物";
+  }
+  function cands59(p){
+    var cl = []; try { cl = thingAt(p, null, true) || []; } catch(x){}
+    if (window.__hide369) cl = cl.filter(function(c){ return c.t === "p"; });   /* 物を隠している間は壁だけ */
+    var onWall = Math.max(70, 9 * pxmm());   /* 指が壁の線の上（壁の厚みの半分＋指先の少し）なら、壁を先に */
+    var w = cl.filter(function(c){ return c.t === "p" && c.d <= onWall; }).sort(function(a, b){ return a.d - b.d; });
+    if (w.length){ cl = w.concat(cl.filter(function(c){ return w.indexOf(c) < 0; })); }
+    return cl;
+  }
+  function remark59(){ if (last59 && tool === "grab" && !pdrag && !drag && !ed55) mark59(last59.pk, last59.nx, last59.p, true); }   /* 触って離しただけ＝光と名前を残す */
+  function mark59(pk, nx, p, keepOv){   /* つまんだ物を緑で光らせて、名前（と、もう一度触った時の次の候補） */
+    if (!A || !pk) return;
+    if (!keepOv) clearOv();
+    var g = S2("g", {}); g.style.pointerEvents = "none"; var st = { stroke: "#1F9D63", "stroke-width": 9, "stroke-opacity": ".55", "stroke-linecap": "round", fill: "none", "vector-effect": "non-scaling-stroke" };
+    try {
+      if (pk.t === "p" || pk.t === "r"){ var q = (pk.t === "p" ? S.parts2D : S.tare)[pk.i]; if (q) S2("line", Object.assign({ x1: q.x1, y1: q.y1, x2: q.x2, y2: q.y2 }, st), g); }
+      else if (pk.t === "k"){ var o = S.tenken[pk.i], ex = (typeof tkExt === "function") ? tkExt(o) : [300, 300]; S2("rect", { x: o.x - ex[0], y: o.y - ex[1], width: ex[0] * 2, height: ex[1] * 2, fill: "rgba(31,157,99,.18)", stroke: "#1F9D63", "stroke-width": 3, "vector-effect": "non-scaling-stroke" }, g); }
+      else if (pk.t === "o"){ var sa = S.sashes[pk.i], seg = hostSeg(sa.host), L = Math.hypot(seg[1][0] - seg[0][0], seg[1][1] - seg[0][1]) || 1, ux = (seg[1][0] - seg[0][0]) / L, uy = (seg[1][1] - seg[0][1]) / L; S2("line", Object.assign({ x1: seg[0][0] + ux * sa.pos, y1: seg[0][1] + uy * sa.pos, x2: seg[0][0] + ux * (sa.pos + sa.w), y2: seg[0][1] + uy * (sa.pos + sa.w) }, st), g); }
+      else S2("circle", { cx: p[0], cy: p[1], r: 260, fill: "rgba(31,157,99,.18)", stroke: "#1F9D63", "stroke-width": 3, "vector-effect": "non-scaling-stroke" }, g);
+    } catch(x){}
+    say("「" + name59(pk) + "」をつまみました" + (nx ? "　違う時は、同じ所をもう一度触る→「" + name59(nx) + "」" : ""), true);
+  }
   /* ---------- CAD-1048：［つかむ］（ピンセット）。触った物をつまんで、そのまま動かす（長押しなし） ---------- */
   function grabDown48(e, p){
-    var cs5 = []; (S.parts2D || []).forEach(function(q5, i5){ ["1", "2"].forEach(function(n){ var sp = scr55([q5["x" + n], q5["y" + n]]); if (sp && Math.hypot(e.clientX - sp[0], e.clientY - sp[1]) < 20) cs5.push({ i: i5, k: n }); }); });
+    var cs5 = []; (S.parts2D || []).forEach(function(q5, i5){ var lp = Math.hypot(q5.x2 - q5.x1, q5.y2 - q5.y1) / pxmm(), re5 = Math.min(16, lp * 0.22);   /* 端の丸の当たり：短い壁は真ん中をつまめるように小さく */
+      ["1", "2"].forEach(function(n){ var sp = scr55([q5["x" + n], q5["y" + n]]); if (sp && Math.hypot(e.clientX - sp[0], e.clientY - sp[1]) < re5) cs5.push({ i: i5, k: n }); }); });
     if (cs5.length){ try { if (window.SND1047) SND1047.play("tick"); } catch(x){} endStart55(cs5, e); return; }   /* CAD-1055：端の丸をつまんだ＝伸び縮み（丸が先。T字で端が重なる時は、動かした向きの壁） */
-    var pk = null; try { pk = thingAt(p); } catch(x){}
-    if (!pk){ say("動かしたい物（間仕切り・ドア・窓・置いた物）を触ってください"); return; }
+    var cl = cands59(p), pk = null;
+    if (!cl.length){ last59 = null; say("動かしたい物（間仕切り・ドア・窓・置いた物）を触ってください"); return; }
+    var again = last59 && Date.now() - last59.t < 3000 && Math.hypot(e.clientX - last59.x, e.clientY - last59.y) < 24;   /* 同じ所をもう一度触った＝次の候補 */
+    var ix = 0; if (again){ var pv = last59.key, at = -1; cl.forEach(function(c, n){ if (key59(c) === pv) at = n; }); ix = at >= 0 ? (at + 1) % cl.length : 0; }
+    pk = cl[ix]; last59 = { x: e.clientX, y: e.clientY, t: Date.now(), key: key59(pk), pk: pk, nx: cl.length > 1 ? cl[(ix + 1) % cl.length] : null, p: p };
+    mark59(pk, cl.length > 1 ? cl[(ix + 1) % cl.length] : null, p);
     try { if (window.SND1047) SND1047.play("tick"); } catch(x){}
     try { if (navigator.vibrate) navigator.vibrate(10); } catch(x){}
     if (pk.t === "p"){
-      startPdrag(pk.i, p, e.pointerId); tk55 = null; pdragShow55(); return;
+      startPdrag(pk.i, p, e.pointerId); tk55 = null; pdragShow55(); mark59(pk, cl.length > 1 ? cl[(ix + 1) % cl.length] : null, p, true); return;
     }
     if (pk.t === "r"){ say("垂れ壁は、まだ［つかむ］で動かせません"); return; }
     var ro = pk.t === "o" ? S.sashes[pk.i] : recOf(pk.t, pk.i);
     drag = { id: e.pointerId, t0: pk.t, i: pk.i, nid: ro && ro.nid, x: e.clientX, y: e.clientY, t: Date.now(), moved: false, W: wallsNow(), to: null, p0: p, g48: true }; tk55 = null;
-    say("つまみました。指を動かすと動きます（寸法が出ます）");
   }
   function putInk(){ if (ink) ink.el.setAttribute("points", ink.pts.map(function(p){ return p[0].toFixed(1) + "," + p[1].toFixed(1); }).join(" ")); }
   function cancelInk(){ live57off(); if (!ink) return; try { ink.el.remove(); } catch(x){} ink = null; }
@@ -53544,7 +53585,7 @@ body #st2 #zRow button:is(#zUndoBtn,#zRedoBtn):disabled{opacity:.6}
     });
     return out;
   }
-  function thingAt(pt, only){   /* 今の pickCands と同じ顔ぶれ・同じ近さの考え方（近さは新しい図面の指の大きさで測る）。only＝その種類だけ */
+  function thingAt(pt, only, all){   /* 今の pickCands と同じ顔ぶれ・同じ近さの考え方（近さは新しい図面の指の大きさで測る）。only＝その種類だけ */
     var rad = 26 * pxmm(), c = [];
     try {
       var near = Math.max(260, 12 * pxmm());   /* CAD-680：照明と電気の記号は小さいので、今の ltNear と同じ260mm（最低12px）で当てる */
@@ -53563,6 +53604,7 @@ body #st2 #zRow button:is(#zUndoBtn,#zRedoBtn):disabled{opacity:.6}
     } catch(e){ warn("thingAt", e); }
     if (only) c = c.filter(function(q){ return q.t === only; });
     c.sort(function(p, q){ return p.d - q.d; });
+    if (all) return c;   /* CAD-1059：［つかむ］で候補を順に切り替える */
     return c[0] || null;
   }
   function delThing(pk){   /* 今の②間取りの「消す」と同じ消し方 */
@@ -65771,7 +65813,7 @@ window.AREA816 = { get: function(){
 <script id="upd855">
 /* CAD-855：新しい版へ自動で切り替える。公開のたびに、この番号と version.json の番号をそろえる */
 (function(){
-  var V = "CAD-1058", K = "cadUpd855";
+  var V = "CAD-1059", K = "cadUpd855";
   window.APP_VER = V;
   function num(v){ var m = String(v || "").match(/(\d+)/); return m ? +m[1] : 0; }
   function go(v){ try { if (typeof save === "function") save(); } catch(e){} try { sessionStorage.setItem(K, v); } catch(e){} var c = ""; try { c = new URLSearchParams(location.search).get("cat") || ""; } catch(e){} location.replace(location.pathname + "?v=" + encodeURIComponent(v) + (c ? "&cat=" + encodeURIComponent(c) : "") + location.hash); }
