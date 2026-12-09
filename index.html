@@ -52800,6 +52800,7 @@ body #st2 #zRow button:is(#zUndoBtn,#zRedoBtn):disabled{opacity:.6}
      止まってからも指を壁の向こうへ押し続けた（45点より先）＝わざと越える → 越えられる。間仕切りの端を伸ばす時も同じ（直角の壁で一度止まる） */
   var BRK62 = 45;   /* わざとと見なす押し込み（画面の点） */
   function pita62(key){ if (!drag) return; drag.pk62 = drag.pk62 || {}; if (!drag.pk62[key]){ drag.pk62[key] = 1; try { if (window.SND1047) SND1047.play("pita"); } catch(x){} try { if (navigator.vibrate) navigator.vibrate(12); } catch(x){} } }
+  function in64(x, y){ try { var P = pts(); return !P || P.length < 3 || inPoly([x, y], P); } catch(e){ return true; } }   /* CAD-1064：家の中か */
   function magnet62(x, y, ex, o){
     var k = pxmm(), pull = Math.max(30, 6 * k), last = drag.last62 || { x: o.x, y: o.y }, brk = drag.brk62 = drag.brk62 || {}, touched = {};
     ["v", "h"].forEach(function(ax){
@@ -52807,13 +52808,13 @@ body #st2 #zRow button:is(#zUndoBtn,#zRedoBtn):disabled{opacity:.6}
       wallsNow().forEach(function(w){
         if (axW55(w) !== ax) return; var pos = ax === "v" ? w.a[0] : w.a[1], r0 = ax === "v" ? Math.min(w.a[1], w.b[1]) : Math.min(w.a[0], w.b[0]), r1 = ax === "v" ? Math.max(w.a[1], w.b[1]) : Math.max(w.a[0], w.b[0]);
         if (hi <= r0 + 1 || lo >= r1 - 1) return;   /* 物の幅の中に壁がかかっていない */
-        var h2 = (w.th || 120) / 2, key = ax + Math.round(pos);
-        if (c0 + e0 <= pos - h2 + 1){   /* 物が壁の手前（小さい側）にいた */
-          var lim = pos - h2 - e0;   /* 物の端が面に着く所 */
-          if (c1 > lim - pull && !brk[key]){ var over = (c1 - lim) / k; if (over > BRK62){ brk[key] = 1; return; } if (!best || Math.abs(lim - c1) < Math.abs(best.v - c1)) best = { v: lim, key: key }; }
-        } else if (c0 - e0 >= pos + h2 - 1){   /* 壁の向こう（大きい側）にいた */
-          var lim2 = pos + h2 + e0;
-          if (c1 < lim2 + pull && !brk[key]){ var over2 = (lim2 - c1) / k; if (over2 > BRK62){ brk[key] = 1; return; } if (!best || Math.abs(lim2 - c1) < Math.abs(best.v - c1)) best = { v: lim2, key: key }; }
+        var h2 = (w.th || 120) / 2, key = ax + Math.round(pos), outer = w.t !== "p";   /* CAD-1064：外壁は越えられない */
+        if (c0 < pos){   /* 物が壁の手前（小さい側）にいた（真ん中で見る。壁いっぱいの棚は端が壁の芯まで来ている） */
+          var lim = Math.max(pos - h2 - e0, Math.min(c0, pos - 1));   /* 物の端が面に着く所（もう重なっている時は、今の所から先へ行かない） */
+          if (c1 > lim - pull && !brk[key]){ var over = (c1 - lim) / k; if (over > BRK62 && !outer){ brk[key] = 1; return; } if (!best || Math.abs(lim - c1) < Math.abs(best.v - c1)) best = { v: lim, key: key }; }
+        } else if (c0 > pos){   /* 壁の向こう（大きい側）にいた */
+          var lim2 = Math.min(pos + h2 + e0, Math.max(c0, pos + 1));
+          if (c1 < lim2 + pull && !brk[key]){ var over2 = (lim2 - c1) / k; if (over2 > BRK62 && !outer){ brk[key] = 1; return; } if (!best || Math.abs(lim2 - c1) < Math.abs(best.v - c1)) best = { v: lim2, key: key }; }
         }
       });
       if (best){ if (ax === "v") x = best.v; else y = best.v; touched[best.key] = 1; pita62(best.key); }
@@ -53518,6 +53519,7 @@ body #st2 #zRow button:is(#zUndoBtn,#zRedoBtn):disabled{opacity:.6}
   function placeTk(p){
     if (!appOk() || typeof addTenken !== "function") return { ok: false };
     if (window.KOHO && KOHO.under && KOHO.under("tk:" + spec.k) && KOHO.upper()){ say(KOHO.underWhy()); return { ok: false, why: "msg", msg: KOHO.underWhy() }; }   /* CAD-847：2階に床下の物は付かない */
+    if (!in64(p[0], p[1])){ var m64 = "家の外には置けません（" + ((typeof TKN !== "undefined" && TKN[spec.k]) || "これ") + "は部屋の中の物です）"; say("⚠ " + m64); return { ok: false, why: "msg", msg: m64 }; }   /* CAD-1064：外壁の外側に棚・設備は付かない */
     var n0 = (S.tenken || []).length;
     try { HB.__putAt = [p[0], p[1]]; addTenken(spec.k); } catch(e){ warn("addTenken", e); } finally { try { HB.__putAt = null; } catch(x){} }
     var ok = (S.tenken || []).length > n0;
@@ -53550,6 +53552,11 @@ body #st2 #zRow button:is(#zUndoBtn,#zRedoBtn):disabled{opacity:.6}
     }
     var dx = p[0] - drag.p0[0], dy = p[1] - drag.p0[1], nx2 = o.x + dx, ny2 = o.y + dy;
     if (drag.t0 === "k"){ var mg62 = magnet62(nx2, ny2, (typeof tkExt === "function") ? tkExt(o) : [300, 300], o); nx2 = mg62[0]; ny2 = mg62[1]; }   /* CAD-1062：壁の面で一度止まる */
+    if (drag.t0 === "k" && !in64(nx2, ny2)){   /* CAD-1064：棚・設備は家の外には置けない（外壁の外側に付くのはあり得ない） */
+      var ex64 = (typeof tkExt === "function") ? tkExt(o) : [300, 300]; drag.to = null;
+      S2("rect", { x: nx2 - ex64[0], y: ny2 - ex64[1], width: 2 * ex64[0], height: 2 * ex64[1], fill: "rgba(198,40,40,.15)", stroke: "#C62828", "stroke-width": 1.5, "stroke-dasharray": "6 4", "vector-effect": "non-scaling-stroke" });
+      say("⚠ 家の外には置けません（" + name59({ t: "k", i: drag.i }) + "は部屋の中の物です。離すと元の所に戻ります）"); return;
+    }
     drag.to = { x: nx2, y: ny2 };
     if (drag.t0 === "k"){ var ex = (typeof tkExt === "function") ? tkExt(o) : [300, 300]; freeDims55(nx2, ny2, ex[0], ex[1], "");   /* CAD-1055 */ S2("rect", { x: nx2 - ex[0], y: ny2 - ex[1], width: 2 * ex[0], height: 2 * ex[1], fill: "rgba(37,99,176,.15)", stroke: "#2563B0", "stroke-width": 1.5, "vector-effect": "non-scaling-stroke" }); }
     else { S2("circle", { cx: nx2, cy: ny2, r: o.k === "down" ? 100 : 200, fill: "rgba(37,99,176,.15)", stroke: "#2563B0", "stroke-width": 1.5, "vector-effect": "non-scaling-stroke" }); freeDims55(nx2, ny2, 0, 0, "照明の真ん中まで、"); }   /* CAD-1055 */
@@ -53571,6 +53578,7 @@ body #st2 #zRow button:is(#zUndoBtn,#zRedoBtn):disabled{opacity:.6}
     var o = recOf(d.t0, d.i); if (!o || !o.nid) return { ok: false };
     if (d.t0 === "k" && BACKED.test(o.k) && /^[nsew]$/.test(o.dir || "n")){
       var nb = backTo(o, d.to.x, d.to.y);
+      if (nb && !in64(nb.x, nb.y)){ say("⚠ 家の外には置けません（" + name59({ t: "k", i: d.i }) + "は部屋の中の物です）"); return { ok: false, why: "outside" }; }   /* CAD-1064 */
       if (nb){
         try {
           pushUndo(); o.dir = nb.dir; o.x = nb.x; o.y = nb.y;
@@ -65904,7 +65912,7 @@ window.AREA816 = { get: function(){
 <script id="upd855">
 /* CAD-855：新しい版へ自動で切り替える。公開のたびに、この番号と version.json の番号をそろえる */
 (function(){
-  var V = "CAD-1063", K = "cadUpd855";
+  var V = "CAD-1064", K = "cadUpd855";
   window.APP_VER = V;
   function num(v){ var m = String(v || "").match(/(\d+)/); return m ? +m[1] : 0; }
   function go(v){ try { if (typeof save === "function") save(); } catch(e){} try { sessionStorage.setItem(K, v); } catch(e){} var c = ""; try { c = new URLSearchParams(location.search).get("cat") || ""; } catch(e){} location.replace(location.pathname + "?v=" + encodeURIComponent(v) + (c ? "&cat=" + encodeURIComponent(c) : "") + location.hash); }
