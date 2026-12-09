@@ -11,6 +11,14 @@
   var AC = null, KEY = "snd1047off";
   function on(){ try { return localStorage.getItem(KEY) !== "1"; } catch(e){ return true; } }
   function ctx(){ if (!AC){ var C = window.AudioContext || window.webkitAudioContext; if (!C) return null; try { AC = new C(); } catch(e){ return null; } } try { if (AC.state === "suspended") AC.resume(); } catch(e){} return AC; }
+  /* CAD-1063（翔伍 12/09「描く時効果音ついてないよ」）：iPhone は、指を離した・タップした時でないと音の口が開かない。
+     描く時の最初の音は指を動かしている間（開けられない時）に鳴らすので、無音のままだった → 最初に画面を触って離した時に、黙って口を開けておく */
+  function unlock(){
+    var c = ctx(); if (!c) return;
+    try { var b = c.createBuffer(1, 1, 22050), s = c.createBufferSource(); s.buffer = b; s.connect(c.destination); s.start(0); } catch(e){}
+    if (c.state === "running") ["touchend", "pointerup", "click", "keydown"].forEach(function(ev){ document.removeEventListener(ev, unlock, true); });
+  }
+  ["touchend", "pointerup", "click", "keydown"].forEach(function(ev){ document.addEventListener(ev, unlock, true); });
   function tone(c, t0, f0, f1, dur, vol, type){
     var o = c.createOscillator(), g = c.createGain();
     o.type = type || "sine"; o.frequency.setValueAtTime(f0, t0); if (f1 && f1 !== f0) o.frequency.exponentialRampToValueAtTime(f1, t0 + dur);
@@ -23,7 +31,7 @@
       if (kind === "put"){ tone(c, t, 520, 300, 0.09, 0.22, "triangle"); tone(c, t + 0.012, 1400, 900, 0.03, 0.05, "sine"); }   /* コトッ（木を置いた音） */
       else if (kind === "del"){ tone(c, t, 700, 260, 0.13, 0.12, "sine"); }   /* スッ（下がる音） */
       else if (kind === "pita"){ tone(c, t, 210, 120, 0.06, 0.16, "sine"); tone(c, t, 1900, 1500, 0.018, 0.06, "square"); }   /* CAD-1062：ピタッ（壁にくっついた） */
-      else if (kind === "tick"){ tone(c, t, 2300, 1800, 0.025, 0.09, "square"); }   /* CAD-1048：カチッ（ペン先が角に吸い付いて降りた） */
+      else if (kind === "tick"){ tone(c, t, 2300, 1700, 0.03, 0.15, "square"); tone(c, t, 900, 700, 0.025, 0.08, "triangle"); }   /* CAD-1063：iPhone の小さいスピーカーでも聞こえるように少し強く */   /* CAD-1048：カチッ（ペン先が角に吸い付いて降りた） */
       else if (kind === "ton"){ tone(c, t, 330, 200, 0.05, 0.12, "sine"); }   /* CAD-1048：トン（何も無い所にペンが降りた） */
       else if (kind === "ok"){ tone(c, t, 988, 988, 0.16, 0.14, "sine"); tone(c, t + 0.09, 1319, 1319, 0.22, 0.12, "sine"); }   /* チン */
     } catch(e){}
