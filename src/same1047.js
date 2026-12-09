@@ -22,6 +22,8 @@
     try {
       if (kind === "put"){ tone(c, t, 520, 300, 0.09, 0.22, "triangle"); tone(c, t + 0.012, 1400, 900, 0.03, 0.05, "sine"); }   /* コトッ（木を置いた音） */
       else if (kind === "del"){ tone(c, t, 700, 260, 0.13, 0.12, "sine"); }   /* スッ（下がる音） */
+      else if (kind === "tick"){ tone(c, t, 2300, 1800, 0.025, 0.09, "square"); }   /* CAD-1048：カチッ（ペン先が角に吸い付いて降りた） */
+      else if (kind === "ton"){ tone(c, t, 330, 200, 0.05, 0.12, "sine"); }   /* CAD-1048：トン（何も無い所にペンが降りた） */
       else if (kind === "ok"){ tone(c, t, 988, 988, 0.16, 0.14, "sine"); tone(c, t + 0.09, 1319, 1319, 0.22, 0.12, "sine"); }   /* チン */
     } catch(e){}
   }
