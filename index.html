@@ -3195,6 +3195,37 @@ function tkFit830(o, avoid){
 /* CAD-1044（翔伍 12/09「枕棚、中段棚は置いたら壁いっぱいに自動で。途中で棚を止める時は専用のエンド板か、造作で壁を上から下まで立てるか、上から枕棚の下端ぐらいまで垂らすかも、絵と見積もりが必要」）：
    棚の両端のうち、壁に届いていない端（20mmより離れている端）の納め。o.se＝"plate"（専用エンド板・初め）／"sode"（袖壁 床から天井）／"tare"（垂れ壁 天井から棚の下まで）。
    返り [小さい側, 大きい側]（壁に届いている端は ""） */
+/* ===== CAD-1065（翔伍 12/09「壁の芯判定だと見積もりもかわるんじゃないか？ジャストカットが規格であるんだからきっちりしないと。カウンターとかは埋め込む可能性ある」）=====
+   壁と壁の間に入る物は、見積も絵も「内々（壁の面から面）」で拾う。面＝芯から 柱/2＋ボード（CAD-954 の壁ごとの設定）。
+   ・枕棚・中段・カウンター（置いた物）：幅が内々より長い時（古いデータ・芯々で入った物）は内々にして拾う。
+   ・カウンターを「壁に埋め込む」（o.emb）時は、壁に届いている端ごとにボードの厚みだけ長く（柱の面まで）。
+   ・ハンガーパイプ・可動棚・カウンター・カウンター棚（壁に付ける物）：交わる壁の面より先は数えない */
+function uchiW1065(o){
+  const sp = (typeof tkSpan830 === "function") ? tkSpan830(o) : null; if (!sp || !(o.w > 0)) return { w: o.w, span: 0, cut: 0, emb: 0 };
+  const w = Math.min(o.w, sp.span), c = sp.ay ? o.y : o.x, lo = Math.max(c - w / 2, sp.lo), hi = Math.min(c + w / 2, sp.hi); let emb = 0;
+  if (o.k === "counter" && o.emb){ const b = wnDef954().b; if (lo - sp.lo < 20) emb += b; if (sp.hi - hi < 20) emb += b; }
+  return { w: Math.round(w + emb), span: sp.span, cut: o.w > sp.span + .5 ? o.w - sp.span : 0, emb: emb };
+}
+const INNER1065 = new Set(["pipe", "shelf", "counter", "cshelf"]);
+function fxLen1065(f){
+  const L0 = +(f && f.len) || 0; if (!f || !INNER1065.has(f.k) || !(L0 > 0)) return L0;
+  try {
+    const g = fxProj(), w = fxWall(g, f.w); if (!w) return L0;
+    const u0 = +f.u || 0, u1 = u0 + L0, nx = -w.uy, ny = w.ux, P = g.p || [];
+    let s = f.side === 1 || f.side === -1 ? f.side : 0;
+    if (!s){ const m = [w.a[0] + w.ux * (u0 + u1) / 2 + nx * 200, w.a[1] + w.uy * (u0 + u1) / 2 + ny * 200]; let inside = false; for (let i = 0, j = P.length - 1; i < P.length; j = i++){ const a = P[i], b = P[j]; if ((a[1] > m[1]) !== (b[1] > m[1]) && m[0] < (b[0] - a[0]) * (m[1] - a[1]) / (b[1] - a[1]) + a[0]) inside = !inside; } s = inside ? 1 : -1; }
+    let lo = -Infinity, hi = Infinity; const um = (u0 + u1) / 2;
+    walls954().forEach(x => {
+      const dx = x.x2 - x.x1, dy = x.y2 - x.y1, L = Math.hypot(dx, dy) || 1; if (Math.abs(dx / L * w.ux + dy / L * w.uy) > .05) return;   /* 直角に交わる壁だけ */
+      const d1 = ((x.x1 - w.a[0]) * nx + (x.y1 - w.a[1]) * ny), d2 = ((x.x2 - w.a[0]) * nx + (x.y2 - w.a[1]) * ny);
+      if (Math.max(d1 * s, d2 * s) <= 1) return;   /* 物の側へ出ていない壁（反対側のT字）は関係ない */
+      if (Math.min(d1 * s, d2 * s) > (w.th || 120)) return;   /* 線から離れている */
+      const u = (x.x1 - w.a[0]) * w.ux + (x.y1 - w.a[1]) * w.uy, t = x.p / 2 + x.b; if (u < -1 || u > w.L + 1) return;
+      if (u <= um){ if (u + t > lo) lo = u + t; } else if (u - t < hi) hi = u - t;
+    });
+    return Math.max(0, Math.min(u1, hi) - Math.max(u0, lo));
+  } catch(e){ return L0; }
+}
 function shelfEnds1044(o, useCache){
   if (!o || (o.k !== "makura" && o.k !== "chudan")) return null;
   const t = (o.se === "sode" || o.se === "tare") ? o.se : "plate";
@@ -11868,7 +11899,7 @@ function fxRows(work, sheet){
   if (HB.__fxSeg14) sheet = undefined;   /* 旧 blk14：sheet 落とし */
   const F = S.fx || [], cnt = k => F.filter(f => f.k === k).length;
   const areaM = k => F.filter(f => f.k === k).reduce((a, f) => a + f.len * f.hgt / 1e6, 0);
-  const sumLen = k => F.filter(f => f.k === k).reduce((a, f) => a + f.len, 0) / 1000;
+  const sumLen = k => F.filter(f => f.k === k).reduce((a, f) => a + fxLen1065(f), 0) / 1000;   /* CAD-1065：壁と壁の間の物は内々まで */
   if (cnt("outlet")) work("tConsent", "コンセント増設", cnt("outlet"), "か所");   /* CAD-1005：同じ物の2行（電気工事・材工）を1行に */
   if (cnt("switch")) work("fxSwitch", "スイッチ増設", cnt("switch"), "か所");
   if (cnt("rail")) work("fxRail", "手すり（下地込み）", cnt("rail"), "本");   // CAD-232: 下地込みの表記（単価は下地込みの材工。本人の決まり 2026-11-12、表記直し 2026-11-14）
@@ -11898,9 +11929,9 @@ function fxRows(work, sheet){
   Object.keys(byP).forEach(p => work("fxAcc_" + p, `アクセントクロス（${ACC[p][0]}）差額`, byP[p], "㎡"));
   /* --- 後段1（旧 blk02内IIFE）：枕棚・中段棚の棚板・棚受け桟。本体と同じブロックの物を使うため直接取り込み --- */
   (S.tenken || []).filter(isShelf).forEach(o => {
-    const nm = TKN[o.k], note = `${fmt(o.w)}×${fmt(o.d)}・高さ${fmt(o.h || 0)}`;
-    work("shTop", `${nm} 棚板（集成材・取付）`, o.w * o.d / 1e6, "㎡", note);
-    work("shRail", `${nm} 棚受け桟（壁側・左右）`, (o.w + 2 * o.d) / 1000, "m", note);
+    const u65 = uchiW1065(o), W65 = u65.w, nm = TKN[o.k], note = `${fmt(W65)}×${fmt(o.d)}・高さ${fmt(o.h || 0)}${u65.span ? "（内々" + (u65.cut ? "・芯々" + fmt(o.w) + "から直した" : "") + "）" : ""}`;   /* CAD-1065：内々で拾う */
+    work("shTop", `${nm} 棚板（集成材・取付）`, W65 * o.d / 1e6, "㎡", note);
+    work("shRail", `${nm} 棚受け桟（壁側・左右）`, (W65 + 2 * o.d) / 1000, "m", note);
     { const se = (shelfEnds1044(o) || []).filter(Boolean), n44 = se.length, t44 = se[0];   /* CAD-1044：壁の無い端（両端なら2） */
       if (n44 && t44 === "plate") work("shEnd", `${nm} エンド板（壁付け・壁の無い端）`, n44, "枚", note); else if (n44 && t44 === "sode") work("shSode", `${nm} 端の袖壁（造作・床から天井）`, n44, "か所", note); else if (n44 && t44 === "tare") work("shTare", `${nm} 端の垂れ壁（造作・天井から棚の下まで）`, n44, "か所", note); }
   });
@@ -11941,8 +11972,9 @@ function fxRows(work, sheet){
   /* --- 後段3（旧 blk26）：カウンターの行。ctLen／ctArea／ctFreeEnds は blk26 の全局関数のため直接取り込み --- */
   if (HB.__fxSeg26){
     const cs = (S.tenken || []).filter(o => o.k === "counter");
-    cs.forEach(o => {
-      const use = o.use === "wall" ? "wall" : "kitchen", len = ctLen(o) / 1000, nm = `${fmt(o.w)}×${fmt(o.d)}${o.sh === "L" ? "・L字（脚" + fmt(o.l2 || 1200) + "）" : ""}`;
+    cs.forEach(o0 => {
+      const u65 = uchiW1065(o0), o = Object.assign({}, o0, { w: u65.w });   /* CAD-1065：内々で拾う。埋め込みは柱の面まで */
+      const use = o.use === "wall" ? "wall" : "kitchen", len = ctLen(o) / 1000, nm = `${fmt(o.w)}×${fmt(o.d)}${o.sh === "L" ? "・L字（脚" + fmt(o.l2 || 1200) + "）" : ""}${u65.emb ? "・壁に埋め込み" : (u65.span ? "・内々" : "")}`;
       work("ctTop", `カウンター天板（${use === "wall" ? "壁付け" : "キッチン"}）`, ctArea(o), "㎡", nm);
       work("ctRail", "カウンター 受け桟（壁側）", len, "m", `壁側の下地・受け桟 ${fmt(len, 1)}m`);
       if (use === "kitchen"){
@@ -25209,7 +25241,7 @@ setInterval(gkSync208, 600);
     finally { sw.forEach(function(f){ f.k = f.__k220; delete f.__k220; }); }
     var F = S.fx || [];
     var cnt = function(k){ return F.filter(function(f){ return f.k === k; }).length; };
-    var sumL = function(k){ return F.filter(function(f){ return f.k === k; }).reduce(function(a, f){ return a + f.len; }, 0) / 1000; };
+    var sumL = function(k){ return F.filter(function(f){ return f.k === k; }).reduce(function(a, f){ return a + (typeof fxLen1065 === "function" ? fxLen1065(f) : f.len); }, 0) / 1000; };   /* CAD-1065 */
     var area = function(k){ return F.filter(function(f){ return f.k === k; }).reduce(function(a, f){ return a + f.len * f.hgt / 1e6; }, 0); };
     if (cnt("paper")) work("fxPaper", "紙巻器（下地込み）", cnt("paper"), "か所");
     if (cnt("towel")) work("fxTowel", "タオル掛け（下地込み）", cnt("towel"), "か所", F.filter(function(f){ return f.k === "towel"; }).map(function(f){ return "長さ" + fmt(f.len); }).join("、"));
@@ -52484,6 +52516,16 @@ body #st2 #zRow button:is(#zUndoBtn,#zRedoBtn):disabled{opacity:.6}
   function syncVb(){ var s = plan(); if (A && s){ var v = s.getAttribute("viewBox"); if (v){ A.ov.setAttribute("viewBox", v); if (A.gd) A.gd.setAttribute("viewBox", v); } grid56(); } }
   /* CAD-1056（翔伍 12/09「マス目が455ずつあればもっとわかりやすそう。方眼用紙みたいに」）：道具を持っている間だけ、図面にうっすら方眼。
      455ごとに点線、910ごとに少し濃い線（通り芯と同じ所）。印刷・ふだんの図面には出さない */
+  var seen65 = (typeof WeakSet === "function") ? new WeakSet() : null, tm65 = 0;
+  function norm65(){   /* 前のデータで、棚・カウンターの幅が壁の面より長い（芯々で入っている）物は、内々に縮める。1つにつき1回だけ見る */
+    if (!seen65 || typeof tkSpan830 !== "function") return; var ch = false;
+    (S.tenken || []).forEach(function(o){
+      if (!o || seen65.has(o)) return; seen65.add(o);
+      if (o.k !== "makura" && o.k !== "chudan" && o.k !== "counter") return;
+      try { var sp = tkSpan830(o); if (sp && o.w > sp.span + 0.5){ var c = sp.ay ? "y" : "x", h; o.w = Math.floor(sp.span / 5) * 5; h = o.w / 2; if (o[c] - h < sp.lo - .5) o[c] = sp.lo + h; else if (o[c] + h > sp.hi + .5) o[c] = sp.hi - h; ch = true; } } catch(x){}
+    });
+    if (ch){ clearTimeout(tm65); tm65 = setTimeout(function(){ try { if (typeof save === "function") save(); if (typeof drawPlan === "function") drawPlan(); } catch(x){} }, 0); }
+  }
   function grid56(){
     if (!A || !A.gd) return; var on = !!tool; A.gd.style.display = on ? "block" : "none"; if (!on) return;
     var v = (A.gd.getAttribute("viewBox") || "").split(/[\s,]+/).map(Number); if (v.length < 4 || !(v[2] > 0)) return;
@@ -52504,6 +52546,7 @@ body #st2 #zRow button:is(#zUndoBtn,#zRedoBtn):disabled{opacity:.6}
     var ok = usable();
     if (tool && !ok) off(true);
     grid56();   /* CAD-1056：道具を持っている間だけ方眼 */
+    norm65();   /* CAD-1065：芯々で入っている棚・カウンターを内々に直す（絵も見積も） */
     [A.b.wall, A.b.door, A.b.era, A.b.grab].forEach(function(x){ show(x, ok); });
     document.body.classList.toggle("k2z", zopen());
     var map = { wall: A.b.wall, era: A.b.era, put: A.b.door, grab: A.b.grab };
@@ -53582,6 +53625,7 @@ body #st2 #zRow button:is(#zUndoBtn,#zRedoBtn):disabled{opacity:.6}
       if (nb){
         try {
           pushUndo(); o.dir = nb.dir; o.x = nb.x; o.y = nb.y;
+          try { if (typeof tkFit830 === "function" && typeof TKALONG830 !== "undefined" && TKALONG830.has(o.k)){ if (o.k === "makura" || o.k === "chudan") o.w = 99999; tkFit830(o, o.k === "makura" || o.k === "chudan"); } } catch(x){}   /* CAD-1065：動かした先でも、棚は壁いっぱい（内々）、ほかは内々に収める */
           if (typeof moveTenken === "function") moveTenken(o, 0, 0);
           save(); if (typeof drawPlan === "function") drawPlan(); touch(o.nid);
         } catch(e){ warn("設備を動かす", e); return { ok: false }; }
@@ -57949,6 +57993,8 @@ body #st2 #zRow button:is(#zUndoBtn,#zRedoBtn):disabled{opacity:.6}
       if (se44[0] || se44[1]) B2.push(["端の納め", function(){ colBand929("壁の無い端の納め", [["plate", "専用エンド板（壁に打ち付け）"], ["sode", "袖壁（床から天井まで造作）"], ["tare", "垂れ壁（天井から棚の下まで）"]], o.se === "sode" || o.se === "tare" ? o.se : "plate", function(k){
         edit(function(){ var j = idx(list, id); (j >= 0 ? S[list][j] : o).se = k; }, "端を「" + ({ plate: "専用エンド板", sode: "袖壁", tare: "垂れ壁" })[k] + "」にしました（見積も変わります）"); }); }]);
     }
+    if (list === "tenken" && o.k === "counter") B2.push(["端の納め", function(){ colBand929("カウンターの端（壁に当たる所）", [["face", "壁の面まで（ボードの後に付ける）"], ["emb", "壁に埋め込む（ボードの前に付ける・柱の面まで）"]], o.emb ? "emb" : "face", function(k){   /* CAD-1065 */
+      edit(function(){ var j = idx(list, id); (j >= 0 ? S[list][j] : o).emb = k === "emb" ? 1 : 0; }, k === "emb" ? "壁に埋め込む（柱の面まで・見積も長くなります）にしました" : "壁の面まで（内々）にしました"); }); }]);
     if (list === "tenken" && o.k === "geta") B2.push(["形", function(){ colBand929("下駄箱の形", [["I", "まっすぐ（箱ひとつ）"], ["2", "二の字（下と上の箱）"], ["K", "コの字（片側が背高）"]], o.gs === "2" || o.gs === "K" ? o.gs : "I", function(k){   /* CAD-1043（翔伍 12/09「下駄箱種類ないん？」）：図面の［形］（CAD-545）と同じ3つ。見積も同じ形で出る */
       edit(function(){ var j = idx(list, id); (j >= 0 ? S[list][j] : o).gs = k; }, "下駄箱を「" + ({ I: "まっすぐ", 2: "二の字", K: "コの字" })[k] + "」にしました（見積も変わります）"); }); }]);
     if (o.k === "stair" && window.__st395 && __st395.open) B2.push(["形", function(){ try { __st395.open(o, null, false); } catch(e){} watchSync(); }]);   /* CAD-749 */
@@ -65912,7 +65958,7 @@ window.AREA816 = { get: function(){
 <script id="upd855">
 /* CAD-855：新しい版へ自動で切り替える。公開のたびに、この番号と version.json の番号をそろえる */
 (function(){
-  var V = "CAD-1064", K = "cadUpd855";
+  var V = "CAD-1065", K = "cadUpd855";
   window.APP_VER = V;
   function num(v){ var m = String(v || "").match(/(\d+)/); return m ? +m[1] : 0; }
   function go(v){ try { if (typeof save === "function") save(); } catch(e){} try { sessionStorage.setItem(K, v); } catch(e){} var c = ""; try { c = new URLSearchParams(location.search).get("cat") || ""; } catch(e){} location.replace(location.pathname + "?v=" + encodeURIComponent(v) + (c ? "&cat=" + encodeURIComponent(c) : "") + location.hash); }
