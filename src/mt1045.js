@@ -113,7 +113,7 @@
     bd.querySelector("[data-mt=clr]").onclick = function(){ cx.clearRect(0, 0, cv.width, cv.height); drawn = false; };
     bd.querySelector("[data-mt=sig]").onclick = function(){ if (!drawn){ say("先に指でサインを書いてもらってください"); return; }
       try { if (typeof pushUndo === "function") pushUndo(); S.sign1045 = { img: cv.toDataURL("image/png"), t: Date.now(), n: g.dec.length }; if (typeof save === "function") save(); } catch(e){}
-      say("確認済みにしました（日付とサインを残しました）"); sheet(); };
+      try { window.SND1047 && SND1047.play("ok"); } catch(e){} say("確認済みにしました（日付とサインを残しました）"); sheet(); };
     bd.querySelector("[data-mt=bud]").onclick = function(){ setBudget(function(){ sheet(); }); };
   }
   /* ---- 声でメモ（物ごと） ---- */
