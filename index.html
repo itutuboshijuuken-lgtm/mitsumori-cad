@@ -42146,7 +42146,8 @@ body:not(.nbtutRun) #stM #stepBar399,body:not(.nbtutRun) #stM #stepGuide400,body
   joy.addEventListener("pointerdown", function(e){ e.preventDefault(); e.stopPropagation(); try { joy.setPointerCapture(e.pointerId); } catch(er){} var rc = joy.getBoundingClientRect(); jv = {x: 0, y: 0, id: e.pointerId, cx: rc.left + rc.width / 2, cy: rc.top + rc.height / 2}; var c = jv; setK(e.clientX - c.cx, e.clientY - c.cy); jv.cx = c.cx; jv.cy = c.cy; jv.id = c.id; last = 0; if (!raf) raf = requestAnimationFrame(loop); });
   joy.addEventListener("pointermove", function(e){ if (!jv || e.pointerId !== jv.id) return; e.preventDefault(); var cx = jv.cx, cy = jv.cy, id = jv.id; setK(e.clientX - cx, e.clientY - cy); jv.cx = cx; jv.cy = cy; jv.id = id; var now = performance.now(), dt = joy.__lt ? Math.min(.08, (now - joy.__lt) / 1000) : 0; joy.__lt = now; var hh = h(); if (hh && dt && (jv.x || jv.y)) hh.move(-jv.y * 2.2 * dt, jv.x * 2.2 * dt); });
   function jend(e){ if (!jv || e.pointerId !== jv.id) return; jv = null; knob.style.transform = ""; }
-  joy.addEventListener("pointerup", jend); joy.addEventListener("pointercancel", jend);
+  joy.addEventListener("pointerup", jend); joy.addEventListener("pointercancel", jend); joy.addEventListener("lostpointercapture", jend);
+  try { (window.__joy1066 = window.__joy1066 || []).push({ el: joy, id: function(){ return jv ? jv.id : null; }, end: function(){ if (jv) jend({ pointerId: jv.id }); } }); } catch(e){}   /* CAD-1066 */
   /* 図面をなぞる：見回す（景色をつかんで動かす向き）。2本指で広さ（画角） */
   var pts = {}, pinch = 0;
   cnv.addEventListener("pointerdown", function(e){ if (!h()) return; pts[e.pointerId] = [e.clientX, e.clientY]; try { cnv.setPointerCapture(e.pointerId); } catch(er){} var k = Object.keys(pts); if (k.length === 2){ var a = pts[k[0]], b = pts[k[1]]; pinch = Math.hypot(a[0] - b[0], a[1] - b[1]); } e.preventDefault(); e.stopPropagation(); });
@@ -42364,7 +42365,8 @@ body:not(.nbtutRun) #stM #stepBar399,body:not(.nbtutRun) #stM #stepGuide400,body
   j.addEventListener("pointerdown", function(e){ e.preventDefault(); e.stopPropagation(); try { j.setPointerCapture(e.pointerId); } catch(er){} var rc = j.getBoundingClientRect(); v = {id: e.pointerId, cx: rc.left + rc.width / 2, cy: rc.top + rc.height / 2, x: 0, y: 0}; setK(e); last = 0; if (!raf) raf = requestAnimationFrame(loop); });
   j.addEventListener("pointermove", function(e){ if (!v || e.pointerId !== v.id) return; e.preventDefault(); setK(e); });   /* CAD-654（公開しない・作業中）：指の動きでは直接回さない。以前は pointermove でも look をかけ、rAF ループ側は「最後の move から120ms」ゲートで止めていたため、(1) 指を止めると120ms回転が止まり (2) 再び動かすと溜まった dt（最大80ms分）が一気に進む、というカクツキになっていた（翔伍の実機指摘 2026-11-26）。歩くスティックと同じ作り：指は向き（v）を決めるだけ、回すのは rAF ループ一本。速さの式は従来のまま */
   function end(e){ if (!v || e.pointerId !== v.id) return; v = null; knob.style.transform = ""; }
-  j.addEventListener("pointerup", end); j.addEventListener("pointercancel", end);
+  j.addEventListener("pointerup", end); j.addEventListener("pointercancel", end); j.addEventListener("lostpointercapture", end);
+  try { (window.__joy1066 = window.__joy1066 || []).push({ el: j, id: function(){ return v ? v.id : null; }, end: function(){ if (v) end({ pointerId: v.id }); } }); } catch(e){}   /* CAD-1066 */
 })();
 </script>
 <script id="dragHide533js">
@@ -49300,12 +49302,13 @@ body #st2 #zRow button:is(#zUndoBtn,#zRedoBtn):disabled{opacity:.6}
   function bindJoy(pad){   /* スティック：指は倒し具合を決めるだけ。動かすのは loop 一本（今のアプリと同じ手ごたえ） */
     var st = { x: 0, y: 0, id: null, cx: 0, cy: 0 }, knob = pad.firstChild, RJ = 34;
     function setK(e){ var dx = e.clientX - st.cx, dy = e.clientY - st.cy, d = Math.hypot(dx, dy); if (d > RJ){ dx *= RJ / d; dy *= RJ / d; } knob.style.transform = "translate(" + dx + "px," + dy + "px)"; st.x = dx / RJ; st.y = dy / RJ; }
-    function end(e){ if (st.id !== e.pointerId) return; st.id = null; st.x = st.y = 0; knob.style.transform = ""; posSave(); }
+    function end(e){ if (st.id == null || st.id !== e.pointerId) return; st.id = null; st.x = st.y = 0; knob.style.transform = ""; posSave(); }
     function begin(e){ try { pad.setPointerCapture(e.pointerId); } catch(x){} var rc = pad.getBoundingClientRect(); st.id = e.pointerId; st.cx = rc.left + rc.width / 2; st.cy = rc.top + rc.height / 2; setK(e); sheetShow(false); if (TW){ TW = null; ringHide(); } kick(); watchSay("walk"); }
     pad.addEventListener("pointerdown", function(e){ e.preventDefault(); e.stopPropagation(); begin(e); });
     st.begin = begin;
     pad.addEventListener("pointermove", function(e){ if (st.id !== e.pointerId) return; e.preventDefault(); setK(e); });
-    pad.addEventListener("pointerup", end); pad.addEventListener("pointercancel", end);
+    pad.addEventListener("pointerup", end); pad.addEventListener("pointercancel", end); pad.addEventListener("lostpointercapture", end);
+    try { (window.__joy1066 = window.__joy1066 || []).push({ el: pad, id: function(){ return st.id; }, end: function(){ end({ pointerId: st.id }); } }); } catch(e){}   /* CAD-1066：指を離したのに倒れっぱなし、を防ぐ（joy1066） */
     return st;
   }
 
@@ -51266,7 +51269,13 @@ body #st2 #zRow button:is(#zUndoBtn,#zRedoBtn):disabled{opacity:.6}
     if (!MODEL){ footBuild(); mapDraw(); joyShow(); }
     if (KTD980) try { kt980(); } catch(e){ warn("工程の見せ方を直せませんでした", e); }   /* CAD-980 */
   }
-  function afterSync(){ if (fp && MODEL) stairKeep(fp.x / K, fp.z / K); var here = (fp && MODEL && fpPid === MODEL.pid) ? roomOfFp() : null; if (here) fpRoom = here; else if (!ONST) stand(fpRoom); labels(); arrive(-1); }
+  function afterSync(){ if (fp && MODEL) stairKeep(fp.x / K, fp.z / K); var here = (fp && MODEL && fpPid === MODEL.pid) ? roomOfFp() : null; if (here) fpRoom = here; else if (!ONST && !keepSpot1066()) stand(fpRoom); labels(); arrive(-1); }
+  function keepSpot1066(){   /* CAD-1066：部屋の札の外（廊下・出入口）でも、同じ家の中で物に埋まっていなければ、その場に立ったまま（家を受け取るたびに、部屋のいちばん見渡せる所＝キッチンの壁ぎわへ戻されていた） */
+    if (!fp || !MODEL || fpPid !== MODEL.pid) return false;
+    var x = fp.x / K, y = fp.z / K, b = MODEL.box;
+    if (!b || !isFinite(x) || !isFinite(y) || !(x > b.x0 && x < b.x1 && y > b.y0 && y < b.y1)) return false;
+    return !(MODEL.blocks || []).some(function(q){ return x > q[0] && x < q[2] && y > q[1] && y < q[3]; });
+  }
   var WHY = { "no-mado": "準備ができていません（窓口がありません）。", "no-nafuda": "準備ができていません（名札がありません）。", "no-data": "家のデータがまだありません。" };
   function open(opt){
     opt = opt || {};
@@ -63106,12 +63115,14 @@ body.k2z #modal .mbox button[aria-pressed="true"]{
   function url(room, path){ return db() + "/walk/" + room + (path || "") + ".json"; }
   function put(path, body, method){ if (!W) return Promise.resolve(null); return fetch(url(W.room, path), { method: method || "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body), keepalive: true }).catch(function(){ return null; }); }
   function liveJson(){ var d = window.SHARE722 && SHARE722.live ? SHARE722.live() : JSON.parse(JSON.stringify(S)); KEEP.forEach(function(k){ delete d[k]; }); return JSON.stringify(d); }   /* 自分の所だけの物（役目・見積の控え・現場名）は送らない */
+  /* CAD-1066：比べる用の形。今いる階（fi）の違いだけなら同じ家とみなす（階段で階を替えるたびに家を丸ごと送り、相手が読み直しで飛ばされていた） */
+  function sigOf(j){ try { var d = JSON.parse(j); if (typeof FLOOR_KEYS !== "undefined" && Array.isArray(d.fl) && d.fl.length > 1 && d.fl[d.fi || 0]){ var o = {}; FLOOR_KEYS.forEach(function(k){ if (d[k] !== undefined){ o[k] = d[k]; delete d[k]; } }); d.fl[d.fi || 0].snap = o; delete d.fi; if (typeof DEF !== "undefined") d.fl.forEach(function(f){ var q = f && f.snap; if (q) Object.keys(q).forEach(function(k){ if (k in DEF && JSON.stringify(q[k]) === JSON.stringify(DEF[k])) delete q[k]; }); }); } return JSON.stringify(d); } catch(e){ return j; } }   /* 初めの値のままの所は、書いてあっても無くても同じ扱い（今いる階は省かれ、しまった階には書いてある） */
   /* ---------- 家：送る・受け取る ---------- */
   function sendHouse(force){
     if (!W || W.applying) return; if (W.pid && PJ.cur !== W.pid) return;   /* CAD-904（Fable）：一緒に歩いている家でなければ送らない */
-    var j = liveJson();
-    if (!force && j === W.baseJson) return; W.baseJson = j; var seq = W.seq = (W.seq || 0) + 1;
-    SHARE722.pack(JSON.parse(j)).then(function(t){ if (!W || W.seq !== seq) return; W.sentStr = t; W.sentJson = j; return put("/house", { data: t, v: { ".sv": "timestamp" }, by: W.me }); });   /* 順番は伝言板の時計で決める（スマホの時計のずれに左右されない） */
+    var j = liveJson(), g = sigOf(j);
+    if (!force && g === W.baseJson) return; W.baseJson = g; var seq = W.seq = (W.seq || 0) + 1;
+    SHARE722.pack(JSON.parse(j)).then(function(t){ if (!W || W.seq !== seq) return; W.sentStr = t; W.sentJson = g; return put("/house", { data: t, v: { ".sv": "timestamp" }, by: W.me }); });   /* 順番は伝言板の時計で決める（スマホの時計のずれに左右されない） */
   }
   function busy(){ try { if (window.WP841 && WP841.isOpen()) return true; } catch(e){} return false; }
   function applyHouse(h){
@@ -63123,9 +63134,11 @@ body.k2z #modal .mbox button[aria-pressed="true"]{
     SHARE722.unpack(h.data).then(function(d){
       if (!W) return; var keep = {}; KEEP.forEach(function(k){ if (S && S[k] !== undefined) keep[k] = S[k]; });
       Object.assign(d, keep); W.applying = true;
+      var myFi = (S && typeof S.fi === "number") ? S.fi : 0;   /* CAD-1066：受け取る前に自分がいた階 */
       try { localStorage.setItem("zochiku-p-" + PJ.cur, JSON.stringify(d)); loadProject(PJ.cur); } catch(e){}
+      try { if (S && Array.isArray(S.fl) && S.fl[myFi] && S.fi !== myFi && typeof flSwitch === "function"){ var t0 = window.toast; window.toast = function(){}; try { flSwitch(myFi); } finally { window.toast = t0; } } } catch(e){}   /* CAD-1066：相手の家は相手が見ていた階のまま届くので、自分がいた階に戻す（2階にいたのに1階へ飛ばされていた）。知らせは出さない */
       try { if (typeof drawPlan === "function") drawPlan(); } catch(e){}
-      try { W.baseJson = liveJson(); } catch(e){}   /* 受け取った後の自分の形を控えにする（入れ直しただけで送り返さない＝行ったり来たりしない） */
+      try { W.baseJson = sigOf(liveJson()); } catch(e){}   /* 受け取った後の自分の形を控えにする（入れ直しただけで送り返さない＝行ったり来たりしない） */
       W.applying = false;
       try { if (window.RITTAI && RITTAI.sync) RITTAI.sync(); } catch(e){}
     }).catch(function(){});
@@ -63210,7 +63223,7 @@ body.k2z #modal .mbox button[aria-pressed="true"]{
   function guard904(){
     if (!W || !W.pid || W.applying) return; var cur = ""; try { cur = PJ.cur; } catch(e){ return; } if (cur === W.pid) return;
     if (!W.host && Date.now() - W.t0 < 20000 && PJ.list.some(function(x){ return x.id === W.pid; })){
-      try { PJ.cur = W.pid; localStorage.setItem("zochiku-projects-v1", JSON.stringify(PJ)); loadProject(W.pid); if (typeof go === "function") go(S.edges ? 2 : 1); W.baseJson = liveJson(); say("一緒に歩く家に戻しました"); setTimeout(openWalk, 600); } catch(e){}
+      try { PJ.cur = W.pid; localStorage.setItem("zochiku-projects-v1", JSON.stringify(PJ)); loadProject(W.pid); if (typeof go === "function") go(S.edges ? 2 : 1); W.baseJson = sigOf(liveJson()); say("一緒に歩く家に戻しました"); setTimeout(openWalk, 600); } catch(e){}
       return; }
     say("別の家を開いたので、一緒に歩くのを終わりました"); stop(true);
   }
@@ -63247,7 +63260,7 @@ body.k2z #modal .mbox button[aria-pressed="true"]{
         if (!PJ.list.some(function(x){ return x.id === id; })) PJ.list.unshift({ id: id, name: nm, upd: Date.now() }); PJ.cur = id; localStorage.setItem("zochiku-projects-v1", JSON.stringify(PJ));
         loadProject(id); try { var kb = document.getElementById("kindBox"); if (kb) kb.remove(); document.getElementById("modal").hidden = true; } catch(e){}
         try { if (typeof go === "function") go(S.edges ? 2 : 1); } catch(e){}
-        begin(room, false, "お客さん", COLS[0]); W.lastV = h.v || 0; W.sentStr = h.data; W.baseJson = liveJson();
+        begin(room, false, "お客さん", COLS[0]); W.lastV = h.v || 0; W.sentStr = h.data; W.baseJson = sigOf(liveJson());
         setTimeout(openWalk, 900); say((hostName || "伍星住建") + "さんの家に入りました。動くと、相手にも見えます");
       });
     }).catch(function(){ say("一緒に歩く部屋につながりませんでした（電波を確かめてください）"); });
@@ -65958,7 +65971,7 @@ window.AREA816 = { get: function(){
 <script id="upd855">
 /* CAD-855：新しい版へ自動で切り替える。公開のたびに、この番号と version.json の番号をそろえる */
 (function(){
-  var V = "CAD-1065", K = "cadUpd855";
+  var V = "CAD-1066", K = "cadUpd855";
   window.APP_VER = V;
   function num(v){ var m = String(v || "").match(/(\d+)/); return m ? +m[1] : 0; }
   function go(v){ try { if (typeof save === "function") save(); } catch(e){} try { sessionStorage.setItem(K, v); } catch(e){} var c = ""; try { c = new URLSearchParams(location.search).get("cat") || ""; } catch(e){} location.replace(location.pathname + "?v=" + encodeURIComponent(v) + (c ? "&cat=" + encodeURIComponent(c) : "") + location.hash); }
@@ -71768,5 +71781,28 @@ window.DZ1043 = {apply: apply};
   }
   function shown(){ return !!(el && el.style.display !== "none" && wrap.style.opacity === "1"); }
   window.PEN1048 = { v: 4, on: on, left: left, set: set, begin: begin, dock: dock, end: end, shown: shown, img: IMG, art: artOf };
+})();
+</script>
+<script id="joy1066">
+// @block joy1066
+/* CAD-1066（翔伍 12/10 訓練校で2台で試した時）：向きのスティックから指を離しているのに、倒れっぱなしで回り続ける。
+   スティックは「その丸に指を離した知らせ（pointerup）が届いたら戻す」作りだったので、知らせが別の所へ行くと戻らなかった。
+   ・どこで指を離しても、その指を持っていたスティックは戻す（窓全体で先に受け取る）
+   ・画面に指が1本も無くなったら、全部のスティックを戻す
+   ・アプリから離れた（別のアプリ・画面を消した）時も戻す
+   スティックの側は window.__joy1066 に { el, id(), end() } を入れておく（立体のスティック2つ・完成図のスティック2つ） */
+(function(){
+  "use strict";
+  if (window.__joy1066on) return; window.__joy1066on = 1;
+  function list(){ var a = (window.__joy1066 || []).filter(function(q){ return q && q.el && q.el.isConnected; }); window.__joy1066 = a; return a; }
+  function rel(id){ list().forEach(function(q){ var c = null; try { c = q.id(); } catch(e){} if (c != null && (id == null || c === id)){ try { q.end(); } catch(e){} } }); }
+  window.addEventListener("pointerup", function(e){ rel(e.pointerId); }, true);
+  window.addEventListener("pointercancel", function(e){ rel(e.pointerId); }, true);
+  function touchEnd(e){ if (!e.touches || e.touches.length === 0) rel(null); }
+  window.addEventListener("touchend", touchEnd, { capture: true, passive: true });
+  window.addEventListener("touchcancel", touchEnd, { capture: true, passive: true });
+  window.addEventListener("blur", function(){ rel(null); });
+  window.addEventListener("pagehide", function(){ rel(null); });
+  document.addEventListener("visibilitychange", function(){ if (document.hidden) rel(null); });
 })();
 </script>
