@@ -49303,7 +49303,7 @@ body #st2 #zRow button:is(#zUndoBtn,#zRedoBtn):disabled{opacity:.6}
     var st = { x: 0, y: 0, id: null, cx: 0, cy: 0 }, knob = pad.firstChild, RJ = 34;
     function setK(e){ var dx = e.clientX - st.cx, dy = e.clientY - st.cy, d = Math.hypot(dx, dy); if (d > RJ){ dx *= RJ / d; dy *= RJ / d; } knob.style.transform = "translate(" + dx + "px," + dy + "px)"; st.x = dx / RJ; st.y = dy / RJ; }
     function end(e){ if (st.id == null || st.id !== e.pointerId) return; st.id = null; st.x = st.y = 0; knob.style.transform = ""; posSave(); }
-    function begin(e){ try { pad.setPointerCapture(e.pointerId); } catch(x){} var rc = pad.getBoundingClientRect(); st.id = e.pointerId; st.cx = rc.left + rc.width / 2; st.cy = rc.top + rc.height / 2; setK(e); sheetShow(false); if (TW){ TW = null; ringHide(); } kick(); watchSay("walk"); }
+    function begin(e){ folStop1068("stick"); try { pad.setPointerCapture(e.pointerId); } catch(x){} var rc = pad.getBoundingClientRect(); st.id = e.pointerId; st.cx = rc.left + rc.width / 2; st.cy = rc.top + rc.height / 2; setK(e); sheetShow(false); if (TW){ TW = null; ringHide(); } kick(); watchSay("walk"); }
     pad.addEventListener("pointerdown", function(e){ e.preventDefault(); e.stopPropagation(); begin(e); });
     st.begin = begin;
     pad.addEventListener("pointermove", function(e){ if (st.id !== e.pointerId) return; e.preventDefault(); setK(e); });
@@ -49315,6 +49315,7 @@ body #st2 #zRow button:is(#zUndoBtn,#zRedoBtn):disabled{opacity:.6}
   /* ----- タップした所の足あとへ歩く ----- */
   function tap(cx, cy){
     if (!R || !MODEL || !fp || POSE) return;
+    folStop1068("tap");   /* CAD-1068 */
     if (V.sheet.style.display !== "none"){ sheetShow(false); return; }
     if (TOUCH && !TWALK && !(KTD980 && STEP980 < 8)){ touchTap(cx, cy); return; }   /* 置く物を持っている間（RITTAI.touch）：歩かない。CAD-985：工程のつまみが下がっている間は、層を押す方が先 */
     if (V.ktSh && V.ktSh.style.display !== "none" && V.ktSh.dataset.mode !== "roof"){ ktSheetEnd980(); return; }   /* CAD-980：選ぶ板が出ている時は、閉じるだけ（屋根の範囲は続けて押せる） */
@@ -49675,6 +49676,7 @@ body #st2 #zRow button:is(#zUndoBtn,#zRedoBtn):disabled{opacity:.6}
     if (doorsStep(dt)) act = true;
     if (ringStep(dt)) act = true;
     if (peerStep869()) act = true;   /* CAD-869：相手が歩いている間も、こまを回す */
+    if (folStep1068()){ act = true; onMove(); }   /* CAD-1068：画面を見せてもらっている間は、相手の目に合わせる */
     if (selStep910(dt)) act = true;   /* CAD-910：枠が縮んで収まる間 */
     LOOPACT = act; mv();
     if (act){ renderNow(); LOOP = requestAnimationFrame(loop); } else renderNow();
@@ -49696,7 +49698,7 @@ body #st2 #zRow button:is(#zUndoBtn,#zRedoBtn):disabled{opacity:.6}
     if (VIEW !== "eye"){ VIEW = "eye"; ceilShow(true); labels(); lensSync(); }
     arrive(node);
   }
-  function jumpRoom(id){ if (!MODEL || POSE) return; TW = null; ringHide(); stand(id); if (!fp) return; if (VIEW !== "eye"){ VIEW = "eye"; ceilShow(true); labels(); lensSync(); } arrive(-1); }
+  function jumpRoom(id){ if (!MODEL || POSE) return; folStop1068("room"); TW = null; ringHide(); stand(id); if (!fp) return; if (VIEW !== "eye"){ VIEW = "eye"; ceilShow(true); labels(); lensSync(); } arrive(-1); }
   function goHome(){
     if (!MODEL || POSE) return;
     var e = MODEL.entry;
@@ -50304,11 +50306,11 @@ body #st2 #zRow button:is(#zUndoBtn,#zRedoBtn):disabled{opacity:.6}
       if (q && !q.obj && T && scene){ q.obj = peerMesh843(q); scene.add(q.obj); }   /* 立体を開く前に来た人も、開いたら出す */
       var pk = p.k || (p.col === "#ea580c" ? "pro" : "cust");
       if (!q || q.col !== p.col || q.n !== p.n || q.k !== pk){ if (q && q.obj && scene) scene.remove(q.obj); if (q && q.mko && scene) scene.remove(q.mko); if (q && q.slo){ selDrop910(q.slo); q.slo = null; } q = PEER843[p.id] = { col: p.col || "#16a34a", n: p.n || "", k: pk }; q.obj = (T && scene) ? peerMesh843(q) : null; if (q.obj) scene.add(q.obj); }
-      q.x = p.x; q.y = p.y; q.yaw = isFinite(p.yaw) ? p.yaw : 0; q.h = isFinite(p.h) ? p.h : 1450;
+      q.x = p.x; q.y = p.y; q.yaw = isFinite(p.yaw) ? p.yaw : 0; q.h = isFinite(p.h) ? p.h : 1450; q.p = isFinite(p.p) ? p.p : 0; q.fi = typeof p.fi === "number" ? p.fi : null; if (q.fol !== !!p.fol){ q.fol = !!p.fol; chg = true; }   /* CAD-1068 */
       if (q.obj){ if (scene && q.obj.parent !== scene){ scene.add(q.obj); chg = true; }
-        var pk869 = q.x + "," + q.y + "," + q.h + "," + q.yaw;
-        if (q.cx == null || Math.hypot(q.x - q.cx, q.y - q.cy) > 4000){ q.cx = q.x; q.cy = q.y; q.ch = q.h; q.cyaw = q.yaw; q.u = 1; q.pk = pk869; peerPut869(q); chg = true; }   /* はじめて・4m以上とんだ時は、その場に出す */
-        else if (pk869 !== q.pk){ var now = performance.now(); q.pk = pk869; q.sx = q.cx; q.sy = q.cy; q.sh = q.ch; q.syaw = q.cyaw; q.dyaw = ((q.yaw - q.cyaw) % 6.283185 + 9.424778) % 6.283185 - 3.141593; q.dur = Math.max(120, Math.min(450, now - (q.lt || now - 250))); q.lt = q.t0 = now; q.u = 0; chg = true; } }   /* 次の位置へ、届く間隔をかけてなめらかに歩かせる */
+        var pk869 = q.x + "," + q.y + "," + q.h + "," + q.yaw + "," + q.p;
+        if (q.cx == null || Math.hypot(q.x - q.cx, q.y - q.cy) > 9000 || Math.abs(q.h - q.ch) > 1500){ q.cx = q.x; q.cy = q.y; q.ch = q.h; q.cyaw = q.yaw; q.cp = q.p; q.u = 1; q.pk = pk869; peerPut869(q); chg = true; }   /* はじめて・4m以上とんだ時は、その場に出す */
+        else if (pk869 !== q.pk){ var now = performance.now(); q.pk = pk869; q.sx = q.cx; q.sy = q.cy; q.sh = q.ch; q.syaw = q.cyaw; q.sp = isFinite(q.cp) ? q.cp : q.p; q.dyaw = ((q.yaw - q.cyaw) % 6.283185 + 9.424778) % 6.283185 - 3.141593; var gap = now - (q.lt || now - 250); q.iv = q.iv ? q.iv * .7 + Math.min(gap, 1000) * .3 : 250; q.dur = Math.min(1500, Math.max(150, q.iv * 1.15, Math.hypot(q.x - q.sx, q.y - q.sy) / 6)); q.lt = q.t0 = now; q.u = 0; chg = true; } }   /* CAD-1067：かける時間は「届く間隔のならし」（電波で間が空いたり、まとめて届いても、止まる・ワープするのを減らす）。離れていても秒速6mより速くは動かさない。ワープは9m以上・階が変わった時だけ（前は4mで、急に目の前に出ていた） */   /* 次の位置へ、届く間隔をかけてなめらかに歩かせる */
       q.mkp = Array.isArray(p.mk) ? p.mk : null; var mks = p.mk ? JSON.stringify(p.mk) : ""; if (mks !== q.mks || (q.mko && q.mko.parent !== scene)){ q.mks = mks; peerMark847(q, p.mk || null); chg = true; }
       var sls910 = typeof p.sl === "string" ? p.sl : ""; if (sls910 !== (q.sls || "") || (q.slo && q.slo.parent !== scene)){ var nw910 = sls910 !== (q.sls || ""); q.sls = sls910; peerSel910(q, !nw910); chg = true; }   /* CAD-910：相手が触っている窓・物 */
     });
@@ -50316,13 +50318,22 @@ body #st2 #zRow button:is(#zUndoBtn,#zRedoBtn):disabled{opacity:.6}
     if (chg){ try { mapDraw(); } catch(e){} kick(); }
     return Object.keys(PEER843).length;
   }
-  function peerPut869(q){ q.obj.position.set(q.cx * K, (q.ch - 1450) * K, q.cy * K); q.obj.rotation.y = Math.PI - q.cyaw; }
+  function peerPut869(q){ q.obj.position.set(q.cx * K, (q.ch - 1450) * K, q.cy * K); q.obj.rotation.y = Math.PI - q.cyaw; q.obj.visible = !q.fol && !(FOL1068 && PEER843[FOL1068] === q); }   /* CAD-1068：画面を見せている間は、見せている人・ついて見ている人の人形は出さない（自分の目の前に重なるため） */
+  var FOL1068 = null;   /* CAD-1068：ついて見ている相手（PEER843 の id） */
+  function folStop1068(why){ if (!FOL1068) return; var q = PEER843[FOL1068]; FOL1068 = null; if (q && q.obj) peerPut869(q); try { window.dispatchEvent(new CustomEvent("rittai-follow", { detail: { on: false, why: why || "" } })); } catch(e){} renderNow(); }
+  function folStep1068(){   /* 相手の目の場所・向きに、自分の目を合わせる（毎こま） */
+    if (!FOL1068 || !fp || !MODEL || VIEW !== "eye" || POSE) return false; var q = PEER843[FOL1068]; if (!q || q.cx == null){ folStop1068("gone"); return false; }
+    if (typeof q.fi === "number" && (MODEL.fi || 0) !== q.fi && q.fiTry !== q.fi){ q.fiTry = q.fi; try { floorGo(q.fi); } catch(e){} if (!MODEL) return false; }
+    var x = q.cx * K, z = q.cy * K, yw = q.cyaw, pp = isFinite(q.cp) ? q.cp : fp.p;
+    if (Math.abs(fp.x - x) < 1e-6 && Math.abs(fp.z - z) < 1e-6 && Math.abs(fp.yaw - yw) < 1e-6 && Math.abs(fp.p - pp) < 1e-6) return false;
+    fp.x = x; fp.z = z; fp.yaw = yw; fp.p = pp; return true;
+  }
   function peerStep869(){   /* CAD-869：相手の人形を、毎こまで少しずつ動かす（0.25秒ごとにワープしない） */
     var on = false, now = performance.now();
     Object.keys(PEER843).forEach(function(id){ var q = PEER843[id]; if (!q || !q.obj || q.cx == null || q.u >= 1) return;
       var u = q.u = Math.min(1, (now - q.t0) / (q.dur || 250));
-      if (u >= 1){ q.cx = q.x; q.cy = q.y; q.ch = q.h; q.cyaw = q.yaw; }
-      else { q.cx = q.sx + (q.x - q.sx) * u; q.cy = q.sy + (q.y - q.sy) * u; q.ch = q.sh + (q.h - q.sh) * u; q.cyaw = q.syaw + q.dyaw * u; }
+      if (u >= 1){ q.cx = q.x; q.cy = q.y; q.ch = q.h; q.cyaw = q.yaw; q.cp = q.p; }
+      else { q.cx = q.sx + (q.x - q.sx) * u; q.cy = q.sy + (q.y - q.sy) * u; q.ch = q.sh + (q.h - q.sh) * u; q.cyaw = q.syaw + q.dyaw * u; q.cp = q.sp + (q.p - q.sp) * u; }
       peerPut869(q); on = true; });
     return on;
   }
@@ -51420,7 +51431,8 @@ body #st2 #zRow button:is(#zUndoBtn,#zRedoBtn):disabled{opacity:.6}
     loupe: function(cx, cy){ try { if (cx == null) lpHide911(); else lpShow911(+cx, +cy); } catch(e){} return !!(LP911 && LP911.on); },   /* CAD-911：虫眼鏡（画面の点。null で消す）。並びから引っぱって置く時に、つなぐ側が呼ぶ */
     loupeState: function(){ var L = LP911; return L ? { on: L.on, x: L.x, y: L.y, n: L.n, tf: L.node.style.transform } : { on: false, n: 0 }; },   /* 検査用（CAD-911） */
     myCol: function(c, n){ if (arguments.length){ MYCOL869 = c ? { c: c, n: n || "" } : null; } return MYCOL869; },   /* CAD-869：一緒に歩く間の自分の色（印の色）。null で青に戻す */   /* CAD-847：自分の青い印（相手に見せる指さし） */
-    me: function(){ if (!fp || !V || !V.open) return null; return { x: fp.x / K, y: fp.z / K, h: fp.y / K, yaw: fp.yaw }; },
+    me: function(){ if (!fp || !V || !V.open) return null; return { x: fp.x / K, y: fp.z / K, h: fp.y / K, yaw: fp.yaw, p: fp.p }; },
+    follow: function(id){ if (arguments.length){ if (!id) folStop1068("off"); else if (PEER843[id] && V && V.open){ FOL1068 = id; TW = null; try { ringHide(); } catch(e){} var q = PEER843[id]; if (q.obj) peerPut869(q); kick(); } } return FOL1068; },   /* CAD-1068：相手の見ている所についていく（null でやめる） */
     tsuke841: function(){ try { return tsukeCount841(); } catch(e){ return 0; } },
     koutei: function(n){ return n == null ? STEP980 : step980(n); },   /* CAD-980：工程のつまみ（1基礎〜8クロス）。step は土間の下がりで使っている */
     ktTap: function(cx, cy){ return kt980Tap(cx, cy); }, rrTap: function(cx, cy){ return rrTap980(cx, cy); }, roofTap: function(cx, cy){ return roofTap980(cx, cy); }, ktSheet: function(k, a){ ktSheet980(k, a); return !!(V && V.ktSh && V.ktSh.style.display !== "none"); },
@@ -51482,6 +51494,7 @@ body #st2 #zRow button:is(#zUndoBtn,#zRedoBtn):disabled{opacity:.6}
     climb: function(id){ if (!MODEL) return false; var m = (MODEL.smark || []).filter(function(q){ return id == null || q.id === id || q.key === id || q.key === "t:" + id; })[0]; return m ? stairWalk(m) : false; },   /* 階段の印をタップしたのと同じ（id＝階段の名札か部品の名前。省くと最初の階段）。行き先の階が無い時は false */
     move: function(dx, dy){ if (!fp || !MODEL || VIEW !== "eye" || POSE) return null; if (TW){ TW = null; ringHide(); } tryMove(+dx || 0, +dy || 0); onMove(); renderNow(); return here(); },   /* 検査用：スティックで (dx, dy) mm 動かしたのと同じ */
     floorFn: function(fn){ FLFN = typeof fn === "function" ? fn : null; return true; },
+    floor: function(i){ if (!MODEL || !V || !V.open) return false; if ((MODEL.fi || 0) === i) return true; var ok = floorGo(i); if (ok) try { flBar940(); } catch(e){} return ok; },   /* CAD-1067：階を替える（階のボタンと同じ）。一緒に歩くで相手の所へ行く時に使う */
     /* Fable 700：段数の決まり・戸の警告・画面の向き。どれも、立体を開いていなくても使える（viewAxes だけは立体を開いている時） */
     stairCount: function(o, kh){ try { var A3 = window.__st306; if (!A3 || !o) return null; var H = (fin(+kh) && +kh > 1500) ? +kh : (fin(+o.kh) && +o.kh > 1500) ? +o.kh : 0; if (!H) return null; var p = stairPlan(A3.partsOf(o), H); return { n: p.n, treads: p.treads, riser: p.riser, div: p.div, parts: p.parts.map(function(q){ return q.t === "s" ? { t: "s", n: q.n, td: q.td } : { t: "m", kind: q.kind, dir: q.dir }; }) };   /* 数字は丸めない（平面図・見積がこの数字で線を引くので、丸めると箱の長さが 0.2mm 合わなくなる。CAD-751 の同じ決まりの計算と1文字も同じ結果） */ } catch(e){ return null; } },   /* 段数（蹴上げが 200 に一番近くなる数）と、直の所の割り方。o＝階段の記録、kh＝階の高さ */
     doorWarn: function(rd){ try { return doorWarnList(rd || (mado() ? mado().read() : null)); } catch(e){ return []; } },   /* 開けた先に床が無い戸の一覧 [{id, wall, why:"void", side, fix, msg}]。rd を省くと今の階 */
@@ -63090,6 +63103,11 @@ body.k2z #modal .mbox button[aria-pressed="true"]{
 #w843bar{position:fixed;left:12px;right:12px;top:calc(env(safe-area-inset-top,0px) + 8px);z-index:2147483250;display:flex;align-items:center;gap:6px;padding:6px 6px 6px 10px;border-radius:14px;background:rgba(255,255,255,.96);border:1.5px solid #16a34a;box-shadow:0 3px 12px rgba(0,0,0,.18);font-size:12.5px;font-weight:800;color:#18202a}
 #w843bar.in3d{position:static;flex:0 0 auto;margin:0;border-radius:0;border:0;border-bottom:1.5px solid #16a34a;box-shadow:none;background:#f0fdf4;padding:4px 8px 4px 12px}
 #w843bar.in3d button{min-height:34px}
+#w843bar.row1068{flex:0 0 auto;border:0;border-left:1px solid var(--line,#DCE3EB);background:transparent;padding:0 0 0 6px;gap:4px;max-width:62%}
+#w843bar.row1068 .d{display:flex;gap:2px;flex:0 0 auto}#w843bar.row1068 .d i{width:10px;height:10px;border-radius:50%;display:block}
+#w843bar.row1068 .t{font-size:11.5px;color:#15803d}#w843bar.row1068 button{min-height:36px;padding:0 9px;font-size:12.5px;white-space:nowrap}
+#w843bar.row1068 button.on{background:#ea580c}
+body.w843cust #rittaiKt980{display:none!important}
 #w843bar .t{flex:1 1 auto;min-width:0;line-height:1.3;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 #w843bar .t i{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:4px;vertical-align:-1px}
 #w843bar button{flex:0 0 auto;min-height:36px;padding:0 10px;border-radius:10px;border:0;background:#16a34a;color:#fff;font:inherit;font-size:13px;font-weight:800}
@@ -63151,9 +63169,15 @@ body.k2z #modal .mbox button[aria-pressed="true"]{
     var now = Date.now(); if (!m){ return; }
     var mk = null; try { mk = RITTAI.myMark ? RITTAI.myMark() : null; } catch(e){}
     var sl = null; try { sl = RITTAI.mySel ? RITTAI.mySel() : null; } catch(e){}   /* CAD-910（Fable）：触っている窓・物 */
-    var k = Math.round(m.x / 50) + "," + Math.round(m.y / 50) + "," + Math.round(m.h / 50) + "," + Math.round(m.yaw * 20) + "|" + (mk ? mk.join(",") : "") + "|" + (sl || "");
+    var fi = 0; try { var hr = RITTAI.here ? RITTAI.here() : null; fi = (hr && typeof hr.fi === "number") ? hr.fi : 0; } catch(e){}   /* CAD-1067：今いる階 */
+    var ks = 0; try { ks = W.host && RITTAI.koutei ? +RITTAI.koutei() || 0 : 0; } catch(e){}   /* CAD-1068：業者が見ている工程（基礎〜クロス） */
+    var fol = 0; try { fol = RITTAI.follow && RITTAI.follow() ? 1 : 0; } catch(e){}
+    var pt = isFinite(m.p) ? Math.round(m.p * 1000) / 1000 : 0, show = W.host ? (W.show || 0) : 0;
+    var k = Math.round(m.x / 50) + "," + Math.round(m.y / 50) + "," + Math.round(m.h / 50) + "," + Math.round(m.yaw * 20) + "," + fi + "," + Math.round(pt * 20) + "," + show + "," + ks + "," + fol + "|" + (mk ? mk.join(",") : "") + "|" + (sl || "");
     if (k === W.posK && now - W.posT < 5000) return;
-    W.posK = k; W.posT = now; put("/peers/" + W.me, { x: Math.round(m.x), y: Math.round(m.y), h: Math.round(m.h), yaw: Math.round(m.yaw * 1000) / 1000, n: W.name, c: W.col, r: W.host ? "pro" : "cust", mk: mk || null, sl: sl || null, t: { ".sv": "timestamp" } }, "PATCH");
+    if (W.posBusy && now - W.posBusy < 2000) return;   /* CAD-1067：前の分がまだ届いていない間は重ねない（電波が遅いと、たまってまとめて届き、相手の画面で人形がワープしていた）。次の 0.25秒で最新の位置を送る */
+    W.posK = k; W.posT = now; W.posBusy = now; var w0 = W;
+    put("/peers/" + W.me, { x: Math.round(m.x), y: Math.round(m.y), h: Math.round(m.h), yaw: Math.round(m.yaw * 1000) / 1000, p: pt, fi: fi, show: show, ks: ks, fol: fol, n: W.name, c: W.col, r: W.host ? "pro" : "cust", mk: mk || null, sl: sl || null, t: { ".sv": "timestamp" } }, "PATCH").then(function(){ if (w0 === W) W.posBusy = 0; });
   }
   /* ---------- 受け取る（ストリーム） ---------- */
   function setAt(path, data, merge){
@@ -63172,9 +63196,21 @@ body.k2z #modal .mbox button[aria-pressed="true"]{
   }; }
   function peersNow(){
     if (!W) return; var P = W.tree.peers || {}, now = Date.now(), L = [];
-    Object.keys(P).forEach(function(id){ var q = P[id]; if (id === W.me || !q || !(now - (W.seen[id] || 0) < 20000)) return; L.push({ id: id, x: q.x, y: q.y, h: q.h, yaw: q.yaw, n: q.n || "相手", col: q.c || COLS[0], k: q.r || "", mk: q.mk || null, sl: q.sl || null }); });
-    W.others = L; try { if (window.RITTAI && RITTAI.peers) RITTAI.peers(L); } catch(e){} bar();
+    Object.keys(P).forEach(function(id){ var q = P[id]; if (id === W.me || !q || !(now - (W.seen[id] || 0) < 20000)) return; L.push({ id: id, x: q.x, y: q.y, h: q.h, yaw: q.yaw, p: q.p || 0, show: q.show || 0, ks: q.ks || 0, fol: q.fol || 0, fi: typeof q.fi === "number" ? q.fi : null, n: q.n || "相手", col: q.c || COLS[0], k: q.r || "", mk: q.mk || null, sl: q.sl || null }); });
+    W.others = L; try { if (window.RITTAI && RITTAI.peers) RITTAI.peers(L); } catch(e){} follow1068(); bar();
   }
+  /* CAD-1068（翔伍 12/10）：お客さんの画面は、業者が切り替えた工程（基礎〜クロス）に合わせる。業者が［見せる］を押している間は、業者の見ている所・向きについていく */
+  function proPeer(){ var L = (W && W.others) || []; return L.filter(function(q){ return q.k === "pro"; })[0] || null; }
+  function follow1068(){
+    if (!W || W.host) return; var q = proPeer(), open3 = false; try { open3 = !!(window.RITTAI && RITTAI.isOpen()); } catch(e){} if (!open3) return;
+    try { if (q && q.ks && q.ks !== W.ksDone){ W.ksDone = q.ks; RITTAI.koutei(q.ks); } } catch(e){}
+    var cur = null; try { cur = RITTAI.follow(); } catch(e){ return; }
+    if (q && q.show && q.show !== W.folDone){ if (cur !== q.id){ try { RITTAI.follow(q.id); } catch(e){} if (W.folSaid !== q.show){ W.folSaid = q.show; say(String(q.n).replace(/</g, "") + "さんの見ている所を見ています。スティックを触ると、自分で歩けます"); } } }
+    else if (cur && (!q || !q.show)){ try { RITTAI.follow(null); } catch(e){} W.folDone = 0; }
+  }
+  window.addEventListener("rittai-follow", function(e){ if (!W || W.host) return; var why = e.detail && e.detail.why; if (why === "off" || why === "gone") return; var q = proPeer(); if (q && q.show){ W.folDone = q.show; bar(); } });   /* 自分で動いたら、その回の［見せる］にはもうついていかない（［ついて見る］で戻れる） */
+  function showToggle(){ if (!W || !W.host) return; W.show = W.show ? 0 : Date.now(); W.posK = ""; W.posBusy = 0; sendPos(); bar(); say(W.show ? "あなたの見ている所を、相手の画面に出しています" : "見せるのをやめました"); }
+  function refollow(){ if (!W) return; W.folDone = 0; follow1068(); bar(); }
   function listen(){
     if (!W) return; try { if (W.es) W.es.close(); } catch(e){}
     var es = new EventSource(url(W.room, "")); W.es = es;
@@ -63188,8 +63224,25 @@ body.k2z #modal .mbox button[aria-pressed="true"]{
     if (!W){ var o = document.getElementById("w843bar"); if (o) o.remove(); return; }
     var el = document.getElementById("w843bar"); if (!el){ el = document.createElement("div"); el.id = "w843bar"; document.body.appendChild(el);
       el.addEventListener("click", function(e){ var b = e.target.closest("button"); if (!b || !W) return; var a = b.dataset.a;
-        if (a === "go") goTo(); else if (a === "link") shareLink(); else if (a === "end") stop(); else if (a === "open") openWalk(); }); }
+        if (a === "go") goTo(); else if (a === "link") shareLink(); else if (a === "end") stop(); else if (a === "open") openWalk();
+        else if (a === "show") showToggle(); else if (a === "refol") refollow(); else if (a === "self"){ try { RITTAI.follow(null); } catch(x){} var pq = proPeer(); if (pq && pq.show) W.folDone = pq.show; bar(); } }); }
     var open3 = false; try { open3 = !!(window.RITTAI && RITTAI.isOpen()); } catch(e){}
+    var cust = !W.host; if (document.body.classList.contains("w843cust") !== (cust && open3)){ document.body.classList.toggle("w843cust", cust && open3); setTimeout(function(){ try { window.dispatchEvent(new Event("resize")); } catch(e){} }, 30); }   /* CAD-1068：お客さんは工程の段を出さない（業者に合わせる）→ 立体を広く */
+    var tw = open3 ? document.getElementById("rittaiTop") : null; tw = tw && tw.parentNode;
+    if (tw){   /* CAD-1068：立体の時は「階・部屋」の段の右端に入れて1段にする（前は下にもう1段あった） */
+      var L1 = W.others || [], q1 = L1[0], fo = false; try { fo = !!RITTAI.follow(); } catch(e){}
+      var dots = '<span class="d"><i style="background:' + W.col + '" title="あなた"></i>' + L1.map(function(q){ return '<i style="background:' + q.col + '" title="' + String(q.n).replace(/[<"]/g, "") + '"></i>'; }).join("") + "</span>";
+      var h1 = dots;
+      if (W.err) h1 += '<div class="t">電波を待っています</div>';
+      else if (!L1.length) h1 += '<div class="t">' + (W.host ? "相手を待っています" : "待っています") + "</div>" + (W.host ? '<button type="button" data-a="link">リンク</button>' : "");
+      else if (W.host) h1 += W.show ? '<button type="button" data-a="show" class="on">見せるのをやめる</button>' : '<button type="button" data-a="show">見せる</button><button type="button" data-a="go">相手へ</button>';
+      else { var pq = proPeer(); h1 += fo ? '<button type="button" data-a="self">自分で歩く</button>' : (pq && pq.show ? '<button type="button" data-a="refol">ついて見る</button>' : '<button type="button" data-a="go">相手へ</button>'); }
+      h1 += '<button type="button" data-a="end" class="x">終わる</button>';
+      if (el.dataset.h !== h1){ el.dataset.h = h1; el.innerHTML = h1; }
+      if (el.parentNode !== tw){ tw.appendChild(el); setTimeout(function(){ try { window.dispatchEvent(new Event("resize")); } catch(e){} }, 30); }
+      el.classList.add("in3d"); el.classList.add("row1068"); return;
+    }
+    el.classList.remove("row1068");
     var L = W.others || [], who = L.map(function(q){ return '<i style="background:' + q.col + '"></i>' + String(q.n).replace(/</g, "&lt;"); }).join("　");
     var h = '<div class="t">' + (open3 ? '<i style="background:' + W.col + '"></i>あなた　' : "") + (W.err ? "つながりを待っています…" : L.length ? who + " と歩いています" : (W.host ? (open3 ? "相手を待っています" : "相手を待っています（リンクを送ってください）") : "伍星住建さんを待っています")) + "</div>";
     if (!open3) h += '<button type="button" data-a="open">立体へ</button>';
@@ -63203,10 +63256,19 @@ body.k2z #modal .mbox button[aria-pressed="true"]{
     el.classList.toggle("in3d", !!r3);
   }
   function goTo(){   /* 相手の前（1.2m）に立って相手の方を向く。前が部屋の外なら、相手の後ろから同じ向き */
-    var q = (W && W.others || [])[0]; if (!q) return; var sn = Math.sin(q.yaw), cs = Math.cos(q.yaw), inR = function(x, y){ try { return !!roomAt(x, y); } catch(e){ return true; } };
+    var q = (W && W.others || [])[0]; if (!q) return;
+    try { var hr = RITTAI.here ? RITTAI.here() : null; if (typeof q.fi === "number" && hr && hr.fi !== q.fi && RITTAI.floor) RITTAI.floor(q.fi); } catch(e){}   /* CAD-1067：相手が別の階にいる時は、その階へ（前は自分の階の同じ場所に立っていた） */
+    var sn = Math.sin(q.yaw), cs = Math.cos(q.yaw), inR = function(x, y){ try { return !!roomAt(x, y); } catch(e){ return true; } };
     var fx = q.x + sn * 1200, fy = q.y - cs * 1200, bx = q.x - sn * 1000, by = q.y + cs * 1000;
     try { if (inR(fx, fy)) RITTAI.cam({ x: fx, y: fy, yaw: (q.yaw + Math.PI) * 180 / Math.PI, pitch: 0 }); else RITTAI.cam({ x: bx, y: by, yaw: q.yaw * 180 / Math.PI, pitch: 0 }); } catch(e){}
     sendPos(); }
+  function startNear1067(n){   /* CAD-1067：お客さんは、業者のそば（前に立って向き合う）から始める。前は入り口（玄関）から始まり、狭い所で1部屋しか見えなかった。業者がまだ立体にいなければ、いちばん広い部屋から */
+    if (!W) return; var q = (W.others || [])[0];
+    if (!q && n < 12){ setTimeout(function(){ startNear1067(n + 1); }, 250); return; }   /* 相手の位置が届くのを3秒まで待つ */
+    try { if (q && typeof q.fi === "number" && S && Array.isArray(S.fl) && S.fl[q.fi] && S.fi !== q.fi && typeof flSwitch === "function"){ var t0 = window.toast; window.toast = function(){}; try { flSwitch(q.fi); } finally { window.toast = t0; } } } catch(e){}
+    var pr = null; try { pr = (window.RITTAI && RITTAI.open) ? RITTAI.open() : null; } catch(e){}
+    Promise.resolve(pr).then(function(){ setTimeout(function(){ if (W && (W.others || []).length) goTo(); }, 400); }, function(){});
+  }
   function openWalk(){ try { var b = document.getElementById("in798"); if (b && b.offsetParent){ b.click(); return; } } catch(e){} try { if (window.RITTAI && RITTAI.open) RITTAI.open(); } catch(e){} }
   function linkOf(){ var co = (typeof coInfo === "function" ? coInfo() : {}) || {}; return location.origin + location.pathname + "#w843=" + W.room + "&n=" + encodeURIComponent(co.name || "伍星住建"); }
   function shareLink(){
@@ -63236,6 +63298,7 @@ body.k2z #modal .mbox button[aria-pressed="true"]{
   }
   function stop(quiet){
     if (!W) return; var w = W; W = null;
+    try { if (window.RITTAI && RITTAI.follow) RITTAI.follow(null); } catch(e){} try { if (document.body.classList.contains("w843cust")){ document.body.classList.remove("w843cust"); setTimeout(function(){ try { window.dispatchEvent(new Event("resize")); } catch(e){} }, 30); } } catch(e){}   /* CAD-1068 */
     try { clearInterval(w.iv); clearTimeout(w.timer); clearTimeout(w.retry); if (w.es) w.es.close(); } catch(e){}
     try { fetch(db() + "/walk/" + w.room + "/peers/" + w.me + ".json", { method: "DELETE", keepalive: true }).catch(function(){}); } catch(e){}
     try { if (window.RITTAI && RITTAI.peers) RITTAI.peers(null); } catch(e){}
@@ -63261,7 +63324,7 @@ body.k2z #modal .mbox button[aria-pressed="true"]{
         loadProject(id); try { var kb = document.getElementById("kindBox"); if (kb) kb.remove(); document.getElementById("modal").hidden = true; } catch(e){}
         try { if (typeof go === "function") go(S.edges ? 2 : 1); } catch(e){}
         begin(room, false, "お客さん", COLS[0]); W.lastV = h.v || 0; W.sentStr = h.data; W.baseJson = sigOf(liveJson());
-        setTimeout(openWalk, 900); say((hostName || "伍星住建") + "さんの家に入りました。動くと、相手にも見えます");
+        setTimeout(function(){ startNear1067(0); }, 900); say((hostName || "伍星住建") + "さんの家に入りました。動くと、相手にも見えます");
       });
     }).catch(function(){ say("一緒に歩く部屋につながりませんでした（電波を確かめてください）"); });
   }
@@ -65971,7 +66034,7 @@ window.AREA816 = { get: function(){
 <script id="upd855">
 /* CAD-855：新しい版へ自動で切り替える。公開のたびに、この番号と version.json の番号をそろえる */
 (function(){
-  var V = "CAD-1066", K = "cadUpd855";
+  var V = "CAD-1068", K = "cadUpd855";
   window.APP_VER = V;
   function num(v){ var m = String(v || "").match(/(\d+)/); return m ? +m[1] : 0; }
   function go(v){ try { if (typeof save === "function") save(); } catch(e){} try { sessionStorage.setItem(K, v); } catch(e){} var c = ""; try { c = new URLSearchParams(location.search).get("cat") || ""; } catch(e){} location.replace(location.pathname + "?v=" + encodeURIComponent(v) + (c ? "&cat=" + encodeURIComponent(c) : "") + location.hash); }
