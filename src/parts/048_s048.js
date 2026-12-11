@@ -907,7 +907,7 @@ function dzOpen411(){
     ...pf1071(["A-02", "軸組図（柱・間柱・筋交い）", () => HBx.__pvRender410(true), ["柱・間柱の位置と本数は見積と同じ。☒は柱。", "▶筋交い：尖った方が下（柱脚）、広い方が上（柱頭）、置いた側が入る面（外周は外壁側）。たすきは⋈。太線は面材。"]]),
     ["S-01", "基礎伏図", () => HBx.__fsRender410("kiso"), stN.slice(1).concat([S.kisoType === "nuno" ? "基礎は布基礎（床下は防湿コンクリート）。" : "基礎はベタ基礎。立ち上がり幅150。"], (() => { try { return KOZO.kisoNotes(); } catch(e){ return []; } })())],   /* CAD-775 */
     (() => { try { return !!(window.KOZO && KOZO.haikinNotes && S.kisoNew && KOZO.kiso().ok); } catch(e){ return false; } })() && ["S-15", "基礎配筋図", () => { window.__hk906 = 1; try { HBx.__fsRender410("kiso"); } finally { window.__hk906 = 0; } }, (() => { try { return KOZO.haikinNotes(); } catch(e){ return []; } })()],   /* CAD-906（Fable）：底盤の鉄筋・立ち上がりの種類・人通口の補強 */
-    (() => { try { return !!(window.KOZO && KOZO.ancSheet && S.kisoNew && KOZO.kiso().ok && KOZO.kiso().anchors.length); } catch(e){ return false; } })() && ["S-16", "アンカーボルト位置表", () => drw415("ancT"), (() => { try { return KOZO.ancNotes(); } catch(e){ return []; } })()],   /* CAD-907（Fable）：通りごとの追い出し寸法・ホールダウンの位置（基礎・プレカットに出す用） */
+    /* CAD-1075（Fable・翔伍 12/05・12/11「別の表にはしない。基礎伏図に直接書く」）：S-16 アンカーボルト位置表は出さない。アンカー・ホールダウン・人通口の寸法は S-01 基礎伏図に書いてある */
     ["S-02", two ? "1階床伏図" : "床伏図", () => HBx.__fsRender410("yuka"), stN],
     two && window.KOZO && ["S-14", "2階床伏図", () => HBx.__fsRender410("yuka2"), stN.slice(1).concat((() => { try { return KOZO.notes(); } catch(e){ return []; } })())],   /* CAD-769（Fable） */
     ["S-03", "小屋伏図", () => HBx.__fsRender410("koya"), stN.concat(["□は柱か壁を入れる所（提案）。"])],

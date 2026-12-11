@@ -22,14 +22,32 @@
     return js;
   }
   /* 土台：d＝{a, b}（線の上の位置）、posts＝その線の上の柱の位置、avoid(t)＝人通口・ほかの土台の取り合いに掛かる時 true。
-     返す：[{t: 継ぎ目, anc: アンカーの位置}] */
-  function dodai(a, b, posts, avoid){
+     grid＝その線の上の通り芯（CAD-1075）。返す：[{t: 継ぎ目, anc: アンカーの位置（決められない時 null）, bad: 決まり通りに置けなかった時 true}]
+     CAD-1075（Fable・翔伍 12/11「見つけたところは全部直してほしい」）：
+       前は、候補（柱の芯から350）が無いと「前の継ぎ目から3,850」に継いで、残りが 245mm の切れ端になったり、継ぎ目が1つ余分に増えたりしていた。
+       ・どの材も 900 以上（MINPC。鎌継ぎ＋アンカー2本が入る長さ。Fable の線引き）
+       ・継ぎ目の数は、4m材で足りるいちばん少ない数から試す（先の継ぎ目が置けなくなる時は、手前を選び直す）
+       ・位置の候補は ①柱の芯から350（アンカーは柱の芯から200） ②通り芯から350（柱の無い土台。アンカーは通り芯から200・柱から150以上）
+         ③柱から350以上離れた 10 きざみの所（アンカーは継ぎ目から150・柱から150以上）の順。どれも人通口・直交の土台の取り合いは避ける
+       ・それでも決まらない時（柱が455おきに並ぶ・人通口が近い）だけ、柱から200以上離れた所に継いで bad を付ける（アンカーは KOZO.kiso が近くに探す。チェックに出す） */
+  var MINPC = 900;
+  function dodai(a, b, posts, avoid, grid){
     var L = b - a; if (!(L > SEG.dodai)) return [];
     var P = (posts || []).map(function(p){ return p - a; }), far = function(t){ return P.every(function(p){ return Math.abs(p - t) >= 200; }) && !(avoid && avoid(t + a)); };
-    var cands = [], ancOf = {};
-    P.forEach(function(p){ [[p - 350, p - 200], [p + 350, p + 200]].forEach(function(c){ if (c[0] > 300 && c[0] < L - 300 && far(c[0]) && !(avoid && avoid(c[1] + a))){ cands.push(c[0]); ancOf[Math.round(c[0])] = c[1]; } }); });
-    var nudge = function(t0, cur){ for (var k = 0; k < 60; k++){ var t = t0 - k * 50; if (t <= cur + 600) break; if (far(t) && !(avoid && avoid(t + 150 + a))) return t; } return t0; };
-    return pick(L, cands, SEG.dodai, null, nudge).map(function(t){ var an = ancOf[Math.round(t)]; return {t: a + t, anc: a + (an != null ? an : t + 150)}; });
+    var ancOK = function(t){ return P.every(function(p){ return Math.abs(p - t) >= 150; }) && !(avoid && avoid(t + a)); };
+    var inR = function(t){ return t >= MINPC - 0.5 && t <= L - MINPC + 0.5; }, seen = {}, C = [];
+    var add = function(t, anc, bad){ var k = Math.round(t); if (seen[k] || !inR(t)) return; seen[k] = 1; C.push({t: t, anc: anc, bad: !!bad}); };
+    var mk = function(src){ src.forEach(function(p){ [[p - 350, p - 200], [p + 350, p + 200]].forEach(function(q){ if (far(q[0]) && ancOK(q[1])) add(q[0], q[1]); }); }); };
+    var plan = function(n){ var memo = {}, S = C.slice().sort(function(u, v){ return (u.bad ? 1 : 0) - (v.bad ? 1 : 0) || v.t - u.t; }), go = function(cur, left){ if (L - cur <= SEG.dodai + 0.5) return []; if (left <= 0) return null; var k = Math.round(cur) + "|" + left; if (memo[k] !== undefined) return memo[k];
+        var r = null; for (var i = 0; i < S.length && !r; i++){ var c = S[i]; if (c.t < cur + MINPC - 0.5 || c.t > cur + SEG.dodai + 0.5) continue; var rest = go(c.t, left - 1); if (rest) r = [c].concat(rest); }
+        memo[k] = r; return r; }; return go(0, n); };
+    var nMin = Math.max(1, Math.ceil((L - 0.5) / SEG.dodai) - 1), tiers = [function(){ mk(P); }, function(){ mk((grid || []).map(function(v){ return v - a; })); },
+      function(){ for (var t = Math.ceil(MINPC / 10) * 10; t <= L - MINPC + 0.5; t += 10) if (far(t) && P.every(function(p){ return Math.abs(p - t) >= 350; })){ if (ancOK(t + 150)) add(t, t + 150); else if (ancOK(t - 150)) add(t, t - 150); } }];   /* ③は柱から350以上（柱の横200のアンカーの場所を空けておく） */
+    var r = null, n, ti;
+    for (n = nMin; n <= nMin + 1 && !r; n++){ C = []; seen = {}; for (ti = 0; ti < tiers.length && !r; ti++){ tiers[ti](); r = plan(n); } }
+    if (!r){ for (var t2 = Math.ceil(MINPC / 50) * 50; t2 <= L - MINPC + 0.5; t2 += 50) if (far(t2)) add(t2, null, true); for (n = nMin; n <= nMin + 2 && !r; n++) r = plan(n); }
+    if (!r){ r = []; for (var cur = 0, g = 0; L - cur > SEG.dodai + 0.5 && g < 40; g++){ cur = Math.min(cur + SEG.dodai, Math.max(cur + 1, L - MINPC)); r.push({t: cur, anc: null, bad: true}); } }
+    return r.map(function(c){ return {t: a + c.t, anc: c.anc == null ? null : a + c.anc, bad: !!c.bad}; });
   }
   /* 平行な材の継ぎ目をそろえない：向き（"x"＝x が変わる線）ごとに、使った継ぎ目の座標と、その材の通り（c）。near＝となりの材とみる通りの間（母屋は1,000＝となりの段だけ） */
   function stagger(near){ var U = {x: [], y: []}, N = near || Infinity; return {bad: function(ax, v, c){ return (U[ax] || []).some(function(u){ return Math.abs(u.v - v) < 455 && Math.abs(u.c - c) <= N; }); }, add: function(ax, v, c){ (U[ax] = U[ax] || []).push({v: v, c: c}); }}; }

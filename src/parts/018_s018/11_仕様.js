@@ -175,6 +175,7 @@ segBind("[data-rfcc]", "rfCeilCur", v => v, drawSpec);
       + row("梁の等級（製材の強さの区分・CAD-769）", "hariGrade", [["__u", "無等級"], ["E70", "E70"], ["E90", "E90"], ["E110", "E110（標準）"]])
       + row("基礎の種類", "kisoType", [["__u", "ベタ基礎"], ["nuno", "布基礎"]])
       + row("ホールダウン金物（柱を基礎に引きつける金物）", "hdMk", [["__u", "タナカ（標準）"], ["other", "ほかのメーカー"]])   /* CAD-914 */
+      + (S.hdMk === "other" ? "" : `<p class="hint" style="margin:3px 2px 0">タナカ＝ビスどめホールダウンU。アンカーは柱の面から27.5（105角の柱で柱芯から80）。基礎伏図にこの寸法で書きます。</p>`)   /* CAD-1075 */
       + (S.hdMk === "other" ? `<div class="seg" style="margin-top:4px"><button type="button" id="hdOffBtn914">柱芯からの寄り：${(+S.hdOff >= 30 && +S.hdOff <= 300) ? Math.round(S.hdOff) + "mm" : "未入力（押して入れる）"}</button></div>` : "")
       + row("太陽光パネル", "solar", [["__u", "なし"], ["true", "あり"]])
       + row("断熱等級（新築・増築）", "dannetsuGrade", [["__u", "等級4"], ["5", "等級5"], ["6", "等級6"]])
@@ -184,7 +185,7 @@ segBind("[data-rfcc]", "rfCeilCur", v => v, drawSpec);
       + row("風の強さ", "windC", [["__u", "ふつう"], ["60", "強い"], ["75", "とても強い"]]) + `</details>`
       + `<p class="hint" style="margin-top:6px">筋交い・面材の位置は「完成図→伏図→耐力壁」でタップして変えられます。</p>`;
     $("trBox").appendChild(box);
-    { const hb = box.querySelector("#hdOffBtn914"); if (hb) hb.onclick = () => openPad({title: "ホールダウンのアンカー 柱芯からの寄り", unit: "mm", value: +S.hdOff || 90, done: v => { if (v >= 30 && v <= 300){ S.hdOff = Math.round(v); save(); drawSpec(); } else if (v) alert("30〜300mmの間で入れてください（金物のカタログの寸法）"); }}); }
+    { const hb = box.querySelector("#hdOffBtn914"); if (hb) hb.onclick = () => openPad({title: "ホールダウンのアンカー 柱芯からの寄り", unit: "mm", value: +S.hdOff || 80, done: v => { if (v >= 30 && v <= 300){ S.hdOff = Math.round(v); save(); drawSpec(); } else if (v) alert("30〜300mmの間で入れてください（金物のカタログの寸法）"); }}); }
     box.querySelectorAll("[data-k409]").forEach(b => b.onclick = () => { const k = b.dataset.k409, v = b.dataset.v; if (v === "__u") delete S[k]; else S[k] = v === "true" ? true : (isNaN(+v) ? v : +v); save(); drawSpec(); });
   } catch(e){}
   /* CAD-427：建て方の目安の設定（翔伍の追加指示 2026-11-20） */
