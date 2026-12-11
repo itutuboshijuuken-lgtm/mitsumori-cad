@@ -613,7 +613,8 @@
   function selWith1038(cl, v){ var s2 = Object.assign({}, st.sel); if (v.only) Object.keys(v.only).forEach(function(k){ if ((v.only[k] || []).indexOf(s2[k]) < 0) s2[k] = v.only[k][0]; }); s2[cl.id] = v.id; return s2; }
   function applyCol1038(cl, v){ if (v.only) Object.keys(v.only).forEach(function(k){ if ((v.only[k] || []).indexOf(st.sel[k]) < 0){ st.sel[k] = v.only[k][0]; done740(k); } }); st.sel[cl.id] = v.id; done740(cl.id); fix740(); }
   function cols1038(cl){ return (cl.values || []).filter(function(v){ return !!total(st.d, selWith1038(cl, v), st.ad); }); }   /* 今のプラン・間口で値段がある色だけ */
-  function mm1038(v){ var n = parseFloat(String(v.id).replace(/[^\d.]/g, "")) || parseFloat(String(v.name || "").replace(/[^\d.]/g, "")) || 0; return n > 0 && n < 1000 ? n * 10 : n; }
+  function mm1038(v){ var f = function(t){ var m = String(t || "").match(/\d+(?:\.\d+)?/); return m ? parseFloat(m[0]) : 0; }, n = f(v.id) || f(v.name);   /* CAD-1078：最初の数字だけ読む（ハウステックの「1500-2」「1800x1800」が 15002・18001800 になっていた） */
+    return n > 0 && n < 1000 ? n * 10 : n; }
   function sizeFit1038(){   /* 間口は、図面のキッチンの幅に一番近い物 */
     var w = +(st.sa && st.sa.w) || 0; if (!(w > 0) || !pickById740(st.d, "size")) return;
     var b = null, bd = Infinity; okVals740("size", st.sel.plan != null ? { plan: 1 } : {}).forEach(function(v){ var x = mm1038(v), dd = Math.abs(x - w); if (x > 0 && dd < bd){ bd = dd; b = v; } });
