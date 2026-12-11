@@ -515,7 +515,10 @@
   }
   function drawQ1028(){
     if (!st.q1028t){ st.q1028t = 1; var tp0 = pickById740(st.d, "type"), on0 = String((st.q1028o && st.q1028o.name) || st.sa.name || "");   /* 最初は、今の図面の扉の形（引違い戸など）に合う種類を選んでおく */
-      if (tp0 && /引違/.test(on0)){ var v0 = okVals740("type").filter(function(v){ return /引違/.test(v.name || ""); })[0]; if (v0){ st.sel.type = v0.id; done740("type"); fix740(); } } }
+      if (tp0 && /引違/.test(on0)){ var v0 = okVals740("type").filter(function(v){ return /引違/.test(v.name || ""); })[0]; if (v0){ st.sel.type = v0.id; done740("type"); fix740(); } }
+      else if (tp0 && /片引き戸|上吊り/.test(on0)){   /* CAD-1071：片引き戸を開いた時は、片引戸（1枚）の種類から。引違い・2枚建に替わって戸袋が無くなるのを防ぐ（翔伍 12/11「吊り元、戸袋の反転が、なくなった」） */
+        var cur71 = (tp0.values || []).filter(function(v){ return v.id === st.sel.type; })[0];
+        if (!cur71 || !/片引/.test(cur71.name || "") || /枚建/.test(cur71.name || "")){ var v71 = okVals740("type").filter(function(v){ return /片引/.test(v.name || "") && !/枚建/.test(v.name || ""); })[0]; if (v71){ st.sel.type = v71.id; done740("type"); fix740(); } } } }
     var h = "", K = kq1035(st.ent), mk = st.ent.maker, Lm = st.L.filter(function(e){ return e.maker === mk; });
     var kinds = []; st.L.forEach(function(e){ var k = kind740(e); if (kinds.indexOf(k) < 0) kinds.push(k); }); kinds.sort(function(a, b){ return a === "ドア" ? -1 : 1; });
     var tile = "border:1.5px solid var(--line,#DCE3EB);background:#fff;border-radius:12px;font:inherit;font-weight:800;color:var(--ink,#18202A);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;", on = "border-color:#1F6FB5;background:#E6EFFA;color:#1F6FB5;";

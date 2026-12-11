@@ -245,6 +245,7 @@
       bandFor(nm(list, o), B);
       try { adjRow753(h, "sashes", o); } catch(e){ try { console.warn("CAD-753", e); } catch(x){} }
       try { var w752 = ((ty === "door" || ty === "hiki") && window.doorWarn752) ? doorWarn752(o) : ""; if (w752 && band){ var wd = mk("div", "font-size:12.5px;line-height:1.45;color:#B91C1C;font-weight:700;background:#FDECEC;border-radius:8px;padding:6px 8px", "⚠ " + w752); band.insertBefore(wd, band.children[1] || null); } } catch(e){}
+      if (ty === "chigai" && band) try { var n71 = mk("div", "font-size:12.5px;line-height:1.45;color:var(--sub,#5B6673);font-weight:700;padding:2px 2px 0", "引違い戸は2枚とも動くので、吊元・戸袋はありません。片引き戸にするなら［種類］から"); band.insertBefore(n71, band.children[1] || null); } catch(e){}   /* CAD-1071 */
       return;
     }
     var B2 = [];

@@ -546,6 +546,7 @@
       if (wo752) sashBar.insertAdjacentHTML("beforeend", "<div style='flex:1 1 100%;font-size:12.5px;line-height:1.45;color:#B91C1C;font-weight:700;background:#FDECEC;border-radius:8px;padding:6px 8px'>⚠ " + wo752.why + "</div>"); }   /* CAD-752/754：片引き戸も */
     if (ty === "door" || ty === "closet"){ mk("吊元", fl723(2, "吊元を替えました")); mk("開き勝手", fl723(1, "開く向きを替えました")); }   /* CAD-723：立体と同じ呼び方 */
     else if (ty === "hiki") mk("戸袋の側", fl723(2, "戸袋の側を替えました"));
+    else if (ty === "chigai") sashBar.insertAdjacentHTML("beforeend", "<div style='flex:1 1 100%;font-size:12.5px;line-height:1.45;color:var(--sub,#5B6673);font-weight:700'>引違い戸は2枚とも動くので、吊元・戸袋はありません。片引き戸にするなら［種類］から</div>");   /* CAD-1071 */
     if (window.KATA734 && KATA734.ok(sa)){ mk("扉の走る面", fl723(1, "扉の走る面を替えました（反対側の面にはスイッチ・コンセントを付けられます）")); if (sa.frame !== "outset") mk("戸袋の形", function(){ var so = sashObj; if (!so) return; var m = ""; quick737(function(){ m = KATA734.toggle(so); }, function(){ return m; }); }); }   /* CAD-735 */
     try { if (typeof ipOK === "function" && typeof sashAskState === "function" && (ipOK(sa) || (S.mode !== "zo" && window.RM1039))) mk("状態", function(){ var j = idx(); if (j >= 0) sashAskState(j); }); } catch(e){}
     if (typeof winAccOK694 === "function" && winAccOK694(sa)) mk("付属", function(){ accSheet(); });   /* CAD-694 */
