@@ -8,6 +8,7 @@ function flLoad(o){
   FLOOR_KEYS.forEach(k => { if (o && o[k] !== undefined) S[k] = flClone(o[k]); else delete S[k]; }); if (!S.sashes) S.sashes = []; if (!S.extras) S.extras = []; ["rfFloor", "rfWall", "rfCeil"].forEach(k => { if (S[k] === undefined) S[k] = (typeof DEF !== "undefined" && DEF[k] !== undefined) ? DEF[k] : "none"; }); if (!S.rfWallMat) S.rfWallMat = "cloth"; if (!S.rfCeilMat) S.rfCeilMat = "cloth"; try { if (S.edges) solve(); } catch(e){}
   /* --- 後段（旧 blk17）：loadProject と同じ fixFlSheet。blk17 評価前の呼び出しでは段が無かった元の姿に合わせ、定義済みの時だけ呼ぶ --- */
   if (typeof fixFlSheet === "function") fixFlSheet();
+  try { if (typeof snapFloorsToWalls1077 === "function") snapFloorsToWalls1077(); } catch(e){ console.warn("CAD-1077 flLoad", e); }   /* CAD-1077：見積で階ごとに読む時も、壁の芯までの帯に古い床を残さない */
 }
 function flTitle(){
   const h = document.querySelector("header.top h1"); if (!h) return; if (!flTitle.base) flTitle.base = h.textContent;

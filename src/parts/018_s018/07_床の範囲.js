@@ -185,9 +185,100 @@ function mergeFloorsInRoom587(){
   }
   return changed;
 }
+/* ===== CAD-1077（翔伍 12/11）：床の範囲のふちが壁の面（壁の厚みの中〜面から150）で止まっている時は、壁の芯まで届かせる =====
+   立体の［床］で壁の面から面まで置くと、壁の芯から面までの細い帯に、選び替える前の古い床が残っていた。
+   ふだんは壁に隠れて見えないが、ドアの所（壁の無い所）にだけ古い床が見え、見積にもその帯の面積が古い床で出ていた
+   （綾羅木 12/08 の1階：和室のまわりの無垢板 0.46㎡、ホールの品番なしヘリンボーン 0.16㎡）。
+   (1) 張る床（フローリング・CF・フロアタイル・畳など）の範囲は、近くの壁の芯まで広げ、広げた所にあった別の床を引く（あとに置いた物が勝つ）。
+       見積の床はもともと壁の芯で数えている（部屋の床・延床）ので、それにそろう。畳は芯で 2730×1820＝ちょうど3帖になる。
+   (2) 土間・小上がり・置き床（高さのある範囲）は動かさない（基礎・框の拾いは CAD-1075 で面まで描いた土間に合わせてある）。
+       そのふちと壁の芯の間に残った古い床は、となりの今の床（その帯につながっている張る床）にそろえる。立体では土間の高さで隠れる（CAD-897）。
+   「近く」＝壁の芯から 厚みの半分＋150 まで（CAD-897 と同じ。幅150より細い床は実際には無い）。その線の8割以上に壁がある時だけ。
+   浴室・トイレ・土間のゾーンと、土間・小上がりの範囲にかかる向きには広げない。
+   これで床の変わり目は壁の芯＝開き戸・引違い・折れ戸の扉の真下になる（翔伍「見切を扉が走る真下に持っていくのが1番キレイな収まり」）。 */
+function snapFloorsToWalls1077(){
+  if (!S || !Array.isArray(S.tatami) || !S.tatami.length) return false;
+  const W = [];   /* [縦の線か, 芯, 端0, 端1, 届かせる離れ] */
+  const addW = (x1, y1, x2, y2, half) => {
+    if (Math.abs(x1 - x2) < 1 && Math.abs(y2 - y1) >= 100) W.push([1, x1, Math.min(y1, y2), Math.max(y1, y2), half + 150]);
+    else if (Math.abs(y1 - y2) < 1 && Math.abs(x2 - x1) >= 100) W.push([0, y1, Math.min(x1, x2), Math.max(x1, x2), half + 150]);
+  };
+  (S.parts2D || []).forEach(q => { if (q && !q.fl2 && [q.x1, q.y1, q.x2, q.y2].every(Number.isFinite) && !(typeof pState === "function" && pState(q) === "remove")) addW(q.x1, q.y1, q.x2, q.y2, 60); });
+  try { const P = pts(); if (P && P.length >= 3) P.forEach((p, i) => { const n = P[(i + 1) % P.length]; addW(p[0], p[1], n[0], n[1], 75); }); } catch(e){}
+  if (!W.length) return false;
+  const cover = (vt, c, a0, a1) => {   /* 線 c の上で、[a0, a1] のうち壁のある長さ */
+    const sg = W.filter(w => w[0] === vt && Math.abs(w[1] - c) <= 1).map(w => [Math.max(a0, w[2]), Math.min(a1, w[3])]).filter(s => s[1] > s[0]).sort((p, q) => p[0] - q[0]);
+    let L = 0, e = a0; sg.forEach(s => { const s0 = Math.max(s[0], e); if (s[1] > s0){ L += s[1] - s0; e = s[1]; } }); return L;
+  };
+  const target = (vt, v, dir, a0, a1) => {   /* ふち v から外へ（dir）一番近い壁の芯。無ければ null */
+    let best = null, bd = Infinity;
+    W.forEach(w => { if (w[0] !== vt) return; const d = (w[1] - v) * dir; if (d < .5 || d > w[4] || d >= bd) return; if (cover(vt, w[1], a0, a1) >= (a1 - a0) * .8){ best = w[1]; bd = d; } });
+    return best;
+  };
+  const prot = r => r.fk === "flDoma" || r.fk === "flAge" || r.fk === "flOki" || !!r.h || !!r.za;
+  const ok = r => r && r.x1 > r.x0 && r.y1 > r.y0;
+  const hit = (a, b) => Math.min(a.x1, b.x1) - Math.max(a.x0, b.x0) > 1 && Math.min(a.y1, b.y1) - Math.max(a.y0, b.y0) > 1;
+  const ONE = ["mk", "mkLen", "cut781"];   /* 1つの範囲に1回だけ数える物（見切り・角の加工）は、いちばん大きい切れに残す */
+  const cutRec = (r, b, keepIn) => {   /* r から四角 b を引いた残り（keepIn＝重なった所も別の切れで返す。印 mg1077） */
+    if (!ok(r) || !hit(r, b)) return [r];
+    const ix0 = Math.max(r.x0, b.x0), ix1 = Math.min(r.x1, b.x1), iy0 = Math.max(r.y0, b.y0), iy1 = Math.min(r.y1, b.y1), o = [];
+    if (iy0 > r.y0 + .5) o.push({x0: r.x0, y0: r.y0, x1: r.x1, y1: iy0});
+    if (iy1 < r.y1 - .5) o.push({x0: r.x0, y0: iy1, x1: r.x1, y1: r.y1});
+    if (ix0 > r.x0 + .5) o.push({x0: r.x0, y0: iy0, x1: ix0, y1: iy1});
+    if (ix1 < r.x1 - .5) o.push({x0: ix1, y0: iy0, x1: r.x1, y1: iy1});
+    if (keepIn) o.push({x0: ix0, y0: iy0, x1: ix1, y1: iy1, mg1077: 1});
+    if (!o.length) return [];
+    let big = 0; o.forEach((p, k) => { if ((p.x1 - p.x0) * (p.y1 - p.y0) > (o[big].x1 - o[big].x0) * (o[big].y1 - o[big].y0)) big = k; });
+    return o.map((p, k) => { const q = cpRec141(r, p); if (k > 0){ if (q.id) q.id = zid(); delete q.nid; } if (k !== big) ONE.forEach(f => { delete q[f]; }); delete q._a; return q; });
+  };
+  const Z = (S.zones || []).filter(z => { try { return typeof zoneCutQ198 === "function" && zoneCutQ198(z) && ok(z); } catch(e){ return false; } });
+  let arr = S.tatami.slice(), ch = false;
+  /* (1) 張る床・畳を壁の芯まで */
+  S.tatami.slice().forEach(r => {
+    if (!ok(r) || prot(r) || arr.indexOf(r) < 0) return;
+    const n = {x0: r.x0, y0: r.y0, x1: r.x1, y1: r.y1}, B = Z.concat(arr.filter(o => o !== r && ok(o) && prot(o)));
+    const tryEdge = (key, vt, dir, a0, a1) => { const t = target(vt, r[key], dir, a0, a1); if (t === null) return; const s = {x0: r.x0, y0: r.y0, x1: r.x1, y1: r.y1}; s[key] = t; if (B.some(z => hit(z, s) && !hit(z, r))) return; n[key] = t; };
+    tryEdge("x0", 1, -1, r.y0, r.y1); tryEdge("x1", 1, 1, r.y0, r.y1); tryEdge("y0", 0, -1, r.x0, r.x1); tryEdge("y1", 0, 1, r.x0, r.x1);
+    if (n.x0 === r.x0 && n.x1 === r.x1 && n.y0 === r.y0 && n.y1 === r.y1) return;
+    if (B.some(z => hit(z, n) && !hit(z, r))) return;   /* 角の所で浴室・土間にかかる時は広げない */
+    Object.assign(r, n); delete r._a; ch = true;
+    arr = arr.flatMap(o => o === r ? [o] : cutRec(o, n));
+  });
+  /* (2) 土間・小上がりのふちと壁の芯の間に残った古い床を、となりの今の床にそろえる */
+  let mg = false;
+  arr.filter(p => ok(p) && prot(p)).forEach(p => {
+    [[1, "x0", -1, p.y0, p.y1], [1, "x1", 1, p.y0, p.y1], [0, "y0", -1, p.x0, p.x1], [0, "y1", 1, p.x0, p.x1]].forEach(e => {
+      const t = target(e[0], p[e[1]], e[2], e[3], e[4]); if (t === null) return;
+      const v = p[e[1]], m = e[0] ? {x0: Math.min(v, t), x1: Math.max(v, t), y0: e[3], y1: e[4]} : {x0: e[3], x1: e[4], y0: Math.min(v, t), y1: Math.max(v, t)};
+      arr = arr.flatMap(o => { if (o === p || prot(o) || o.mg1077 || !hit(o, m)) return [o]; mg = true; if (o.x0 >= m.x0 - .5 && o.x1 <= m.x1 + .5 && o.y0 >= m.y0 - .5 && o.y1 <= m.y1 + .5){ o.mg1077 = 1; return [o]; } return cutRec(o, m, true); });
+    });
+  });
+  if (mg){
+    const SPEC = ["fk", "st", "tk388", "pat888", "det", "fin"], key = r => JSON.stringify(SPEC.map(f => r[f] === undefined ? null : r[f]));
+    const touch = (a, b) => { const ox = Math.min(a.x1, b.x1) - Math.max(a.x0, b.x0), oy = Math.min(a.y1, b.y1) - Math.max(a.y0, b.y0); return (Math.abs(ox) <= 1 && oy > 1) ? oy : (Math.abs(oy) <= 1 && ox > 1) ? ox : 0; };
+    for (let it = 0; it < 6; it++){
+      let moved = false;
+      arr.forEach(q => {
+        if (!q.mg1077) return;
+        let best = null, bl = 0;
+        arr.forEach(o => { if (o === q || !ok(o) || prot(o) || !o.fk || o.fk === "tatami" || (o.mg1077 && !o.sp1077)) return; const l = touch(q, o); if (l > bl){ bl = l; best = o; } });
+        if (!best) return;
+        if (key(q) !== key(best)){ SPEC.forEach(f => { if (best[f] === undefined) delete q[f]; else q[f] = f === "det" ? JSON.parse(JSON.stringify(best[f])) : best[f]; }); ch = true; }
+        q.sp1077 = 1; moved = true;
+      });
+      arr.forEach(q => { if (q.sp1077){ delete q.mg1077; delete q.sp1077; } });
+      if (!moved) break;
+    }
+    arr.forEach(q => { delete q.mg1077; delete q.sp1077; });
+  }
+  if (ch || mg) S.tatami = arr.filter(r => !ok(r) || (r.x1 - r.x0 >= 1 && r.y1 - r.y0 >= 1));
+  return ch;
+}
+HB.__snapFloors1077 = snapFloorsToWalls1077;
 function tidyFloors587(){
   let ch = false;
   try { if (splitFloorsAtWalls587()) ch = true; } catch(e){ console.warn("CAD-593 split", e); }
+  try { if (snapFloorsToWalls1077()) ch = true; } catch(e){ console.warn("CAD-1077 snap", e); }
   try { if (mergeFloorsInRoom587()) ch = true; } catch(e){ console.warn("CAD-593 merge", e); }
   return ch;
 }

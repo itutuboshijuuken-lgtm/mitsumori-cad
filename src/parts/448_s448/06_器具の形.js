@@ -426,7 +426,7 @@
       }
     } else {
       var fk = FLOORS[d.k] ? d.k : "floorFin";
-      var fx0 = Math.min(d.x0, d.x1), fx1 = Math.max(d.x0, d.x1), fy0 = Math.min(d.y0, d.y1), fy1 = Math.max(d.y0, d.y1), ft = oz + (d.list === "zones" ? 2 : 3), ftag = { k: "floor", id: d.id, list: d.list };
+      var fx0 = Math.min(d.x0, d.x1), fx1 = Math.max(d.x0, d.x1), fy0 = Math.min(d.y0, d.y1), fy1 = Math.max(d.y0, d.y1), ft = oz + (d.list === "zones" ? 2 : d.zz || 3), ftag = d.tg || { k: "floor", id: d.id, list: d.list };   /* CAD-1077：ドアの下の床（dsl1077）は、元の床（範囲・部屋）を触ったのと同じ。ほかの床より 1 上 */
       var pz914 = function(mx, my){ if (!d.pcs) return ft; for (var i914 = 0; i914 < d.pcs.length; i914++){ var p914 = d.pcs[i914]; if (mx > p914[0] && mx < p914[2] && my > p914[1] && my < p914[3]) return p914[4] + 3; } return null; };   /* CAD-914：切り分けた床は、その場所の高さ（無い所は張らない） */
       if (d.pcs && !d.fho){ d.pcs.forEach(function(p){ quadF(acc, "fl:" + fk + (d.hex || ""), p[0], p[1], p[2], p[3], (p[4] + 3) * K, d.fr, ftag); }); }
       else if (d.fho){   /* 階段の穴をよけて、升目で張る（Fable 697） */

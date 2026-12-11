@@ -2002,7 +2002,7 @@
         RITTAI.rect({ kind: "floor", x: pt[0], y: pt[1], name: nm, fk: fk }, function(r){ if (!r) return; var R = function(v){ return Math.round(v / 5) * 5; };
           var rc5 = { x0: R(r.x0), y0: R(r.y0), x1: R(r.x1), y1: R(r.y1) };
           if (!putRect744(rc5, fk, nm)) return;
-          var rec = null; for (var q = (S.tatami || []).length - 1; q >= 0; q--){ var tq = S.tatami[q]; if (tq && tq.part && tq.x0 === rc5.x0 && tq.y0 === rc5.y0 && tq.x1 === rc5.x1 && tq.y1 === rc5.y1){ rec = tq; break; } }   /* CAD-758：分け直しで切れ端が後ろに足される事がある（Fable の指摘）。置いた四角と同じ座標の記録を探す */
+          var rec = null; for (var q = (S.tatami || []).length - 1; q >= 0; q--){ var tq = S.tatami[q]; if (tq && tq.part && Math.abs(tq.x0 - rc5.x0) <= 230 && Math.abs(tq.y0 - rc5.y0) <= 230 && Math.abs(tq.x1 - rc5.x1) <= 230 && Math.abs(tq.y1 - rc5.y1) <= 230){ rec = tq; break; } }   /* CAD-758：分け直しで切れ端が後ろに足される事がある（Fable の指摘）。置いた四角と同じ座標の記録を探す。CAD-1077：壁の面で置いた辺は壁の芯まで広がるので、各辺 230 までのずれは同じ物とみる */
           if (!rec) return; if (spec943 && window.FL888 && FL888.specRec){ FL888.specRec(rec, spec943); try { save(); } catch(e){} redraw744(); }   /* CAD-943：選んだ色・商品・高さを、その範囲に */
           merge755(rec, r.same); if (r.openLen > 0 && !r.sameBase) askMikiri755(rec, r.openLen); });
         return;

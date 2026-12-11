@@ -86,9 +86,14 @@
       if (r.fk === "flAge"){ if ((r.fin || "tatami") === "tatami") gama += 2 * (w + d); return; }
       if (r.fk) return;
       let rc = null; try { rc = tkRoomRect((r.x0 + r.x1) / 2, (r.y0 + r.y1) / 2); } catch(e){}
-      const T = 60;
-      const nW = !!(rc && Math.abs(r.y0 - rc.y0) <= T), sW = !!(rc && Math.abs(r.y1 - rc.y1) <= T);
-      const wW = !!(rc && Math.abs(r.x0 - rc.x0) <= T), eW = !!(rc && Math.abs(r.x1 - rc.x1) <= T);
+      const T = 80;   /* CAD-1077：外壁は芯から面まで 75 なので 60 では外壁の側が畳框になっていた */
+      /* CAD-1077：その辺に本当の壁があるか（壁の無い間仕切り＝wf "open" の所は、となりの床との境なので畳框） */
+      const onWall = (vt, c, a0, a1) => { const sg = []; (S.parts2D || []).forEach(q => { if (!q || q.wf === "open" || q.fl2 || (typeof pState === "function" && pState(q) === "remove")) return; if (vt ? (Math.abs(q.x1 - q.x2) < 1 && Math.abs(q.x1 - c) <= T) : (Math.abs(q.y1 - q.y2) < 1 && Math.abs(q.y1 - c) <= T)) sg.push(vt ? [Math.min(q.y1, q.y2), Math.max(q.y1, q.y2)] : [Math.min(q.x1, q.x2), Math.max(q.x1, q.x2)]); });
+        try { const P = pts(); P.forEach((p, i) => { const n = P[(i + 1) % P.length]; if (vt ? (Math.abs(p[0] - n[0]) < 1 && Math.abs(p[0] - c) <= T) : (Math.abs(p[1] - n[1]) < 1 && Math.abs(p[1] - c) <= T)) sg.push(vt ? [Math.min(p[1], n[1]), Math.max(p[1], n[1])] : [Math.min(p[0], n[0]), Math.max(p[0], n[0])]); }); } catch(e){ return true; }
+        let L = 0, e = a0; sg.map(g => [Math.max(a0, g[0]), Math.min(a1, g[1])]).filter(g => g[1] > g[0]).sort((x, y) => x[0] - y[0]).forEach(g => { const g0 = Math.max(g[0], e); if (g[1] > g0){ L += g[1] - g0; e = g[1]; } });
+        return L >= (a1 - a0) * .5; };
+      const nW = !!(rc && Math.abs(r.y0 - rc.y0) <= T && onWall(0, r.y0, r.x0, r.x1)), sW = !!(rc && Math.abs(r.y1 - rc.y1) <= T && onWall(0, r.y1, r.x0, r.x1));
+      const wW = !!(rc && Math.abs(r.x0 - rc.x0) <= T && onWall(1, r.x0, r.y0, r.y1)), eW = !!(rc && Math.abs(r.x1 - rc.x1) <= T && onWall(1, r.x1, r.y0, r.y1));
       yose += (nW ? w : 0) + (sW ? w : 0) + (wW ? d : 0) + (eW ? d : 0);
       gama += (nW ? 0 : w) + (sW ? 0 : w) + (wW ? 0 : d) + (eW ? 0 : d);
     });

@@ -281,6 +281,7 @@
       unit("r:" + r.id, "room", d);
     });
 
+    var DSL1077 = [];   /* CAD-1077：歩いて通れるドアの開口（床の変わり目を扉の真下にする所） */
     /* 壁：芯と厚みの箱。角とT字は、すき間も重なりも出ないように端の長さを決める */
     var real = arr(rd.walls).filter(function(w){ return w.t !== "z" && w.id && w.len > 1 && fin(w.a[0]) && fin(w.a[1]) && fin(w.ux) && fin(w.uy); });
     var solid = real.filter(function(w){ return w.state !== "remove" && w.form !== "open"; });
@@ -400,6 +401,7 @@
         else if (t.ub && ty === "hiki") o.pk = 1;                                                                   /* 浴室の引き戸：開口は全幅。扉は浴室の側の壁の面を走る */
         else if (ty === "chigai" || ty === "hiki") o.w1 = mid;                                                      /* 引違い：開くのは片側 */
         o.walk = (!ext && z0 <= 250 && v1 - v0 >= 1700 - Math.max(0, v0) && o.w1 - o.w0 >= 500) ? 1 : 0;                                /* 歩いて通れる開口（外へは出ない） */
+        if (o.walk && !t.ub) DSL1077.push({ id: id, a: w.a, ux: w.ux, uy: w.uy, th: w.th, s0: s0, s1: s1, t: (kata && raw.frame === "outset") ? o.n * (w.th / 2 + 26) : o.pb ? o.n * Math.max(w.th / 4, 18) : 0 });   /* CAD-1077：t＝扉が走る線（壁の芯から +t の向きへ。05 の tcn と同じ） */
         if (ty !== "gap"){ M.n.doors++; unit("d:" + id, "door", { id: id, ty: ty, oya: /親子/.test(name) ? 1 : 0, a: w.a, ux: w.ux, uy: w.uy, th: w.th, s0: o.c0, s1: o.c1, z0: v0, z1: v1, n: o.n, hs: (fl & 2) ? 1 : 0, pk: o.pk, pb: o.pb || undefined, out: ((kata && raw.frame === "outset") || (t.ub && ty === "hiki")) ? 1 : 0, ext: ext, ub: t.ub ? 1 : 0, col: cc || undefined, shape: shp || undefined }); }
         M.doors.push({ id: id, ty: ty, x: w.a[0] + w.ux * (o.w0 + o.w1) / 2, y: w.a[1] + w.uy * (o.w0 + o.w1) / 2, ux: w.ux, uy: w.uy, half: w.th / 2, w: o.w1 - o.w0, nIn: nIn, walk: o.walk, ext: ext, entry: (ext && /玄関/.test(cat)) ? 1 : 0, zb: v0 });
       });
@@ -497,6 +499,36 @@
       M.blocks.push([bb[0] - 120, bb[1] - 120, bb[2] + 120, bb[3] + 120, "t:" + q.id]);
       M.n.things++; unit("t:" + q.id, "thing", { id: q.id, sid: q.sid, list: "below", k: "stair", state: "new", x: (bb[0] + bb[2]) / 2, y: (bb[1] + bb[3]) / 2, hx: (bb[2] - bb[0]) / 2, hy: (bb[3] - bb[1]) / 2, ch: rd.ch, st: g, dn: 1, gr: gr });
     });
+    /* CAD-1077（翔伍 12/11「いつも扉のセンターで変わる様に。見切を扉が走る真下に持っていくのが1番キレイな収まり」）：
+       歩いて通れるドアの開口（壁の厚みの所）の床は、扉の真下の線で両側の床に分ける。開き戸・引違い・折れ戸＝壁の芯、
+       片引き戸（標準）＝戸が走る線（芯から 厚み÷4）、アウトセット＝壁の面の外の戸の下。畳の側は敷居（木）。
+       床の高さが違う所（土間・小上がり）は今まで通り（CAD-897）。両側が同じ床の時は何もしない。立体の見た目だけ（記録・見積は変えない） */
+    (function(){
+      var flAt = function(x, y){
+        var i, u, d;
+        for (var pass = 0; pass < 2; pass++) for (i = M.units.length - 1; i >= 0; i--){ u = M.units[i]; d = u.d;
+          if (u.kind !== "thing" || !d || d.list !== (pass ? "zones" : "tatami") || ![d.x0, d.y0, d.x1, d.y1].every(fin)) continue;
+          if (x > Math.min(d.x0, d.x1) && x < Math.max(d.x0, d.x1) && y > Math.min(d.y0, d.y1) && y < Math.max(d.y0, d.y1)) return { k: d.k, hex: d.hex || "", fr: d.fr ? 1 : 0, tg: { k: "floor", id: d.id, list: d.list } }; }
+        var r = roomAt(M, x, y); return r ? { k: r.fk, hex: "", fr: r.fr ? 1 : 0, tg: { k: "floor", room: r.id } } : null;
+      };
+      DSL1077.forEach(function(q){
+        if (Math.abs(q.ux) > .01 && Math.abs(q.uy) > .01) return;   /* 斜めの壁は今まで通り */
+        var nx = -q.uy, ny = q.ux, h = q.th / 2, sm = (q.s0 + q.s1) / 2, mx = q.a[0] + q.ux * sm, my = q.a[1] + q.uy * sm, g = h + 40;
+        var ax = mx - nx * g, ay = my - ny * g, bx = mx + nx * g, by = my + ny * g, A = flAt(ax, ay), B = flAt(bx, by);
+        if (!A || !B || lvOf(M, ax, ay) || lvOf(M, bx, by) || (A.k === B.k && A.hex === B.hex)) return;
+        var e = Math.max(h, Math.abs(q.t)) + 2;
+        [[A, -e, q.t], [B, q.t, e]].forEach(function(p, j){
+          var src = p[0]; if (p[2] - p[1] < 1) return;
+          var tat = src.k === "tatami", k = tat ? "flMuku" : (FLOORS[src.k] ? src.k : "floorFin");
+          var c0x = q.a[0] + q.ux * q.s0 + nx * p[1], c0y = q.a[1] + q.uy * q.s0 + ny * p[1], c1x = q.a[0] + q.ux * q.s1 + nx * p[2], c1y = q.a[1] + q.uy * q.s1 + ny * p[2];
+          var d = { id: "dsl1077:" + q.id + ":" + j, list: "dsl1077", k: k, x0: Math.min(c0x, c1x), y0: Math.min(c0y, c1y), x1: Math.max(c0x, c1x), y1: Math.max(c0y, c1y), tg: src.tg, zz: 4 };
+          if (tat) d.hex = "#dcc08e"; else if (src.hex) d.hex = src.hex;   /* 畳の側は敷居 */
+          if (src.fr) d.fr = 1;
+          unit("t:dsl1077:" + q.id + ":" + j, "thing", d);
+        });
+      });
+      M.dsl1077 = DSL1077.length;
+    })();
     /* 戸の警告（Fable 700）：開けた先に床が無い戸に、赤い印 */
     var DWN = []; try { DWN = doorWarnList(rd); } catch(e){ DWN = []; }
     M.dwarn = DWN;
