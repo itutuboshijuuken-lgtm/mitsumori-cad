@@ -34,6 +34,17 @@ for f in sorted((ROOT / "src").glob("*.js")):
     put(m.group(1), "script", "\n" + body.rstrip("\n") + "\n", f.name, True)
 
 for f in sorted((ROOT / "src" / "parts").glob("*")):
+    if f.is_dir():
+        # 大きい部材を中身ごとに分けた物（CAD-1070〜）：フォルダの中のファイルを名前の順にそのままつなぐ（間に何も足さない）
+        m = re.match(r"\d+_(.+)$", f.name)
+        if not m:
+            continue
+        ps = sorted(p for p in f.iterdir() if p.suffix in (".js", ".css"))
+        if not ps or len({p.suffix for p in ps}) != 1:
+            print("フォルダの中が空か、.js と .css が混ざっている:", f.name); sys.exit(1)
+        tag = "style" if ps[0].suffix == ".css" else "script"
+        put(m.group(1), tag, "".join(p.open(encoding="utf-8", newline="").read() for p in ps), "parts/" + f.name + "/", False)
+        continue
     m = re.match(r"\d+_(.+)\.(js|css|txt)$", f.name)
     if not m:
         continue

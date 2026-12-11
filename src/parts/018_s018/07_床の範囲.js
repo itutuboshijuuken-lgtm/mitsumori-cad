@@ -1,0 +1,507 @@
+/* ===== CAD-187 B＋A（段階2・手順0で統合。診断 diag187-floor-strip.md）=====
+   ゾーン種別表 ZT に無い種類（k）のゾーンは、描画（zoneSvg）では何も描かれない。
+   その「描かれない物」が床の記録を切らない様にするための2点（187 では末尾ブロックの
+   ラッパーだった物を、段階1で一本化した本体へ畳み込んだ）：
+    B. fixAssign の間だけ種別不明ゾーンを S.zones から退避し、終わったら戻す。
+       種別表にあるゾーンの優先・囲み優先（床-5）は無変更。
+    A. cleanZones187：種別不明ゾーンのうち、見積の付随物（extras）に zid で
+       結ばれていない物だけを除去する。呼び出しは loadProject の末尾（印つき）と
+       起動直後（blk84 の末尾）。種別表にあるゾーンには一切触らない。 */
+function zoneUnk187(z){ return !!z && !ZT[z.k]; }
+function cleanZones187(){
+  try {
+    if (typeof S === "undefined" || !S || !Array.isArray(S.zones)) return 0;
+    var ex = S.extras || [];
+    var n0 = S.zones.length;
+    S.zones = S.zones.filter(function(z){
+      if (!zoneUnk187(z)) return true;
+      var hasEx = ex.some(function(e){ return e && e.zid && z.id && e.zid === z.id; });
+      return hasEx;
+    });
+    return n0 - S.zones.length;
+  } catch(e){ return 0; }
+}
+HB.__cleanZones187 = cleanZones187;
+/* ===== CAD-593（仮）：床の範囲を「壁で区切り、同室・同仕上げは1つにまとめる」 =====
+   翔伍の実機指摘（2026-11-24）：「床、こんな事になるわけないのになってしまう」
+   「こんな小分けにされてるのもおかしい」。床の範囲（S.tatami の四角）は、囲みが
+   壁を越えたり、床を決めた後に間仕切りを足す・動かすと、壁をまたいだまま残った。
+   逆に、重なりの引き算で細かく割れた同室・同仕上げの範囲は、辺がそろわないため
+   mergeAssign では二度と1つに戻らなかった。
+   直しは fixAssign（割り当ての整え役）と drawPlan の前段（間仕切りの追加・移動・
+   削除は全て save→drawPlan で確定する）で、毎回同じ整え方をする事：
+   (1) 間仕切り（撤去を除く）の線で床の範囲を割る。ギロチン分割で面積は変えない。
+       壁の端が範囲の途中で止まる時は、端を回り込める側はそのまま残す。
+       斜めの壁は mergeAssign の wallOn と同じく対象外。
+   (2) 同じ部屋の中で、仕上げ（fk・st・za・h・fin・det・tk388）が同じで
+       つながっている範囲は、四角の和集合を取り直して大きな四角に組み直す
+       （小分けの解消）。部屋が違う・間に壁やゾーンがある範囲はまとめない。
+       印（rm・ec）は混ざっていてもまとめるが、まとめた範囲の印は保護の
+       強い方へそろえる（囲んだ範囲の保護 CAD-170/343 のため。見切りの境界＝
+       出入口・開口や仕上げの切り替わりは、部屋と仕上げの組が違うので残る）。
+   見積は範囲の面積の合計で数えるため、(1)(2)とも前後で金額は変わらない。 */
+function splitFloorsAtWalls587(){
+  if (!S || !Array.isArray(S.tatami) || !S.tatami.length) return false;
+  const walls = (S.parts2D || []).filter(q => q && pState(q) !== "remove" && Math.hypot(q.x2 - q.x1, q.y2 - q.y1) >= 100);
+  if (!walls.length) return false;
+  let changed = false;
+  let arr = S.tatami.slice();
+  walls.forEach(q => {
+    const vert = Math.abs(q.x1 - q.x2) < 1, horiz = Math.abs(q.y1 - q.y2) < 1;
+    if (!vert && !horiz) return;
+    const wc = vert ? q.x1 : q.y1;
+    const wlo = vert ? Math.min(q.y1, q.y2) : Math.min(q.x1, q.x2);
+    const whi = vert ? Math.max(q.y1, q.y2) : Math.max(q.x1, q.x2);
+    const out = [];
+    arr.forEach(r => {
+      if (!r || !(r.x1 > r.x0) || !(r.y1 > r.y0)){ out.push(r); return; }
+      const lo = vert ? r.x0 : r.y0, hi = vert ? r.x1 : r.y1;
+      const plo = vert ? r.y0 : r.x0, phi = vert ? r.y1 : r.x1;
+      if (!(wc > lo && wc < hi)){ out.push(r); return; }
+      const sy0 = Math.max(plo, wlo), sy1 = Math.min(phi, whi);
+      if (!(sy1 > sy0)){ out.push(r); return; }
+      changed = true;
+      const mk = (a0, a1, b0, b1) => vert ? cpRec141(r, {x0: a0, x1: a1, y0: b0, y1: b1}) : cpRec141(r, {x0: b0, x1: b1, y0: a0, y1: a1});
+      const pieces = [mk(lo, wc, plo, phi), mk(wc, hi, sy0, sy1)];
+      if (sy0 > plo) pieces.push(mk(wc, hi, plo, sy0));
+      if (sy1 < phi) pieces.push(mk(wc, hi, sy1, phi));
+      pieces.forEach((p, k) => { if (k > 0 && p.id) p.id = zid(); out.push(p); });
+    });
+    arr = out;
+  });
+  if (changed) S.tatami = arr;
+  return changed;
+}
+function mergeFloorsInRoom587(){
+  if (!S || !Array.isArray(S.tatami) || S.tatami.length < 2) return false;
+  let R = null;
+  try { R = roomsCalc(); } catch(e){ return false; }
+  if (!R || !R.rooms || !R.rooms.length) return false;
+  /* 印（rm・ec）はグループ分けには使わない（混ざっていても1つにまとめるのが
+     本人の指示）。代わりに、まとめた範囲の印は保護が強い方へそろえる：
+     ec（囲んだ範囲）はどれか1つでもあれば引き継ぎ、rm（部屋タップで
+     置き換えてよい範囲）は全部が rm の時だけ残す（CAD-170/343 の保護を守る） */
+  const keyOf = r => JSON.stringify([r.fk || "", r.st || "new", r.za ? 1 : 0, r.h || 0, r.fin || "", r.det || null, r.tk388 || ""]);
+  /* レコードが1つの部屋だけに入っているか（内側の格子で見る。
+     複数の部屋にまたがる物は組み直しの対象外にして、そのまま残す。
+     端の1mmの点は壁際・外周際のブロックセルに当たって部屋が取れないため、
+     端から60mm内側の格子で見る） */
+  const roomOf = r => {
+    let cid = null, seen = 0;
+    for (let y = r.y0 + 60; y < r.y1; y += 100){
+      for (let x = r.x0 + 60; x < r.x1; x += 100){
+        const rm = roomAt(x, y); if (!rm) continue;
+        seen++;
+        if (cid === null) cid = rm.cid; else if (rm.cid !== cid) return null;
+      }
+    }
+    return seen ? cid : null;
+  };
+  const groups = new Map();
+  S.tatami.forEach((r, i) => {
+    if (!r || !(r.x1 > r.x0) || !(r.y1 > r.y0)) return;
+    /* 床の作り直し（2026-11-24）：囲んで決めた記録（ec）は合体の対象から外す。
+       本人の確定仕様「囲んだ範囲は守る」に従い、囲んだ部分は同仕上げでも独立に残す
+       （従来は ec が混ざると全体へ合体し、囲んだ記録と rm の印が消えていた）。 */
+    if (r.ec) return;
+    const cid = roomOf(r); if (cid === null) return;
+    const k = cid + "|" + keyOf(r);
+    if (!groups.has(k)) groups.set(k, []);
+    groups.get(k).push(i);
+  });
+  let changed = false;
+  const drop = new Set(), add = [];
+  const touch587 = (a, b) => {
+    const ox = Math.min(a.x1, b.x1) - Math.max(a.x0, b.x0), oy = Math.min(a.y1, b.y1) - Math.max(a.y0, b.y0);
+    return (ox >= -1 && oy > 1) || (oy >= -1 && ox > 1);
+  };
+  groups.forEach(idxs => {
+    if (idxs.length < 2) return;
+    /* つながっている物同士で集まりに分ける（離れた範囲は別の範囲のまま） */
+    const pool = idxs.map(i => ({i, r: S.tatami[i]})), clusters = [];
+    while (pool.length){
+      const cl = [pool.shift()];
+      let grew = true;
+      while (grew){
+        grew = false;
+        for (let i = pool.length - 1; i >= 0; i--){
+          if (cl.some(c => touch587(c.r, pool[i].r))){ cl.push(pool[i]); pool.splice(i, 1); grew = true; }
+        }
+      }
+      clusters.push(cl);
+    }
+    clusters.forEach(cl => {
+      if (cl.length < 2) return;
+      const conn = cl.map(c => c.r);
+    /* 和集合を、四角の辺だけの格子で取り直す（面積は厳密に同じ）。
+       ただし壁の線の所では四角をまたがない（壁の端を回り込む形でも、
+       組み直した四角が壁を越えない様に、壁のある帯・境目でランを切る） */
+    const xs = [...new Set(conn.flatMap(r => [r.x0, r.x1]))].sort((a, b) => a - b);
+    const ys = [...new Set(conn.flatMap(r => [r.y0, r.y1]))].sort((a, b) => a - b);
+    const cov = (x0, y0, x1, y1) => conn.some(r => r.x0 <= x0 + 0.01 && r.x1 >= x1 - 0.01 && r.y0 <= y0 + 0.01 && r.y1 >= y1 - 0.01);
+    const walls587 = (S.parts2D || []).filter(q => q && pState(q) !== "remove");
+    const vBreak587 = (x, y0, y1) => walls587.some(q => Math.abs(q.x1 - q.x2) < 1 && Math.abs(q.x1 - x) < 1 && Math.max(Math.min(q.y1, q.y2), y0) < Math.min(Math.max(q.y1, q.y2), y1) - 1);
+    const hBreak587 = (y, x0, x1) => walls587.some(q => Math.abs(q.y1 - q.y2) < 1 && Math.abs(q.y1 - y) < 1 && Math.max(Math.min(q.x1, q.x2), x0) < Math.min(Math.max(q.x1, q.x2), x1) - 1);
+    const rowMap = {};
+    for (let j = 0; j < ys.length - 1; j++){
+      const runs = []; let s = -1;
+      for (let i = 0; i < xs.length - 1; i++){
+        const brk = i > 0 && vBreak587(xs[i], ys[j], ys[j + 1]);
+        if (cov(xs[i], ys[j], xs[i + 1], ys[j + 1]) && !brk){ if (s < 0) s = i; }
+        else { if (s >= 0){ runs.push([s, i - 1]); s = -1; } if (cov(xs[i], ys[j], xs[i + 1], ys[j + 1])) s = i; }
+      }
+      if (s >= 0) runs.push([s, xs.length - 2]);
+      rowMap[j] = runs;
+    }
+    const cellRects = [], openR = {};
+    Object.keys(rowMap).sort((a, b) => a - b).forEach(bj => {
+      const j = +bj, seenK = {};
+      rowMap[bj].forEach(([a, b2]) => {
+        const key = a + "|" + b2; seenK[key] = 1;
+        if (openR[key] && openR[key].j1 === j - 1 && !hBreak587(ys[j], xs[a], xs[b2 + 1])) openR[key].j1 = j;
+        else { if (openR[key]) cellRects.push(openR[key]); openR[key] = {i0: a, i1: b2, j0: j, j1: j}; }
+      });
+      Object.keys(openR).forEach(key => { if (!seenK[key]){ cellRects.push(openR[key]); delete openR[key]; } });
+    });
+    Object.keys(openR).forEach(key => cellRects.push(openR[key]));
+    const newRects = cellRects.map(c => ({x0: xs[c.i0], y0: ys[c.j0], x1: xs[c.i1 + 1], y1: ys[c.j1 + 1]}));
+    /* 組み直しても形が変わらない組は、レコードを触らない（印や素性を守る） */
+    const sigOf = list => list.map(r => [r.x0, r.y0, r.x1, r.y1].join(",")).sort().join(";");
+    if (sigOf(newRects) === sigOf(conn)) return;
+    changed = true;
+    cl.forEach(c => drop.add(c.i));
+    const anyEc587 = conn.some(r => r.ec), allRm587 = conn.every(r => r.rm);
+    newRects.forEach((nr, k) => {
+      const p = cpRec141(conn[0], nr);
+      if (k > 0 && p.id) p.id = zid();
+      if (anyEc587) p.ec = 1; else delete p.ec;
+      if (allRm587) p.rm = 1; else delete p.rm;
+      add.push(p);
+    });
+    });
+  });
+  if (changed){
+    S.tatami = S.tatami.filter((r, i) => !drop.has(i)).concat(add);
+  }
+  return changed;
+}
+function tidyFloors587(){
+  let ch = false;
+  try { if (splitFloorsAtWalls587()) ch = true; } catch(e){ console.warn("CAD-593 split", e); }
+  try { if (mergeFloorsInRoom587()) ch = true; } catch(e){ console.warn("CAD-593 merge", e); }
+  return ch;
+}
+// 畳・土間・水回り・収納が、外周の外に出たり、重なったりしないように整える（あとに置いた物が優先）
+function fixAssign(){
+  /* --- CAD-187 B：種別不明ゾーンの退避（本体は下の try の中身が原文のまま） --- */
+  var unk187 = null;
+  try {
+    if (typeof S !== "undefined" && S && Array.isArray(S.zones)){
+      unk187 = S.zones.filter(zoneUnk187);
+      if (unk187.length) S.zones = S.zones.filter(function(z){ return !zoneUnk187(z); });
+      else unk187 = null;
+    }
+  } catch(e){ unk187 = null; }
+  try {
+  if (!S.edges) return;
+  S.tatami = S.tatami || []; S.zones = S.zones || [];
+  const clip = arr => arr.flatMap(a => { const ps = clipRectToPoly(a); ps.forEach((q, k) => { if (k > 0 && q.id) q.id = zid(); }); return ps; });
+  S.tatami = clip(S.tatami); S.zones = clip(S.zones);
+  const seq = S.tatami.map(a => ({k: "t", a})).concat(S.zones.map(a => ({k: "z", a})));
+  const win = [], outT = [], outZ = [];
+  for (let i = seq.length - 1; i >= 0; i--){
+    let pieces = [seq[i].a];
+    win.forEach(w => { pieces = pieces.flatMap(p => rectSub(p, w)); });
+    pieces.forEach((p, k) => { if (k > 0 && p.id) p.id = zid(); win.push(p); (seq[i].k === "t" ? outT : outZ).unshift(p); });
+  }
+  S.tatami = outT; S.zones = outZ;
+  tidyFloors587();   /* CAD-593（仮）：床の範囲を壁で区切り、同室・同仕上げの小分けを1つにまとめる */
+  mergeAssign(S.zones, (a, b) => a.k === b.k);
+  // CAD-141: 合体は st だけでなく fk・det・za・h・fin まで全部同じ時だけ。st だけで
+  // 見ていた頃は、隣り合う「CF住宅用」と「CF土足OK」が合体して片方の det が消えた
+  // （検査1110 指摘7）。
+  mergeAssign(S.tatami, (a, b) => (a.st || "new") === (b.st || "new") && (a.fk || "") === (b.fk || "") && !!a.za === !!b.za && (a.h || 0) === (b.h || 0) && (a.fin || "") === (b.fin || "") && JSON.stringify(a.det || null) === JSON.stringify(b.det || null) && !!a.ec === !!b.ec);   /* 床の作り直し（2026-11-24）：囲んだ記録（ec）と通常の記録を辺の合体でも混ぜない（「囲んだ範囲は守る」） */
+  } finally { if (unk187) S.zones = (S.zones || []).concat(unk187); }
+}
+// 同じ種類で、辺がぴったりつながる四角（間に壁が無いもの）を1つにまとめる
+function mergeAssign(arr, same){
+  const wallOn = (vert, c, lo, hi) => (S.parts2D || []).some(q => pState(q) !== "remove" && (vert ? (Math.abs(q.x1 - q.x2) < 1 && Math.abs(q.x1 - c) < 1 && Math.min(q.y1, q.y2) < hi - 1 && Math.max(q.y1, q.y2) > lo + 1) : (Math.abs(q.y1 - q.y2) < 1 && Math.abs(q.y1 - c) < 1 && Math.min(q.x1, q.x2) < hi - 1 && Math.max(q.x1, q.x2) > lo + 1)));
+  let changed = true;
+  while (changed){
+    changed = false;
+    outer: for (let i = 0; i < arr.length; i++) for (let j = i + 1; j < arr.length; j++){
+      const a = arr[i], b = arr[j]; if (!same(a, b)) continue;
+      let m = null;
+      if (a.y0 === b.y0 && a.y1 === b.y1 && (a.x1 === b.x0 || b.x1 === a.x0)){ const x = a.x1 === b.x0 ? a.x1 : a.x0; if (!wallOn(true, x, a.y0, a.y1)) m = {x0: Math.min(a.x0, b.x0), x1: Math.max(a.x1, b.x1), y0: a.y0, y1: a.y1}; }
+      else if (a.x0 === b.x0 && a.x1 === b.x1 && (a.y1 === b.y0 || b.y1 === a.y0)){ const y = a.y1 === b.y0 ? a.y1 : a.y0; if (!wallOn(false, y, a.x0, a.x1)) m = {x0: a.x0, x1: a.x1, y0: Math.min(a.y0, b.y0), y1: Math.max(a.y1, b.y1)}; }
+      if (m){ Object.assign(a, m); arr.splice(j, 1); changed = true; break outer; }
+    }
+  }
+}
+function placeAssign(type, rr, st, id){
+  cutAssign(rr);
+  if (type === "tatami") S.tatami.push(Object.assign({}, rr, {st: st || "new"}));
+  else S.zones.push(Object.assign({id: id || zid(), k: type}, rr));
+}
+function enclFinish(msg){ thinParts142(); fixAssign(); syncZoneExtras(); save(); encl = {r: null}; if (enclMode) enclReset(); drawEnclBar(); drawPlan(); toast(msg + "　↶で戻す"); }   /* 床の作り直し（2026-11-24）：決定したら囲みモードも終わる（従来は encl だけ空になり、モードと「×」だけの帯が残っていた） */
+// 置いてある畳・土間・水回り・収納を、囲んだ時と同じ画面で直す
+function enclStartEdit(kind, i){
+  /* ===== 段階1・周辺一本化：enclStartEdit（旧連鎖 blk81 → blk50 → 本体 を畳み込み） =====
+     実行順は元の連鎖通り：前段ガード（blk81）→ 本体 → 後段（blk50）。全段とも戻り値は実質 undefined で一致する。
+     前段ガードの実体は blk81 の IIFE 局所（isFloorRec181・routeFloorTap181）を使うため、旧ラッパー位置に
+     HB.__eseGuard81 として登録だけ残す（床レコードなら流し直して true、外れ・例外は false。registry の94種には
+     含めない HB 内部専用の口）。本体は早期 return を持つが、元の連鎖では本体が早期 return しても blk50 後段は
+     走っていたため、本体の文面を無名関数として置き、後段が必ずその後に来る形にした。本体が例外を投げれば
+     後段は走らず伝播する。後段は全局しか使わないため原文をそのまま取り込み、blk50 の旧位置に立てる印
+     HB.__eseSeg50 がある時だけ実行する（読み込み途中の段階の再現）。 */
+  if (HB.__eseGuard81 && HB.__eseGuard81(kind, i)) return;   /* 旧 blk81 前段ガード：床レコードは汎用編集へ渡さず流し直す */
+  (function(){
+  const a = kind === "t" ? S.tatami[i] : S.zones[i]; if (!a) return;
+  encl = {r: {x0: a.x0, y0: a.y0, x1: a.x1, y1: a.y1, ax0: false, ax1: false, ay0: false, ay1: false}, edit: {kind, i, type: kind === "t" ? "tatami" : a.k, st: a.st || "new"}};
+  drawEnclBar(); drawPlan();
+  })();
+  if (HB.__eseSeg50){ try { if (kind === "t" && typeof encl !== "undefined" && encl && encl.edit) encl.edit.st = "new"; } catch(e){} }   /* 旧 blk50 後段：床の範囲では状態を引き継がない */
+}
+/* CAD-212: 囲み編集でゾーン・床レコードを小さく（または消去）した時、空いた分を
+   「切り取られていた隣の床レコード」へ戻す。fixAssign は後勝ちで床レコードを切り取る
+   だけで、切り取った相手が縮んでも戻す処理が無かったため、空いた分が標準の床
+   （初期設定の仕上げ）に落ちて、図面では白い帯・見積では別の床になっていた。
+   戻す先は、空いた四角と辺を共有し、合わせると1つの四角になり、間に壁が無い
+   床レコードだけ（壁の向こうの床には戻さない）。戻した切れ端は fixAssign の
+   mergeAssign が本体と合体させる。隣が「残りの床」だけの所は、見積が元々
+   延床から引いて数えているので何もしない。 */
+function restoreFloorVacated212(oldR, newR){
+  if (!oldR) return;
+  let vac = newR ? rectSub({x0: oldR.x0, y0: oldR.y0, x1: oldR.x1, y1: oldR.y1}, newR) : [{x0: oldR.x0, y0: oldR.y0, x1: oldR.x1, y1: oldR.y1}];
+  vac = vac.map(q => ({x0: q.x0, y0: q.y0, x1: q.x1, y1: q.y1})).filter(q => q.x1 - q.x0 >= 100 && q.y1 - q.y0 >= 100);
+  if (!vac.length) return;
+  const wallOn = (vert, c, lo, hi) => (S.parts2D || []).some(q => pState(q) !== "remove" && (vert ? (Math.abs(q.x1 - q.x2) < 1 && Math.abs(q.x1 - c) < 1 && Math.min(q.y1, q.y2) < hi - 1 && Math.max(q.y1, q.y2) > lo + 1) : (Math.abs(q.y1 - q.y2) < 1 && Math.abs(q.y1 - c) < 1 && Math.min(q.x1, q.x2) < hi - 1 && Math.max(q.x1, q.x2) > lo + 1)));
+  vac.forEach(p => {
+    let best = null, bestLen = 0;
+    (S.tatami || []).forEach(r => {
+      if (!r || r.x1 - r.x0 < 100 || r.y1 - r.y0 < 100) return;
+      if (newR && r.x0 === newR.x0 && r.y0 === newR.y0 && r.x1 === newR.x1 && r.y1 === newR.y1) return;   /* 直した本人には戻さない */
+      let len = 0, vert = null, c = 0;
+      if (r.x0 === p.x0 && r.x1 === p.x1 && (r.y1 === p.y0 || r.y0 === p.y1)){ len = p.x1 - p.x0; vert = false; c = (r.y1 === p.y0) ? p.y0 : p.y1; }
+      else if (r.y0 === p.y0 && r.y1 === p.y1 && (r.x1 === p.x0 || r.x0 === p.x1)){ len = p.y1 - p.y0; vert = true; c = (r.x1 === p.x0) ? p.x0 : p.x1; }
+      if (!len || len <= bestLen) return;
+      if (wallOn(vert, c, vert ? p.y0 : p.x0, vert ? p.y1 : p.x1)) return;
+      best = r; bestLen = len;
+    });
+    if (best) S.tatami.push(cpRec141(best, {x0: p.x0, y0: p.y0, x1: p.x1, y1: p.y1}));
+  });
+}
+function enclApply(type){
+  if (!encl || !encl.r) return;
+  /* CAD-519：先に床を選んで囲んだ囲み（flPre519）で、先に選んだ内容の保留が
+     消えている時は、間仕切りを作らず止める（保留が生きていれば CAD-138 の
+     横取りが先に床を適用するため、ここには来ない）。 */
+  if (type === "room" && encl.flPre519 && !(typeof HB !== "undefined" && HB.__pendOk173 && HB.__pendOk173())){ toast("床を選んでください"); return; }
+  const r = encl.r, rr = {x0: r.x0, y0: r.y0, x1: r.x1, y1: r.y1}, w = rr.x1 - rr.x0, h = rr.y1 - rr.y0, ed = encl.edit, sz = `${f5(w)}×${f5(h)}`;
+if (encl.edit && encl.edit.kind === "room"){ enclRoomApply(type); return; }
+  if (ed){
+    pushUndo();
+    const arr = ed.kind === "t" ? S.tatami : S.zones, old = arr.splice(ed.i, 1)[0];
+    if (type === "del"){ if (old) restoreFloorVacated212(old, null); enclFinish("消去"); return; }
+    placeAssign(type, rr, ed.st, ed.kind === "z" && old && old.k === type ? old.id : null);
+    if (old) restoreFloorVacated212(old, rr);   /* CAD-212: 小さくして空いた分を、隣の床レコードへ戻す */
+    if (ed.kind === "z" && old && old.k === type && type === "ub" && old.door){ const nz205 = S.zones[S.zones.length - 1]; if (nz205 && nz205.id === old.id) nz205.door = old.door; }   /* CAD-205：浴室の入口は寸法の直しでも引き継ぐ */
+    enclFinish(`${type === "tatami" ? "畳" : ZT[type][0]} ${sz}`); return;
+  }
+  let msg = "", nameAfter = null;
+  if (type === "erase"){
+    const res = eraseRect(rr, () => cutAssign(rr));
+    if (typeof res === "string"){ toast(res); return; }
+    msg = `外周 ${sz} 消去${res.dropped ? `（建具${res.dropped}個外し）` : ""}`;
+  } else if (type === "room"){
+    const add = roomWalls(rr, enclNew);
+    if (!add.length){ toast("もう壁で囲まれています"); return; }
+    pushUndo(); S.parts2D = S.parts2D || []; const rid = "r" + Date.now().toString(36) + Math.random().toString(36).slice(2, 4); add.forEach(q => { q.rid = rid; S.parts2D.push(q); }); (S.roomRecs = S.roomRecs || []).push({rid, x0: rr.x0, y0: rr.y0, x1: rr.x1, y1: rr.y1});
+    msg = `仕切${add.length}本 ${sz}（${enclNew ? "新設" : "既存"}）`;
+  } else if (type === "cut"){
+    pushUndo(); cutAssign(rr); msg = `配置消去 ${sz}`;
+  } else if (type === "tatami"){
+    pushUndo(); placeAssign("tatami", rr); msg = `畳 ${fmt(tatCount(rr), 1)}帖`;
+  } else if (ZT[type]){
+    pushUndo(); placeAssign(type, rr); msg = `${ZT[type][0]} ${sz}`;
+  }
+  enclFinish(msg);
+  if (type === "ub" && HB.__doorOpen205){ try { HB.__doorOpen205((S.zones || []).findIndex(z => z && z.k === "ub" && !z.fid && z.x0 === rr.x0 && z.y0 === rr.y0 && z.x1 === rr.x1 && z.y1 === rr.y1), true); } catch(e){} }   /* CAD-205：UB配置の直後に入口を置く流れへ案内 */
+}
+/* ---------- コントローラーが2つ出たら、いま触っているほうだけ出す ---------- */
+function ctlArbitrate(){
+  const sb = $("selBar"), eb = $("enclBar"); if (!sb || !eb) return;
+  const A = HB.__ctl = HB.__ctl || {sk: "", ek: "", last: ""};
+  const sk = sel ? JSON.stringify([sel.t, sel.i]) : "", ek = (typeof encl !== "undefined" && encl && encl.r) ? JSON.stringify(encl) : "";
+  if (sk && sk !== A.sk) A.last = "sel";
+  if (ek && ek !== A.ek) A.last = "encl";
+  A.sk = sk; A.ek = ek;
+  if (sk && !ek) A.last = "sel"; if (ek && !sk) A.last = "encl";
+  if (sk && ek){ sb.hidden = A.last !== "sel"; eb.hidden = A.last === "sel" || !enclMode; }
+  else if (sk && !eb.hidden) eb.hidden = true;   // 何かを選んでいる間は、「なぞって範囲を決める」の案内の欄は隠す
+}
+/* ===== CAD-507（Opus）：床の「囲んで一部だけ」を、部屋作りの囲みから切り離す =====
+   本人の実機動画（2026-11-21）：小さく囲むと床でなく間仕切りができる／後から選ぶと部屋全体に貼られる／
+   部屋を囲むと「もう壁で囲まれています」。原因は、床の囲みが部屋作りの囲みと同じ決定（enclApply("room") → 間仕切り）を
+   共用していたこと（じゅうちゃんの診断）。床の囲みは入口で印（HB.__flEncl507）を付け、範囲はなぞった形そのまま、
+   決定は囲みのパネルの中で床の種類を押した時に、その範囲へ床を貼るだけにする（間仕切りは作らない）。 */
+function drawFlEnclBar507(bar){
+  const r = encl.r, b = bbox();
+  const FL507 = [["flComp", "フローリング"], ["floorFin", "フロアタイル"], ["flCF", "クッションフロア"], ["flMuku", "無垢板15"], ["flMuku30", "無垢板30"], ["flHerring", "ヘリンボーン"], ["flCarpet", "タイルカーペット"], ["flDoma", "土間"], ["flAge", "座上げ"], ["tatami", "畳"]];
+  bar.innerHTML = `<div class="r1"><span>床にする範囲</span><span style="display:flex;gap:4px"><button id="ecStep" type="button">縮み${ENC_STEP}mm</button><button id="ecX" type="button">やめる</button></span></div>
+    <div style="font-size:12.5px;font-weight:800;color:#1F4E8C;margin:4px 2px 4px">この範囲の床を選ぶ（押すと決まります。横に送れます）</div>
+    <div class="fl507">${FL507.map(([k, n]) => `<button data-fl507="${k}" type="button">${n}</button>`).join("")}</div>
+    <div class="ecd" style="margin-top:6px">${[["w", "幅", r.x1 - r.x0], ["h", "奥行", r.y1 - r.y0], ["x", "左から", r.x0 - b.x0], ["y", "上から", r.y0 - b.y0]].map(([k, n, v]) => `<button data-ed="${k}" type="button"><small>${n}</small><b>${f5(v)}</b></button>`).join("")}</div>`;
+  $("ecX").onclick = enclOff;
+  $("ecStep").onclick = () => { ENC_STEP = ENC_STEPS[(ENC_STEPS.indexOf(ENC_STEP) + 1) % ENC_STEPS.length]; try { localStorage.setItem("yubi-encstep", String(ENC_STEP)); } catch(x){} drawEnclBar(); };
+  bar.querySelectorAll("[data-ed]").forEach(bt => bt.onclick = () => {
+    const k = bt.dataset.ed, cur = k === "w" ? r.x1 - r.x0 : k === "h" ? r.y1 - r.y0 : k === "x" ? r.x0 - b.x0 : r.y0 - b.y0;
+    openPad({title: {w: "幅", h: "奥行", x: "左から", y: "上から"}[k], value: cur > 0 ? cur : "", extra: k === "x" || k === "y" ? [{label: "0（壁ぎわ）", fn: () => { closePad(); enclEdit(k, 0); drawEnclBar(); drawPlan(); }}] : [], done: v => { if (v != null) enclEdit(k, v); drawEnclBar(); drawPlan(); }});
+  });
+  bar.querySelectorAll("[data-fl507]").forEach(bt => bt.onclick = () => {
+    const fk = bt.dataset.fl507, nm = bt.textContent, rc = {x0: Math.min(r.x0, r.x1), y0: Math.min(r.y0, r.y1), x1: Math.max(r.x0, r.x1), y1: Math.max(r.y0, r.y1)};
+    if (rc.x1 - rc.x0 < 100 || rc.y1 - rc.y0 < 100){ toast("範囲が小さすぎます"); return; }
+    pushUndo();
+    try { (HB.__pushFloor || function(){})(rc, fk); } catch(e){ console.warn("CAD-507", e); }
+    try { fixAssign(); } catch(e){}
+    save(); enclOff();
+    toast(`囲んだ範囲（${fmt(Math.round(rc.x1 - rc.x0))}×${fmt(Math.round(rc.y1 - rc.y0))}）を${nm}にしました　↶で戻す`);
+  });
+}
+function drawEnclBar0(){
+  const bar = $("enclBar"); if (!bar) return;
+  if (!enclMode){ bar.hidden = true; return; }
+  bar.hidden = false;
+  if (HB.__flEncl507 && (!encl || !encl.r)){   /* CAD-507：床の囲みの案内 */
+    bar.innerHTML = `<div class="r1"><span style="line-height:1.4"><b>👆 床を変えたい所を、指でなぞって囲む</b></span><span style="display:flex;gap:4px"><button id="ecX" type="button">やめる</button></span></div>`;
+    $("ecX").onclick = enclOff; return;
+  }
+  if (HB.__flEncl507 && encl && encl.fl507 && encl.r && !encl.edit){ drawFlEnclBar507(bar); return; }
+  if (!encl || !encl.r){
+    const hasRoom = ((S.roomRecs || []).length || (S.parts2D || []).length || (S.zones || []).length) > 0;
+    const gOff = HB.__guideOff && HB.__guideOff();
+    bar.innerHTML = `<div class="r1"><span style="line-height:1.4"><b>👆 指でなぞる</b>${gOff ? "" : `<br><small style="font-weight:400">${hasRoom ? "部屋を直す時は、できた部屋をタップ。もう一部屋作る時は、またぐるっとなぞります。次に進む時は「終了」を押して、「建具」「窓・玄関」から置けます" : "作りたい所を、指でぐるっと囲んでください。囲んだ所が部屋になります"}</small>`}</span><button id="ecX" type="button">終了</button></div>`;
+    $("ecX").onclick = enclOff; return;
+  }
+  const r = encl.r, b = bbox(), ed = encl.edit;
+  const nm = ed ? (ed.kind === "t" ? "畳" : ed.kind === "room" ? "部屋" : ZT[ed.type][0]) : "";
+  /* CAD-211: 種類チップ（畳・土間・収納・廊下・階段・部屋）は廃止（本人の決定 2026-11-13）。
+     種類と床仕様は、なぞる前に道具側で選んだ内容でそのまま決まる形にし、このパネルは
+     大きさ・位置を直すだけにする。新規なぞりの「消す操作」（外周消・配置消）だけは
+     専用ボタンの行として残す（編集時は従来通り #ecDel が担う）。 */
+  const delRow = ed ? "" : `<div class="ect"><button id="ecErase" type="button" style="color:#C62828">外周消</button><button id="ecCut" type="button" style="color:#C62828">配置消</button></div>`;
+  const side = ed ? (ed.kind === "t" ? `<button id="ecSt" type="button">畳:${TST[ed.st || "new"][0]}</button>` : "") : `<button id="ecNew" type="button">壁:${enclNew ? "新設" : "既存"}</button>`;
+  const doorBtn205 = ed && ed.kind === "z" && ed.type === "ub" ? `<button id="ecDoor" type="button">${HB.__doorLabel205 ? HB.__doorLabel205(ed.i) : "入口"}</button>` : "";   /* CAD-205：浴室の入口の設定へ */
+  bar.innerHTML = `<div class="r1"><span>${ed ? nm : "なぞった範囲"}</span><span style="display:flex;gap:4px">${side}${doorBtn205}<button id="ecStep" type="button">縮み${ENC_STEP}mm</button>${ed ? `<button id="ecOk" class="ok" type="button">OK</button><button id="ecDel" class="del" type="button">消す</button>` : `<button id="ecOkN" class="ok" type="button">OK</button>`}<button id="ecX" type="button">${ed ? "戻る" : "終了"}</button></span></div>
+    <div class="ecd">${[["w", "幅", r.x1 - r.x0], ["h", "奥行", r.y1 - r.y0], ["x", "左から", r.x0 - b.x0], ["y", "上から", r.y0 - b.y0]].map(([k, n, v]) => `<button data-ed="${k}" type="button"><small>${n}</small><b>${f5(v)}</b></button>`).join("")}</div>
+    ${(() => { const ov = enclOverlaps(); return ov.length ? `<div style="color:#C62828;font-size:12.5px;font-weight:800;margin:4px 2px 0">${ov.join("・")}に被っています（決定すると、${ov.join("・")}がその分小さくなります）</div>` : ""; })()}<div class="ecd" style="margin-top:6px">${[["l", "←"], ["u", "↑"], ["d", "↓"], ["r", "→"]].map(([k, a]) => `<button data-ex="${k}" type="button"><small>${enclExLabel(k)}</small><b>${a}</b></button>`).join("")}</div>
+${enclNoWorkRow()}${delRow}
+`;
+  $("ecX").onclick = ed ? () => { encl = {r: null}; drawEnclBar(); drawPlan(); } : enclOff;
+  if ($("ecDoor")) $("ecDoor").onclick = () => { const zi205 = ed.i; encl = {r: null}; if (HB.__doorOpen205) HB.__doorOpen205(zi205, false, true); };   /* CAD-205 */
+  if ($("ecOk")) $("ecOk").onclick = () => enclApply(ed.type);
+  if ($("ecDel")) $("ecDel").onclick = () => enclApply("del");
+  if ($("ecNew")) $("ecNew").onclick = () => { enclNew = !enclNew; drawEnclBar(); };
+if ($("ecNo")) $("ecNo").onclick = () => roomNoWorkToggle(encl.edit.cid);
+$("ecStep").onclick = () => { ENC_STEP = ENC_STEPS[(ENC_STEPS.indexOf(ENC_STEP) + 1) % ENC_STEPS.length]; try { localStorage.setItem("yubi-encstep", String(ENC_STEP)); } catch(x){} drawEnclBar(); };
+  if ($("ecSt")) $("ecSt").onclick = () => { const o = ["new", "omote", "keep"]; ed.st = o[(o.indexOf(ed.st || "new") + 1) % 3]; drawEnclBar(); };
+  bar.querySelectorAll("[data-ed]").forEach(bt => bt.onclick = () => {
+    const k = bt.dataset.ed, cur = k === "w" ? r.x1 - r.x0 : k === "h" ? r.y1 - r.y0 : k === "x" ? r.x0 - b.x0 : r.y0 - b.y0;
+    openPad({title: {w: "幅", h: "奥行", x: "左から", y: "上から"}[k], value: cur > 0 ? cur : "", extra: k === "x" || k === "y" ? [{label: "0（壁ぎわ）", fn: () => { closePad(); enclEdit(k, 0); drawEnclBar(); drawPlan(); }}] : [], done: v => { if (v != null) enclEdit(k, v); drawEnclBar(); drawPlan(); }});
+  });
+  if ($("ecErase")) $("ecErase").onclick = () => enclApply("erase");
+  if ($("ecCut")) $("ecCut").onclick = () => enclApply("cut");
+if ($("ecOkN")) $("ecOkN").onclick = () => { enclApply(encl.pick || "room"); };
+bar.querySelectorAll("[data-ex]").forEach(bt => bt.onclick = () => enclExtend(bt.dataset.ex));
+}
+function zoneSheet(i){
+  const z = S.zones[i]; if (!z) return;
+  const t = ZT[z.k], ar = (z.x1 - z.x0) * (z.y1 - z.y0) / 1e6;
+  $("mbox").innerHTML = `<h3>${t[0]}　${f5(z.x1 - z.x0)}×${f5(z.y1 - z.y0)}（${fmt(ar, 2)}㎡）</h3>
+    <p class="hint" style="margin-top:0">${t[3] ? `見積：${EXT[t[3]].n}` : "見積なし"}</p>
+    <div class="seg">${Object.keys(ZT).map(k => `<button type="button" data-zk="${k}" aria-pressed="${z.k === k}">${ZT[k][0]}</button>`).join("")}</div>
+    <div class="row"><button class="btn sub" id="zsDel" type="button" style="color:var(--ng)">これを消す</button><button class="btn pri" id="zsOk" type="button">OK</button></div>`;
+  $("modal").hidden = false;
+  $("mbox").querySelectorAll("[data-zk]").forEach(b => b.onclick = () => { pushUndo(); z.k = b.dataset.zk; syncZoneExtras(); save(); drawPlan(); zoneSheet(i); });
+  $("zsOk").onclick = () => { $("modal").hidden = true; };
+  $("zsDel").onclick = () => { pushUndo(); S.zones.splice(i, 1); syncZoneExtras(); save(); $("modal").hidden = true; drawPlan(); };
+}
+function drawEnclRow(){
+  const el = $("toolCh4"); if (!el) return;
+  el.innerHTML = `<button type="button" disabled style="color:var(--sub);background:transparent;border:0;font-size:11px">範囲</button><button type="button" id="enBtn" aria-pressed="${enclMode}" style="grid-column:span 3">範囲を決めて部屋を作る・消す</button>`;
+  $("enBtn").onclick = () => {
+    if (enclMode){ enclOff(); return; }
+    enclMode = true; encl = {r: null}; tatMode = false; eraMode = false; ltTool = null; sel = null; enclNew = S.mode === "zo";
+    document.body.classList.remove("tatmode", "eramode"); document.body.classList.add("enclmode");
+    drawToolsUI(); drawPlan();
+  };
+  drawEnclBar();
+}
+(() => {
+  const slot = $("slotM"); if (!slot) return;
+  slot.addEventListener("pointerdown", e => {
+    if (!enclMode || !HB.__pageM || (e.target.closest && e.target.closest("button"))) return;
+    e.preventDefault(); e.stopPropagation();
+    try { slot.setPointerCapture(e.pointerId); } catch(er){}
+    /* 床の作り直し（2026-11-24）：flInk158 と同じく、開始時に変換を落ち着かせて
+       写し（T0）を取り、ストロークの間は写しだけで mm 化する（診断 D-1 の発生源対策）。 */
+    try { if (typeof drawPlan === "function") drawPlan(); } catch(er){}
+    const T0e = HB.__planT ? {s: HB.__planT.s, ox: HB.__planT.ox, oy: HB.__planT.oy} : null;
+    const p = planPt(e); enclInk = {id: e.pointerId, sv: [p], mm: [T0e ? [(p[0] - T0e.ox) / T0e.s, (p[1] - T0e.oy) / T0e.s] : toMM(p)], T0: T0e};
+    const pl = document.createElementNS("http://www.w3.org/2000/svg", "polyline"); pl.id = "enclInk";
+    pl.setAttribute("fill", "rgba(37,99,176,.10)"); pl.setAttribute("stroke", "#2563B0"); pl.setAttribute("stroke-width", "8"); pl.setAttribute("stroke-opacity", ".45"); pl.setAttribute("stroke-linecap", "round"); pl.setAttribute("stroke-linejoin", "round");
+    $("plan").appendChild(pl); enclInk.el = pl;
+  }, true);
+  slot.addEventListener("pointermove", e => {
+    if (!enclInk || e.pointerId !== enclInk.id) return; e.preventDefault(); e.stopPropagation();
+    const p = planPt(e), l = enclInk.sv[enclInk.sv.length - 1]; if (Math.hypot(p[0] - l[0], p[1] - l[1]) < 2) return;
+    enclInk.sv.push(p); enclInk.mm.push(enclInk.T0 ? [(p[0] - enclInk.T0.ox) / enclInk.T0.s, (p[1] - enclInk.T0.oy) / enclInk.T0.s] : toMM(p)); enclInk.el.setAttribute("points", enclInk.sv.map(q => q.join(",")).join(" "));
+  }, true);
+  const end = e => {
+    if (!enclInk || e.pointerId !== enclInk.id) return; e.stopPropagation();
+    const mm = enclInk.mm; enclInk.el.remove(); enclInk = null;
+    if (mm.length < 6){ // 短いタップ：置いてある畳・土間などを直す
+      const q = mm[0], zi = (S.zones || []).findIndex(z => q[0] > z.x0 && q[0] < z.x1 && q[1] > z.y0 && q[1] < z.y1);
+      if (zi >= 0){ enclStartEdit("z", zi); return; }
+      const ti = (S.tatami || []).findIndex(r => q[0] > r.x0 && q[0] < r.x1 && q[1] > r.y0 && q[1] < r.y1);
+      if (ti >= 0){ enclStartEdit("t", ti); return; }
+if (HB.__flEncl507){ toast("床を変えたい所を、指でなぞって囲んでください"); return; }   /* CAD-507：床の囲みでは部屋の編集（壁）に入らない */
+const rr0 = roomRectAt(q[0], q[1]);
+if (rr0){ if (rr0.bad){ toast("「部屋」で四角くなぞると直せます"); return; } enclStartRoom(rr0); return; }
+      if (!(typeof encl !== "undefined" && encl && encl.r)) toast("範囲を指でなぞってください"); return; /* CAD-84: 範囲が決まっている時は言わない */
+    }
+    /* CAD-507：床の囲みは、なぞった形そのまま（floorRectFromStroke）を範囲にする。壁への吸い付き（消しゴム用の eraFromStroke）は使わない */
+    if (HB.__flEncl507){ const fr = floorRectFromStroke(mm); if (!fr){ toast("もう少し大きくなぞってください"); return; }
+      encl = {r: {x0: fr.x0, y0: fr.y0, x1: fr.x1, y1: fr.y1, ax0: false, ax1: false, ay0: false, ay1: false}, pick: "floor507", raw: fr, fl507: true}; drawEnclBar(); drawPlan(); return; }
+    const r = eraFromStroke(mm); if (!r){ toast("もう少し大きくなぞってください"); return; }
+    encl = {r, pick: "room", raw: floorRectFromStroke(mm)}; drawEnclBar(); drawPlan();
+  };
+  slot.addEventListener("pointerup", end, true); slot.addEventListener("pointercancel", end, true);
+})();
+// 数字パッドの共通ボタン（227.5・455・910・1820・2730・3640）
+function padStdBuild(cfg){
+  /* ===== 段階2・画面1（起動まわり）：padStdBuild（旧連鎖 blk12 → 本体 を畳み込み） =====
+     本体は無名関数として置く（早期 return でも後段が走る元の形を保つため。
+     本体が投げれば後段は走らず伝播する）。後段（旧 blk12）は #padStd の下に
+     使い方のヒントを出す段で、使うのは DOM だけのため統合側へ取り込んだ。
+     blk12 評価前は段が無かった元の段階を、印 HB.__padStdSeg12 で再現する。 */
+  (function(){
+  const el = $("padStd"); if (!el) return; el.innerHTML = "";
+  if (cfg.std === false || (cfg.unit && cfg.unit !== "mm")) return;
+  [[227.5, "227.5"], [455, "455"], [910, "910"], [1820, "1,820"], [2730, "2,730"], [3640, "3,640"]].forEach(([v, n]) => {
+    const b = document.createElement("button"); b.type = "button"; b.textContent = n;
+    b.onclick = () => { if (padFresh){ padStr = ""; padFresh = false; padQLast = null; } if (padQLast !== null && padStr === padQLast && padStr !== ""){ padStr = /^[0-9.]+$/.test(padStr) ? String(Math.round((parseFloat(padStr) + v) * 10) / 10) : padStr + "+" + v; padQLast = padStr; padShow(); return; } const m = padStr.match(/^(.*[+\-])?[0-9.]*$/); padStr = (m && m[1] ? m[1] : "") + String(v); padQLast = padStr; padShow(); };
+    el.appendChild(b);
+  });
+  })();
+  /* --- 後段（旧 blk12）：ヒント文の表示 --- */
+  if (HB.__padStdSeg12){
+    const el = document.getElementById("padStd"); if (el){
+      let h = document.getElementById("padStdHint");
+      if (!h){ h = document.createElement("div"); h.id = "padStdHint"; h.style.cssText = "font-size:12.5px;line-height:1.45;color:#5B6775;background:#FFF8DC;border:1px solid #F0D27A;border-radius:8px;padding:4px 8px;margin:0 0 6px"; el.parentNode.insertBefore(h, el); }
+      h.innerHTML = "👆 上の数字は、<b>押すたびに足されます</b>（例：1,820を2回 → 3,640）。まちがえたら ⌫ で消す。<b>＋ −</b> で計算もできます";
+      h.style.display = el.children.length ? "" : "none";
+    }
+  }
+}
+
