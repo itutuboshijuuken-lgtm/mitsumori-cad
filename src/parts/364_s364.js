@@ -1,0 +1,1 @@
+(()=>{const h=document.querySelector("header.top h1");if(!h)return;const sync=()=>{h.dataset.floor=(h.textContent.match(/（([^）]+)）$/)||[])[1]||""};new MutationObserver(sync).observe(h,{subtree:true,childList:true,characterData:true});sync()})();
