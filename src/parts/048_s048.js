@@ -458,26 +458,39 @@ function planBase415(F, wallW){
 function NV416(fl, cnt){ try { nValue406().cols.forEach(c => { const t = fl === 2 ? c.t2 : c.t1; if (t === null || t === undefined || t < 0) return; cnt[t] = (cnt[t] || 0) + 1; }); } catch(e){} return cnt; }
 function fxPos415(f){ try { const g = fxProj(), w = fxWall(g, f.w); return [w.a[0] + w.ux * (f.u || 0), w.a[1] + w.uy * (f.u || 0)]; } catch(e){ return null; } }
 function lenTxt951(a){ const m = {}; (a || []).forEach(v => { const r = Math.round(v); m[r] = (m[r] || 0) + 1; }); return Object.keys(m).sort((x, y) => y - x).map(r => fmt(+r) + "×" + m[r]).join("／"); }
+/* CAD-1076（Fable）：立面図の高さ（基礎高・軒高・FL・屋根のてっぺん）を1か所で出す。立面図（A-04）と、配置図（A-10）の「建物の高さ」が同じ数字を使う。
+   式は、前から立面図の中にあった物をそのまま移した。変えたのは「最高高さ」の字だけ：4面とも同じ「本当のてっぺん」（zTopAll）を書く
+   （前は面ごとに 50mm きざみで測っていて、同じ家で 6,413 と 6,414 のように面で数字がちがい、寄棟は棟を外して数mm低く出ていた） */
+function elevGeo1076(){
+  const R = roof(), b = bbox(), t = R.t, kiso = +S.kiso || 400, zW = kiso + 105 + R.Hk, zFL = kiso + 105 + (+S.dfl || 40), zFL2 = R.two ? kiso + 105 + (R.Hd || 0) + 40 : 0;
+  const ov = {U: 0, D: 0, L: 0, R: 0}, n0 = +S.noki || 0;
+  if (S.roof === "yose"){ ov.U = ov.D = ov.L = ov.R = n0; }
+  else if (S.roof === "kata"){ const hi = R.high, lo = {U: "D", D: "U", L: "R", R: "L"}[hi]; ov[lo] = R.nokiA || 0; ov[hi] = R.nokiB || 0; const sd = R.spanY ? ["L", "R"] : ["U", "D"]; ov[sd[0]] = R.kerA || 0; ov[sd[1]] = R.kerB || 0; }
+  else if (R.spanY){ ov.U = R.nokiA || 0; ov.D = R.nokiB || 0; ov.L = R.kerA || 0; ov.R = R.kerB || 0; } else { ov.L = R.nokiA || 0; ov.R = R.nokiB || 0; ov.U = R.kerA || 0; ov.D = R.kerB || 0; }
+  const X0 = b.x0 - ov.L, X1 = b.x1 + ov.R, Y0 = b.y0 - ov.U, Y1 = b.y1 + ov.D;
+  const zTop = (x, y) => {
+    if (S.roof === "yose" && R.iri){ const dE = R.spanY ? Math.min(x - b.x0, b.x1 - x) : Math.min(y - b.y0, b.y1 - y), dL = R.spanY ? Math.min(y - b.y0, b.y1 - y) : Math.min(x - b.x0, b.x1 - x); return zW + (dE < R.ia ? Math.min(dE, dL) : dL) * t; }
+    if (S.roof === "yose") return zW + Math.min(x - b.x0, b.x1 - x, y - b.y0, b.y1 - y) * t;
+    if (S.roof === "kata"){ const h = R.high; return zW + (h === "U" ? b.y1 - y : h === "D" ? y - b.y0 : h === "L" ? b.x1 - x : x - b.x0) * t; }
+    const sp = R.spanY ? y - b.y0 : x - b.x0; return zW + (R.mune ? (sp <= R.mp ? sp : R.W - sp) : Math.min(sp, R.W - sp)) * t;
+  };
+  let zMax = 0; for (let x = X0; x <= X1; x += 200) for (let y = Y0; y <= Y1; y += 200) zMax = Math.max(zMax, zTop(x, y));
+  /* 本当のてっぺん（zTopAll）：屋根の折れ目（棟・壁の線・軒先）の上で測る。きざみで測ると棟を外して、面ごとに数mm〜1cm ちがう数字が出ていた。
+     軒の高さ（zEaveHi）：壁の線の上でいちばん高い所。片流れは高い側の軒（建築確認での測り方）。切妻・寄棟は zW と同じ */
+  const xs = [X0, X1, b.x0, b.x1, (b.x0 + b.x1) / 2], ys = [Y0, Y1, b.y0, b.y1, (b.y0 + b.y1) / 2];
+  if (isFinite(R.mp)){ const o = R.spanY ? b.y0 : b.x0, a = R.spanY ? ys : xs; a.push(o + R.mp, o + R.mp + 0.01); }
+  let zTopAll = zMax; xs.forEach(x => ys.forEach(y => { zTopAll = Math.max(zTopAll, zTop(x, y)); }));
+  const zEaveHi = Math.max(zW, zTop(b.x0, b.y0), zTop(b.x1, b.y0), zTop(b.x0, b.y1), zTop(b.x1, b.y1));
+  return {R, b, t, kiso, zW, zFL, zFL2, ov, X0, X1, Y0, Y1, zTop, zMax, zTopAll, zEaveHi};
+}
 function drw415(kind){
   const svg = document.getElementById("pvSvg"); if (!svg || !S.edges || !S.edges.length) return;
   let g = "", W = 360, H = 300, info = null;
   try {
   if (kind === "elev"){
-    const R = roof(), b = bbox(), t = R.t, kiso = +S.kiso || 400, zW = kiso + 105 + R.Hk, zFL = kiso + 105 + (+S.dfl || 40), zFL2 = R.two ? kiso + 105 + (R.Hd || 0) + 40 : 0;
-    const ov = {U: 0, D: 0, L: 0, R: 0}, n0 = +S.noki || 0;
-    if (S.roof === "yose"){ ov.U = ov.D = ov.L = ov.R = n0; }
-    else if (S.roof === "kata"){ const hi = R.high, lo = {U: "D", D: "U", L: "R", R: "L"}[hi]; ov[lo] = R.nokiA || 0; ov[hi] = R.nokiB || 0; const sd = R.spanY ? ["L", "R"] : ["U", "D"]; ov[sd[0]] = R.kerA || 0; ov[sd[1]] = R.kerB || 0; }
-    else if (R.spanY){ ov.U = R.nokiA || 0; ov.D = R.nokiB || 0; ov.L = R.kerA || 0; ov.R = R.kerB || 0; } else { ov.L = R.nokiA || 0; ov.R = R.nokiB || 0; ov.U = R.kerA || 0; ov.D = R.kerB || 0; }
-    const X0 = b.x0 - ov.L, X1 = b.x1 + ov.R, Y0 = b.y0 - ov.U, Y1 = b.y1 + ov.D;
-    const zTop = (x, y) => {
-      if (S.roof === "yose" && R.iri){ const dE = R.spanY ? Math.min(x - b.x0, b.x1 - x) : Math.min(y - b.y0, b.y1 - y), dL = R.spanY ? Math.min(y - b.y0, b.y1 - y) : Math.min(x - b.x0, b.x1 - x); return zW + (dE < R.ia ? Math.min(dE, dL) : dL) * t; }
-      if (S.roof === "yose") return zW + Math.min(x - b.x0, b.x1 - x, y - b.y0, b.y1 - y) * t;
-      if (S.roof === "kata"){ const h = R.high; return zW + (h === "U" ? b.y1 - y : h === "D" ? y - b.y0 : h === "L" ? b.x1 - x : x - b.x0) * t; }
-      const sp = R.spanY ? y - b.y0 : x - b.x0; return zW + (R.mune ? (sp <= R.mp ? sp : R.W - sp) : Math.min(sp, R.W - sp)) * t;
-    };
+    const {R, b, t, kiso, zW, zFL, zFL2, ov, X0, X1, Y0, Y1, zTop, zMax, zTopAll} = elevGeo1076();   /* CAD-1076：高さの式は elevGeo1076 へ */
     const eaveFace = f => S.roof === "yose" || (S.roof === "kata" ? ({N: "U", S: "D", E: "R", W: "L"}[f] === {U: "D", D: "U", L: "R", R: "L"}[R.high]) : (R.spanY ? (f === "N" || f === "S") : (f === "E" || f === "W")));
     const faces = [["S", "南立面図"], ["E", "東立面図"], ["N", "北立面図"], ["W", "西立面図"]];
-    let zMax = 0; for (let x = X0; x <= X1; x += 200) for (let y = Y0; y <= Y1; y += 200) zMax = Math.max(zMax, zTop(x, y));
     const wMax = Math.max(X1 - X0, Y1 - Y0), gap = 4200, sc = Math.min((780 - 190) / (2 * wMax + gap), (600) / (2 * (zMax + 900) + gap));
     W = 780; H = Math.round(2 * (zMax + 900) * sc + gap * sc + 70);
     faces.forEach(([f, nm], fi) => {
@@ -511,7 +524,7 @@ function drw415(kind){
           const zb = door ? base : base + 2000 - sa.h; g += `<rect x="${PX(Math.min(h0, h1)).toFixed(1)}" y="${PZ(zb + sa.h).toFixed(1)}" width="${(Math.abs(h1 - h0) * sc).toFixed(1)}" height="${(sa.h * sc).toFixed(1)}" fill="#eef4fa" stroke="#111" stroke-width="0.8"/>`;
           if (!door) g += ln415(PX((h0 + h1) / 2), PZ(zb + sa.h), PX((h0 + h1) / 2), PZ(zb), 0.5); } });
       // CAD-415.1：高さの寸法（現場の立面図の書き方：左に 基礎高・軒高・最高高さ、右に FL・階高）
-      const zTopF = Math.max(...top.map(q => q[1]));
+      const zTopF = zTopAll;   /* CAD-1076：最高高さは4面とも同じ数字（前は面ごとに測って 1mm ちがう事があった） */
       g += ln415(ox - 50, oy, ox + HL * sc + 50, oy, 1.4);
       const vdim = (x, zs, labs, side) => { let o = ln415(x, PZ(zs[0]), x, PZ(zs[zs.length - 1]), 0.5);
         zs.forEach((z, i) => { o += ln415(x - 2.5, PZ(z) + 2.5, x + 2.5, PZ(z) - 2.5, 0.7) + ln415(side < 0 ? x : x - 6, PZ(z), side < 0 ? x + 6 : x, PZ(z), 0.3);
