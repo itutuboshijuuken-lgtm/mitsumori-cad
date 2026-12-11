@@ -8,7 +8,7 @@
 "use strict";
 if (window.DZ1043) return;
 var CUST = ["A-00", "A-10", "A-01", "A-04", "A-05", "A-06", "A-07", "E-01", "A-08"], NOTSHOK = ["A-00", "A-10", "A-08"];
-function no(sh){ var n = sh.nextElementSibling, t = n && n.classList.contains("dzAct") ? n.querySelector(".dzActName") : null; return t ? String(t.textContent).split(" ")[0] : ""; }
+function no(sh){ var n = sh.nextElementSibling, t = n && n.classList.contains("dzAct") ? n.querySelector(".dzActName") : null; return t ? String(t.textContent).split(" ")[0].replace(/_2F$/, "") : ""; }   /* CAD-1071：2階の紙（A-01_2F など）も同じ組に */
 function apply(box, m){
   [].forEach.call(box.querySelectorAll(".dzSheet"), function(sh){ var k = no(sh), on = m === "cust" ? CUST.indexOf(k) >= 0 : m === "shok" ? NOTSHOK.indexOf(k) < 0 : true, act = sh.nextElementSibling;
     sh.classList.toggle("dz43off", !on); if (act && act.classList.contains("dzAct")) act.classList.toggle("dz43off", !on); });
