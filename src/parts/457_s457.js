@@ -17,7 +17,7 @@
   function loadIndex(){ if (idx) return Promise.resolve(idx); return get(BASE + "index.json").then(function(j){ idx = Array.isArray(j) ? j : []; idx.forEach(function(e){ var n = mkName(e.maker); if (seenMakers.indexOf(n) < 0) seenMakers.push(n); }); return idx; }); }
   /* CAD-848：設備（見積の「設備」＝S.extras）も、枝dataの index.json の group で自動で出す（翔伍「住宅でいる物ぜんぶ」）。
      じゅうちゃんが決まった group 名でファイルを足せば、アプリを直さなくても選ぶ画面に出る。まだカタログが無いメーカーは、前からの定価表（TEIKA379）を1行の品として並べる */
-  var EQG848 = { ub: ["ユニットバス", "風呂"], kitchen: ["キッチン"], toilet: ["トイレ"], senmen: ["洗面化粧台"], tearai: ["手洗い器"], kyuto: ["給湯器"] };
+  var EQG848 = { ub: ["ユニットバス", "風呂"], kitchen: ["キッチン"], toilet: ["トイレ"], senmen: ["洗面化粧台"], tearai: ["手洗い器"], kyuto: ["給湯器"], sw: ["スイッチ・コンセント"] };   /* CAD-1074：sw＝図面のスイッチ・コンセント（S.fx）から選ぶ */
   Object.defineProperty(EQG848, "setsubi", { value: ["給湯器"], enumerable: false });   /* CAD-855：設備工事の「ガス給湯器 取替」から給湯器の商品を選ぶ（一覧には出さない別名） */
   function tkKey848(m){ for (var k in MK){ if (MK[k] === m) return k; } return m; }
   function tkList848(sa, real){

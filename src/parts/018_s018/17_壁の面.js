@@ -593,8 +593,19 @@ function fxRows(work, sheet){
   const F = S.fx || [], cnt = k => F.filter(f => f.k === k).length;
   const areaM = k => F.filter(f => f.k === k).reduce((a, f) => a + f.len * f.hgt / 1e6, 0);
   const sumLen = k => F.filter(f => f.k === k).reduce((a, f) => a + fxLen1065(f), 0) / 1000;   /* CAD-1065：壁と壁の間の物は内々まで */
-  if (cnt("outlet")) work("tConsent", "コンセント増設", cnt("outlet"), "か所");   /* CAD-1005：同じ物の2行（電気工事・材工）を1行に */
-  if (cnt("switch")) work("fxSwitch", "スイッチ増設", cnt("switch"), "か所");
+  const cat1074 = f => !!(f.cat705 && f.cat705.teika > 0 && (f.k === "outlet" || f.k === "switch"));   /* CAD-1074：カタログの商品を選んだ物は、材工の行に入れず下で分ける（二重に数えない） */
+  const cntN = k => F.filter(f => f.k === k && !cat1074(f)).length;
+  if (cntN("outlet")) work("tConsent", "コンセント増設", cntN("outlet"), "か所");   /* CAD-1005：同じ物の2行（電気工事・材工）を1行に */
+  if (cntN("switch")) work("fxSwitch", "スイッチ増設", cntN("switch"), "か所");
+  { const G = {}; F.filter(cat1074).forEach(f => { const c = f.cat705, key = f.k + "|" + c.label + "|" + c.teika; (G[key] = G[key] || {f: f, n: 0}).n++; });
+    Object.keys(G).forEach(key => { const g = G[key], tk = cat705Tk(g.f); if (tk && typeof tkRowObj379 === "function" && HB.__rows1074) HB.__rows1074.push(tkRowObj379((g.f.k === "outlet" ? "コンセント " : "スイッチ ") + tk.name, tk, g.n)); });
+    /* 配線・取付の手間＝今の単価表の材工の値段（tConsent・fxSwitch）から、標準の器具の目安（300円）を引いた値段。単価表を直せば、こちらも一緒に変わる */
+    const R = HB.__rows1074, WP = HB.__workP1074, STD = 300;   /* 標準の器具（コスモワイド21の本体＋枠＋プレート 定価約700円×掛率）の目安 */
+    [["outlet", "tConsent", "コンセント増設"], ["switch", "fxSwitch", "スイッチ増設"]].forEach(([k, key, nm]) => {
+      const n = F.filter(f => cat1074(f) && f.k === k).length; if (!n || !R || typeof WP !== "function") return;
+      const w = WP(key), u = Math.max(0, (w.p || 0) - STD);
+      R.push({name: nm + " 配線・取付（器具は商品の行）", spec: `${n}か所 × ${fmt(u)}円（材工 ${fmt(w.p)}円 − 標準の器具の目安 ${fmt(STD)}円）`, qty: "", cost: u * n, avg: w.avg, miss: !w.p, fix: {kind: "work", key}, q: n});
+    }); }
   if (cnt("rail")) work("fxRail", "手すり（下地込み）", cnt("rail"), "本");   // CAD-232: 下地込みの表記（単価は下地込みの材工。本人の決まり 2026-11-12、表記直し 2026-11-14）
   if (cnt("under")){ const sheetF = sheet || HB.__sheetFx; if (sheetF && (S.underMat === "mc95" || S.underMat === "mc125")){ const mt = S.underMat === "mc95" ? 9.5 : 12.5, ua = areaM("under"); sheetF("Mクロス", mt, `壁の下地補強 Mクロス ${mt}mm`, 910, 1820, Math.max(1, Math.ceil(ua / 1.6562 * 1.05)), `${cnt("under")}か所・${fmt(ua, 1)}㎡`); work("fxUnderW", "壁の下地補強（Mクロス取付）", cnt("under"), "か所"); } else work("fxUnder", "壁の下地補強", cnt("under"), "か所"); }
   if (areaM("demo") > 0){ const da = areaM("demo"), n = cnt("demo"); const sp = `${n}面（${fmt(da, 1)}㎡）`;

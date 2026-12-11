@@ -267,6 +267,7 @@
       if (typeof o.d === "number" && o.k !== "dansa") mk("奥行", function(){ tkSize("d"); });
       if (o.k === "bath" && window.UBD734 && UBD734.zoneOf(o)) mk("入口", function(){ ubPlan(UBD734.zoneOf(o)); });   /* CAD-734 */
     }
+    if (kind === "fx" && window.SW1074 && SW1074.ok(o)){ thBar.style.flexWrap = "wrap"; mk(o.cat705 ? "商品・色✓" : "商品・色", function(){ SW1074.pick(o, function(){ try { save(); } catch(e){} try { if (typeof drawPlan === "function") drawPlan(); } catch(e){} }); }); }   /* CAD-1074 */
     if (window.SAME1047 && o.k !== "stair"){ thBar.style.flexWrap = "wrap"; mk("同じ物", function(){ var j = thIdx(), L = thList(), oo = j >= 0 ? L[j] : thObj, lst = thKind === "lt" ? "lights" : thKind === "fx" ? "fx" : "tenken"; closeThing(); window.SAME1047.hold(lst, oo); }); }   /* CAD-1047 */
     var x = mk("×", closeThing); x.style.padding = "0"; x.style.width = "44px";
     if (o.k === "stair" && window.stairWarn748){ var W749 = stairWarn748(o); if (W749.length){ thBar.style.flexWrap = "wrap"; thBar.insertAdjacentHTML("afterbegin", stairWarnHtml748(W749)); } }   /* CAD-749 */

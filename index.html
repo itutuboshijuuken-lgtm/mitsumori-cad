@@ -9279,7 +9279,7 @@ if (cut198 > 0){ const fo198 = Math.min(clOld, cut198); clOld -= fo198; clNew = 
       const sc = scopes[0];
       grp("材料"); scMaterials(sc); scDan(sc, true);
       grp("工事"); scDemo(sc); scFloorFin(sc);
-      if (HB.__floorRows) HB.__floorRows(floorFin); if (HB.__trimRows) HB.__trimRows(work); tatamiRows(); tenkenRows(); HB.__sheetFx = sheet; fxRows(work, sheet);
+      if (HB.__floorRows) HB.__floorRows(floorFin); if (HB.__trimRows) HB.__trimRows(work); tatamiRows(); tenkenRows(); HB.__sheetFx = sheet; HB.__rows1074 = rows; HB.__workP1074 = workP; fxRows(work, sheet);
       scHabaki(sc);
       partNewRows(ch);
       scMawari(sc);
@@ -9291,7 +9291,7 @@ if (cut198 > 0){ const fo198 = Math.min(clOld, cut198); clOld -= fo198; clNew = 
         if (rows.length === i0 + 1) rows.pop();
       });
       grp("共通（部屋ごとに分けない工事）");
-      if (HB.__floorRows) HB.__floorRows(floorFin); if (HB.__trimRows) HB.__trimRows(work); tatamiRows(); tenkenRows(); HB.__sheetFx = sheet; fxRows(work, sheet);
+      if (HB.__floorRows) HB.__floorRows(floorFin); if (HB.__trimRows) HB.__trimRows(work); tatamiRows(); tenkenRows(); HB.__sheetFx = sheet; HB.__rows1074 = rows; HB.__workP1074 = workP; fxRows(work, sheet);
       partNewRows(ch);
     }
     sash();
@@ -9767,7 +9767,7 @@ if (cut198 > 0){ const fo198 = Math.min(clOld, cut198); clOld -= fo198; clNew = 
   }
   if (wood) floorFin(Math.max(0, nobe - tatArea() - zoneFinCut()), two ? "1・2階 " : "");   // CAD-192: 土間・浴室ゾーンの足元は残りの床から引く
   else { work("domaCon", "土間コンクリート", area, "㎡"); if (S.floor === "oki"){ okiRows(area, per); floorFin(Math.max(0, area - tatArea()), "1階 "); } else work("domaFin", "土間仕上げ", area, "㎡"); if (two) floorFin(area, "2階 "); }
-  if (HB.__floorRows) HB.__floorRows(floorFin); if (HB.__trimRows) HB.__trimRows(work); tatamiRows(); tenkenRows(); HB.__sheetFx = sheet; fxRows(work, sheet);
+  if (HB.__floorRows) HB.__floorRows(floorFin); if (HB.__trimRows) HB.__trimRows(work); tatamiRows(); tenkenRows(); HB.__sheetFx = sheet; HB.__rows1074 = rows; HB.__workP1074 = workP; fxRows(work, sheet);
   { const b958 = (per * (S.floor === "doma" ? F - 1 : F) || 0) + PI1.lenFloor * 2; let d958 = 0; if (S.floor !== "doma"){ try { d958 = roomStats(S.ch).reduce((a, m) => a + uchiDed958(m), 0); } catch(e){} }   /* CAD-958：分かる部屋の分だけ内々に */
     HB.__uchi958 = d958 > 0; habakiMikiri(Math.max(b958 * 0.5, b958 - d958), F); HB.__uchi958 = false; }   /* CAD-292: 幅木・見切りは床に届く形だけ */
   partNewRows(S.ch);
@@ -11900,8 +11900,19 @@ function fxRows(work, sheet){
   const F = S.fx || [], cnt = k => F.filter(f => f.k === k).length;
   const areaM = k => F.filter(f => f.k === k).reduce((a, f) => a + f.len * f.hgt / 1e6, 0);
   const sumLen = k => F.filter(f => f.k === k).reduce((a, f) => a + fxLen1065(f), 0) / 1000;   /* CAD-1065：壁と壁の間の物は内々まで */
-  if (cnt("outlet")) work("tConsent", "コンセント増設", cnt("outlet"), "か所");   /* CAD-1005：同じ物の2行（電気工事・材工）を1行に */
-  if (cnt("switch")) work("fxSwitch", "スイッチ増設", cnt("switch"), "か所");
+  const cat1074 = f => !!(f.cat705 && f.cat705.teika > 0 && (f.k === "outlet" || f.k === "switch"));   /* CAD-1074：カタログの商品を選んだ物は、材工の行に入れず下で分ける（二重に数えない） */
+  const cntN = k => F.filter(f => f.k === k && !cat1074(f)).length;
+  if (cntN("outlet")) work("tConsent", "コンセント増設", cntN("outlet"), "か所");   /* CAD-1005：同じ物の2行（電気工事・材工）を1行に */
+  if (cntN("switch")) work("fxSwitch", "スイッチ増設", cntN("switch"), "か所");
+  { const G = {}; F.filter(cat1074).forEach(f => { const c = f.cat705, key = f.k + "|" + c.label + "|" + c.teika; (G[key] = G[key] || {f: f, n: 0}).n++; });
+    Object.keys(G).forEach(key => { const g = G[key], tk = cat705Tk(g.f); if (tk && typeof tkRowObj379 === "function" && HB.__rows1074) HB.__rows1074.push(tkRowObj379((g.f.k === "outlet" ? "コンセント " : "スイッチ ") + tk.name, tk, g.n)); });
+    /* 配線・取付の手間＝今の単価表の材工の値段（tConsent・fxSwitch）から、標準の器具の目安（300円）を引いた値段。単価表を直せば、こちらも一緒に変わる */
+    const R = HB.__rows1074, WP = HB.__workP1074, STD = 300;   /* 標準の器具（コスモワイド21の本体＋枠＋プレート 定価約700円×掛率）の目安 */
+    [["outlet", "tConsent", "コンセント増設"], ["switch", "fxSwitch", "スイッチ増設"]].forEach(([k, key, nm]) => {
+      const n = F.filter(f => cat1074(f) && f.k === k).length; if (!n || !R || typeof WP !== "function") return;
+      const w = WP(key), u = Math.max(0, (w.p || 0) - STD);
+      R.push({name: nm + " 配線・取付（器具は商品の行）", spec: `${n}か所 × ${fmt(u)}円（材工 ${fmt(w.p)}円 − 標準の器具の目安 ${fmt(STD)}円）`, qty: "", cost: u * n, avg: w.avg, miss: !w.p, fix: {kind: "work", key}, q: n});
+    }); }
   if (cnt("rail")) work("fxRail", "手すり（下地込み）", cnt("rail"), "本");   // CAD-232: 下地込みの表記（単価は下地込みの材工。本人の決まり 2026-11-12、表記直し 2026-11-14）
   if (cnt("under")){ const sheetF = sheet || HB.__sheetFx; if (sheetF && (S.underMat === "mc95" || S.underMat === "mc125")){ const mt = S.underMat === "mc95" ? 9.5 : 12.5, ua = areaM("under"); sheetF("Mクロス", mt, `壁の下地補強 Mクロス ${mt}mm`, 910, 1820, Math.max(1, Math.ceil(ua / 1.6562 * 1.05)), `${cnt("under")}か所・${fmt(ua, 1)}㎡`); work("fxUnderW", "壁の下地補強（Mクロス取付）", cnt("under"), "か所"); } else work("fxUnder", "壁の下地補強", cnt("under"), "か所"); }
   if (areaM("demo") > 0){ const da = areaM("demo"), n = cnt("demo"); const sp = `${n}面（${fmt(da, 1)}㎡）`;
@@ -54121,6 +54132,7 @@ body #st2 #zRow button:is(#zUndoBtn,#zRedoBtn):disabled{opacity:.6}
       if (typeof o.d === "number" && o.k !== "dansa") mk("奥行", function(){ tkSize("d"); });
       if (o.k === "bath" && window.UBD734 && UBD734.zoneOf(o)) mk("入口", function(){ ubPlan(UBD734.zoneOf(o)); });   /* CAD-734 */
     }
+    if (kind === "fx" && window.SW1074 && SW1074.ok(o)){ thBar.style.flexWrap = "wrap"; mk(o.cat705 ? "商品・色✓" : "商品・色", function(){ SW1074.pick(o, function(){ try { save(); } catch(e){} try { if (typeof drawPlan === "function") drawPlan(); } catch(e){} }); }); }   /* CAD-1074 */
     if (window.SAME1047 && o.k !== "stair"){ thBar.style.flexWrap = "wrap"; mk("同じ物", function(){ var j = thIdx(), L = thList(), oo = j >= 0 ? L[j] : thObj, lst = thKind === "lt" ? "lights" : thKind === "fx" ? "fx" : "tenken"; closeThing(); window.SAME1047.hold(lst, oo); }); }   /* CAD-1047 */
     var x = mk("×", closeThing); x.style.padding = "0"; x.style.width = "44px";
     if (o.k === "stair" && window.stairWarn748){ var W749 = stairWarn748(o); if (W749.length){ thBar.style.flexWrap = "wrap"; thBar.insertAdjacentHTML("afterbegin", stairWarnHtml748(W749)); } }   /* CAD-749 */
@@ -56908,7 +56920,7 @@ body #st2 #zRow button:is(#zUndoBtn,#zRedoBtn):disabled{opacity:.6}
   function loadIndex(){ if (idx) return Promise.resolve(idx); return get(BASE + "index.json").then(function(j){ idx = Array.isArray(j) ? j : []; idx.forEach(function(e){ var n = mkName(e.maker); if (seenMakers.indexOf(n) < 0) seenMakers.push(n); }); return idx; }); }
   /* CAD-848：設備（見積の「設備」＝S.extras）も、枝dataの index.json の group で自動で出す（翔伍「住宅でいる物ぜんぶ」）。
      じゅうちゃんが決まった group 名でファイルを足せば、アプリを直さなくても選ぶ画面に出る。まだカタログが無いメーカーは、前からの定価表（TEIKA379）を1行の品として並べる */
-  var EQG848 = { ub: ["ユニットバス", "風呂"], kitchen: ["キッチン"], toilet: ["トイレ"], senmen: ["洗面化粧台"], tearai: ["手洗い器"], kyuto: ["給湯器"] };
+  var EQG848 = { ub: ["ユニットバス", "風呂"], kitchen: ["キッチン"], toilet: ["トイレ"], senmen: ["洗面化粧台"], tearai: ["手洗い器"], kyuto: ["給湯器"], sw: ["スイッチ・コンセント"] };   /* CAD-1074：sw＝図面のスイッチ・コンセント（S.fx）から選ぶ */
   Object.defineProperty(EQG848, "setsubi", { value: ["給湯器"], enumerable: false });   /* CAD-855：設備工事の「ガス給湯器 取替」から給湯器の商品を選ぶ（一覧には出さない別名） */
   function tkKey848(m){ for (var k in MK){ if (MK[k] === m) return k; } return m; }
   function tkList848(sa, real){
@@ -58041,6 +58053,7 @@ body #st2 #zRow button:is(#zUndoBtn,#zRedoBtn):disabled{opacity:.6}
     if (list === "tenken" && o.w > 0) B2.push(["大きさ", function(){ if (typeof openPad !== "function") return; openPad({ title: "幅（mm）", unit: "mm", value: o.w, done: function(w){ if (!w) return; var d0 = o.d || o.w; openPad({ title: "奥行（mm）", unit: "mm", value: d0, done: function(d){ edit(function(){ o.w = Math.round(w); if (d) o.d = Math.round(d); try { moveTenken(o, 0, 0); } catch(e){} }, "大きさを変えました"); } }); } }); }]);
     if (o.k === "stair" && typeof S !== "undefined" && Array.isArray(S.fl) && S.fl.length > (S.fi || 0) + 1) B2.unshift([(S.fi || 0) + 2 + "階へ", function(){ stairGo(h, 1); }]);   /* CAD-736 */
     if (o.k === "bath" && window.UBD734){ var uz2 = UBD734.zoneOf(o); if (uz2) B2.push(["入口（ドア）", function(){ ubBand(uz2); }]); }   /* CAD-734 */
+    if (list === "fx" && window.SW1074 && SW1074.ok(o)) B2.push([o.cat705 ? "商品・色✓" : "商品・色", function(){ closeBand(); SW1074.pick(o, function(){ edit(function(){}, null); }); }]);   /* CAD-1074：スイッチ・コンセントもカタログの実際の商品から */
     if (window.SAME1047 && /^(tenken|fx|lights)$/.test(list) && o.k !== "stair") B2.push(["同じ物", function(){ var j = idx(list, id), sp = SAME1047.hold(list, j >= 0 ? S[list][j] : o); if (sp){ closeBand(); hold(sp); } }]);   /* CAD-1047 */
     if (window.MT1045) B2.push([o.memo1045 ? "メモ✎" : "メモ", function(){ MT1045.memo(o, nm(list, o), function(v){ var j = idx(list, id), oo = j >= 0 ? S[list][j] : o; edit(function(){ if (v) oo.memo1045 = v; else delete oo.memo1045; }, v ? "メモを残しました（決まった事の一覧にも出ます）" : "メモを消しました"); }); }]);   /* CAD-1045：声でメモ */
     B2.push(["消す", function(){ del(list, id); }, 1]);
@@ -66043,7 +66056,7 @@ window.AREA816 = { get: function(){
 <script id="upd855">
 /* CAD-855：新しい版へ自動で切り替える。公開のたびに、この番号と version.json の番号をそろえる */
 (function(){
-  var V = "CAD-1073", K = "cadUpd855";
+  var V = "CAD-1074", K = "cadUpd855";
   window.APP_VER = V;
   function num(v){ var m = String(v || "").match(/(\d+)/); return m ? +m[1] : 0; }
   function go(v){ try { if (typeof save === "function") save(); } catch(e){} try { sessionStorage.setItem(K, v); } catch(e){} var c = ""; try { c = new URLSearchParams(location.search).get("cat") || ""; } catch(e){} location.replace(location.pathname + "?v=" + encodeURIComponent(v) + (c ? "&cat=" + encodeURIComponent(c) : "") + location.hash); }
@@ -71954,5 +71967,29 @@ window.DZ1043 = {apply: apply};
     done = sig(); last = done;   /* 動かした後の形を「見た」にする（同じ物を何度も見ない） */
   }, 400);
   window.FXFIX1071 = { run: run };
+})();
+</script>
+<script id="sw1074">
+// @block sw1074
+/* ===== CAD-1074（翔伍 12/07「スイッチ・クロスの色…は当たり前にカタログの実際の商品から選ぶ」・12/09 じゅうちゃんのスイッチのカタログ）=====
+   図面・立体で選んだスイッチ・コンセント（S.fx の switch・outlet）に［商品・色］。
+   じゅうちゃんのカタログ（group「スイッチ・コンセント」：パナソニック コスモシリーズワイド21・アドバンス、神保 NK・J-WIDE、東芝 WIDE i）から選ぶ。
+   選んだ物は fx.cat705（定価・色の名前・colorHex）。見積は「商品（定価×掛率）」＋「配線・取付の手間」の2行に分かれる（17_壁の面 の fxRows。材工の行には入れない＝二重に数えない）。
+   立体のプレートの色（colorHex）は立体の持ち場（Fable）に頼む */
+(function(){
+  if (window.SW1074) return;
+  /* 12/11 時点のカタログは部品ごとの値段・色見本の色なしで「1か所の一式」を選べないので、ボタンは隠しておく。
+     じゅうちゃんの直し（jyuu/指示/1211-スイッチのカタログを1か所の一式に.md）が入ったら READY を true にする */
+  var READY = false;
+  function ok(o){ return !!(READY && o && (o.k === "switch" || o.k === "outlet") && window.CAT705 && typeof CAT705.openEq === "function"); }
+  function pick(o, cb){
+    if (!ok(o)) return;
+    CAT705.openEq(o, "sw", function(sa){
+      try { if (typeof toast === "function") toast((o.k === "outlet" ? "コンセント" : "スイッチ") + "を「" + ((sa && sa.cat705 && sa.cat705.label) || "") + "」にしました（見積は定価×掛率＋配線・取付）"); } catch(e){}
+      try { if (cb) cb(sa); } catch(e){}
+      try { if (window.RITTAI && RITTAI.sync) RITTAI.sync(); } catch(e){}
+    });
+  }
+  window.SW1074 = { ok: ok, pick: pick, ready: function(v){ if (arguments.length) READY = !!v; return READY; } };
 })();
 </script>
