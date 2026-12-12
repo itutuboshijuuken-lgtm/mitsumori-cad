@@ -116,7 +116,7 @@
     h += "<h4>分けて見る</h4><div class=\"gr\">" + G.map(function(g){ var n = L.filter(function(e){ return e.group === g; }), ms = []; n.forEach(function(e){ var m = mk(e); if (ms.indexOf(m) < 0) ms.push(m); });
       return '<button type="button" class="cg" data-g="' + esc(g) + '">' + esc(gname(g)) + "<small>" + ms.length + "メーカー・" + n.length + "種類</small></button>"; }).join("") + "</div>";
     h += '<p class="nt">値段は「お客さんに出す値段」です（アプリの利益率を入れた値段）。仕入れの値段は、商品を開いて［仕入れを見る］を押した時だけ出ます。</p>';
-    body.innerHTML = h; prices(F.concat(R));
+    body.innerHTML = h; samePics1083(); prices(F.concat(R));
   }
   /* ===== CAD-1082（翔伍 12/12「まだわかりにくい」→ 選んだ案：大きさをそろえる・シリーズでまとめる）=====
      ① 上で大きさを選ぶと（風呂 1216/1616/1620・キッチン 1800〜2550・洗面 600〜900）、どの商品もその大きさの一番安い値段でくらべる。
@@ -154,6 +154,9 @@
       var tl = box.querySelector(".tl1082"); if (tl){ var rows = Array.prototype.slice.call(tl.children); rows.sort(function(a, b){ var ca = (R.filter(function(r){ return r.e.file === a.dataset.f; })[0] || {}).c, cb = (R.filter(function(r){ return r.e.file === b.dataset.f; })[0] || {}).c; ca = ca > 0 ? ca : 1e12; cb = cb > 0 ? cb : 1e12; return ca - cb; }).forEach(function(x){ tl.appendChild(x); }); }
     });
   }
+  /* CAD-1083（翔伍 12/12「絵も全部一緒ならなくていいね」）：一覧の見本の絵が全部同じ時は出さない（違いを見せない絵は場所を取るだけ）。
+     キッチンの I型・L型・対面、トイレのタンク付き・タンクレスのように絵が分かれる時は残す */
+  function samePics1083(){ var im = body.querySelectorAll('img[src*="catalog-img/perse/"]'), u = {}; im.forEach(function(x){ u[x.getAttribute("src")] = 1; }); if (Object.keys(u).length <= 1) im.forEach(function(x){ x.remove(); }); }
   function lazyFam1082(B){
     var F = {}; B.forEach(function(e){ var k = famKey1082(e); (F[k] = F[k] || []).push(e); });
     var boxes = []; body.querySelectorAll(".fam1082[data-famk]").forEach(function(x){ boxes.push([x, F[x.dataset.famk] || []]); });
@@ -168,13 +171,13 @@
     var h = '<h4 style="margin-top:4px">' + esc(gname(V.g)) + "（" + A.length + "種類）</h4>";
     if (ms.length > 1) h += '<div class="ch"><button type="button" data-m="" aria-pressed="' + !cm + '">すべて</button>' + ms.map(function(m){ return '<button type="button" data-m="' + esc(m) + '" aria-pressed="' + (m === cm) + '">' + esc(m) + "</button>"; }).join("") + "</div>";
     h += fams1082(B);
-    body.innerHTML = h; lazyFam1082(B);
+    body.innerHTML = h; samePics1083(); lazyFam1082(B);
   }
   function find(L){
     var T = V.s.split(/[\s　]+/).filter(Boolean), W = T.filter(function(t){ return !/^\d{3,4}$/.test(t); });
     var R = L.filter(function(e){ var s = (mk(e) + " " + (e.seriesName || e.series || "") + " " + gname(e.group) + " " + e.group).toLowerCase(); return W.every(function(t){ return s.indexOf(t.toLowerCase()) >= 0; }); });
     body.innerHTML = R.length ? "<h4>" + R.length + "件</h4>" + R.slice(0, 60).map(function(e){ return item(e, gname(e.group)); }).join("") : '<p style="font-size:14px">見つかりませんでした。言葉を短くしてみてください（例：「サザナ」「トイレ」）。</p>';
-    lazyPrices1080(R.slice(0, 60));   /* CAD-1081：見えた行から値段を読む */
+    samePics1083(); lazyPrices1080(R.slice(0, 60));   /* CAD-1081：見えた行から値段を読む */
   }
   /* 並びの右に「お客さんに出す値段〜」。CAD-886(J)：stdSel（標準構成）があればその価格、無ければいちばん安い組み合わせ */
   function prices(E){
