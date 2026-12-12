@@ -98,7 +98,7 @@
     return f ? "<img src='https://raw.githubusercontent.com/itutuboshijuuken-lgtm/mitsumori-cad/data/data/catalog-img/perse/" + f + ".png' alt='' loading='lazy' style='flex:0 0 auto;width:56px;height:56px;object-fit:cover;border-radius:8px;background:#F4F1EA' onerror=\"this.remove()\">" : "";
   }
   function im903b(v){ return (v && typeof v.img === "string" && /^data\/[\w\-\/.]+\.(png|jpe?g|webp)$/i.test(v.img)) ? "<img src='https://raw.githubusercontent.com/itutuboshijuuken-lgtm/mitsumori-cad/data/" + v.img + "' alt='' loading='lazy' style='display:block;width:64px;height:64px;object-fit:contain;margin:0 auto 2px;border-radius:6px;background:#F4F1EA' onerror=\"this.remove()\">" : ""; }   /* CAD-903：選択肢の絵 */
-  /* CAD-1080（翔伍 12/12「これなにが違うのか全然わかりません」）：同じ絵と名前だけでは違いが分からないので、グレード（普及・中級・高級）と、
+  /* CAD-1081（翔伍 12/12「これなにが違うのか全然わかりません」）：同じ絵と名前だけでは違いが分からないので、グレード（普及・中級・高級）と、
      ひとこと（tags.say：何が標準か）を名前の下に出す。値段は、見えた行から読む（前は30種類より多いと値段を出していなかった） */
   function item(e, sub){ var tg = e.tags || {}, sb = [mk(e), tg.grade || "", sub || ""].filter(Boolean).join("・");
     return '<button type="button" class="it" data-f="' + esc(e.file) + '">' + perse903(e) + '<span class="n">' + esc(String(e.seriesName || e.series || "")) + "<small>" + esc(sb) + "</small>" + (tg.say ? '<span class="sy">' + esc(tg.say) + "</span>" : "") + "</span>" + '<span class="p" data-pf="' + esc(e.file) + '"></span></button>'; }
@@ -130,7 +130,7 @@
     var T = V.s.split(/[\s　]+/).filter(Boolean), W = T.filter(function(t){ return !/^\d{3,4}$/.test(t); });
     var R = L.filter(function(e){ var s = (mk(e) + " " + (e.seriesName || e.series || "") + " " + gname(e.group) + " " + e.group).toLowerCase(); return W.every(function(t){ return s.indexOf(t.toLowerCase()) >= 0; }); });
     body.innerHTML = R.length ? "<h4>" + R.length + "件</h4>" + R.slice(0, 60).map(function(e){ return item(e, gname(e.group)); }).join("") : '<p style="font-size:14px">見つかりませんでした。言葉を短くしてみてください（例：「サザナ」「トイレ」）。</p>';
-    lazyPrices1080(R.slice(0, 60));   /* CAD-1080：見えた行から値段を読む */
+    lazyPrices1080(R.slice(0, 60));   /* CAD-1081：見えた行から値段を読む */
   }
   /* 並びの右に「お客さんに出す値段〜」。CAD-886(J)：stdSel（標準構成）があればその価格、無ければいちばん安い組み合わせ */
   function prices(E){
