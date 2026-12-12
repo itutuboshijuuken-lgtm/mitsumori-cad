@@ -105,6 +105,7 @@ function drawPrice(){
   } catch(e){}
   $("workList").innerHTML = WORK.map(([k, n, u]) => `<button class="set" data-wk="${k}" type="button"><span>${n}<small>${u}</small></span><b>${k === "daikuTsubo" ? fmt(PR.work[k] || WORK.find(x => x[0] === k)[4]) : PR.work[k] ? fmt(PR.work[k]) : `<span class="kari">仮</span> ${fmt(WORK.find(x => x[0] === k)[4])}`}</b></button>`).join("") + `<p class="hint">「仮」は全国の目安です。自分の単価を入れると置き換わります。</p><p class="hint">「大工手間 基本坪単価」には初期値（坪${fmt(WORK.find(x => x[0] === "daikuTsubo")[4])}円・棟上げ込み）が入っています。自分の単価に変えられます（新築・増築の大工手間の基本になります）。階段の取付手間は段あたりの単価です。</p>`;   /* CAD-391 */
   $("workList").querySelectorAll("[data-wk]").forEach(b => b.onclick = () => { const w = WORK.find(x => x[0] === b.dataset.wk); openPad({title: w[1], sub: w[0] === "daikuTsubo" ? (PR.work[w[0]] ? "原価の単価（空のまま決定で初期値に戻ります）" : `初期値 ${fmt(w[4])}円/坪（棟上げ込み）で計算しています。自分の単価に変えられます`) : PR.work[w[0]] ? "原価の単価" : `今は平均 ${fmt(w[4])}（仮）`, unit: w[2], value: PR.work[w[0]] || (w[0] === "daikuTsubo" ? w[4] : ""), done: v => { PR.work[w[0]] = v || 0; saveP(); drawPrice(); }}); });   /* CAD-391：基本坪単価の案内 */
+  try { drawStore1079(); } catch(e){ console.warn("CAD-1079", e); }
   if (window.__drawKake379) window.__drawKake379();
 }
 function editItem(i, preset, after){
@@ -313,4 +314,69 @@ function custApply(d, sh){
   S.custTx = "";
   save(); custImgs = []; $("modal").hidden = true; toast("反映しました。寸法と内容をご確認ください");
   go(S.mode === "pt" ? 4 : S.edges ? 2 : 1);
+}
+
+/* ===== CAD-1079（翔伍 12/5「建材屋と店頭＋運ぶ手間をくらべて提案するまで。見積の値段は［切り替える］を押した時だけ変わる」・12/12「やれることやって」）=====
+   単価表のいちばん上に「ホームセンターの値段とくらべる」。じゅうちゃんが集めた店の値段（枝 data の data/store/、税抜）を［店の値段を読む］で読み、
+   単価表の板（厚さ・幅・長さが同じ物）ごとに、店の値段＋取りに行く手間（往復の時間×大工1人工÷8時間 ÷ 1回に積む枚数）と今の値段をくらべる。
+   店の方が安い時だけ［切り替える］を出し、押した時だけ単価表の値段が変わる（「自分」の値段になる）。片道の分数・1回に積む枚数は押して変えられる（初めは 10分・25枚）。
+   店の行がアプリのどの材料と同じかは、行の app（じゅうちゃんに頼んだ印）を使い、無い間は下の表で決める（確かな物だけ）。 */
+const STORE_MAP1079 = { "gb95-36": ["石膏ボード", 9.5, 910, 1820], "gb125-36": ["石膏ボード", 12.5, 910, 1820], "gb95-38": ["石膏ボード", 9.5, 910, 2420], "gb125-38": ["石膏ボード", 12.5, 910, 2420],
+  "kc5-36": ["ケイカル板", 5, 910, 1820], "kc6-36": ["ケイカル板", 6, 910, 1820], "kg9": ["構造用合板", 9, 910, 1820], "sh9": ["構造用合板", 9, 910, 1820], "kg12": ["構造用合板", 12, 910, 1820], "sh12": ["構造用合板", 12, 910, 1820], "kg24": ["構造用合板", 24, 910, 1820] };
+let store1079 = null, storeBusy1079 = false, storeErr1079 = "";
+function storeBase1079(){ let b = ""; try { b = window.CAT705 && CAT705.base ? CAT705.base() : ""; } catch(e){} return String(b || "https://raw.githubusercontent.com/itutuboshijuuken-lgtm/mitsumori-cad/data/data/catalog/").replace(/catalog\/?$/, "store/"); }
+function storeSet1079(){ PR.store1079 = Object.assign({ min: 10, n: 25 }, PR.store1079 || {}); return PR.store1079; }
+function carry1079(){ const s = storeSet1079(), day = +(PR.work && PR.work.ninku) || 25000; return Math.round(day / 8 * (s.min * 2 / 60) / Math.max(1, s.n)); }
+function specOf1079(r){ if (r && r.app && r.app.cat) return [r.app.cat, +r.app.t || 0, +r.app.w || 0, +r.app.len || 0]; return STORE_MAP1079[r && r.id] || null; }
+function loadStore1079(){
+  const B = storeBase1079(), get = u => fetch(u, { cache: "no-cache" }).then(r => { if (!r.ok) throw new Error(r.status); return r.json(); });
+  return get(B + "index.json").then(ix => Promise.all((Array.isArray(ix) ? ix : []).map(c => get(B + c.file).then(d => ({ name: d.chainName || c.chainName || c.chain, checked: c.checked || "", rows: Array.isArray(d.rows) ? d.rows : [] })).catch(() => null)))).then(a => { store1079 = a.filter(Boolean); return store1079; });
+}
+function storeRows1079(){
+  const carry = carry1079(), out = [];
+  PR.items.forEach((it, i) => {
+    if (!it || !(it.t > 0) || !(it.w > 0) || !(it.len > 0)) return;
+    const by = {};
+    (store1079 || []).forEach(c => c.rows.forEach(r => {
+      const sp = specOf1079(r), p = +(r && r.price);
+      if (!sp || sp[0] !== it.cat || Math.abs(sp[1] - it.t) > .6 || Math.abs(sp[2] - it.w) > 15 || Math.abs(sp[3] - it.len) > 15 || !(p > 0) || (r.qty && +r.qty !== 1)) return;
+      const o = { chain: c.name, p: p, total: p + carry, checked: r.checked || c.checked || "" };
+      if (!by[c.name] || by[c.name].total > o.total) by[c.name] = o;   /* 同じ店に同じ物が2つある時は安い方 */
+    }));
+    const list = Object.values(by).sort((a, b) => a.total - b.total);
+    if (list.length) out.push({ i: i, it: it, now: Math.round((+it.price || 0) / (+it.qty || 1)), list: list });
+  });
+  return out;
+}
+function drawStore1079(){
+  const pl = $("priceList"); if (!pl) return;
+  const bx = document.createElement("div"); bx.id = "store1079";   /* 立米単価の箱（m3box873）とは別の印にする（CAD-1005 がその箱を探すため） */
+  bx.style.cssText = "border:1px solid var(--line,#D7DEE6);border-radius:12px;padding:10px 12px;margin:0 0 12px;background:var(--card,#fff)";
+  pl.insertBefore(bx, pl.firstChild);
+  const s = storeSet1079(), carry = carry1079();
+  let h = `<div style="font-weight:700;font-size:15px">ホームセンターの値段とくらべる</div><p class="hint" style="font-size:12px;margin:4px 0">店の値段（税抜）に、取りに行く手間を足してくらべます。見積の値段は［切り替える］を押した時だけ変わります。</p>
+    <div class="row" style="gap:6px;margin:4px 0"><button class="btn sub" id="st1079min" type="button">片道 ${s.min}分</button><button class="btn sub" id="st1079n" type="button">1回に ${s.n}枚</button></div>
+    <p class="hint" style="font-size:12px;margin:2px 0 6px">運ぶ手間：1枚 ${fmt(carry)}円（往復${s.min * 2}分 × 大工1人工 ${fmt(+(PR.work && PR.work.ninku) || 25000)}円 ÷ 8時間 ÷ ${s.n}枚）</p>`;
+  if (!store1079) h += `<button class="btn pri" id="st1079go" type="button" style="width:100%">${storeBusy1079 ? "読んでいます…" : "店の値段を読む"}</button>` + (storeErr1079 ? `<p class="hint" style="color:var(--ng)">${esc(storeErr1079)}</p>` : "");
+  else {
+    const rows = storeRows1079();
+    h += rows.length ? rows.map(r => { const b = r.list[0], cheap = b.total < r.now;
+      return `<div style="border-top:1px solid var(--line,#E3E8EE);padding:8px 0 4px"><div>${esc(r.it.name)}</div>
+        <div style="font-size:13px;margin-top:2px">今 <b>${fmt(r.now)}円</b> ／ ${esc(b.chain)} ${fmt(b.p)}＋運ぶ${fmt(carry)}＝<b>${fmt(b.total)}円</b>${cheap ? `（1枚 ${fmt(r.now - b.total)}円 安い）` : "（今の方が安い）"}</div>
+        ${r.list.length > 1 ? `<div class="hint" style="font-size:12px">ほか：${r.list.slice(1).map(o => esc(o.chain) + " " + fmt(o.p)).join("・")}</div>` : ""}
+        ${cheap ? `<button class="btn pri" data-sw1079="${r.i}" type="button" style="margin-top:4px">${esc(b.chain)}に切り替える</button>` : ""}</div>`; }).join("")
+      : `<p class="hint">単価表の板に、くらべられる店の値段がまだありません。</p>`;
+  }
+  bx.innerHTML = h;
+  const re = () => drawPrice();
+  if ($("st1079go")) $("st1079go").onclick = () => { if (storeBusy1079) return; storeBusy1079 = true; storeErr1079 = ""; re(); loadStore1079().catch(() => { storeErr1079 = "店の値段を読めませんでした。電波のある所でもう一度押してください"; }).then(() => { storeBusy1079 = false; re(); }); };
+  $("st1079min").onclick = () => openPad({ title: "店まで片道の時間", sub: "現場（または家）から店までの片道", unit: "分", value: s.min, done: v => { if (v != null && v > 0){ PR.store1079.min = Math.round(v); saveP(); } re(); } });
+  $("st1079n").onclick = () => openPad({ title: "1回に積める枚数", sub: "ボード・合板を1回で何枚運べるか", unit: "枚", value: s.n, done: v => { if (v != null && v >= 1){ PR.store1079.n = Math.round(v); saveP(); } re(); } });
+  bx.querySelectorAll("[data-sw1079]").forEach(b => b.onclick = () => {
+    const r = storeRows1079().find(x => x.i === +b.dataset.sw1079); if (!r) return; const o = r.list[0], it = PR.items[r.i];
+    askOK(`${it.name} を ${o.chain} の値段にしますか？（1枚 ${fmt(o.p)}円＋運ぶ手間 ${fmt(carry)}円＝${fmt(o.total)}円）`, "切り替える", () => {
+      it.price = o.total * (+it.qty || 1); it.kari = false; it.my = 1; it.src1079 = `${o.chain} ${o.checked}（店の値段${fmt(o.p)}円＋運ぶ手間${fmt(carry)}円）`;
+      saveP(); toast("切り替えました"); re();
+    });
+  });
 }
