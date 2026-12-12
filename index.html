@@ -9281,7 +9281,7 @@ function calc00(){
       });
     } catch (e198) { /* 引く量が取れない時は従来どおり引かない */ }
     if (!rmMode){
-      const fw0 = S.rfWall, wallN0 = Math.max(0, per * ch / 1e6 - openArea()) + (fw0 === "none" ? 0 : PI.area);
+      const fw0 = S.rfWall, wallN0 = Math.max(0, Math.max(0, per * ch / 1e6 - openArea()) + (fw0 === "none" ? 0 : PI.area) + wallDelta1088(ch));   /* CAD-1088：座上げの部屋の分 */
       scopes.push({label: null, area, wallN: wallN0, ff: S.rfFloor, fw: fw0, fc: S.rfCeil, wm: S.rfWallMat, cm: S.rfCeilMat, ccur: S.rfCeilCur || "board", maw: !!S.rfMawari, tat: tatArea(), zcut: zoneFinCut(), ecu: cuts198.houseFloor, ccW: cuts198.houseW, ccC: cuts198.houseC, perOki: per, perHab: (() => { const b958 = per + PI.lenFloor * 2 + (PI.lenFuka || 0); let d958 = 0; try { d958 = roomStats(ch).reduce((a, m) => a + uchiDed958(m), 0); } catch(e){} return Math.max(b958 * 0.5, b958 - d958); })(), uchi958: (() => { try { return roomStats(ch).some(m => uchiDed958(m) > 0); } catch(e){ return false; } })(),   /* CAD-385: ふかし面の足元・天井際も1面分 */ dim: [R.b.w, R.b.h], sd954: (typeof sides954 === "function" && R.b && R.b.x0 != null) ? sides954(R.b) : null, hab: null, jr: () => joistRuns(R.b.w >= R.b.h)});
     } else {
       roomStats(ch).forEach(m => {
@@ -9532,7 +9532,8 @@ if (cut198 > 0){ const fo198 = Math.min(clOld, cut198); clOld -= fo198; clNew = 
   /* CAD-1009：合算中（1階に2階の間仕切りを足した状態）でも、間仕切りの壁の面積は階ごとに分ける（前は2階の間仕切りも1階の天井高で1階の壁に入っていた）。
      2階の間仕切りは印 fl2（mergeUpperFloor）。2階の分は2階の天井高・2階の窓（ドアの穴）で数える。合計はほぼ同じ（天井高が同じなら同じ） */
   const PS1009 = (two && (S.parts2D || []).some(q => q && q.fl2)) ? (() => { const allP = S.parts2D, allS = S.sashes; try { S.parts2D = allP.filter(q => !q.fl2); const a1 = partInfo(S.ch).area; S.parts2D = allP.filter(q => q.fl2); S.sashes = (allS || []).filter(sa => sa.fl === 2); const a2 = partInfo(S.ch2).area; return {a1, a2}; } catch(e){ return null; } finally { S.parts2D = allP; S.sashes = allS; } })() : null;
-  const inner1 = Math.max(0, perI * S.ch / 1e6 - opF(1)) + (PS1009 ? PS1009.a1 : PI1.area), inner2 = two ? Math.max(0, perI * S.ch2 / 1e6 - opF(2)) + (PS1009 ? PS1009.a2 : 0) : 0;
+  const d1088 = f => { try { const bc = f === 2 ? (+S.ch2 || +S.ch || 2400) : (+S.ch || 2400); return two ? withFloor416(f, () => wallDelta1088(bc)) : wallDelta1088(bc); } catch(e){ return 0; } };   /* CAD-1088：部屋ごとの天井の高さ・座上げの分だけ、内壁の面積を増減 */
+  const inner1 = Math.max(0, Math.max(0, perI * S.ch / 1e6 - opF(1)) + (PS1009 ? PS1009.a1 : PI1.area) + d1088(1)), inner2 = two ? Math.max(0, Math.max(0, perI * S.ch2 / 1e6 - opF(2)) + (PS1009 ? PS1009.a2 : 0) + d1088(2)) : 0;
   const topGL = Hk + R.topRise + 60 * n + 105 + S.kiso;
   let ashibaA = (wallLen + 2000) * (topGL + 1000) / 1e6, ashG = {L: wallLen, runs: 0, hh: topGL, full: true};
   if (S.gaiMode === "pick"){   // 選んだ面だけに足場を組む：長さは選んだ面＋端の分、高さは2階を張るなら全体・1階だけなら1階分
@@ -11187,6 +11188,25 @@ function uchi954(cb, sd){ sd = sd || sides954(cb); const f = q => q.p / 2 + q.b;
 /* CAD-958（2-1）：巾木・回り縁を内々で拾う。部屋の芯々のまわりと内々のまわりの差（壁の中 CAD-954 の 柱/2＋ボード で縮む分）。
    角の数に関係なく、四角に縮めた差（芯々の四角 − 内々の四角）がそのまま部屋のまわりの差になる。取れない部屋は0（今のまま） */
 function uchiDed958(m){ try { const cb = coreBB951(m), u = uchi954(cb), d = 2 * (cb.w + cb.h) - 2 * (u.w + u.h); return d > 0 && d < 3000 ? d : 0; } catch(e){ return 0; } }
+/* CAD-1088（翔伍 12/12「天井高部屋ごとに違う時の設定しようがない」「座上げされてる部屋は自動で計算してあげてよ」）：
+   座上げ（小上がり flAge・置き床 flOki）が部屋の床の8割以上を覆っている時、その高さ（FL+○○）を返す。部屋の中の床から天井までは、その分だけ低い。
+   天井そのものの高さ（roomChOf・立体）は変えない（天井は家の床から測った高さのまま。床だけ上がる） */
+function roomRaise1088(r){
+  try {
+    if (!r || !r.cells || !r.cells.length) return 0;
+    const T = (S.tatami || []).filter(t => t && (t.kind === "flAge" || t.kind === "flOki")); if (!T.length) return 0;
+    const R = roomsCalc(), st = R.st; let best = 0, bh = 0;
+    T.forEach(t => { const rw = (t.raw && typeof t.raw === "object") ? t.raw : {}, dt = rw.det || {}, h = +(rw.h != null ? rw.h : dt.h) || (t.kind === "flAge" ? 300 : 100);
+      const x0 = Math.min(t.x0, t.x1), x1 = Math.max(t.x0, t.x1), y0 = Math.min(t.y0, t.y1), y1 = Math.max(t.y0, t.y1); let n = 0;
+      r.cells.forEach(c => { const x = R.b.x0 + ((c % R.NX) + 0.5) * st, y = R.b.y0 + (Math.floor(c / R.NX) + 0.5) * st; if (x > x0 && x < x1 && y > y0 && y < y1) n++; });
+      if (n > best){ best = n; bh = h; } });
+    return best >= r.cells.length * 0.8 && bh > 0 && bh < 1500 ? Math.round(bh) : 0;
+  } catch(e){ return 0; }
+}
+/* CAD-1088：部屋ごとの高さ（決めた高さ・座上げ）で、壁の面積がどれだけ増減するか（㎡）。家全体の天井高 base で数えた見積に足す */
+function wallDelta1088(base){
+  try { return roomStats(base).reduce((a, m) => a + m.per * (Math.max(0, (roomChOf(m.r) || base) - (m.raise || 0)) - base) / 1e6, 0); } catch(e){ return 0; }
+}
 function roomStats(ch){
   /* ===== 段階2・画面7：roomStats（旧連鎖 blk24 → 本体 を畳み込み） =====
      実行順は元の連鎖通り：本体 → blk24 後段（戻り配列の各要素へ勾配の面積補正 cf と補正後の面積 ca を入れる）。
@@ -11236,7 +11256,7 @@ function roomStats(ch){
       if (dzs192.some(z => x > z.x0 && x < z.x1 && y > z.y0 && y < z.y1) && !(S.tatami || []).some(t => x > t.x0 && x < t.x1 && y > t.y0 && y < t.y1)) n++; });
     m.zcut = n * st * st / 1e6 * ka;
   });
-  ms.forEach(m => { m.wall = Math.max(0, m.per * (roomChOf(m.r) || ch) / 1e6 - m.open); m.tat = Math.min(m.tat, m.area); m.zcut = Math.min(m.zcut || 0, Math.max(0, m.area - m.tat)); });
+  ms.forEach(m => { m.raise = roomRaise1088(m.r); m.wall = Math.max(0, m.per * Math.max(0, (roomChOf(m.r) || ch) - m.raise) / 1e6 - m.open);   /* CAD-1088：座上げの部屋は、その分だけ壁が低い */ m.tat = Math.min(m.tat, m.area); m.zcut = Math.min(m.zcut || 0, Math.max(0, m.area - m.tat)); });
   return ms;
   })(ch);
   if (HB.__rsSeg24){
@@ -63359,6 +63379,7 @@ body.k2z #modal .mbox button[aria-pressed="true"]{
     { id: "ch", tab: "天井", t: function(){ return md() === "zo" && S.floors === 2 ? "天井の高さ（1階）" : "天井の高さ"; }, sub: "床から天井まで（mm）", get: function(){ return String(+S.ch || 2400); }, cols: 3,
       opts: function(){ return chOpts("ch"); }, set: chSet("ch") },
     { id: "ch2", tab: "天井", m: "zo", show: function(){ return S.floors === 2; }, t: "天井の高さ（2階）", get: function(){ return String(+S.ch2 || 2400); }, cols: 3, opts: function(){ return chOpts("ch2"); }, set: chSet("ch2") },
+    { note: "rch1088", tab: "天井", m: null, html: function(){ return rchHtml1088(); }, sig: function(){ return rchSig1088(); } },   /* CAD-1088：部屋ごとの天井の高さ */
     { id: "gbC", tab: "天井", show: function(){ return (S.rfCeilMat || "cloth") !== "lami" && (md() === "zo" || /^(base|board|frame)$/.test(rfC())); }, t: "天井のボード", sub: "3×6 1枚の単価", get: function(){ return S.gbC || "石膏ボード 9.5"; }, cols: 3,
       opts: function(){ return gbOpts(GBC); }, set: function(v){ setS("gbC", v); }, add: { kind: "board", key: "gbC" } },
     { id: "lamiT", tab: "天井", show: function(){ return S.rfCeilMat === "lami" && (md() === "zo" || rfC() !== "none"); }, t: "ラミテンの厚み", sub: "化粧してある石膏ボード（クロスは貼らない）", get: function(){ return String(+S.lamiT || 5.5); },
@@ -63444,7 +63465,57 @@ body.k2z #modal .mbox button[aria-pressed="true"]{
       h += '<button type="button" aria-pressed="' + !!o.on + '" class="o840' + (o.on ? " on" : "") + (o.my ? " my" : "") + '" data-r840="' + r.id + '" data-v="' + esc(o.v) + '"><b>' + esc(o.label) + "</b>" + (P ? "<span>" + ptxt(P) + "</span>" : "") + "</button>"; });
     return h + "</div>";
   }
-  function noteHtml(r){ return '<p class="n840">' + esc(r.txt) + "</p>"; }
+  function noteHtml(r){ if (r.html){ try { return r.html(); } catch(e){ return ""; } } return '<p class="n840">' + esc(r.txt) + "</p>"; }
+  /* ---------- CAD-1088（翔伍 12/12「天井高部屋ごとに違う時の設定しようがない」「座上げされてる部屋は自動で計算してあげてよ」）：
+     天井タブに部屋の一覧。押すと高さを選ぶ。データはリフォームの「部屋の仕上げ」の天井の高さ（roomFin の ch）と同じ物。
+     座上げ（小上がり・置き床）の部屋は、部屋の中の床から天井までを自動で低く出す（roomRaise1088）。見積の壁の面積も同じ高さで数える ---------- */
+  function fl1088(){ return md() === "zo" && S.floors === 2 && Array.isArray(S.fl) && S.fl.length > 1 ? [1, 2] : [0]; }
+  function base1088(f){ return f === 2 ? (+S.ch2 || +S.ch || 2400) : (+S.ch || 2400); }
+  function rooms1088(f){
+    var run = function(){ var bc = base1088(f), L = [];
+      try { roomStats(bc).forEach(function(m){ if (!(m.area >= 0.5)) return; var e = roomFinOf(m.r) || {}; L.push({ cid: m.cid, nm: roomLbl(m.r), ch: +e.ch || 0, sl: !!(e.sl && e.sl.lo > 0), raise: m.raise || 0, base: bc }); }); } catch(e){}
+      return L; };
+    try { return f ? withFloor416(f, run) : run(); } catch(e){ return []; }
+  }
+  function rchSig1088(){ return fl1088().map(function(f){ return rooms1088(f).map(function(o){ return o.cid + o.nm + o.ch + o.raise + (o.sl ? "s" : "") + o.base; }).join(","); }).join("/"); }
+  function txt1088(o){ var eff = (o.ch || o.base) - o.raise; return o.sl ? "勾配天井" : fmt(eff) + (o.raise ? "（座上げ" + fmt(o.raise) + "）" : o.ch ? "（変えた）" : "（同じ）"); }
+  function rchHtml1088(){
+    var F = fl1088(), h = '<div class="h840"><div class="t840">部屋ごとの天井の高さ<small>変えていない部屋は、上の天井の高さと同じ。座上げの部屋は、その分だけ自動で低くなります</small></div></div>', n = 0;
+    F.forEach(function(f){ var L = rooms1088(f); if (!L.length) return; n += L.length;
+      if (F.length > 1) h += '<div style="font-size:13px;font-weight:800;margin:10px 0 0">' + (f === 2 ? "2階" : "1階") + "</div>";
+      h += L.map(function(o){ var chg = !!(o.ch || o.raise || o.sl);
+        return '<button type="button" data-rch1088="' + f + "|" + esc(o.cid) + '" style="display:flex;justify-content:space-between;align-items:center;gap:8px;width:100%;min-height:46px;margin-top:6px;padding:0 12px;font-size:15px;text-align:left"><span>' + esc(o.nm) + '</span><b style="font-weight:' + (chg ? 800 : 500) + ";color:" + (chg ? "#2563B0" : "#6B7280") + '">' + esc(txt1088(o)) + "</b></button>"; }).join("");
+    });
+    return n ? h : "";
+  }
+  function set1088(f, cid, v){
+    var run = function(){ var R = roomsCalc(), r = R.byCid[cid]; if (!r) return null;
+      var at = function(e){ var i = Math.floor((e.p[0] - R.b.x0) / R.st), j = Math.floor((e.p[1] - R.b.y0) / R.st); return i >= 0 && j >= 0 && i < R.NX && j < R.NY && R.comp[j * R.NX + i] === r.cid; };
+      var cur = Object.assign({}, roomFinOf(r) || {}); delete cur.p; if (v) cur.ch = v; else delete cur.ch;
+      var A = (S.roomFin || []).filter(function(e){ return !at(e); });
+      if (cur.f || cur.w || cur.c || cur.t || cur.cur || cur.wm || cur.cm || cur.cc || cur.mw || cur.manual || cur.ch || cur.sl || cur.rr || cur.wc || cur.cl) A.push(Object.assign({ p: r.p.slice() }, cur));
+      return A; };
+    var idx = f === 2 ? 1 : 0, other = !!f && Array.isArray(S.fl) && S.fl.length > 1 && idx !== S.fi;
+    var A = null; try { A = f ? withFloor416(f, run) : run(); } catch(e){} if (!A) return;
+    try { pushUndo(); } catch(e){}
+    if (other){ var sn = S.fl[idx] && S.fl[idx].snap; if (sn) sn.roomFin = A; } else S.roomFin = A;
+    try { save(); } catch(e){} render(true);
+  }
+  function open1088(key){
+    var k = String(key).split("|"), f = +k[0], cid = k.slice(1).join("|"), o = rooms1088(f).filter(function(x){ return String(x.cid) === cid; })[0];
+    var mb = $("mbox"), mo = $("modal"); if (!o || !mb || !mo) return;
+    var V = [2100, 2200, 2300, 2400, 2500, 2600, 2700], cur = o.ch || 0;
+    var chip = function(v, t){ return '<button type="button" data-v1088="' + v + '" aria-pressed="' + (cur === v) + '" style="min-height:48px;font-size:15px;' + (cur === v ? "background:#1F2937;color:#fff" : "") + '">' + t + "</button>"; };
+    mb.innerHTML = "<h3>" + esc(o.nm) + "の天井の高さ</h3><p class='hint' style='margin:0 0 6px'>床（FL）から天井まで（mm）" + (o.raise ? "。この部屋は座上げ" + fmt(o.raise) + "なので、部屋の中の床からは " + fmt(o.raise) + " 低くなります（自動）" : "") + (o.sl ? "。勾配天井にしてある部屋は、勾配の高さが先に使われます" : "") + "</p>"
+      + '<div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px">' + chip(0, "同じ（" + fmt(o.base) + "）") + V.filter(function(v){ return v !== o.base; }).map(function(v){ return chip(v, fmt(v)); }).join("") + '<button type="button" data-v1088="pad" style="min-height:48px;font-size:15px">ほか</button></div>'
+      + '<button type="button" data-x1088="1" style="width:100%;margin-top:10px;min-height:44px">閉じる</button>';
+    mo.hidden = false;
+    mb.querySelector("[data-x1088]").onclick = function(){ mo.hidden = true; };
+    mb.querySelectorAll("[data-v1088]").forEach(function(b){ b.onclick = function(){ var v = b.dataset.v1088; mo.hidden = true;
+      if (v === "pad"){ openPad({ title: o.nm + "の天井の高さ", sub: "床（FL）から天井まで", unit: "mm", value: cur || o.base, done: function(x){ if (x) set1088(f, cid, Math.max(1800, Math.min(9000, Math.round(x)))); } }); return; }
+      set1088(f, cid, +v || 0); }; });
+  }
+  document.addEventListener("click", function(ev){ var b = ev.target && ev.target.closest && ev.target.closest("[data-rch1088]"); if (!b) return; ev.preventDefault(); ev.stopPropagation(); open1088(b.dataset.rch1088); }, true);
   function danHtml(key){ var P = pw(key)(); return '<div class="pl840"><span>単価 ' + ptxt(P) + '</span><button type="button" class="ed840" data-dan840="' + key + '">✎ 単価</button></div>'; }
   function danRow(key){ var b = document.querySelector('#st4 .sprow [data-dan="' + key + '"]'); return b ? b.closest(".sprow") : null; }
   function build(st){
@@ -63483,7 +63554,7 @@ body.k2z #modal .mbox button[aria-pressed="true"]{
     var tabs = tabsNow(); if (tabs.indexOf(cur) < 0) cur = tabs[0];
     var sig = [md(), cur, pro(), JSON.stringify(PR.my840 || {}), JSON.stringify(S.my840sel || {})].join("|") + "|" + ROWS.map(function(r){
       if (!vis(r)) return "-"; if (r.block) return r.dan ? r.dan + (S[r.dan] ? 1 : 0) + pw(r.dan)().p : "b" + slotIds(r).map(function(id){ var e = $(id); return e && !e.hidden ? 1 : 0; }).join("");
-      if (r.note) return "n"; var L; try { L = optsOf(r); } catch(e){ return "e"; }
+      if (r.note){ var sg = ""; try { sg = r.sig ? r.sig() : ""; } catch(e){} return "n" + sg; } var L; try { L = optsOf(r); } catch(e){ return "e"; }
       return r.get() + ":" + L.map(function(o){ var P = null; try { P = o.P ? o.P() : null; } catch(e){} return o.label + (P ? P.p + (P.avg ? "a" : "") : ""); }).join(",") + T(r); }).join("|");
     place();
     if (!force && sig === sigLast) return; sigLast = sig;
@@ -66671,7 +66742,7 @@ window.AREA816 = { get: function(){
 <script id="upd855">
 /* CAD-855：新しい版へ自動で切り替える。公開のたびに、この番号と version.json の番号をそろえる */
 (function(){
-  var V = "CAD-1087", K = "cadUpd855";
+  var V = "CAD-1088", K = "cadUpd855";
   window.APP_VER = V;
   function num(v){ var m = String(v || "").match(/(\d+)/); return m ? +m[1] : 0; }
   function go(v){ try { if (typeof save === "function") save(); } catch(e){} try { sessionStorage.setItem(K, v); } catch(e){} var c = ""; try { c = new URLSearchParams(location.search).get("cat") || ""; } catch(e){} location.replace(location.pathname + "?v=" + encodeURIComponent(v) + (c ? "&cat=" + encodeURIComponent(c) : "") + location.hash); }

@@ -40,6 +40,25 @@ function uchi954(cb, sd){ sd = sd || sides954(cb); const f = q => q.p / 2 + q.b;
 /* CAD-958（2-1）：巾木・回り縁を内々で拾う。部屋の芯々のまわりと内々のまわりの差（壁の中 CAD-954 の 柱/2＋ボード で縮む分）。
    角の数に関係なく、四角に縮めた差（芯々の四角 − 内々の四角）がそのまま部屋のまわりの差になる。取れない部屋は0（今のまま） */
 function uchiDed958(m){ try { const cb = coreBB951(m), u = uchi954(cb), d = 2 * (cb.w + cb.h) - 2 * (u.w + u.h); return d > 0 && d < 3000 ? d : 0; } catch(e){ return 0; } }
+/* CAD-1088（翔伍 12/12「天井高部屋ごとに違う時の設定しようがない」「座上げされてる部屋は自動で計算してあげてよ」）：
+   座上げ（小上がり flAge・置き床 flOki）が部屋の床の8割以上を覆っている時、その高さ（FL+○○）を返す。部屋の中の床から天井までは、その分だけ低い。
+   天井そのものの高さ（roomChOf・立体）は変えない（天井は家の床から測った高さのまま。床だけ上がる） */
+function roomRaise1088(r){
+  try {
+    if (!r || !r.cells || !r.cells.length) return 0;
+    const T = (S.tatami || []).filter(t => t && (t.kind === "flAge" || t.kind === "flOki")); if (!T.length) return 0;
+    const R = roomsCalc(), st = R.st; let best = 0, bh = 0;
+    T.forEach(t => { const rw = (t.raw && typeof t.raw === "object") ? t.raw : {}, dt = rw.det || {}, h = +(rw.h != null ? rw.h : dt.h) || (t.kind === "flAge" ? 300 : 100);
+      const x0 = Math.min(t.x0, t.x1), x1 = Math.max(t.x0, t.x1), y0 = Math.min(t.y0, t.y1), y1 = Math.max(t.y0, t.y1); let n = 0;
+      r.cells.forEach(c => { const x = R.b.x0 + ((c % R.NX) + 0.5) * st, y = R.b.y0 + (Math.floor(c / R.NX) + 0.5) * st; if (x > x0 && x < x1 && y > y0 && y < y1) n++; });
+      if (n > best){ best = n; bh = h; } });
+    return best >= r.cells.length * 0.8 && bh > 0 && bh < 1500 ? Math.round(bh) : 0;
+  } catch(e){ return 0; }
+}
+/* CAD-1088：部屋ごとの高さ（決めた高さ・座上げ）で、壁の面積がどれだけ増減するか（㎡）。家全体の天井高 base で数えた見積に足す */
+function wallDelta1088(base){
+  try { return roomStats(base).reduce((a, m) => a + m.per * (Math.max(0, (roomChOf(m.r) || base) - (m.raise || 0)) - base) / 1e6, 0); } catch(e){ return 0; }
+}
 function roomStats(ch){
   /* ===== 段階2・画面7：roomStats（旧連鎖 blk24 → 本体 を畳み込み） =====
      実行順は元の連鎖通り：本体 → blk24 後段（戻り配列の各要素へ勾配の面積補正 cf と補正後の面積 ca を入れる）。
@@ -89,7 +108,7 @@ function roomStats(ch){
       if (dzs192.some(z => x > z.x0 && x < z.x1 && y > z.y0 && y < z.y1) && !(S.tatami || []).some(t => x > t.x0 && x < t.x1 && y > t.y0 && y < t.y1)) n++; });
     m.zcut = n * st * st / 1e6 * ka;
   });
-  ms.forEach(m => { m.wall = Math.max(0, m.per * (roomChOf(m.r) || ch) / 1e6 - m.open); m.tat = Math.min(m.tat, m.area); m.zcut = Math.min(m.zcut || 0, Math.max(0, m.area - m.tat)); });
+  ms.forEach(m => { m.raise = roomRaise1088(m.r); m.wall = Math.max(0, m.per * Math.max(0, (roomChOf(m.r) || ch) - m.raise) / 1e6 - m.open);   /* CAD-1088：座上げの部屋は、その分だけ壁が低い */ m.tat = Math.min(m.tat, m.area); m.zcut = Math.min(m.zcut || 0, Math.max(0, m.area - m.tat)); });
   return ms;
   })(ch);
   if (HB.__rsSeg24){

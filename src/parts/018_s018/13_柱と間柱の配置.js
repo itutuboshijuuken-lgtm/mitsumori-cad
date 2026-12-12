@@ -1166,7 +1166,7 @@ function calc00(){
       });
     } catch (e198) { /* 引く量が取れない時は従来どおり引かない */ }
     if (!rmMode){
-      const fw0 = S.rfWall, wallN0 = Math.max(0, per * ch / 1e6 - openArea()) + (fw0 === "none" ? 0 : PI.area);
+      const fw0 = S.rfWall, wallN0 = Math.max(0, Math.max(0, per * ch / 1e6 - openArea()) + (fw0 === "none" ? 0 : PI.area) + wallDelta1088(ch));   /* CAD-1088：座上げの部屋の分 */
       scopes.push({label: null, area, wallN: wallN0, ff: S.rfFloor, fw: fw0, fc: S.rfCeil, wm: S.rfWallMat, cm: S.rfCeilMat, ccur: S.rfCeilCur || "board", maw: !!S.rfMawari, tat: tatArea(), zcut: zoneFinCut(), ecu: cuts198.houseFloor, ccW: cuts198.houseW, ccC: cuts198.houseC, perOki: per, perHab: (() => { const b958 = per + PI.lenFloor * 2 + (PI.lenFuka || 0); let d958 = 0; try { d958 = roomStats(ch).reduce((a, m) => a + uchiDed958(m), 0); } catch(e){} return Math.max(b958 * 0.5, b958 - d958); })(), uchi958: (() => { try { return roomStats(ch).some(m => uchiDed958(m) > 0); } catch(e){ return false; } })(),   /* CAD-385: ふかし面の足元・天井際も1面分 */ dim: [R.b.w, R.b.h], sd954: (typeof sides954 === "function" && R.b && R.b.x0 != null) ? sides954(R.b) : null, hab: null, jr: () => joistRuns(R.b.w >= R.b.h)});
     } else {
       roomStats(ch).forEach(m => {
@@ -1417,7 +1417,8 @@ if (cut198 > 0){ const fo198 = Math.min(clOld, cut198); clOld -= fo198; clNew = 
   /* CAD-1009：合算中（1階に2階の間仕切りを足した状態）でも、間仕切りの壁の面積は階ごとに分ける（前は2階の間仕切りも1階の天井高で1階の壁に入っていた）。
      2階の間仕切りは印 fl2（mergeUpperFloor）。2階の分は2階の天井高・2階の窓（ドアの穴）で数える。合計はほぼ同じ（天井高が同じなら同じ） */
   const PS1009 = (two && (S.parts2D || []).some(q => q && q.fl2)) ? (() => { const allP = S.parts2D, allS = S.sashes; try { S.parts2D = allP.filter(q => !q.fl2); const a1 = partInfo(S.ch).area; S.parts2D = allP.filter(q => q.fl2); S.sashes = (allS || []).filter(sa => sa.fl === 2); const a2 = partInfo(S.ch2).area; return {a1, a2}; } catch(e){ return null; } finally { S.parts2D = allP; S.sashes = allS; } })() : null;
-  const inner1 = Math.max(0, perI * S.ch / 1e6 - opF(1)) + (PS1009 ? PS1009.a1 : PI1.area), inner2 = two ? Math.max(0, perI * S.ch2 / 1e6 - opF(2)) + (PS1009 ? PS1009.a2 : 0) : 0;
+  const d1088 = f => { try { const bc = f === 2 ? (+S.ch2 || +S.ch || 2400) : (+S.ch || 2400); return two ? withFloor416(f, () => wallDelta1088(bc)) : wallDelta1088(bc); } catch(e){ return 0; } };   /* CAD-1088：部屋ごとの天井の高さ・座上げの分だけ、内壁の面積を増減 */
+  const inner1 = Math.max(0, Math.max(0, perI * S.ch / 1e6 - opF(1)) + (PS1009 ? PS1009.a1 : PI1.area) + d1088(1)), inner2 = two ? Math.max(0, Math.max(0, perI * S.ch2 / 1e6 - opF(2)) + (PS1009 ? PS1009.a2 : 0) + d1088(2)) : 0;
   const topGL = Hk + R.topRise + 60 * n + 105 + S.kiso;
   let ashibaA = (wallLen + 2000) * (topGL + 1000) / 1e6, ashG = {L: wallLen, runs: 0, hh: topGL, full: true};
   if (S.gaiMode === "pick"){   // 選んだ面だけに足場を組む：長さは選んだ面＋端の分、高さは2階を張るなら全体・1階だけなら1階分
