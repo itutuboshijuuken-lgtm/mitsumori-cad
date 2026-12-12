@@ -7350,6 +7350,7 @@ function drawRfTrees(){
   }
   document.querySelectorAll("[data-tree]").forEach(b => { b.onclick = () => rfTSet(b.dataset.tree); });
 }
+let hdmMk1080 = "";   /* CAD-1080：仕様の画面で、今ひらいているホールダウンのメーカー（画面だけの控え） */
 function drawSpec(){ if (!S.rfCur) S.rfCur = "wood"; try { drawRfRec(); } catch(e){} if (!S.rfWallMat) S.rfWallMat = "cloth"; if (!S.rfCeilMat) S.rfCeilMat = "cloth"; if (!S.rfCeilCur) S.rfCeilCur = "board"; try { drawRfRooms(); } catch(e){}
   /* ===== 段階1・周辺一本化：drawSpec（旧連鎖 blk66 → 本体 を畳み込み） =====
      本体の文面は無変更。旧 blk66 ラッパーは後段のみ（specList138）で、本体・ラッパーとも戻り値は
@@ -7394,7 +7395,12 @@ segBind("[data-rfcc]", "rfCeilCur", v => v, drawSpec);
       + row("基礎の種類", "kisoType", [["__u", "ベタ基礎"], ["nuno", "布基礎"]])
       + row("ホールダウン金物（柱を基礎に引きつける金物）", "hdMk", [["__u", "タナカ（標準）"], ["other", "ほかのメーカー"]])   /* CAD-914 */
       + (S.hdMk === "other" ? "" : `<p class="hint" style="margin:3px 2px 0">タナカ＝ビスどめホールダウンU。アンカーは柱の面から27.5（105角の柱で柱芯から80）。基礎伏図にこの寸法で書きます。</p>`)   /* CAD-1075 */
-      + (S.hdMk === "other" ? `<div class="seg" style="margin-top:4px"><button type="button" id="hdOffBtn914">柱芯からの寄り：${(+S.hdOff >= 30 && +S.hdOff <= 300) ? Math.round(S.hdOff) + "mm" : "未入力（押して入れる）"}</button></div>` : "")
+      + (S.hdMk === "other" ? (() => {   /* CAD-1080（Fable）：メーカー → 製品 の順に選ぶだけ（じゅうちゃんの寸法の表が届いている時）。表に無い金物は、今まで通り数字で入れる */
+          let L = []; try { L = KOZO.hdMakers(() => { try { drawSpec(); } catch(e){} }); } catch(e){ L = []; }
+          const mks = []; L.forEach(q => { if (mks.indexOf(q.maker) < 0) mks.push(q.maker); }); const cur = mks.indexOf(S.hdMaker) >= 0 ? S.hdMaker : (mks.indexOf(hdmMk1080) >= 0 ? hdmMk1080 : "");
+          return (mks.length ? `<div class="seg" style="margin-top:4px;flex-wrap:wrap">` + mks.map(m => `<button type="button" data-hdmk="${esc(m)}" aria-pressed="${cur === m}">${esc(m)}</button>`).join("") + `</div>`
+              + (cur ? L.map((q, i) => q.maker !== cur ? "" : `<button class="set" type="button" data-hdm="${i}"><span>${esc(q.name)}<small>柱の面から${q.face}${q.note ? "・" + esc(q.note) : ""}</small></span><b>${(S.hdMaker === q.maker && S.hdProd === q.name) ? "✓ " : ""}柱芯から${Math.round(52.5 + q.face)}</b></button>`).join("") : `<p class="hint" style="margin:3px 2px 0">メーカーを押すと、製品が出ます。選ぶと、基礎伏図に書く寸法が入ります。</p>`) : "")
+            + `<div class="seg" style="margin-top:4px"><button type="button" id="hdOffBtn914">${mks.length ? "数字で入れる　" : ""}柱芯からの寄り：${(+S.hdOff >= 30 && +S.hdOff <= 300) ? Math.round(S.hdOff) + "mm" : "未入力（押して入れる）"}</button></div>`; })() : "")
       + row("太陽光パネル", "solar", [["__u", "なし"], ["true", "あり"]])
       + row("断熱等級（新築・増築）", "dannetsuGrade", [["__u", "等級4"], ["5", "等級5"], ["6", "等級6"]])
       + `<details style="margin-top:8px"><summary class="hint">細かい設定（地盤・風）</summary>`
@@ -7403,7 +7409,9 @@ segBind("[data-rfcc]", "rfCeilCur", v => v, drawSpec);
       + row("風の強さ", "windC", [["__u", "ふつう"], ["60", "強い"], ["75", "とても強い"]]) + `</details>`
       + `<p class="hint" style="margin-top:6px">筋交い・面材の位置は「完成図→伏図→耐力壁」でタップして変えられます。</p>`;
     $("trBox").appendChild(box);
-    { const hb = box.querySelector("#hdOffBtn914"); if (hb) hb.onclick = () => openPad({title: "ホールダウンのアンカー 柱芯からの寄り", unit: "mm", value: +S.hdOff || 80, done: v => { if (v >= 30 && v <= 300){ S.hdOff = Math.round(v); save(); drawSpec(); } else if (v) alert("30〜300mmの間で入れてください（金物のカタログの寸法）"); }}); }
+    { const hb = box.querySelector("#hdOffBtn914"); if (hb) hb.onclick = () => openPad({title: "ホールダウンのアンカー 柱芯からの寄り", unit: "mm", value: +S.hdOff || 80, done: v => { if (v >= 30 && v <= 300){ S.hdOff = Math.round(v); delete S.hdMaker; delete S.hdProd; delete S.hdFace; delete S.hdEmbed; save(); drawSpec(); } else if (v) alert("30〜300mmの間で入れてください（金物のカタログの寸法）"); }}); }
+    box.querySelectorAll("[data-hdmk]").forEach(b => b.onclick = () => { hdmMk1080 = b.dataset.hdmk; drawSpec(); });   /* CAD-1080：メーカーを押す → その製品が出る */
+    box.querySelectorAll("[data-hdm]").forEach(b => b.onclick = () => { let L = []; try { L = KOZO.hdMakers(); } catch(e){} const q = L[+b.dataset.hdm]; if (!q) return; S.hdOff = Math.round(52.5 + q.face); S.hdMaker = q.maker; S.hdProd = q.name; S.hdFace = q.face; if (q.embed) S.hdEmbed = q.embed; else delete S.hdEmbed; save(); drawSpec(); });
     box.querySelectorAll("[data-k409]").forEach(b => b.onclick = () => { const k = b.dataset.k409, v = b.dataset.v; if (v === "__u") delete S[k]; else S[k] = v === "true" ? true : (isNaN(+v) ? v : +v); save(); drawSpec(); });
   } catch(e){}
   /* CAD-427：建て方の目安の設定（翔伍の追加指示 2026-11-20） */
@@ -14915,7 +14923,7 @@ function wallSegs406core(fl){
     const F = framePos(), b = bbox(), K = p => Math.round(p.x * 2) + "," + Math.round(p.y * 2);
     const runs = (F.runs || []).filter(r => r.kind === "e" || (r.kind === "p" && !r.op));
     const pm = new Map();
-    (F.posts || []).forEach(p => pm.set(K(p), {x: p.x, y: p.y}));
+    (F.posts || []).filter(p => !(p.op && !p.k)).forEach(p => pm.set(K(p), {x: p.x, y: p.y}));   /* CAD-1080（Fable）：開放の間仕切り（壁なしの線）の途中の点は柱が立たない（op）。前は金物の計算（N値）に柱として入っていた */
     (intPostList().list || []).concat(intGirderH().prop || []).forEach(p => { if (!pm.has(K(p))) pm.set(K(p), {x: p.x, y: p.y}); });
     out.posts = Array.from(pm.entries());
     const corner = new Set(); runs.filter(r => r.kind === "e").forEach(r => { corner.add(K({x: r.ax, y: r.ay})); corner.add(K({x: r.bx, y: r.by})); });
@@ -59928,7 +59936,9 @@ window.WHY724 = function(why){
     try { return withSnap(pure(fl), function(){
       var F = framePos();
       return {runs: (F.runs || []).map(function(r){ return {ax: r.ax, ay: r.ay, bx: r.bx, by: r.by, L: r.L, kind: r.kind, isNew: !!r.isNew, wf: r.wf || "full", hq: +r.hq || 0, ops: (r.ops || []).map(function(o){ return [o[0], o[1]]; })}; }),
-        posts: (F.posts || []).map(function(p){ return {x: p.x, y: p.y}; }), studs: (F.studs || []).filter(function(p){ return p && isFinite(p.x) && isFinite(p.y); }).map(function(p){ return {x: p.x, y: p.y}; }), poly: pts().map(function(p){ return [p[0], p[1]]; }), bb: bbox(), hang: (F.hang994 || []).slice(), warn994: (F.warn994 || []).slice()};
+        /* CAD-1080：開放の間仕切り（壁なしの線）の途中の点は、柱が立たない（軸組は op の印を付けて、柱に数えない・図面にも描かない）。
+           前はこの点も柱として受け取り、「立っていない柱」が2階の梁を受ける計算になっていた（確認の家で約29.5kN。その下に基礎が無いと警告も出ていた） */
+        posts: (F.posts || []).filter(function(p){ return !(p.op && !p.k); }).map(function(p){ return {x: p.x, y: p.y}; }), studs: (F.studs || []).filter(function(p){ return p && isFinite(p.x) && isFinite(p.y); }).map(function(p){ return {x: p.x, y: p.y}; }), poly: pts().map(function(p){ return [p[0], p[1]]; }), bb: bbox(), hang: (F.hang994 || []).slice(), warn994: (F.warn994 || []).slice()};
     }); } finally { RAWING--; }
   }
   /* 見張り：flSnap・flLoad・mergeUpperFloor・save を包む（元の働きは変えない）。
@@ -60613,6 +60623,9 @@ window.WHY724 = function(why){
         r.w = r.x1 - r.x0; r.h = r.y1 - r.y0; r.rect = Math.abs(r.area - r.w * r.h) < 1000; r.short = Math.min(r.w, r.h); r.long = Math.max(r.w, r.h); var zc = inZone((r.x0 + r.x1) / 2, (r.y0 + r.y1) / 2); r.kind = zc ? zc.k : "floor"; regs.push(r); }
       return {xs: xs, ys: ys, id: id, regs: regs, at: function(x, y){ for (var i = 0; i < nx; i++) if (x > xs[i] && x < xs[i + 1]) for (var j = 0; j < ny; j++) if (y > ys[j] && y < ys[j + 1]) return id[i][j]; return -1; }}; };
     var CG = cellsOf();
+    /* CAD-1080（翔伍 12/12「1番をすすめて」）：重さを受ける柱（梁・2階の柱を受ける柱）なのに、下に立ち上がりが無い柱。
+       間仕切りの壁が無い所に立つ柱（続き間の境の柱など）は、壁を見て決める立ち上がりからもれるので、ここで拾って下に基礎を通す */
+    var needCols = function(){ return P1.filter(function(p){ return NC(p.x, p.y) > 0.05 && !onPerim(p.x, p.y) && !onRise(p.x, p.y); }); };
     for (var sp = 0; sp < 30; sp++){
       var big = CG.regs.filter(function(r){ return r.short > CSHORT + 1 || r.long > CLONG + 1 || r.area > CAREA + 1 || (r.kind === "floor" && r.short - 75 > 4000); }).sort(function(a, b){ return b.area - a.area; })[0]; if (!big) break;   /* CAD-985：大引（土台から土台・4m材）が4mを超えるますも割る（翔伍 12/08） */
       /* 四角でない大きいます：新しい線で切る前に、途中で止まっている立ち上がりを先までつないで閉じる（いちばん短い所から） */
@@ -60622,13 +60635,30 @@ window.WHY724 = function(why){
               if (!gapBest || d < gapBest.d) gapBest = {L: L, a: e[1] > 0 ? e[0] : e[0] - d, b: e[1] > 0 ? e[0] + d : e[0], d: d}; }); }); });
         if (gapBest){ gapBest.L.segs.push({a: gapBest.a, b: gapBest.b, why: "つなぎ"}); lines().forEach(uni); CG = cellsOf(); continue; } }
       var cutY = big.w >= big.h, cax = cutY ? "y" : "x", lo = cutY ? big.x0 : big.y0, hi = cutY ? big.x1 : big.y1, o0 = cutY ? bb.x0 : bb.y0, mid = (lo + hi) / 2, gc = o0 + Math.round((mid - o0) / PIT) * PIT; if (gc - lo < PIT - 1 || hi - gc < PIT - 1) gc = mid;
+      /* CAD-1080：ますの中に「下に基礎が無い、重さを受ける柱」がある時は、割る線をその柱の下に通す（前は ますのまん中で割って、柱の下に基礎が無いままだった）。
+         柱を通る たて・よこの線のうち、割った2つが ますの決まりの大きさに入る物。その中で 立ち上がりが短い方 → まん中に近い方。入る物が無ければ、いつもの向きで柱を通る線 */
+      var colCut = null, okPart = function(w, h, kind){ var sh = Math.min(w, h), lg = Math.max(w, h); return sh <= CSHORT + 1 && lg <= CLONG + 1 && w * h <= CAREA + 1 && !(kind === "floor" && sh - 75 > 4000); };
+      needCols().forEach(function(p){ if (!(p.x > big.x0 + 1 && p.x < big.x1 - 1 && p.y > big.y0 + 1 && p.y < big.y1 - 1)) return; if (![[30, 30], [-30, 30], [30, -30], [-30, -30]].some(function(d){ return CG.at(p.x + d[0], p.y + d[1]) === big.id; })) return;
+        [true, false].forEach(function(cy){ var l2 = cy ? big.x0 : big.y0, h2 = cy ? big.x1 : big.y1, c = cy ? p.x : p.y, len = cy ? big.h : big.w; if (c <= l2 + 454 || c >= h2 - 454) return;
+          var ok2 = cy ? (okPart(c - l2, big.h, big.kind) && okPart(h2 - c, big.h, big.kind)) : (okPart(big.w, c - l2, big.kind) && okPart(big.w, h2 - c, big.kind)); if (!ok2 && cy !== cutY) return;
+          var sc = [ok2 ? 0 : 1, len, Math.abs(c - (l2 + h2) / 2)];
+          if (!colCut || sc[0] < colCut.sc[0] || (sc[0] === colCut.sc[0] && (sc[1] < colCut.sc[1] - 1 || (Math.abs(sc[1] - colCut.sc[1]) <= 1 && sc[2] < colCut.sc[2])))) colCut = {cy: cy, c: c, sc: sc}; }); });
+      if (colCut){ cutY = colCut.cy; cax = cutY ? "y" : "x"; }
       /* 割る線は、近く（±910）に1階の間仕切りがあればその下に */
       var bestW = null; W1.forEach(function(w){ if (w.ext || w.ax !== cax || w.c <= lo + 454 || w.c >= hi - 454 || Math.abs(w.c - mid) > 911) return; var t0 = cutY ? big.y0 : big.x0, t1 = cutY ? big.y1 : big.x1; if (w.b <= t0 + 1 || w.a >= t1 - 1) return; if (lines(cax).some(function(L){ return Math.abs(L.c - w.c) <= 1; })) return; if (bestW === null || Math.abs(w.c - mid) < Math.abs(bestW - mid)) bestW = w.c; });
-      var cc = bestW !== null ? bestW : gc, ivs = [];
+      var cc = colCut ? colCut.c : (bestW !== null ? bestW : gc), ivs = [];
       big.cells.forEach(function(q){ var a0 = cutY ? CG.xs[q[0]] : CG.ys[q[1]], a1 = cutY ? CG.xs[q[0] + 1] : CG.ys[q[1] + 1]; if (!(cc > a0 - 1 && cc < a1 + 1)) return; if (Math.abs(cc - a1) <= 1 && !(Math.abs(cc - a0) <= 1)) return; ivs.push(cutY ? [CG.ys[q[1]], CG.ys[q[1] + 1]] : [CG.xs[q[0]], CG.xs[q[0] + 1]]); });
       if (!ivs.length){ out.warn.push({lv: 1, t: "基礎の1ますが大きい所があります（" + (big.w / 1000).toFixed(2) + "×" + (big.h / 1000).toFixed(2) + "m）", p: [(big.x0 + big.x1) / 2, (big.y0 + big.y1) / 2]}); break; }
-      ivs.forEach(function(v){ lineOf(cax, cc).segs.push({a: v[0], b: v[1], why: bestW !== null ? "ますを割る（間仕切りの下）" : "ますを割る"}); }); lines().forEach(uni); CG = cellsOf();
+      ivs.forEach(function(v){ lineOf(cax, cc).segs.push({a: v[0], b: v[1], why: colCut ? "ますを割る（重さを受ける柱の下）" : bestW !== null ? "ますを割る（間仕切りの下）" : "ますを割る"}); }); lines().forEach(uni); CG = cellsOf();
     }
+    /* CAD-1080：ますは決まりの大きさでも、重さを受ける柱の下に基礎が無い時：柱を通る立ち上がりを、両側の立ち上がり・外まわりまで通す（途中で止めない。
+       途中で止めると、床組の大引が土台の端をまたぐ収まりになる）。たて・よこのうち短い方。柱が間取りの線（壁の無い開口の線もふくむ）の上なら、その線に沿う方を先に（910 まで長くてもよい） */
+    var RR1080 = R1.runs || [], onRun1080 = function(p, ax){ return RR1080.some(function(w){ return ax === "y" ? (Math.abs(w.ax - w.bx) < 1 && Math.abs(w.ax - p.x) <= 2 && p.y >= Math.min(w.ay, w.by) - 2 && p.y <= Math.max(w.ay, w.by) + 2) : (Math.abs(w.ay - w.by) < 1 && Math.abs(w.ay - p.y) <= 2 && p.x >= Math.min(w.ax, w.bx) - 2 && p.x <= Math.max(w.ax, w.bx) + 2); }); };
+    for (var cn = 0; cn < 12; cn++){ var nd = needCols().sort(function(a, b){ return NC(b.x, b.y) - NC(a.x, a.y); })[0]; if (!nd) break;
+      var opts = []; [["x", nd.y, nd.x], ["y", nd.x, nd.y]].forEach(function(o){ var dp = reach({ax: o[0], c: o[1]}, o[2], 1), dm = reach({ax: o[0], c: o[1]}, o[2], -1); if (dp === null && dm === null) return; opts.push({ax: o[0], c: o[1], a: o[2] - (dm || 0), b: o[2] + (dp || 0), len: (dp || 0) + (dm || 0), open: dp === null || dm === null, run: onRun1080(nd, o[0])}); });
+      if (!opts.length) break;
+      var lmin = Math.min.apply(null, opts.map(function(o){ return o.len + (o.open ? 1e6 : 0); })); opts.sort(function(a, b){ var la = a.len + (a.open ? 1e6 : 0), lb = b.len + (b.open ? 1e6 : 0), ra = (a.run && la <= lmin + 911) ? 0 : 1, rb = (b.run && lb <= lmin + 911) ? 0 : 1; return ra - rb || la - lb; });
+      lineOf(opts[0].ax, opts[0].c).segs.push({a: opts[0].a, b: opts[0].b, why: "重さを受ける柱の下"}); lines().forEach(uni); CG = cellsOf(); }
     /* CAD-897：四角でないます（大きさは決まりの中）も、途中で止まっている立ち上がりを、1,820以内にある先の立ち上がりまでつないで四角にする。
        基礎の立ち上がり（基礎の梁）は途中で止めず、次の立ち上がりまで通す。ドアの下になる所は、あとで人通口になる */
     for (var nr = 0; nr < 20; nr++){ var nq = CG.regs.filter(function(r){ return !r.rect; }); if (!nq.length) break; var gb = null;
@@ -61026,6 +61056,16 @@ window.WHY724 = function(why){
        動かせるのは前後 5mm ほど。埋込みは 360 以上（35kN用は 375 以上。タナカの性能認定の条件・Zマークのホールダウン専用アンカー） */
   var HD_FACE1075 = 27.5, HD_COL1075 = 105, HD_TANAKA914 = Math.round(HD_COL1075 / 2 + HD_FACE1075);
   function hdMk(){ return S.hdMk === "other" ? "ほかのメーカー" : "タナカ"; }
+  /* CAD-1080（翔伍 12/12「じゅうちゃんにたのんで」）：ほかのメーカーのホールダウンの寸法の表。じゅうちゃんが data 枝の data/catalog/kanamono/holddown.json に入れると、
+     仕様の画面の「ほかのメーカー」に、メーカーと製品が自動で出る（選ぶと S.hdOff＝柱の半分＋face、S.hdMaker・S.hdProd・S.hdFace・S.hdEmbed に入る）。
+     face（柱の面からアンカーM16の芯まで）が入っていない製品は出さない（数字を作らない）。届く前・読めない時は、今まで通り数字で入れる */
+  var HDM1080 = {items: null, asked: false}, HDM_URL1080 = "https://raw.githubusercontent.com/itutuboshijuuken-lgtm/mitsumori-cad/data/data/catalog/kanamono/holddown.json", HDM_KEY1080 = "hdm1080";
+  function hdmClean(d){ var a = (d && Array.isArray(d.items)) ? d.items : []; return a.filter(function(q){ return q && q.maker && q.name && isFinite(+q.face) && +q.face >= 5 && +q.face <= 150; }).map(function(q){ return {maker: String(q.maker).slice(0, 30), name: String(q.name).slice(0, 60), face: +q.face, embed: (isFinite(+q.embed) && +q.embed > 0) ? +q.embed : null, note: q.note ? String(q.note).slice(0, 120) : ""}; }); }
+  function hdMakers(cb){ if (HDM1080.items === null){ try { HDM1080.items = hdmClean(JSON.parse(localStorage.getItem(HDM_KEY1080) || "null")); } catch(e){ HDM1080.items = []; } }
+    if (!HDM1080.asked && typeof fetch === "function"){ HDM1080.asked = true;
+      try { fetch(HDM_URL1080, {cache: "no-cache"}).then(function(r){ return r.ok ? r.json() : null; }).then(function(d){ if (!d) return; var it = hdmClean(d), old = JSON.stringify(HDM1080.items); HDM1080.items = it; try { localStorage.setItem(HDM_KEY1080, JSON.stringify({items: it})); } catch(e){} if (JSON.stringify(it) !== old && typeof cb === "function") cb(); }).catch(function(){}); } catch(e){} }
+    return HDM1080.items.filter(function(q){ return q.maker !== "タナカ"; }); }
+  function hdNm(){ return (S.hdMk === "other" && S.hdMaker && S.hdProd) ? String(S.hdMaker) + " " + String(S.hdProd) : ""; }
   function hdOff(){ if (S.hdMk !== "other") return HD_TANAKA914; var v = +S.hdOff; return (v >= 30 && v <= 300) ? Math.round(v) : 0; }
   function tori(){
     var Q = kiso(); if (!Q || !Q.ok || !Q.bb) return null; var bb = Q.bb, P = (S.modul === "1000") ? 1000 : 910;
@@ -61161,7 +61201,7 @@ window.WHY724 = function(why){
     rows.push({sw: "dot", nm: "アンカーボルト", sz: "M12・" + Q.anchors.length + "本・数字＝通り芯から（無しは200）"});
     rows.push({sw: "sqO", nm: "柱（1階）", sz: "105×105"});   /* CAD-1075 */
     try { if (Q.dodai.some(function(d){ return (d.js || []).length; })) rows.push({sw: "tsugi", nm: "土台の継ぎ目", sz: "アンカーは上木の端"}); } catch(e){}
-    try { var hd907 = hdList(); if (hd907.length) rows.push({sw: "hd", nm: "ホールダウン", sz: "M16・" + hd907.length + "か所・" + (hd907[0].off ? "▲側に柱芯から" + hd907[0].off + (S.hdMk === "other" ? "" : "（タナカ）") : "▲が付ける側・寄りは金物の指定")}); } catch(e){}
+    try { var hd907 = hdList(); if (hd907.length) rows.push({sw: "hd", nm: "ホールダウン", sz: "M16・" + hd907.length + "か所・" + (hd907[0].off ? "▲側に柱芯から" + hd907[0].off + (S.hdMk === "other" ? (hdNm() ? "（" + S.hdMaker + "）" : "") : "（タナカ）") : "▲が付ける側・寄りは金物の指定")}); } catch(e){}
     rows.push({sw: "", nm: Q.nuno ? "床下" : "底盤", sz: Q.nuno ? "防湿コンクリート" : "t" + Q.slab.t + " " + Q.slab.bar + "@" + Q.slab.pitch}); rows.wide906 = true; return rows;
   }
   function yukaLegend(){
@@ -61180,7 +61220,7 @@ window.WHY724 = function(why){
     n.push("内部の立ち上がりは、耐力壁の下・" + (sup ? "屋根の梁を受ける通り" : "重さを受ける柱の下（令42条）") + "・浴室と土間のふち。1ますは短い辺3.64m・20㎡まで。");
     n.push("●アンカーM12：耐力壁の両端の柱の近く・土台の端・継ぎ目の上木の端・2.7m以内。数字は通り芯から（無しは200）。");
     n.push("アンカーは、柱（□）・間柱・土台の取り合い・継ぎ目・人通口をよけた位置。" + (Q.nuno ? "" : "底盤 " + Q.slab.txt + "（べた基礎配筋表）。"));
-    try { var h1075 = hdList(); if (h1075.length) n.push(S.hdMk === "other" ? "◉ホールダウン：▲が付ける側。「芯から」の数字は、柱芯からアンカーM16までの寸法（金物のカタログの寸法）。" : "◉ホールダウン（タナカ ビスどめホールダウンU）：▲が付ける側。M16は柱芯から" + HD_TANAKA914 + "（柱の面から" + HD_FACE1075 + "・前後5mmまで）。"); } catch(e){}
+    try { var h1075 = hdList(); if (h1075.length) n.push(S.hdMk === "other" ? (hdNm() && hdOff() ? "◉ホールダウン（" + hdNm() + "）：▲が付ける側。M16は柱芯から" + hdOff() + (+S.hdFace > 0 ? "（柱の面から" + (+S.hdFace) + "。メーカーの製品図の寸法）" : "") + "。" : "◉ホールダウン：▲が付ける側。「芯から」の数字は、柱芯からアンカーM16までの寸法（金物のカタログの寸法）。") : "◉ホールダウン（タナカ ビスどめホールダウンU）：▲が付ける側。M16は柱芯から" + HD_TANAKA914 + "（柱の面から" + HD_FACE1075 + "・前後5mmまで）。"); } catch(e){}
     if (Q.jin.length){ var nB = 0; try { var kj = kisoJin(); nB = (kj && kj.nB) || 0; } catch(e){ nB = 0; }
       n.push("点線は人通口（幅600・D13で補強）。数字は通り芯から端まで。" + (nB ? "「人通口（梁）」は地中梁で補強（基礎断面詳細図のC）。" : "床下点検口から全部の床下へ行ける向き。土間には開けない。")); }
     return n; }
@@ -61312,7 +61352,8 @@ window.WHY724 = function(why){
     }
     g += tx(C.X(-250), 722, "人通口は幅600。柱と耐力壁の下、アンカーボルトの所を避ける（告示：開口のまわりに径9以上の補強筋）。地中梁の大きさと鉄筋は標準の例", 6.5, "start", ";fill:#444");
     /* ---- 仕様表 ---- */
-    var HDR1075 = null; try { var hdl1075 = hdList(); if (hdl1075.length) HDR1075 = ["ホールダウン", "M16・埋込み360以上・" + (hdl1075[0].off ? "柱芯から" + hdl1075[0].off + "±5" : "位置は金物の指定"), S.hdMk === "other" ? "金物のカタログの寸法（位置・埋込み）" : "タナカ ビスどめホールダウンU（35kN用は埋込み375）"]; } catch(e){ HDR1075 = null; }
+    var HDR1075 = null; try { var hdl1075 = hdList(); if (hdl1075.length) HDR1075 = S.hdMk === "other" ? ["ホールダウン", "M16・埋込み" + (hdNm() && +S.hdEmbed > 0 ? (+S.hdEmbed) + "以上" : "は金物の指定") + "・" + (hdl1075[0].off ? "柱芯から" + hdl1075[0].off : "位置は金物の指定"), hdNm() ? hdNm() + "（メーカーの製品図の寸法）" : "金物のカタログの寸法（位置・埋込み）"]
+        : ["ホールダウン", "M16・埋込み360以上・" + (hdl1075[0].off ? "柱芯から" + hdl1075[0].off + "±5" : "位置は金物の指定"), "タナカ ビスどめホールダウンU（35kN用は埋込み375）"]; } catch(e){ HDR1075 = null; }
     var rows = [["部位", "寸法・鉄筋", "根拠"],
       ["立ち上がり", "幅150・地上" + H, "告示1347号：幅120以上・地上300以上"],
       ["　主筋・縦筋", "上下 各1-D13・縦筋 D10@" + (nuno ? 300 : 200), "告示1347号：主筋 径12以上・縦筋 径9以上@300以下"],
@@ -61329,7 +61370,7 @@ window.WHY724 = function(why){
     g += ttl(700, 392, "基礎の仕様と根拠") + h.table(rows, [80, 170, 226], 700, 400, 13.5);
     return {g: g, W: 1180, H: 728, info: {title: "基礎断面詳細図（" + (nuno ? "布基礎" : "ベタ基礎") + "）", scale: "", s: sc}};
   }
-  window.KOZO = {ver: 10, kisoFrame: kisoFrame, hdSides: function(){ return hdList(); }, tori: tori, ancTable: ancTable, ancSheet: ancSheet, ancNotes: ancNotes, hdList: hdList, fsHaikin: fsHaikin, haikinLegend: haikinLegend, haikinNotes: haikinNotes, kisoJin: kisoJin, kisoSpec: kisoSpec, kisoQty: kisoQty, kisoDan: kisoDan, kisoDanNotes: kisoDanNotes, naname: naname, nanameNote: nanameNote, colCheck: colCheck, checksAll: checksAll, koya: koya, koyaRows: koyaRows, koyaUkeRows: koyaUkeRows, koyaSz: koyaSz, koyaLbl: koyaLbl, koyaLblOut: koyaLblOut, koyaNote: koyaNote, _koya1: koya1, kiso: kiso, floorLumber: floorLumber, fsKiso: fsKiso, fsYuka: fsYuka, kisoLegend: kisoLegend, yukaLegend: yukaLegend, kisoNotes: kisoNotes, build: build, extraFor: extraFor, lumber: lumber, checks: checks, fs2: fs2, legendRows: legendRows, notes: notes, pure: pure, watch: watch, _T: T, _build1: function(d, bm){ FORCE = d; BM = bm || null; TWC = null; try { return build1(); } finally { FORCE = null; BM = null; TWC = null; } }, _solveDir: function(d){ TWC = null; INB++; try { return solveDir(d); } finally { TWC = null; INB--; } }, _kiso1: kiso1, MATS: MATS, mat: mat, loads: loads, _raw: raw, _walls: walls, _wallAt: wallAt, _beamCalc: beamCalc, _needH: needH, _inPoly: inPoly, STD: STD, TOL: TOL};
+  window.KOZO = {ver: 10, kisoFrame: kisoFrame, hdSides: function(){ return hdList(); }, tori: tori, ancTable: ancTable, ancSheet: ancSheet, ancNotes: ancNotes, hdList: hdList, fsHaikin: fsHaikin, haikinLegend: haikinLegend, haikinNotes: haikinNotes, kisoJin: kisoJin, kisoSpec: kisoSpec, kisoQty: kisoQty, kisoDan: kisoDan, kisoDanNotes: kisoDanNotes, naname: naname, nanameNote: nanameNote, colCheck: colCheck, checksAll: checksAll, koya: koya, koyaRows: koyaRows, koyaUkeRows: koyaUkeRows, koyaSz: koyaSz, koyaLbl: koyaLbl, koyaLblOut: koyaLblOut, koyaNote: koyaNote, _koya1: koya1, kiso: kiso, hdMakers: hdMakers, hdNm: hdNm, floorLumber: floorLumber, fsKiso: fsKiso, fsYuka: fsYuka, kisoLegend: kisoLegend, yukaLegend: yukaLegend, kisoNotes: kisoNotes, build: build, extraFor: extraFor, lumber: lumber, checks: checks, fs2: fs2, legendRows: legendRows, notes: notes, pure: pure, watch: watch, _T: T, _build1: function(d, bm){ FORCE = d; BM = bm || null; TWC = null; try { return build1(); } finally { FORCE = null; BM = null; TWC = null; } }, _solveDir: function(d){ TWC = null; INB++; try { return solveDir(d); } finally { TWC = null; INB--; } }, _kiso1: kiso1, MATS: MATS, mat: mat, loads: loads, _raw: raw, _walls: walls, _wallAt: wallAt, _beamCalc: beamCalc, _needH: needH, _inPoly: inPoly, STD: STD, TOL: TOL};
 })();
 
 (function(){
@@ -61568,6 +61609,8 @@ window.FUKIN906 = (function(){
    CAD-1076（Fable・翔伍 12/11「見つけたところは全部直してほしい」）：確認申請の配置図に要る「土地の高低・建物の各部分の高さ・排水の経路」を足した。
      5つ目のタブ［高さ・排水］：S.haichi.gl＝{road（設計GLが道路の中心より何mm高いか。無ければ null）, diff（敷地の中の高低差 mm。0＝ほぼ平ら）, yoheki}
                                S.haichi.drain＝{osui（汚水・雑排水の行き先）, usui（雨水の行き先）, road（排水を出す道路の辺。無ければ いちばん広い道路）}
+     CAD-1080（翔伍 12/12「3番をすすめて」）：擁壁の位置と、敷地の角の高さを図に描く。S.haichi.gl.yw＝{辺の番号: 擁壁の高さ m}、gl.cor＝[角ごとの高さ mm（設計GLから）。無ければ null]、
+       gl.diff＝0（ほぼ平ら）／1以上（高低差がある＝角の高さを図に書く）。［高さ・排水］のタブは 図＋えらぶ所。図の辺の札を押すと擁壁、角の札を押すと角の高さ（道路・敷地のタブと同じ「押す→下で決める」）
      建物の高さは立面図と同じ式（048 の elevGeo1076）。軒の高さ（施行令2条1項7号）は、片流れは原則 高い側（日本建築主事会議「高さ・階数の算定方法・同解説」Ⅲ 軒の高さ）。
      排水の経路（目安。route）：汚水・雑排水＝1階の水まわりの外のます→建物のまわり→最終ます（浄化槽）→道路（破線・□）。雨水＝軒先のある側の建物の角のます→道路（点線・⊠。浸透は ますだけ）。
        境界に近い面は輪を離れの中に寄せる・旗竿やL字の敷地は角を1回曲がる・それでも敷地の外を通る時は画面に知らせる（route.cross）。位置はどれも目安（設備の図で確かめる）
@@ -61578,8 +61621,8 @@ window.HAICHI909 = (function(){
   var TOSHI = ["市街化区域", "市街化調整区域", "区域区分のない都市計画区域", "準都市計画区域", "都市計画区域・準都市計画区域の外"];
   var YOTO = ["第一種低層住居専用地域", "第二種低層住居専用地域", "第一種中高層住居専用地域", "第二種中高層住居専用地域", "第一種住居地域", "第二種住居地域", "準住居地域", "田園住居地域", "近隣商業地域", "商業地域", "準工業地域", "工業地域", "工業専用地域", "指定なし"];
   var BOKA = ["防火地域", "準防火地域", "法22条区域", "指定なし"], KENPEI = [30, 40, 50, 60, 70, 80], YOSEKI = [50, 60, 80, 100, 150, 200, 300, 400, 500];
-  var GLS = [0, 100, 200, 300, 400, 500, 600, 800, 1000, -100, -200, -300, -500], DIFFS = [100, 200, 300, 500, 1000];
-  var OSUI = ["公共下水道", "合併処理浄化槽から道路の側溝へ", "合併処理浄化槽から水路へ", "まだ分からない"], USUI = ["道路の側溝", "公共下水道（雨水管）", "敷地の中で浸透（浸透ます）", "水路", "まだ分からない"], YOHEKI = ["なし", "あり（高さ2m以下）", "あり（高さ2mをこえる）"];
+  var GLS = [0, 100, 200, 300, 400, 500, 600, 800, 1000, -100, -200, -300, -500], CORS = [0, 100, 200, 300, 500, -100, -200, -300, -500], YWS = [0.5, 1, 1.5, 2, 3];
+  var OSUI = ["公共下水道", "合併処理浄化槽から道路の側溝へ", "合併処理浄化槽から水路へ", "まだ分からない"], USUI = ["道路の側溝", "公共下水道（雨水管）", "敷地の中で浸透（浸透ます）", "水路", "まだ分からない"];
   var RKIND = ["法42条1項1号（国道・県道・市道など）", "法42条1項2号（開発などで造った道）", "法42条1項3号（昔からある道）", "法42条1項5号（位置指定道路）", "法42条2項（幅4m未満の道）", "まだ分からない"];
   var esc = function(v){ return String(v == null ? "" : v).replace(/[&<>"]/g, function(c){ return {"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;"}[c]; }); };
   var mm = function(m){ return String(Math.round(m * 1000)).replace(/(\d)(?=(\d{3})+$)/g, "$1,"); }, m2 = function(v){ return (Math.round(v * 100) / 100).toFixed(2); };
@@ -61667,6 +61710,10 @@ window.HAICHI909 = (function(){
     var g1 = H.gl || {}, d1 = H.drain || {}, numOK = function(v){ return v !== null && v !== undefined && v !== "" && isFinite(+v); };
     M.gl = {road: numOK(g1.road) ? Math.round(+g1.road) : null, diff: numOK(g1.diff) ? Math.max(0, Math.round(+g1.diff)) : null, yoheki: g1.yoheki || ""};
     M.drain = {osui: d1.osui || "", usui: d1.usui || "", road: (same && numOK(d1.road)) ? +d1.road : null}; M.hts = heights(); M.route = null;
+    /* CAD-1080：角の高さ（設計GLから mm）と、擁壁のある辺（高さ m）。敷地の角の数が変わった時は使わない */
+    M.gl.cor = []; for (var ci = 0; ci < n; ci++){ var cv = (same && Array.isArray(g1.cor)) ? g1.cor[ci] : null; M.gl.cor.push(numOK(cv) ? Math.round(+cv) : null); }
+    M.gl.yw = {}; if (same && g1.yw) Object.keys(g1.yw).forEach(function(k){ var hv = +g1.yw[k]; if (+k >= 0 && +k < n && hv > 0 && hv <= 20) M.gl.yw[+k] = Math.round(hv * 100) / 100; });
+    var cvs = M.gl.diff > 0 ? M.gl.cor.filter(function(v){ return v !== null; }) : []; M.gl.corR = cvs.length ? [Math.min.apply(null, cvs), Math.max.apply(null, cvs)] : null;
     for (i = 0; i < n; i++){ var a = P[i], b = P[(i + 1) % n], l = dist(a, b), nx = (b[1] - a[1]) / l * sgn, ny = -(b[0] - a[0]) / l * sgn;   /* 外向き */
       var dir = Math.abs(nx) > Math.abs(ny) ? (nx > 0 ? "東" : "西") : (ny > 0 ? "南" : "北"), r = (same && H.roads && H.roads[i]) || null;
       M.sides.push({i: i, a: a, b: b, l: len[i] || l, ask: !!len[i], nx: nx, ny: ny, dir: dir, road: r ? {w: +r.w || 4, kind: r.kind || RKIND[5]} : null}); if (r) M.roads.push(M.sides[i]); }
@@ -61709,6 +61756,8 @@ window.HAICHI909 = (function(){
     /* 字の四角（傾きも見る）が、線の輪 Q（紙の上の点の列）に掛かるか */
     var lineHit = function(Q, c, w, h, ang){ var a = -(ang || 0) * Math.PI / 180, cs = Math.cos(a), sn = Math.sin(a); for (var i = 0; i < Q.length; i++){ var p = Q[i], q = Q[(i + 1) % Q.length], L = Math.hypot(q[0] - p[0], q[1] - p[1]), n = Math.max(1, Math.ceil(L / 0.5));
         for (var j = 0; j <= n; j++){ var dx = p[0] + (q[0] - p[0]) * j / n - c[0], dy = p[1] + (q[1] - p[1]) * j / n - c[1]; if (Math.abs(dx * cs - dy * sn) < w / 2 && Math.abs(dx * sn + dy * cs) < h / 2) return true; } } return false; };
+    /* 候補のうち、字の四角が 境界線・建物の線に掛からず、建物の中でもない物（CAD-1080：せまい敷地で、字の白い四角が建物の線を消すのを防ぐ） */
+    var clean = function(cands, t, fs, ang){ var z = tsz(t, fs); return cands.filter(function(c1){ return !lineHit(Pm0, c1, z[0] + 0.7, z[1] + 0.5, ang) && !(Bm0.length && (lineHit(Bm0, c1, z[0] + 0.7, z[1] + 0.5, ang) || inPoly(Bm0, c1[0], c1[1]))); }); };
     var put = function(cands, t, fs, ang, bold, cls, must){ var z = tsz(t, fs), pick = null;
       for (var j = 0; j < cands.length && !pick; j++){ if (!hitO(obb(cands[j], z[0], z[1], ang))) pick = cands[j]; } if (!pick){ if (must) return ""; pick = cands[0]; } OB.push(obb(pick, z[0], z[1], ang));
       return '<text class="' + (cls || "hzTx909") + '" x="' + r2(pick[0]) + '" y="' + r2(pick[1]) + '" text-anchor="middle" dominant-baseline="central"' + (ang ? ' transform="rotate(' + r2(ang) + " " + r2(pick[0]) + " " + r2(pick[1]) + ')"' : "") + ' style="font-size:' + fs + "px;fill:#111" + (bold ? ";font-weight:700" : "") + '">' + esc(t) + "</text>"; };
@@ -61720,7 +61769,7 @@ window.HAICHI909 = (function(){
     /* CAD-1076：線の上に字を置かない。線を小さい四角の列にして、字がよける相手（BX）に入れる。排水の線は、字を置く前に入れておく */
     var segBox = function(p, q, hw){ var L = Math.hypot(q[0] - p[0], q[1] - p[1]), nn = Math.max(1, Math.ceil(L / 1.2)); for (var i = 0; i <= nn; i++){ var x = p[0] + (q[0] - p[0]) * i / nn, y = p[1] + (q[1] - p[1]) * i / nn; BX.push([x - hw, y - hw, x + hw, y + hw]); } };
     var RT = M.route, RS = RT ? [RT.sew, RT.rain].filter(function(o){ return !!o; }) : [];
-    RS.forEach(function(o){ o.lines.forEach(function(Ln){ for (var i = 0; i + 1 < Ln.length; i++) segBox(X(Ln[i]), X(Ln[i + 1]), 0.5); }); if (o.out){ var q = X(o.out), f0 = X(o.fin), al = Math.hypot(q[0] - f0[0], q[1] - f0[1]) || 1, mx0 = q[0] - (q[0] - f0[0]) / al * 1.1, my0 = q[1] - (q[1] - f0[1]) / al * 1.1; BX.push([mx0 - 1.2, my0 - 1.2, mx0 + 1.2, my0 + 1.2]); } });
+    RS.forEach(function(o){ o.lines.forEach(function(Ln){ for (var i = 0; i + 1 < Ln.length; i++) segBox(X(Ln[i]), X(Ln[i + 1]), 0.5); }); if (o.out){ var q = X(o.out), f0 = X(o.fin), al = Math.hypot(q[0] - f0[0], q[1] - f0[1]) || 1, mx0 = q[0] - (q[0] - f0[0]) / al * 1.1, my0 = q[1] - (q[1] - f0[1]) / al * 1.1; BX.push([mx0 - 1.6, my0 - 1.6, mx0 + 1.6, my0 + 1.6]); } });
     /* 道路（敷地の外側に帯） */
     M.roads.forEach(function(sd){ var w = sd.road.w, a = sd.a, b = sd.b, ex = (b[0] - a[0]) / dist(a, b), ey = (b[1] - a[1]) / dist(a, b), xt = 2.5, A1 = [a[0] - ex * xt, a[1] - ey * xt], B1 = [b[0] + ex * xt, b[1] + ey * xt], A2 = [A1[0] + sd.nx * w, A1[1] + sd.ny * w], B2 = [B1[0] + sd.nx * w, B1[1] + sd.ny * w];
       g += '<g class="hzRoad909"><polygon points="' + pl([A1, B1, B2, A2]) + '" fill="#111" fill-opacity="0.06"/><polyline points="' + pl([A2, B2]) + '" fill="none" style="stroke:#111;stroke-width:0.3px"/><polyline points="' + pl([A1, a]) + '" fill="none" style="stroke:#111;stroke-width:0.3px"/><polyline points="' + pl([b, B1]) + '" fill="none" style="stroke:#111;stroke-width:0.3px"/></g>';
@@ -61758,8 +61807,20 @@ window.HAICHI909 = (function(){
         RN.mas.forEach(function(q){ g += mk(q, 0.8, "hzRainMas1076", true); });
         if (RN.fin) g += mk(RN.fin, 0.9, "hzRainFin1076", true) + arrow(RN.fin, RN.out); } }
     /* 辺の長さ（敷地の内側・辺に沿わせる）と、外側の「隣地」 */
-    M.sides.forEach(function(sd){ var a = sd.a, b = sd.b, ang = tang(a, b), t = (sd.ask ? "" : "約") + mm(sd.l), o1 = tsz(t, 9)[1] / 2 + 0.6, us1 = [0.5, 0.3, 0.7, 0.18, 0.82], cs = us1.map(function(u){ return X([a[0] + (b[0] - a[0]) * u - sd.nx * o1 / k, a[1] + (b[1] - a[1]) * u - sd.ny * o1 / k]); }).concat(us1.map(function(u){ return X([a[0] + (b[0] - a[0]) * u + sd.nx * o1 / k, a[1] + (b[1] - a[1]) * u + sd.ny * o1 / k]); }));   /* 中に置けない時は、境界の外 */   /* CAD-1076：白い四角が境界線を消さない離れ（前は 2.6mm で掛かっていた） */ g += put(cs, t, 9, ang, false, "hzLenTx909", !!sd.road);   /* 道路の辺は、置けない時は書かない（表に「接する長さ」がある） */
+    M.sides.forEach(function(sd){ var a = sd.a, b = sd.b, ang = tang(a, b), t = (sd.ask ? "" : "約") + mm(sd.l), yw1 = M.gl.yw[sd.i] || 0, o1 = tsz(t, 9)[1] / 2 + 0.6 + (yw1 ? 1.5 : 0), us1 = [0.5, 0.3, 0.7, 0.18, 0.82], cs = us1.map(function(u){ return X([a[0] + (b[0] - a[0]) * u - sd.nx * o1 / k, a[1] + (b[1] - a[1]) * u - sd.ny * o1 / k]); }).concat(us1.map(function(u){ return X([a[0] + (b[0] - a[0]) * u + sd.nx * o1 / k, a[1] + (b[1] - a[1]) * u + sd.ny * o1 / k]); }));   /* 中に置けない時は、境界の外 */   /* CAD-1076：白い四角が境界線を消さない離れ（前は 2.6mm で掛かっていた） */ g += put(cs, t, 9, ang, false, "hzLenTx909", !!sd.road);   /* 道路の辺は、置けない時は書かない（表に「接する長さ」がある） */
+      /* CAD-1080：擁壁のある辺：境界線の内側に細い線と、はしごの形の刻み。字「擁壁 H=○m」は、辺の長さの字の内側（置けない時は書かない。表に出る） */
+      if (yw1){ var pa = X(a), pb = X(b), Ls = Math.hypot(pb[0] - pa[0], pb[1] - pa[1]) || 1, ux1 = (pb[0] - pa[0]) / Ls, uy1 = (pb[1] - pa[1]) / Ls, inx = -sd.nx, iny = -sd.ny, d0 = 1.2, dd = "";
+        for (var tk = 1.1; tk < Ls - 0.5; tk += 2.2) dd += "M" + r2(pa[0] + ux1 * tk + inx * 0.3) + " " + r2(pa[1] + uy1 * tk + iny * 0.3) + "L" + r2(pa[0] + ux1 * tk + inx * d0) + " " + r2(pa[1] + uy1 * tk + iny * d0);
+        g += '<path class="hzYw1080" d="M' + r2(pa[0] + inx * d0) + " " + r2(pa[1] + iny * d0) + "L" + r2(pb[0] + inx * d0) + " " + r2(pb[1] + iny * d0) + dd + '" fill="none" style="stroke:#111;stroke-width:0.25px"/>';
+        var ty = "擁壁 H=" + yw1 + "m", o3 = o1 + tsz(t, 9)[1] / 2 + tsz(ty, 7.5)[1] / 2 + 0.3, o4 = tsz(ty, 7.5)[1] / 2 + 0.8;
+        var cy = clean(us1.map(function(u){ return X([a[0] + (b[0] - a[0]) * u - sd.nx * o3 / k, a[1] + (b[1] - a[1]) * u - sd.ny * o3 / k]); }).concat(us1.map(function(u){ return X([a[0] + (b[0] - a[0]) * u + sd.nx * o4 / k, a[1] + (b[1] - a[1]) * u + sd.ny * o4 / k]); })), ty, 7.5, ang);   /* 中に置けない時は、境界の外 */
+        if (cy.length) g += put(cy, ty, 7.5, ang, false, "hzYwTx1080", true); }
       if (!sd.road){ var o2 = tsz("隣地", 8.5)[1] / 2 + 0.7, o = [0.5, 0.36, 0.64, 0.22, 0.78].map(function(u){ return X([a[0] + (b[0] - a[0]) * u + sd.nx * o2 / k, a[1] + (b[1] - a[1]) * u + sd.ny * o2 / k]); }); g += put(o, "隣地", 8.5, ang, false, "hzRinTx909"); } });
+    /* CAD-1080：角の高さ（▽＋数字。設計GLから mm）。角から敷地のまん中の方へ寄せて書く */
+    if (M.gl.diff > 0 && M.gl.corR){ var gcx = 0, gcy = 0; M.P.forEach(function(q){ gcx += q[0] / M.P.length; gcy += q[1] / M.P.length; });
+      M.P.forEach(function(q, i){ var hv = M.gl.cor[i]; if (hv === null) return; var c1 = X(q), c2 = X([gcx, gcy]), dl = Math.hypot(c2[0] - c1[0], c2[1] - c1[1]) || 1, vx = (c2[0] - c1[0]) / dl, vy = (c2[1] - c1[1]) / dl;
+        var cc = [6, 8.5, 11, 14, -5, -7.5].map(function(d){ return [c1[0] + vx * d, c1[1] + vy * d]; }), ck = clean(cc, "▽" + sgnMM(hv), 7.5, 0);   /* 中（敷地のまん中の方）に置けない時は、角の外 */
+        g += put(ck.length ? ck : cc, "▽" + sgnMM(hv), 7.5, 0, false, "hzCor1080"); }); }
     /* CAD-1076：設計GL の字（いちばん最後）。字の四角がぜんぶ敷地の中で、建物・線・ほかの字に当たらない所のうち、建物に近い所 */
     if (M.glSet && M.B){ var glT = "設計GL " + sgnMM(M.gl.road), gz = tsz(glT, 8), gw = gz[0] / 2 + 0.4, gh = gz[1] / 2 + 0.4, cs1076 = [];   /* 道路の字に「中心の高さ ±0」と書いてあるので、ここは高さだけ */
       var Pm = M.P.map(X), Bm = M.B.poly.map(X), bx0 = 1e9, by0 = 1e9, bx1 = -1e9, by1 = -1e9, lx0 = 1e9, ly0 = 1e9, lx1 = -1e9, ly1 = -1e9; Bm.forEach(function(q){ bx0 = Math.min(bx0, q[0]); by0 = Math.min(by0, q[1]); bx1 = Math.max(bx1, q[0]); by1 = Math.max(by1, q[1]); }); Pm.forEach(function(q){ lx0 = Math.min(lx0, q[0]); ly0 = Math.min(ly0, q[1]); lx1 = Math.max(lx1, q[0]); ly1 = Math.max(ly1, q[1]); });
@@ -61783,8 +61844,10 @@ window.HAICHI909 = (function(){
     if (!M.roads.length) rows.push(["道路", "（未入力）"]);
     /* CAD-1076：高さ・排水 */
     if (M.hts) rows.push(["最高の高さ", M.hts.top.toFixed(3) + "m（設計GLから）"], ["軒の高さ", M.hts.eave.toFixed(3) + "m" + (M.hts.kata ? "（片流れの高い側。低い側は " + M.hts.low.toFixed(3) + "m）" : "（設計GLから）")]);
-    rows.push(["敷地の高さ", M.glSet ? "設計GL＝道路の中心 " + sgnMM(M.gl.road) + "mm" + (M.gl.diff === 0 ? "・敷地の中はほぼ平ら" : M.gl.diff > 0 ? "・敷地の中の高低差 約" + M.gl.diff + "mm（高い所・低い所は図に書き足す）" : "") : "（未入力）"]);
-    if (M.gl.yoheki) rows.push(["擁壁", M.gl.yoheki + (/^あり/.test(M.gl.yoheki) ? "　※位置は図に書き足す" : "")]);
+    rows.push(["敷地の高さ", M.glSet ? "設計GL＝道路の中心 " + sgnMM(M.gl.road) + "mm" + (M.gl.diff === 0 ? "・敷地の中はほぼ平ら" : M.gl.diff > 0 ? (M.gl.corR ? "・角の高さ " + sgnMM(M.gl.corR[0]) + (M.gl.corR[1] !== M.gl.corR[0] ? "〜" + sgnMM(M.gl.corR[1]) : "") + "mm（図の▽・設計GLから）" : M.gl.diff > 1 ? "・敷地の中の高低差 約" + M.gl.diff + "mm（高い所・低い所は図に書き足す）" : "・敷地の中に高低差あり（角の高さは図に書き足す）") : "") : "（未入力）"]);
+    var ywS = M.sides.filter(function(sd){ return M.gl.yw[sd.i]; });   /* CAD-1080：擁壁は、ある辺と高さを書く */
+    if (ywS.length) rows.push(["擁壁", ywS.map(function(sd){ return sd.dir + "側 高さ" + M.gl.yw[sd.i] + "m"; }).join("・") + "（図の境界線の内側の刻み）"]);
+    else if (M.gl.yoheki) rows.push(["擁壁", M.gl.yoheki + (/^あり/.test(M.gl.yoheki) ? "　※位置は図に書き足す" : "")]);
     rows.push(["汚水・雑排水", M.drain.osui || "（未入力）"], ["雨水", M.drain.usui || "（未入力）"]);
     var TX = 258, TY = 12, C1 = 32, TW = 124, RH = 6.4; g += '<g class="hzTbl909"><text x="' + TX + '" y="5.5" dominant-baseline="central" style="font-size:12px;font-weight:700;fill:#111">敷地と建物の概要</text><rect x="' + TX + '" y="' + TY + '" width="' + TW + '" height="' + r2(RH * rows.length) + '" fill="none" style="stroke:#111;stroke-width:0.35px"/><line x1="' + (TX + C1) + '" y1="' + TY + '" x2="' + (TX + C1) + '" y2="' + r2(TY + RH * rows.length) + '" style="stroke:#111;stroke-width:0.2px"/>';
     rows.forEach(function(r, i){ var y = TY + RH * i; if (i) g += '<line x1="' + TX + '" y1="' + r2(y) + '" x2="' + (TX + TW) + '" y2="' + r2(y) + '" style="stroke:#111;stroke-width:0.2px"/>'; var v = String(r[1]), fs = 8.5, wv = 0; for (var j = 0; j < v.length; j++) wv += v.charCodeAt(j) < 256 ? 0.56 : 1; if (wv * fs * 0.3 > TW - C1 - 3) fs = Math.max(6, Math.floor((TW - C1 - 3) / (wv * 0.3) * 10) / 10);
@@ -61792,7 +61855,9 @@ window.HAICHI909 = (function(){
     g += '<g class="hzLeg909"><line x1="' + TX + '" y1="' + r2(TY + RH * rows.length + 8) + '" x2="' + (TX + 16) + '" y2="' + r2(TY + RH * rows.length + 8) + '" style="stroke:#111;stroke-width:0.55px;stroke-dasharray:6 1.2 0.8 1.2"/><text x="' + (TX + 19) + '" y="' + r2(TY + RH * rows.length + 8) + '" dominant-baseline="central" style="font-size:8.5px;fill:#111">敷地境界線（○は境界の角）</text>'
       + (function(){ var o = "", y = TY + RH * rows.length + 14, tx = function(t){ return '<text x="' + (TX + 19) + '" y="' + r2(y) + '" dominant-baseline="central" style="font-size:8.5px;fill:#111">' + t + "</text>"; }, bx = function(cross){ return '<rect x="' + (TX + 12.4) + '" y="' + r2(y - 0.9) + '" width="1.8" height="1.8" fill="#fff" style="stroke:#111;stroke-width:0.3px"/>' + (cross ? '<path d="M' + (TX + 12.4) + " " + r2(y - 0.9) + "l1.8 1.8m0 -1.8l-1.8 1.8" + '" fill="none" style="stroke:#111;stroke-width:0.2px"/>' : ""); };
           if (M.route && M.route.sew){ o += '<line x1="' + TX + '" y1="' + r2(y) + '" x2="' + (TX + 11) + '" y2="' + r2(y) + '" style="stroke:#111;stroke-width:0.3px;stroke-dasharray:1.6 0.9"/>' + bx(false) + tx("汚水・雑排水の経路（目安）・□はます" + (M.route.sew.tank ? "・角の丸い四角は浄化槽" : "")); y += 6; }
-          if (M.route && M.route.rain){ o += (M.route.rain.soak ? "" : '<line x1="' + TX + '" y1="' + r2(y) + '" x2="' + (TX + 11) + '" y2="' + r2(y) + '" style="stroke:#111;stroke-width:0.3px;stroke-dasharray:0.5 0.9"/>') + bx(true) + tx(M.route.rain.soak ? "雨水ます（浸透ます・位置は目安）" : "雨水の経路（目安）・⊠は雨水ます"); }
+          if (M.route && M.route.rain){ o += (M.route.rain.soak ? "" : '<line x1="' + TX + '" y1="' + r2(y) + '" x2="' + (TX + 11) + '" y2="' + r2(y) + '" style="stroke:#111;stroke-width:0.3px;stroke-dasharray:0.5 0.9"/>') + bx(true) + tx(M.route.rain.soak ? "雨水ます（浸透ます・位置は目安）" : "雨水の経路（目安）・⊠は雨水ます"); y += 6; }
+          if (Object.keys(M.gl.yw).length){ var dd2 = "M" + TX + " " + r2(y + 0.6) + "h11"; for (var t2 = 1.1; t2 < 10.6; t2 += 2.2) dd2 += "M" + r2(TX + t2) + " " + r2(y - 0.3) + "v0.9"; o += '<line x1="' + TX + '" y1="' + r2(y - 0.6) + '" x2="' + (TX + 11) + '" y2="' + r2(y - 0.6) + '" style="stroke:#111;stroke-width:0.55px"/><path d="' + dd2 + '" fill="none" style="stroke:#111;stroke-width:0.25px"/>' + tx("擁壁（境界線の内側の刻み）"); y += 6; }
+          if (M.gl.diff > 0 && M.gl.corR) o += '<text x="' + (TX + 5.5) + '" y="' + r2(y) + '" text-anchor="middle" dominant-baseline="central" style="font-size:8.5px;fill:#111">▽+100</text>' + tx("地盤の高さ（設計GLから・mm）");
           return o; })() + "</g>";
     svg.setAttribute("viewBox", "0 0 386 228"); svg.innerHTML = g; var info = {title: "配置図", fit: true}; sheetInfo409 = info; sheetFinish409(svg); info.scale = "1/" + N;
   }
@@ -61807,41 +61872,56 @@ window.HAICHI909 = (function(){
     "#hz909 .hzMsg{padding:6px 12px;font-size:13px;line-height:18px;min-height:36px;color:#333}#hz909 .hzMsg.warn{color:#b35a00;font-weight:700}",
     "#hz909 .hzView{position:relative;flex:1;min-height:0;background:#f4f6f8;touch-action:none;user-select:none;-webkit-user-select:none}#hz909 .hzView svg{position:absolute;inset:0;width:100%;height:100%}",
     "#hz909 .hzForm{flex:1;min-height:0;overflow:auto;padding:4px 12px 12px}#hz909 .hzForm label{display:block;font-size:13px;color:#333;margin-top:10px}#hz909 select,#hz909 input{font-size:16px;padding:9px 10px;border:1px solid #c5ccd6;border-radius:8px;background:#fff;color:#111;width:100%;box-sizing:border-box}",
+    "#hz909 .hzForm.gl{flex:none;overflow:visible;padding:0 10px 6px;border-top:1px solid #d5dae1}#hz909 .hzG2{display:grid;grid-template-columns:1fr 1fr;gap:0 8px}#hz909 .hzG2 label{margin-top:6px;font-size:12px}#hz909 .hzG2 .wide{grid-column:1 / 3}#hz909 .hzG2 select,#hz909 .hzG2 input{padding:8px 6px;font-size:15px}#hz909 .hzInfo{font-size:12px;line-height:17px;color:#333;margin-top:6px}#hz909 .hzInfo .ng{color:#b35a00;font-weight:700}",
     "#hz909 .hzCalc{margin-top:12px;padding:10px;border:1px solid #d5dae1;border-radius:8px;font-size:14px;line-height:1.7}#hz909 .hzCalc .ng{color:#b35a00;font-weight:700}#hz909 .hzCalc .ok{color:#1a7f37;font-weight:700}",
     "#hz909 .hzPan{padding:8px 10px;border-top:1px solid #d5dae1;display:flex;flex-wrap:wrap;gap:6px;align-items:center;font-size:13px;min-height:46px}#hz909 .hzPan input{width:110px}#hz909 .hzPan select{width:auto;max-width:100%}#hz909 .hzPan button.on{border:2px solid #1a7f37;background:#eaf6ec;font-weight:700}#hz909 .hzPan .del{color:#c62828;border-color:#c62828}",
     "#hz909 .hzBot{padding:8px 10px calc(10px + env(safe-area-inset-bottom));border-top:1px solid #d5dae1}#hz909 .hzOk{width:100%;background:#1a7f37;color:#fff;border-color:#1a7f37;font-weight:700;font-size:17px;padding:12px}",
     "#dz411 .fkAdd906 .hzOpen909{margin-left:0}", "@media print{#hz909{display:none!important}}"].join("\n"); document.head.appendChild(st); }
   function open(){
     css(); var old = document.getElementById("hz909"); if (old) old.remove(); var f = fk(); if (!f || !f.lot) return;
-    var H = {}; try { H = JSON.parse(JSON.stringify(S.haichi || {})); } catch(e){ H = {}; } if (H.n !== f.lot.length){ H = {zone: H.zone || {}, area: H.area || null, gl: H.gl || {}, drain: {osui: (H.drain || {}).osui || "", usui: (H.drain || {}).usui || ""}}; } H.n = f.lot.length; H.len = H.len || []; H.roads = H.roads || {}; H.zone = H.zone || {}; H.bld = H.bld || {}; H.gl = H.gl || {}; H.drain = H.drain || {};
-    var tab = "lot", sel = -1, selF = -1, el = document.createElement("div"); el.id = "hz909";
+    var H = {}; try { H = JSON.parse(JSON.stringify(S.haichi || {})); } catch(e){ H = {}; } if (H.n !== f.lot.length){ H = {zone: H.zone || {}, area: H.area || null, gl: {road: (H.gl || {}).road, diff: (H.gl || {}).diff, yoheki: (H.gl || {}).yoheki}, drain: {osui: (H.drain || {}).osui || "", usui: (H.drain || {}).usui || ""}}; } H.n = f.lot.length; H.len = H.len || []; H.roads = H.roads || {}; H.zone = H.zone || {}; H.bld = H.bld || {}; H.gl = H.gl || {}; H.drain = H.drain || {};
+    var tab = "lot", sel = -1, selF = -1, selC = -1, el = document.createElement("div"); el.id = "hz909";
     el.innerHTML = '<div class="hzHead"><b>配置図</b><button type="button" class="hzClose">閉じる</button></div><div class="hzTabs"><button type="button" data-t="lot">敷地</button><button type="button" data-t="bld">建物</button><button type="button" data-t="road">道路</button><button type="button" data-t="zone">区域と面積</button><button type="button" data-t="gl">高さ・排水</button></div>'
       + '<div class="hzMsg"></div><div class="hzView"><svg xmlns="http://www.w3.org/2000/svg"></svg></div><div class="hzForm" style="display:none"></div><div class="hzPan"></div><div class="hzBot"><button type="button" class="hzOk">これで決める</button></div>';
     document.body.appendChild(el);
     var q = function(s){ return el.querySelector(s); }, view = q(".hzView"), svg = q(".hzView svg"), form = q(".hzForm"), pan = q(".hzPan"), msgEl = q(".hzMsg"), M = null, T = null;
-    var HINT = {lot: "辺の数字を押すと、長さを書き直せます（「約」は地図からの目安）", bld: "建物を指で動かします。離れの数字を押すと、数字で合わせられます", road: "道路に接している辺を押して、幅と種類を決めます", zone: "役所の都市計画図などで調べて、えらびます", gl: "道路と敷地の高さの差・排水の行き先をえらびます（配置図の紙に入ります）"};
+    var HINT = {lot: "辺の数字を押すと、長さを書き直せます（「約」は地図からの目安）", bld: "建物を指で動かします。離れの数字を押すと、数字で合わせられます", road: "道路に接している辺を押して、幅と種類を決めます", zone: "役所の都市計画図などで調べて、えらびます", gl: "辺の札を押すと擁壁、角の札を押すと角の高さ。下で、高さと排水をえらびます"};
     var msg = function(t, warn){ msgEl.textContent = t || HINT[tab]; msgEl.className = "hzMsg" + (warn ? " warn" : ""); };
     var num = function(v){ v = parseFloat(String(v).replace(/[０-９．]/g, function(c){ return String.fromCharCode(c.charCodeAt(0) - 65248); }).replace(/,/g, "")); return isFinite(v) ? v : NaN; };
-    var render = function(){ M = model(H); if (!M) return; var w = view.clientWidth || 300, h = view.clientHeight || 300, xs = M.P.map(function(p){ return p[0]; }), ys = M.P.map(function(p){ return p[1]; }), mg = 4 + (M.wmax || 0), x0 = Math.min.apply(null, xs) - mg, x1 = Math.max.apply(null, xs) + mg, y0 = Math.min.apply(null, ys) - mg, y1 = Math.max.apply(null, ys) + mg, vs = Math.min(w / (x1 - x0), h / (y1 - y0));
+    var render = function(){ M = model(H); if (!M) return; var w = view.clientWidth || 300, h = view.clientHeight || 300, xs = M.P.map(function(p){ return p[0]; }), ys = M.P.map(function(p){ return p[1]; }), mg = tab === "gl" ? 2 + Math.min(M.wmax || 0, 4) : 4 + (M.wmax || 0), x0 = Math.min.apply(null, xs) - mg, x1 = Math.max.apply(null, xs) + mg, y0 = Math.min.apply(null, ys) - mg, y1 = Math.max.apply(null, ys) + mg, vs = Math.min(w / (x1 - x0), h / (y1 - y0));
       T = {vs: vs, X: function(p){ return [w / 2 + (p[0] - (x0 + x1) / 2) * vs, h / 2 + (p[1] - (y0 + y1) / 2) * vs]; }}; var X = T.X, pl = function(Q){ return Q.map(function(p){ var c = X(p); return c[0].toFixed(1) + "," + c[1].toFixed(1); }).join(" "); }, g = "";
       var lab = function(c, t, cls, i, on2){ var wd = 0; for (var j = 0; j < t.length; j++) wd += t.charCodeAt(j) < 256 ? 7.6 : 13.5; return '<g class="' + cls + '" data-i="' + i + '"><rect x="' + (c[0] - wd / 2 - 6).toFixed(1) + '" y="' + (c[1] - 13).toFixed(1) + '" width="' + (wd + 12).toFixed(1) + '" height="26" rx="6" fill="' + (on2 ? "#eaf6ec" : "#fff") + '" stroke="' + (on2 ? "#1a7f37" : "#9aa4b2") + '" stroke-width="' + (on2 ? 2 : 1) + '"/><text x="' + c[0].toFixed(1) + '" y="' + (c[1] + 0.5).toFixed(1) + '" text-anchor="middle" dominant-baseline="central" style="font-size:13px;fill:#111">' + esc(t) + "</text></g>"; };
       M.roads.forEach(function(sd){ var w2 = sd.road.w; g += '<polygon points="' + pl([sd.a, sd.b, [sd.b[0] + sd.nx * w2, sd.b[1] + sd.ny * w2], [sd.a[0] + sd.nx * w2, sd.a[1] + sd.ny * w2]]) + '" fill="#9aa4b2" fill-opacity=".45"/>'; });
       g += '<polygon points="' + pl(M.P) + '" fill="#fff" stroke="#1a7f37" stroke-width="3" stroke-linejoin="round"/>';
-      if (tab === "road" || tab === "lot") M.sides.forEach(function(sd){ if (tab === "road" || sd.i === sel) g += '<polyline points="' + pl([sd.a, sd.b]) + '" fill="none" stroke="' + (sd.i === sel ? "#1565c0" : (sd.road ? "#5f6b7a" : "#1a7f37")) + '" stroke-width="' + (sd.i === sel ? 7 : 3) + '" stroke-linecap="round"/>'; });
+      if (tab === "gl") M.sides.forEach(function(sd){ if (M.gl.yw[sd.i]) g += '<polyline points="' + pl([sd.a, sd.b]) + '" fill="none" stroke="#8d6e63" stroke-width="7" stroke-linecap="round"/>'; });   /* CAD-1080：擁壁のある辺 */
+      if (tab === "gl" && M.route) [M.route.sew, M.route.rain].forEach(function(o){ if (!o) return; o.lines.forEach(function(Ln){ g += '<polyline points="' + pl(Ln) + '" fill="none" stroke="#5f6b7a" stroke-width="1.5" stroke-dasharray="' + (o === M.route.rain ? "2 4" : "7 4") + '"/>'; });
+          o.mas.concat(o.fin ? [o.fin] : []).forEach(function(q2){ var c2 = X(q2); g += '<rect x="' + (c2[0] - 3.5).toFixed(1) + '" y="' + (c2[1] - 3.5).toFixed(1) + '" width="7" height="7" fill="#fff" stroke="#5f6b7a" stroke-width="1.2"/>'; }); });
+      if (tab === "road" || tab === "lot" || tab === "gl") M.sides.forEach(function(sd){ if (tab === "road" || sd.i === sel) g += '<polyline points="' + pl([sd.a, sd.b]) + '" fill="none" stroke="' + (sd.i === sel ? "#1565c0" : (sd.road ? "#5f6b7a" : "#1a7f37")) + '" stroke-width="' + (sd.i === sel ? 7 : 3) + '" stroke-linecap="round"/>'; });
       if (M.B){ g += '<polygon class="hzB" points="' + pl(M.B.poly) + '" fill="#1565c0" fill-opacity="' + (tab === "bld" ? ".28" : ".12") + '" stroke="#1565c0" stroke-width="' + (tab === "bld" ? 2.5 : 1.2) + '"/>';
         if (tab === "bld") M.B.faces.forEach(function(fc, i){ if (fc.d === null) return; var a = X(fc.o), b = X(fc.hit); g += '<line x1="' + a[0].toFixed(1) + '" y1="' + a[1].toFixed(1) + '" x2="' + b[0].toFixed(1) + '" y2="' + b[1].toFixed(1) + '" stroke="#1565c0" stroke-width="1.5" stroke-dasharray="4 3"/>' + lab([(a[0] + b[0]) / 2, (a[1] + b[1]) / 2], fc.d.toFixed(2) + "m", "hzFace", i, i === selF); }); }
-      if (tab === "lot" || tab === "road") M.sides.forEach(function(sd){ var c = X([(sd.a[0] + sd.b[0]) / 2, (sd.a[1] + sd.b[1]) / 2]); g += lab(c, tab === "road" ? (sd.road ? "道路 " + sd.road.w + "m" : "隣地") : (sd.ask ? "" : "約") + sd.l.toFixed(2) + "m", "hzSide", sd.i, sd.i === sel); });
-      g += '<g><text x="16" y="22" style="font-size:13px;font-weight:700;fill:#111">N</text><path d="M20 28L24 46L20 42L16 46Z" fill="#111"/></g>'; svg.innerHTML = g; panel(); };
+      if (tab === "lot" || tab === "road" || tab === "gl") M.sides.forEach(function(sd){ var c = X([(sd.a[0] + sd.b[0]) / 2, (sd.a[1] + sd.b[1]) / 2]); var tg = tab === "gl" ? (M.gl.yw[sd.i] ? "擁壁 " + M.gl.yw[sd.i] + "m" : "擁壁 なし") : "";
+        if (tab === "gl"){ var twd = 12; for (var tj = 0; tj < tg.length; tj++) twd += tg.charCodeAt(tj) < 256 ? 7.6 : 13.5; var of = 6 + Math.abs(sd.nx) * twd / 2 + Math.abs(sd.ny) * 13;   /* ［高さ・排水］は、辺の札を敷地の外側・角の札を内側に置く（小さい画面で重ならない）。図からはみ出さない所まで */
+          c = [Math.max(twd / 2 + 2, Math.min(w - twd / 2 - 2, c[0] + sd.nx * of)), Math.max(15, Math.min(h - 15, c[1] + sd.ny * of))]; }
+        g += lab(c, tab === "gl" ? tg : tab === "road" ? (sd.road ? "道路 " + sd.road.w + "m" : "隣地") : (sd.ask ? "" : "約") + sd.l.toFixed(2) + "m", "hzSide", sd.i, sd.i === sel); });
+      if (tab === "gl" && M.gl.diff > 0){ var ccx = 0, ccy = 0; M.P.forEach(function(q2){ ccx += q2[0] / M.P.length; ccy += q2[1] / M.P.length; });   /* CAD-1080：角の高さの札（高低差が「ある」の時） */
+        M.P.forEach(function(q2, i){ var c1 = X(q2), c2 = X([ccx, ccy]), dl = Math.hypot(c2[0] - c1[0], c2[1] - c1[1]) || 1; g += lab([c1[0] + (c2[0] - c1[0]) / dl * 30, c1[1] + (c2[1] - c1[1]) / dl * 30], M.gl.cor[i] === null ? "高さ？" : sgnMM(M.gl.cor[i]), "hzCor", i, i === selC); }); }
+      g += '<g><text x="16" y="22" style="font-size:13px;font-weight:700;fill:#111">N</text><path d="M20 28L24 46L20 42L16 46Z" fill="#111"/></g>'; svg.innerHTML = g; panel(); if (tab === "gl") glInfo(); };
     var panel = function(){ var h = "";
       if (tab === "lot"){ if (sel >= 0){ var sd = M.sides[sel]; h = '<span>この辺の長さ（m）</span><input type="text" inputmode="decimal" class="hzIn" value="' + sd.l.toFixed(2) + '"><button type="button" class="hzSet on">決める</button>' + (sd.ask ? '<button type="button" class="hzRst">地図の値に戻す</button>' : ""); } else h = "<span>敷地の形は、付近見取図の「敷地を囲む」で直します</span>"; }
       else if (tab === "bld"){ if (!M.B) h = "<span>平面図の外形がまだありません</span>"; else if (selF >= 0 && M.B.faces[selF].d !== null) h = "<span>" + M.B.faces[selF].dir + '側の離れ（m）</span><input type="text" inputmode="decimal" class="hzIn" value="' + M.B.faces[selF].d.toFixed(2) + '"><button type="button" class="hzSet on">決める</button>'; else h = '<button type="button" class="hzRot">90°回す</button><button type="button" class="hzAl">ちがう辺に合わせる</button><button type="button" class="hzCen">まん中に戻す</button>'; }
       else if (tab === "road"){ if (sel >= 0){ var s2 = M.sides[sel], r = s2.road; h = "<span>幅（m）</span>" + [4, 5, 6, 8].map(function(v){ return '<button type="button" class="hzW' + (r && r.w === v ? " on" : "") + '" data-w="' + v + '">' + v + "</button>"; }).join("") + '<input type="text" inputmode="decimal" class="hzIn" placeholder="ほかの幅" value="' + (r && [4, 5, 6, 8].indexOf(r.w) < 0 ? r.w : "") + '"><button type="button" class="hzSet">幅を決める</button>'
           + (r ? '<select class="hzKind">' + RKIND.map(function(k){ return "<option" + (k === r.kind ? " selected" : "") + ">" + esc(k) + "</option>"; }).join("") + '</select><button type="button" class="hzNo del">道路ではない</button>' : ""); } else h = "<span>辺を押してください</span>"; }
-      pan.innerHTML = h; pan.style.display = (tab === "zone" || tab === "gl") ? "none" : "";
+      else if (tab === "gl"){   /* CAD-1080：辺＝擁壁の高さ／角＝角の高さ。道路の幅と同じ「ボタンか、ほかの数字」 */
+        if (sel >= 0){ var s3 = M.sides[sel], yh = M.gl.yw[sel] || 0; h = "<span>" + s3.dir + '側の辺の擁壁　高さ（m）</span><button type="button" class="hzYw' + (!yh ? " on" : "") + '" data-h="0">なし</button>' + YWS.map(function(v){ return '<button type="button" class="hzYw' + (yh === v ? " on" : "") + '" data-h="' + v + '">' + v + "</button>"; }).join("") + '<input type="text" inputmode="decimal" class="hzIn" placeholder="ほかの高さ" value="' + (yh && YWS.indexOf(yh) < 0 ? yh : "") + '"><button type="button" class="hzSet">高さを決める</button><button type="button" class="hzBack">もどる</button>'; }
+        else if (selC >= 0){ var cvv = M.gl.cor[selC]; h = "<span>この角の高さ（設計GLから・mm）</span>" + CORS.map(function(v){ return '<button type="button" class="hzCh' + (cvv === v ? " on" : "") + '" data-v="' + v + '">' + sgnMM(v) + "</button>"; }).join("") + '<input type="text" inputmode="text" class="hzIn" placeholder="ほかの数字" value="' + (cvv !== null && CORS.indexOf(cvv) < 0 ? cvv : "") + '"><button type="button" class="hzSet">高さを決める</button><button type="button" class="hzBack">もどる</button>'; } }
+      var glIdle = tab === "gl" && sel < 0 && selC < 0;
+      pan.innerHTML = h; pan.style.display = (tab === "zone" || glIdle) ? "none" : ""; if (tab === "gl") form.style.display = glIdle ? "" : "none";
       var b = pan.querySelector(".hzSet"), inp = pan.querySelector(".hzIn");
       if (b) b.addEventListener("click", function(){ var v = num(inp.value); if (tab === "lot"){ if (!(v >= 0.5 && v <= 500)){ msg("0.5〜500 の数字を入れてください", true); return; } H.len[sel] = Math.round(v * 1000) / 1000; msg(""); }
         else if (tab === "bld"){ var fc = M.B.faces[selF]; if (!(v >= 0 && v <= 200)){ msg("0〜200 の数字を入れてください", true); return; } H.bld.x = M.B.x + fc.n[0] * (fc.d - v); H.bld.y = M.B.y + fc.n[1] * (fc.d - v); H.bld.e = M.B.e; H.bld.q = M.B.q; selF = -1; msg(""); }
-        else if (tab === "road"){ if (!(v >= 1 && v <= 60)){ msg("1〜60 の数字を入れてください", true); return; } H.roads[sel] = {w: Math.round(v * 100) / 100, kind: (H.roads[sel] && H.roads[sel].kind) || RKIND[5]}; msg(""); } render(); warn(); });
+        else if (tab === "road"){ if (!(v >= 1 && v <= 60)){ msg("1〜60 の数字を入れてください", true); return; } H.roads[sel] = {w: Math.round(v * 100) / 100, kind: (H.roads[sel] && H.roads[sel].kind) || RKIND[5]}; msg(""); }
+        else if (tab === "gl" && sel >= 0){ if (!(v >= 0.1 && v <= 20)){ msg("0.1〜20 の数字を入れてください（擁壁の高さ m）", true); return; } H.gl.yw = H.gl.yw || {}; H.gl.yw[sel] = Math.round(v * 100) / 100; H.gl.yoheki = ""; msg(""); }
+        else if (tab === "gl" && selC >= 0){ var v2 = num(String(inp.value).replace(/[−ー―]/g, "-")); if (!(Math.abs(v2) <= 20000)){ msg("数字を入れてください（低い時は −200 のように）", true); return; } H.gl.cor = H.gl.cor || []; H.gl.cor[selC] = Math.round(v2); msg(""); } render(); warn(); });
       if (inp) inp.addEventListener("keydown", function(e){ if (e.key === "Enter" && b){ e.preventDefault(); b.click(); } });
       var x = pan.querySelector(".hzRst"); if (x) x.addEventListener("click", function(){ H.len[sel] = null; render(); });
       x = pan.querySelector(".hzRot"); if (x) x.addEventListener("click", function(){ H.bld.e = M.B.e; H.bld.q = (M.B.q + 1) % 4; H.bld.x = M.B.x; H.bld.y = M.B.y; render(); warn(); });
@@ -61849,7 +61929,10 @@ window.HAICHI909 = (function(){
       x = pan.querySelector(".hzCen"); if (x) x.addEventListener("click", function(){ H.bld.x = 0; H.bld.y = 0; H.bld.e = M.B.e; H.bld.q = M.B.q; render(); warn(); });
       Array.prototype.forEach.call(pan.querySelectorAll(".hzW"), function(wb){ wb.addEventListener("click", function(){ H.roads[sel] = {w: +wb.dataset.w, kind: (H.roads[sel] && H.roads[sel].kind) || RKIND[5]}; render(); }); });
       var kd = pan.querySelector(".hzKind"); if (kd) kd.addEventListener("change", function(){ if (H.roads[sel]) H.roads[sel].kind = kd.value; });
-      x = pan.querySelector(".hzNo"); if (x) x.addEventListener("click", function(){ delete H.roads[sel]; render(); }); };
+      x = pan.querySelector(".hzNo"); if (x) x.addEventListener("click", function(){ delete H.roads[sel]; render(); });
+      Array.prototype.forEach.call(pan.querySelectorAll(".hzYw"), function(yb){ yb.addEventListener("click", function(){ H.gl.yw = H.gl.yw || {}; if (+yb.dataset.h > 0) H.gl.yw[sel] = +yb.dataset.h; else delete H.gl.yw[sel]; H.gl.yoheki = ""; render(); }); });
+      Array.prototype.forEach.call(pan.querySelectorAll(".hzCh"), function(cb){ cb.addEventListener("click", function(){ H.gl.cor = H.gl.cor || []; H.gl.cor[selC] = +cb.dataset.v; render(); }); });
+      x = pan.querySelector(".hzBack"); if (x) x.addEventListener("click", function(){ sel = -1; selC = -1; render(); }); };
     var warn = function(){ if (tab === "bld" && M && M.B && M.B.out) msg("建物が敷地からはみ出しています。動かすか、向きを変えてください", true); else if (tab === "bld") msg(""); };
     var zone = function(){ var z = H.zone, opt = function(a, v, unit){ return '<option value="">（まだ）</option>' + a.map(function(o){ return '<option value="' + esc(o) + '"' + (String(v) === String(o) ? " selected" : "") + ">" + esc(o) + (unit || "") + "</option>"; }).join(""); };
       form.innerHTML = '<label>都市計画区域<select data-k="toshi">' + opt(TOSHI, z.toshi) + '</select></label><label>用途地域<select data-k="yoto">' + opt(YOTO, z.yoto) + '</select></label><label>防火地域など<select data-k="boka">' + opt(BOKA, z.boka) + '</select></label>'
@@ -61860,44 +61943,44 @@ window.HAICHI909 = (function(){
           t += "<br>容積率 " + M.yp.toFixed(2) + " %" + (M.ypMax ? '　<span class="' + (M.ypOk ? "ok" : "ng") + '">' + (M.ypOk ? "限度の " + M.ypMax + " % 以内" : "限度の " + M.ypMax + " % をこえています") + "</span>" + (M.ypRoad !== null && M.ypRoad < M.ypShitei ? "<br>（道路の幅 " + M.wmax + "m×" + (M.juu ? "4/10" : "6/10") + "＝" + M.ypRoad + " % が限度）" : "") : ""); } c.innerHTML = t; };
       Array.prototype.forEach.call(form.querySelectorAll("select"), function(s){ s.addEventListener("change", function(){ var k = s.dataset.k; if (s.value === "") delete H.zone[k]; else H.zone[k] = (k === "kenpei" || k === "yoseki") ? +s.value : s.value; calc(); }); });
       var ar = form.querySelector(".hzArea"); ar.addEventListener("input", function(){ var v = num(ar.value); H.area = (v >= 10 && v <= 100000) ? Math.round(v * 100) / 100 : null; calc(); }); calc(); };
-    /* CAD-1076：［高さ・排水］。えらぶだけ（数字は、よくある高さから。ほかの数字も入れられる） */
+    /* CAD-1076・1080：［高さ・排水］のえらぶ所（図の下・2列）。えらぶだけ（数字は、よくある高さから。ほかの数字も入れられる）。えらぶと、上の図がすぐ変わる */
+    var glInfo = function(){ var c = form.querySelector(".hzInfo"); if (!c || !M) return; var t = M.hts ? "建物の高さ：最高 " + M.hts.top.toFixed(3) + "m・軒 " + M.hts.eave.toFixed(3) + "m" + (M.hts.kata ? "（片流れは高い側の軒）" : "") : "建物の高さは、屋根を決めると出ます";
+      if (!M.roads.length) t += '<br><span class="ng">道路がまだです（［道路］のタブで、接する辺を押す）。排水の線は、道路を決めると描けます</span>';
+      else if (M.route && M.route.cross) t += '<br><span class="ng">排水の線の一部が、敷地の外を通っています。線は目安なので、設備の図で直してください</span>';
+      if (M.gl.diff > 0 && M.gl.cor.some(function(v){ return v === null; })) t += "<br>図の角の札「高さ？」を押して、角の高さを入れます";
+      c.innerHTML = t; };
     var glForm = function(){ var G = H.gl, D = H.drain, has = function(v){ return v !== null && v !== undefined && v !== ""; }, gv = has(G.road) ? String(Math.round(+G.road)) : "", inL = GLS.map(String).indexOf(gv) >= 0, other = gv !== "" && !inL;
       var opt = function(a, v){ return '<option value="">（まだ）</option>' + a.map(function(o){ return '<option value="' + esc(o) + '"' + (String(v) === String(o) ? " selected" : "") + ">" + esc(o) + "</option>"; }).join(""); };
-      M = model(H);
-      form.innerHTML = '<label>敷地の地盤（設計GL）は、道路の中心より<select class="hzGlSel"><option value="">（まだ）</option>' + GLS.map(function(v){ return '<option value="' + v + '"' + (gv === String(v) ? " selected" : "") + ">" + (v === 0 ? "同じ高さ（±0）" : v > 0 ? v + "mm 高い" : (-v) + "mm 低い") + "</option>"; }).join("") + '<option value="x"' + (other ? " selected" : "") + '>ほかの数字を入れる</option></select></label>'
-        + '<label class="hzGlX" style="display:' + (other ? "" : "none") + '">何mm 高いか（低い時は −200 のように）<input type="text" inputmode="text" class="hzGlIn" value="' + (other ? gv : "") + '"></label>'
-        + '<label>敷地の中の高低差<select class="hzDfSel"><option value="">（まだ）</option><option value="0"' + (has(G.diff) && +G.diff === 0 ? " selected" : "") + ">ほぼ平ら</option>" + DIFFS.map(function(v){ return '<option value="' + v + '"' + (has(G.diff) && +G.diff === v ? " selected" : "") + ">ある（約" + v + "mm）</option>"; }).join("") + "</select></label>"
-        + '<label>擁壁<select data-g="yoheki">' + opt(YOHEKI, G.yoheki) + "</select></label>"
+      M = model(H); var dfv = !has(G.diff) ? "" : (+G.diff === 0 ? "0" : "1");
+      form.innerHTML = '<div class="hzG2"><label>設計GL（道路の中心より）<select class="hzGlSel"><option value="">（まだ）</option>' + GLS.map(function(v){ return '<option value="' + v + '"' + (gv === String(v) ? " selected" : "") + ">" + (v === 0 ? "同じ高さ（±0）" : v > 0 ? v + "mm 高い" : (-v) + "mm 低い") + "</option>"; }).join("") + '<option value="x"' + (other ? " selected" : "") + '>ほかの数字を入れる</option></select></label>'
+        + '<label>敷地の中の高低差<select class="hzDfSel"><option value="">（まだ）</option><option value="0"' + (dfv === "0" ? " selected" : "") + '>ほぼ平ら</option><option value="1"' + (dfv === "1" ? " selected" : "") + ">ある（角を押す）</option></select></label>"
+        + '<label class="hzGlX wide" style="display:' + (other ? "" : "none") + '">設計GL：何mm 高いか（低い時は −200 のように）<input type="text" inputmode="text" class="hzGlIn" value="' + (other ? gv : "") + '"></label>'
         + '<label>汚水・雑排水の行き先<select data-d="osui">' + opt(OSUI, D.osui) + '</select></label><label>雨水の行き先<select data-d="usui">' + opt(USUI, D.usui) + "</select></label>"
-        + ((M && M.roads.length > 1) ? '<label>排水を出す道路<select class="hzDrSel">' + M.roads.map(function(sd){ return '<option value="' + sd.i + '"' + ((M.route ? M.route.side === sd : M.drain.road === sd.i) ? " selected" : "") + ">" + sd.dir + "側の道路（幅" + sd.road.w + "m）</option>"; }).join("") + "</select></label>" : "")
-        + '<div class="hzCalc"></div>';
-      var calc = function(){ M = model(H); var c = form.querySelector(".hzCalc"), t = M.hts ? "建物の高さ：最高の高さ " + M.hts.top.toFixed(3) + "m・軒の高さ " + M.hts.eave.toFixed(3) + "m（設計GLから。立面図と同じ式）" + (M.hts.kata ? "<br>片流れの屋根は、高い側の軒で書きます（建築確認での測り方。低い側は " + M.hts.low.toFixed(3) + "m）" : "") : "建物の高さは、屋根を決めると出ます";
-        t += "<br>" + (M.glSet ? "設計GL＝道路の中心 " + sgnMM(M.gl.road) + "mm" : '<span class="ng">道路と敷地の高さの差が、まだです</span>');
-        t += "<br>" + (!M.roads.length ? '<span class="ng">道路がまだです（［道路］のタブで、接する辺を押す）。排水の経路は道路を決めると描けます</span>' : M.route ? "排水の経路（目安）を配置図に描きます：" + [M.route.sew ? "汚水・雑排水＝1階の水まわり " + M.route.nWet + " か所から" + M.route.side.dir + "側の道路へ" : "", M.route.rain ? (M.route.rain.soak ? "雨水＝建物の角の浸透ます" : "雨水＝建物の角のますから" + M.route.side.dir + "側の道路へ") : ""].filter(function(v){ return v; }).join("／") + (M.route.cross ? '<br><span class="ng">排水の線の一部が、敷地の外を通っています（建物が境界に近い・敷地の形）。線は目安なので、設備の図で直してください</span>' : "") : "排水の行き先をえらぶと、経路の目安を配置図に描きます");
-        c.innerHTML = t; };
+        + ((M && M.roads.length > 1) ? '<label class="wide">排水を出す道路<select class="hzDrSel">' + M.roads.map(function(sd){ return '<option value="' + sd.i + '"' + ((M.route ? M.route.side === sd : M.drain.road === sd.i) ? " selected" : "") + ">" + sd.dir + "側の道路（幅" + sd.road.w + "m）</option>"; }).join("") + "</select></label>" : "")
+        + '</div><div class="hzInfo"></div>';
       var gs = form.querySelector(".hzGlSel"), gx = form.querySelector(".hzGlX"), gi = form.querySelector(".hzGlIn");
-      gs.addEventListener("change", function(){ if (gs.value === "x"){ gx.style.display = ""; var v0 = num(String(gi.value).replace(/[−ー―]/g, "-")); H.gl.road = isFinite(v0) ? Math.round(v0) : null; } else { gx.style.display = "none"; H.gl.road = gs.value === "" ? null : +gs.value; } calc(); });
-      gi.addEventListener("input", function(){ var v = num(String(gi.value).replace(/[−ー―]/g, "-")); H.gl.road = (isFinite(v) && Math.abs(v) <= 20000) ? Math.round(v) : null; calc(); });
-      form.querySelector(".hzDfSel").addEventListener("change", function(e){ H.gl.diff = e.target.value === "" ? null : +e.target.value; calc(); });
-      Array.prototype.forEach.call(form.querySelectorAll("select[data-g],select[data-d]"), function(sl){ sl.addEventListener("change", function(){ if (sl.dataset.g) H.gl[sl.dataset.g] = sl.value; else H.drain[sl.dataset.d] = sl.value; calc(); }); });
-      var ds = form.querySelector(".hzDrSel"); if (ds) ds.addEventListener("change", function(){ H.drain.road = +ds.value; calc(); });
-      calc(); };
-    var setTab = function(t){ tab = t; sel = -1; selF = -1; Array.prototype.forEach.call(el.querySelectorAll(".hzTabs button"), function(b){ b.classList.toggle("on", b.dataset.t === t); }); var fm1076 = t === "zone" || t === "gl"; view.style.display = fm1076 ? "none" : ""; form.style.display = fm1076 ? "" : "none"; msg(""); if (fm1076) { pan.style.display = "none"; if (t === "gl") glForm(); else zone(); } else { render(); warn(); } };
+      gs.addEventListener("change", function(){ if (gs.value === "x"){ gx.style.display = ""; var v0 = num(String(gi.value).replace(/[−ー―]/g, "-")); H.gl.road = isFinite(v0) ? Math.round(v0) : null; } else { gx.style.display = "none"; H.gl.road = gs.value === "" ? null : +gs.value; } render(); });
+      gi.addEventListener("input", function(){ var v = num(String(gi.value).replace(/[−ー―]/g, "-")); H.gl.road = (isFinite(v) && Math.abs(v) <= 20000) ? Math.round(v) : null; render(); });
+      form.querySelector(".hzDfSel").addEventListener("change", function(e){ H.gl.diff = e.target.value === "" ? null : (e.target.value === "0" ? 0 : Math.max(1, +H.gl.diff || 0)); render(); });
+      Array.prototype.forEach.call(form.querySelectorAll("select[data-d]"), function(sl){ sl.addEventListener("change", function(){ H.drain[sl.dataset.d] = sl.value; render(); }); });
+      var ds = form.querySelector(".hzDrSel"); if (ds) ds.addEventListener("change", function(){ H.drain.road = +ds.value; render(); }); };
+    var setTab = function(t){ tab = t; sel = -1; selF = -1; selC = -1; Array.prototype.forEach.call(el.querySelectorAll(".hzTabs button"), function(b){ b.classList.toggle("on", b.dataset.t === t); }); view.style.display = t === "zone" ? "none" : ""; form.style.display = (t === "zone" || t === "gl") ? "" : "none"; form.classList.toggle("gl", t === "gl"); msg("");
+      if (t === "zone"){ pan.style.display = "none"; zone(); } else { if (t === "gl") glForm(); render(); warn(); } };
     Array.prototype.forEach.call(el.querySelectorAll(".hzTabs button"), function(b){ b.addEventListener("click", function(){ setTab(b.dataset.t); }); });
     /* 指：数字の札＝えらぶ／辺のそば＝辺をえらぶ／建物の上から引く＝建物を動かす */
     var drag = null;
-    view.addEventListener("pointerdown", function(e){ if (!M || !T) return; var rc = view.getBoundingClientRect(), mx = e.clientX - rc.left, my = e.clientY - rc.top, g = e.target.closest ? e.target.closest(".hzSide,.hzFace") : null;
-      if (g){ var i = +g.getAttribute("data-i"); if (g.classList.contains("hzFace")){ selF = selF === i ? -1 : i; } else { sel = sel === i ? -1 : i; if (tab === "road" && sel >= 0 && !H.roads[sel]) H.roads[sel] = {w: 4, kind: RKIND[5]}; } render(); e.preventDefault(); return; }
+    view.addEventListener("pointerdown", function(e){ if (!M || !T) return; var rc = view.getBoundingClientRect(), mx = e.clientX - rc.left, my = e.clientY - rc.top, g = e.target.closest ? e.target.closest(".hzSide,.hzFace,.hzCor") : null;
+      if (g){ var i = +g.getAttribute("data-i"); if (g.classList.contains("hzFace")){ selF = selF === i ? -1 : i; } else if (g.classList.contains("hzCor")){ selC = selC === i ? -1 : i; sel = -1; } else { sel = sel === i ? -1 : i; selC = -1; if (tab === "road" && sel >= 0 && !H.roads[sel]) H.roads[sel] = {w: 4, kind: RKIND[5]}; } render(); e.preventDefault(); return; }
       if (tab === "bld" && M.B){ var px = (mx - view.clientWidth / 2), py = (my - view.clientHeight / 2), c0 = T.X([M.B.x, M.B.y]); var inB = inPoly(M.B.poly.map(T.X), mx, my); if (inB){ try { view.setPointerCapture(e.pointerId); } catch(x){} drag = {x: mx, y: my, bx: M.B.x, by: M.B.y}; selF = -1; e.preventDefault(); return; } }
-      if (tab === "lot" || tab === "road"){ var bi = -1, bd = 26; M.sides.forEach(function(sd){ var a = T.X(sd.a), b = T.X(sd.b), dx = b[0] - a[0], dy = b[1] - a[1], u = Math.max(0, Math.min(1, ((mx - a[0]) * dx + (my - a[1]) * dy) / (dx * dx + dy * dy || 1))), d = Math.hypot(mx - a[0] - dx * u, my - a[1] - dy * u); if (d < bd){ bd = d; bi = sd.i; } });
-        if (bi >= 0){ sel = sel === bi ? -1 : bi; if (tab === "road" && sel >= 0 && !H.roads[sel]) H.roads[sel] = {w: 4, kind: RKIND[5]}; render(); } e.preventDefault(); } });
+      if (tab === "lot" || tab === "road" || tab === "gl"){ var bi = -1, bd = 26; M.sides.forEach(function(sd){ var a = T.X(sd.a), b = T.X(sd.b), dx = b[0] - a[0], dy = b[1] - a[1], u = Math.max(0, Math.min(1, ((mx - a[0]) * dx + (my - a[1]) * dy) / (dx * dx + dy * dy || 1))), d = Math.hypot(mx - a[0] - dx * u, my - a[1] - dy * u); if (d < bd){ bd = d; bi = sd.i; } });
+        if (bi >= 0){ sel = sel === bi ? -1 : bi; selC = -1; if (tab === "road" && sel >= 0 && !H.roads[sel]) H.roads[sel] = {w: 4, kind: RKIND[5]}; render(); } e.preventDefault(); } });
     view.addEventListener("pointermove", function(e){ if (!drag) return; var rc = view.getBoundingClientRect(), mx = e.clientX - rc.left, my = e.clientY - rc.top; H.bld.x = Math.round((drag.bx + (mx - drag.x) / T.vs) * 100) / 100; H.bld.y = Math.round((drag.by + (my - drag.y) / T.vs) * 100) / 100; H.bld.e = M.B.e; H.bld.q = M.B.q; render(); warn(); });
     var up = function(){ drag = null; }; view.addEventListener("pointerup", up); view.addEventListener("pointercancel", up);
     var close = function(){ window.removeEventListener("resize", render); el.remove(); };
     q(".hzClose").addEventListener("click", close);
-    q(".hzOk").addEventListener("click", function(){ var Mx = model(H), out = {ok: 1, n: H.n, len: [], bld: Mx.B ? {x: Math.round(Mx.B.x * 100) / 100, y: Math.round(Mx.B.y * 100) / 100, e: Mx.B.e, q: Mx.B.q} : {}, roads: {}, zone: H.zone, area: H.area > 0 ? H.area : null, gl: {road: Mx.gl.road, diff: Mx.gl.diff, yoheki: Mx.gl.yoheki}, drain: {osui: Mx.drain.osui, usui: Mx.drain.usui, road: Mx.drain.road}}; for (var i = 0; i < H.n; i++) out.len.push(H.len[i] > 0 ? H.len[i] : null); Object.keys(H.roads).forEach(function(k){ if (+k < H.n && H.roads[k]) out.roads[k] = H.roads[k]; });
+    q(".hzOk").addEventListener("click", function(){ var Mx = model(H), out = {ok: 1, n: H.n, len: [], bld: Mx.B ? {x: Math.round(Mx.B.x * 100) / 100, y: Math.round(Mx.B.y * 100) / 100, e: Mx.B.e, q: Mx.B.q} : {}, roads: {}, zone: H.zone, area: H.area > 0 ? H.area : null, gl: {road: Mx.gl.road, diff: Mx.gl.diff, yoheki: Mx.gl.yoheki, cor: Mx.gl.cor, yw: Mx.gl.yw}, drain: {osui: Mx.drain.osui, usui: Mx.drain.usui, road: Mx.drain.road}}; for (var i = 0; i < H.n; i++) out.len.push(H.len[i] > 0 ? H.len[i] : null); Object.keys(H.roads).forEach(function(k){ if (+k < H.n && H.roads[k]) out.roads[k] = H.roads[k]; });
       try { S.haichi = out; save(); } catch(e){} close(); try { var box = document.getElementById("dz411"); if (box && box.style.display !== "none" && typeof dzOpen411 === "function") dzOpen411(); } catch(e){} });
-    window.addEventListener("resize", render); try { if (window.ResizeObserver){ var ro = new ResizeObserver(function(){ if (document.body.contains(el)){ if (tab !== "zone" && tab !== "gl") render(); } else ro.disconnect(); }); ro.observe(view); } } catch(e){}
+    window.addEventListener("resize", render); try { if (window.ResizeObserver){ var ro = new ResizeObserver(function(){ if (document.body.contains(el)){ if (tab !== "zone") render(); } else ro.disconnect(); }); ro.observe(view); } } catch(e){}
     setTab("lot");
   }
   /* 図面集の一番上の列に「配置図を作る／直す」 */
@@ -66495,7 +66578,7 @@ window.AREA816 = { get: function(){
 <script id="upd855">
 /* CAD-855：新しい版へ自動で切り替える。公開のたびに、この番号と version.json の番号をそろえる */
 (function(){
-  var V = "CAD-1079", K = "cadUpd855";
+  var V = "CAD-1080", K = "cadUpd855";
   window.APP_VER = V;
   function num(v){ var m = String(v || "").match(/(\d+)/); return m ? +m[1] : 0; }
   function go(v){ try { if (typeof save === "function") save(); } catch(e){} try { sessionStorage.setItem(K, v); } catch(e){} var c = ""; try { c = new URLSearchParams(location.search).get("cat") || ""; } catch(e){} location.replace(location.pathname + "?v=" + encodeURIComponent(v) + (c ? "&cat=" + encodeURIComponent(c) : "") + location.hash); }

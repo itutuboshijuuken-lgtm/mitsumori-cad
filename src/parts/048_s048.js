@@ -152,7 +152,7 @@ function wallSegs406core(fl){
     const F = framePos(), b = bbox(), K = p => Math.round(p.x * 2) + "," + Math.round(p.y * 2);
     const runs = (F.runs || []).filter(r => r.kind === "e" || (r.kind === "p" && !r.op));
     const pm = new Map();
-    (F.posts || []).forEach(p => pm.set(K(p), {x: p.x, y: p.y}));
+    (F.posts || []).filter(p => !(p.op && !p.k)).forEach(p => pm.set(K(p), {x: p.x, y: p.y}));   /* CAD-1080（Fable）：開放の間仕切り（壁なしの線）の途中の点は柱が立たない（op）。前は金物の計算（N値）に柱として入っていた */
     (intPostList().list || []).concat(intGirderH().prop || []).forEach(p => { if (!pm.has(K(p))) pm.set(K(p), {x: p.x, y: p.y}); });
     out.posts = Array.from(pm.entries());
     const corner = new Set(); runs.filter(r => r.kind === "e").forEach(r => { corner.add(K({x: r.ax, y: r.ay})); corner.add(K({x: r.bx, y: r.by})); });

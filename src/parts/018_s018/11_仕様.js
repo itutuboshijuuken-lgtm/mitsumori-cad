@@ -132,6 +132,7 @@ function drawRfTrees(){
   }
   document.querySelectorAll("[data-tree]").forEach(b => { b.onclick = () => rfTSet(b.dataset.tree); });
 }
+let hdmMk1080 = "";   /* CAD-1080：仕様の画面で、今ひらいているホールダウンのメーカー（画面だけの控え） */
 function drawSpec(){ if (!S.rfCur) S.rfCur = "wood"; try { drawRfRec(); } catch(e){} if (!S.rfWallMat) S.rfWallMat = "cloth"; if (!S.rfCeilMat) S.rfCeilMat = "cloth"; if (!S.rfCeilCur) S.rfCeilCur = "board"; try { drawRfRooms(); } catch(e){}
   /* ===== 段階1・周辺一本化：drawSpec（旧連鎖 blk66 → 本体 を畳み込み） =====
      本体の文面は無変更。旧 blk66 ラッパーは後段のみ（specList138）で、本体・ラッパーとも戻り値は
@@ -176,7 +177,12 @@ segBind("[data-rfcc]", "rfCeilCur", v => v, drawSpec);
       + row("基礎の種類", "kisoType", [["__u", "ベタ基礎"], ["nuno", "布基礎"]])
       + row("ホールダウン金物（柱を基礎に引きつける金物）", "hdMk", [["__u", "タナカ（標準）"], ["other", "ほかのメーカー"]])   /* CAD-914 */
       + (S.hdMk === "other" ? "" : `<p class="hint" style="margin:3px 2px 0">タナカ＝ビスどめホールダウンU。アンカーは柱の面から27.5（105角の柱で柱芯から80）。基礎伏図にこの寸法で書きます。</p>`)   /* CAD-1075 */
-      + (S.hdMk === "other" ? `<div class="seg" style="margin-top:4px"><button type="button" id="hdOffBtn914">柱芯からの寄り：${(+S.hdOff >= 30 && +S.hdOff <= 300) ? Math.round(S.hdOff) + "mm" : "未入力（押して入れる）"}</button></div>` : "")
+      + (S.hdMk === "other" ? (() => {   /* CAD-1080（Fable）：メーカー → 製品 の順に選ぶだけ（じゅうちゃんの寸法の表が届いている時）。表に無い金物は、今まで通り数字で入れる */
+          let L = []; try { L = KOZO.hdMakers(() => { try { drawSpec(); } catch(e){} }); } catch(e){ L = []; }
+          const mks = []; L.forEach(q => { if (mks.indexOf(q.maker) < 0) mks.push(q.maker); }); const cur = mks.indexOf(S.hdMaker) >= 0 ? S.hdMaker : (mks.indexOf(hdmMk1080) >= 0 ? hdmMk1080 : "");
+          return (mks.length ? `<div class="seg" style="margin-top:4px;flex-wrap:wrap">` + mks.map(m => `<button type="button" data-hdmk="${esc(m)}" aria-pressed="${cur === m}">${esc(m)}</button>`).join("") + `</div>`
+              + (cur ? L.map((q, i) => q.maker !== cur ? "" : `<button class="set" type="button" data-hdm="${i}"><span>${esc(q.name)}<small>柱の面から${q.face}${q.note ? "・" + esc(q.note) : ""}</small></span><b>${(S.hdMaker === q.maker && S.hdProd === q.name) ? "✓ " : ""}柱芯から${Math.round(52.5 + q.face)}</b></button>`).join("") : `<p class="hint" style="margin:3px 2px 0">メーカーを押すと、製品が出ます。選ぶと、基礎伏図に書く寸法が入ります。</p>`) : "")
+            + `<div class="seg" style="margin-top:4px"><button type="button" id="hdOffBtn914">${mks.length ? "数字で入れる　" : ""}柱芯からの寄り：${(+S.hdOff >= 30 && +S.hdOff <= 300) ? Math.round(S.hdOff) + "mm" : "未入力（押して入れる）"}</button></div>`; })() : "")
       + row("太陽光パネル", "solar", [["__u", "なし"], ["true", "あり"]])
       + row("断熱等級（新築・増築）", "dannetsuGrade", [["__u", "等級4"], ["5", "等級5"], ["6", "等級6"]])
       + `<details style="margin-top:8px"><summary class="hint">細かい設定（地盤・風）</summary>`
@@ -185,7 +191,9 @@ segBind("[data-rfcc]", "rfCeilCur", v => v, drawSpec);
       + row("風の強さ", "windC", [["__u", "ふつう"], ["60", "強い"], ["75", "とても強い"]]) + `</details>`
       + `<p class="hint" style="margin-top:6px">筋交い・面材の位置は「完成図→伏図→耐力壁」でタップして変えられます。</p>`;
     $("trBox").appendChild(box);
-    { const hb = box.querySelector("#hdOffBtn914"); if (hb) hb.onclick = () => openPad({title: "ホールダウンのアンカー 柱芯からの寄り", unit: "mm", value: +S.hdOff || 80, done: v => { if (v >= 30 && v <= 300){ S.hdOff = Math.round(v); save(); drawSpec(); } else if (v) alert("30〜300mmの間で入れてください（金物のカタログの寸法）"); }}); }
+    { const hb = box.querySelector("#hdOffBtn914"); if (hb) hb.onclick = () => openPad({title: "ホールダウンのアンカー 柱芯からの寄り", unit: "mm", value: +S.hdOff || 80, done: v => { if (v >= 30 && v <= 300){ S.hdOff = Math.round(v); delete S.hdMaker; delete S.hdProd; delete S.hdFace; delete S.hdEmbed; save(); drawSpec(); } else if (v) alert("30〜300mmの間で入れてください（金物のカタログの寸法）"); }}); }
+    box.querySelectorAll("[data-hdmk]").forEach(b => b.onclick = () => { hdmMk1080 = b.dataset.hdmk; drawSpec(); });   /* CAD-1080：メーカーを押す → その製品が出る */
+    box.querySelectorAll("[data-hdm]").forEach(b => b.onclick = () => { let L = []; try { L = KOZO.hdMakers(); } catch(e){} const q = L[+b.dataset.hdm]; if (!q) return; S.hdOff = Math.round(52.5 + q.face); S.hdMaker = q.maker; S.hdProd = q.name; S.hdFace = q.face; if (q.embed) S.hdEmbed = q.embed; else delete S.hdEmbed; save(); drawSpec(); });
     box.querySelectorAll("[data-k409]").forEach(b => b.onclick = () => { const k = b.dataset.k409, v = b.dataset.v; if (v === "__u") delete S[k]; else S[k] = v === "true" ? true : (isNaN(+v) ? v : +v); save(); drawSpec(); });
   } catch(e){}
   /* CAD-427：建て方の目安の設定（翔伍の追加指示 2026-11-20） */
