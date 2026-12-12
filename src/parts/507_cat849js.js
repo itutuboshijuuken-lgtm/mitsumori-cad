@@ -55,7 +55,7 @@
       + "#cat849 .cg{min-height:64px;border-radius:14px;border:1px solid var(--line,#DCE3EB);background:#fff;font:inherit;font-size:16px;font-weight:900;text-align:left;padding:10px 12px}#cat849 .cg small{display:block;font-size:12px;font-weight:700;color:var(--sub,#5B6673);margin-top:2px}"
       + "#cat849 .ch{display:flex;flex-wrap:wrap;gap:6px;margin:4px 0 8px}#cat849 .ch button{min-height:38px;padding:0 12px;border-radius:999px;border:1px solid var(--line,#DCE3EB);background:#fff;font:inherit;font-size:14px;font-weight:800}#cat849 .ch button[aria-pressed=true]{background:var(--ai,#2563B0);border-color:var(--ai,#2563B0);color:#fff}"
       + "#cat849 .it{display:flex;align-items:center;gap:10px;width:100%;min-height:58px;margin-bottom:8px;border-radius:12px;border:1px solid var(--line,#DCE3EB);background:#fff;font:inherit;text-align:left;padding:8px 12px}"
-      + "#cat849 .it .n{flex:1 1 auto;min-width:0;font-size:15px;font-weight:800;line-height:1.3}#cat849 .it .n small{display:block;font-size:12px;font-weight:700;color:var(--sub,#5B6673)}#cat849 .it .n .sy{display:block;margin-top:2px;font-size:12.5px;font-weight:600;line-height:1.35;color:var(--sub,#5B6673)}#cat849 .it .p{flex:0 0 auto;font-size:14px;font-weight:900;color:var(--ai,#2563B0);text-align:right}#cat849 .it .p small{display:block;font-size:10.5px;font-weight:700;color:var(--sub,#5B6673)}"
+      + "#cat849 .it .n{flex:1 1 auto;min-width:0;font-size:15px;font-weight:800;line-height:1.3}#cat849 .it .n small{display:block;font-size:12px;font-weight:700;color:var(--sub,#5B6673)}#cat849 .it .n .sy{display:block;margin-top:2px;font-size:12.5px;font-weight:600;line-height:1.35;color:var(--sub,#5B6673)}#cat849 .szl1082{align-self:center;font-size:12.5px;font-weight:800;color:var(--sub,#5B6673);margin-right:2px}#cat849 .fam1082{margin-bottom:8px;border-radius:12px;border:1px solid var(--line,#DCE3EB);background:#fff;overflow:hidden}#cat849 .fh1082{display:flex;align-items:center;gap:10px;width:100%;min-height:58px;background:none;border:0;font:inherit;text-align:left;padding:8px 12px;color:inherit}#cat849 .fh1082 .n{flex:1 1 auto;min-width:0;font-size:16px;font-weight:800;line-height:1.3}#cat849 .fh1082 .n small{display:block;font-size:12px;font-weight:700;color:var(--sub,#5B6673)}#cat849 .fh1082 .rg{flex:0 0 auto;font-size:14px;font-weight:900;color:var(--pri,#2C5AA0)}#cat849 .fh1082 .ar{flex:0 0 auto;font-size:12px;color:var(--sub,#5B6673)}#cat849 .tl1082{padding:0 10px 6px}#cat849 .t1082{min-height:0;margin:0;border:0;border-top:1px solid var(--line,#E3E8EE);border-radius:0;padding:8px 2px}#cat849 .t1082 .br1082{display:block;height:6px;padding:0;border-radius:3px;background:#E9EEF3;margin-top:5px;overflow:hidden}#cat849 .t1082 .br1082 i{display:block;height:6px;border-radius:3px;background:#3F6FB5;width:0;transition:width .2s}#cat849 .it .p{flex:0 0 auto;font-size:14px;font-weight:900;color:var(--ai,#2563B0);text-align:right}#cat849 .it .p small{display:block;font-size:10.5px;font-weight:700;color:var(--sub,#5B6673)}"
       + "#cat849 .pb{margin:12px 0;border-radius:14px;background:#F3F7FC;padding:12px 14px}#cat849 .pb .r{display:flex;justify-content:space-between;align-items:baseline;font-size:14.5px;font-weight:800;padding:3px 0}#cat849 .pb .r span:last-child{font-variant-numeric:tabular-nums}"
       + "#cat849 .pb .tot{border-top:1px solid #D5E2F2;margin-top:6px;padding-top:8px;font-size:15px}#cat849 .pb .tot span:last-child{font-size:26px;font-weight:900;color:var(--ai,#2563B0)}"
       + "#cat849 .pb .wk{font-size:12.5px;font-weight:700;color:var(--sub,#5B6673);padding:1px 0 1px 10px;display:flex;justify-content:space-between}"
@@ -118,13 +118,57 @@
     h += '<p class="nt">値段は「お客さんに出す値段」です（アプリの利益率を入れた値段）。仕入れの値段は、商品を開いて［仕入れを見る］を押した時だけ出ます。</p>';
     body.innerHTML = h; prices(F.concat(R));
   }
+  /* ===== CAD-1082（翔伍 12/12「まだわかりにくい」→ 選んだ案：大きさをそろえる・シリーズでまとめる）=====
+     ① 上で大きさを選ぶと（風呂 1216/1616/1620・キッチン 1800〜2550・洗面 600〜900）、どの商品もその大きさの一番安い値段でくらべる。
+        前は商品ごとに一番小さい大きさの値段だったので、大きさの違う物同士をくらべていた（シンラDは1216、ほかは1616）。
+     ② 同じメーカーの同じシリーズ（リデア H・B・M・C など）は1枚にまとめ、値段の幅を出す。押すとタイプが安い順に並び、値段と棒で違いが分かる。
+     値段は「お客さんに出す値段」（今までと同じ掛け方）。見えたシリーズから読むので、何十種類あっても重くならない */
+  var SZ1082 = { "ユニットバス": ["1216", "1616", "1620"], "キッチン": ["1800", "2100", "2400", "2550"], "洗面化粧台": ["600", "750", "900"] }, SZD1082 = { "ユニットバス": "1616", "キッチン": "2550", "洗面化粧台": "750" };
+  function famKey1082(e){ return mk(e) + "|" + String(e.seriesName || e.series || "").split(/[ 　（(]/)[0]; }
+  function szHit1082(v, c){ var m = String(v == null ? "" : v).match(/\d+(?:\.\d+)?/), n = m ? parseFloat(m[0]) : 0; c = +c; return n === c || Math.round(n * 10) === c; }
+  function cust1082(e, d){   /* その大きさの一番安い値段（お客さんへ）。大きさの段が無い物は全体の一番安い。その大きさが無ければ -1 */
+    var h = H(); if (!h) return null; var sp = (d.pick || []).filter(function(p){ return p.id === "size" || p.id === "width"; })[0], c = V.sz && SZ1082[V.g] ? V.sz : "", mn = null;
+    (d.base || []).forEach(function(r){ var t = +r.teika || 0; if (!(t > 0)) return; if (c && sp && !szHit1082(r[sp.id], c)) return; if (mn === null || t < mn) mn = t; });
+    if (mn === null) return -1;
+    return custOf(mn * h.rate(mk(e)) / 100, { fix: { kind: "teika379", maker: mk(e) } });
+  }
+  function fams1082(B){
+    var C = SZ1082[V.g], h = "", F = [], FM = {};
+    if (C){ if (V.sz === undefined) V.sz = SZD1082[V.g];
+      h += '<div class="ch"><span class="szl1082">大きさをそろえる</span>' + C.map(function(c){ return '<button type="button" data-sz1082="' + c + '" aria-pressed="' + (V.sz === c) + '">' + c + "</button>"; }).join("") + '<button type="button" data-sz1082="" aria-pressed="' + !V.sz + '">ぜんぶ</button></div>'; }
+    B.forEach(function(e){ var k = famKey1082(e); if (!FM[k]){ FM[k] = []; F.push(k); } FM[k].push(e); });
+    return h + F.map(function(k){ var E = FM[k]; if (E.length < 2) return item(E[0], "");
+      var nm = k.split("|")[1], op = !!(V.op && V.op[k]);
+      return '<div class="fam1082" data-famk="' + esc(k) + '"><button type="button" class="fh1082" data-fam1082="' + esc(k) + '">' + perse903(E[0]) + '<span class="n">' + esc(nm) + "<small>" + esc(mk(E[0]) + "・" + E.length + "タイプ") + '</small></span><span class="rg" data-rg1082="' + esc(k) + '"></span><span class="ar">' + (op ? "▲" : "▼") + "</span></button>"
+        + (op ? '<div class="tl1082">' + E.map(function(e){ var tn = String(e.seriesName || e.series || "").slice(nm.length).replace(/^[ 　]+/, "") || String(e.seriesName || e.series || ""), tg = e.tags || {};
+          return '<button type="button" class="it t1082" data-f="' + esc(e.file) + '"><span class="n">' + esc(tn) + (tg.say ? '<span class="sy">' + esc(tg.say) + "</span>" : "") + '<span class="br1082"><i data-bar1082="' + esc(e.file) + '"></i></span></span><span class="p" data-pf="' + esc(e.file) + '"></span></button>'; }).join("") + "</div>" : "") + "</div>"; }).join("");
+  }
+  function fill1082(E, box){   /* シリーズ（または1つ）の値段を読んで、幅・値段・棒・並びを入れる */
+    Promise.all(E.map(function(e){ return CAT705.loadFile(e.file).then(function(d){ return { e: e, c: cust1082(e, d) }; }).catch(function(){ return { e: e, c: null }; }); })).then(function(R){
+      if (!body.contains(box)) return;
+      var ok = R.filter(function(r){ return r.c > 0; }), lo = ok.length ? Math.min.apply(null, ok.map(function(r){ return r.c; })) : 0, hi = ok.length ? Math.max.apply(null, ok.map(function(r){ return r.c; })) : 0;
+      var q = function(sel, f){ return box.querySelector("[" + sel + '="' + (window.CSS && CSS.escape ? CSS.escape(f) : f) + '"]'); };
+      R.forEach(function(r){ var el = q("data-pf", r.e.file); if (el) el.innerHTML = r.c > 0 ? man(r.c) + "〜<small>お客さんへ（" + (V.sz && SZ1082[V.g] ? V.sz : "商品") + "）</small>" : r.c === -1 ? "<small>この大きさは無し</small>" : "";
+        var br = q("data-bar1082", r.e.file); if (br) br.style.width = r.c > 0 ? (hi > lo ? 8 + 92 * (r.c - lo) / (hi - lo) : 100) + "%" : "0"; });
+      var rg = box.querySelector("[data-rg1082]"); if (rg) rg.innerHTML = ok.length ? (ok.length > 1 && hi > lo ? man(lo).replace(/万円$/, "") + "〜" + man(hi) : man(lo) + "〜") : (R.some(function(r){ return r.c === -1; }) ? "<small>この大きさは無し</small>" : "");
+      var tl = box.querySelector(".tl1082"); if (tl){ var rows = Array.prototype.slice.call(tl.children); rows.sort(function(a, b){ var ca = (R.filter(function(r){ return r.e.file === a.dataset.f; })[0] || {}).c, cb = (R.filter(function(r){ return r.e.file === b.dataset.f; })[0] || {}).c; ca = ca > 0 ? ca : 1e12; cb = cb > 0 ? cb : 1e12; return ca - cb; }).forEach(function(x){ tl.appendChild(x); }); }
+    });
+  }
+  function lazyFam1082(B){
+    var F = {}; B.forEach(function(e){ var k = famKey1082(e); (F[k] = F[k] || []).push(e); });
+    var boxes = []; body.querySelectorAll(".fam1082[data-famk]").forEach(function(x){ boxes.push([x, F[x.dataset.famk] || []]); });
+    body.querySelectorAll(".it[data-f]").forEach(function(x){ if (!x.closest(".fam1082")){ var e = B.filter(function(y){ return y.file === x.dataset.f; })[0]; if (e) boxes.push([x, [e]]); } });
+    if (!window.IntersectionObserver){ boxes.forEach(function(b){ fill1082(b[1], b[0]); }); return; }
+    var io = new IntersectionObserver(function(es){ es.forEach(function(en){ if (!en.isIntersecting) return; io.unobserve(en.target); var b = boxes.filter(function(x){ return x[0] === en.target; })[0]; if (b) fill1082(b[1], b[0]); }); }, { rootMargin: "300px 0px" });
+    boxes.forEach(function(b){ io.observe(b[0]); });
+  }
   function group(L){
     var A = L.filter(function(e){ return e.group === V.g; }), ms = []; A.forEach(function(e){ var m = mk(e); if (ms.indexOf(m) < 0) ms.push(m); });
     var cm = V.m && ms.indexOf(V.m) >= 0 ? V.m : null, B = cm ? A.filter(function(e){ return mk(e) === cm; }) : A;
     var h = '<h4 style="margin-top:4px">' + esc(gname(V.g)) + "（" + A.length + "種類）</h4>";
     if (ms.length > 1) h += '<div class="ch"><button type="button" data-m="" aria-pressed="' + !cm + '">すべて</button>' + ms.map(function(m){ return '<button type="button" data-m="' + esc(m) + '" aria-pressed="' + (m === cm) + '">' + esc(m) + "</button>"; }).join("") + "</div>";
-    h += B.map(function(e){ return item(e, ""); }).join("");
-    body.innerHTML = h; lazyPrices1080(B);
+    h += fams1082(B);
+    body.innerHTML = h; lazyFam1082(B);
   }
   function find(L){
     var T = V.s.split(/[\s　]+/).filter(Boolean), W = T.filter(function(t){ return !/^\d{3,4}$/.test(t); });
@@ -205,6 +249,8 @@
     var b = ev.target.closest ? ev.target.closest("button") : null; if (!b || !body.contains(b)) return;
     if (b.dataset.g != null){ go({ at: "grp", g: b.dataset.g }); return; }
     if (b.dataset.m != null && V.at === "grp"){ V.m = b.dataset.m || null; draw(); return; }
+    if (b.dataset.sz1082 != null && V.at === "grp"){ V.sz = b.dataset.sz1082; draw(); return; }   /* CAD-1082：大きさをそろえる */
+    if (b.dataset.fam1082 != null && V.at === "grp"){ V.op = V.op || {}; V.op[b.dataset.fam1082] = !V.op[b.dataset.fam1082]; draw(); return; }   /* CAD-1082：シリーズを開く・閉じる */
     if (b.dataset.f){ var f = b.dataset.f; MEM.recent = [f].concat(MEM.recent.filter(function(x){ return x !== f; })).slice(0, 12); keep(); go({ at: "det", f: f, s0: V.at === "find" ? V.s : "" }); return; }
     if (b.dataset.p){ V.sel[b.dataset.p] = b.dataset.v; draw(); return; }
     if (b.dataset.a){ V.ad[b.dataset.a] = b.dataset.v; V.opn = true; draw(); return; }
