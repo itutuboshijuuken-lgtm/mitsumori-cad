@@ -69,19 +69,25 @@
     "あなたは日本の木造住宅の図面を読む係です。添付した図面（平面図・矩計図・立面図など）を読み、下のJSONだけを返してください（説明文は不要）。",
     "・単位はmm。平面の座標は、建物の外形の左上を(0,0)、右がx、下がyのプラス。",
     "・壁の線は柱の芯（通り芯）で。図面に寸法が書いてある所はその数字を使い、推測した所は unsure に書く。",
+    "・寸法線の数字（通り芯の間の寸法）を先に全部読み、壁・窓・ドアの位置はその数字の足し算で決める（目分量で決めない）。寸法線の数字の合計が、全体の寸法と合うか確かめる。",
     "・読めない項目は null にする（でっち上げない）。",
     "・壁は図面で実際に壁がある所だけ。部屋の続き（LDKと廊下など）・土間とホールの境目は壁にしない。",
     "・2階の外形が1階と違う時（玄関の上に2階がかぶる・2階がはね出す・2階が小さい等）は、outline2 に2階の外形の角を書く。同じなら outline2 は書かない。",
     "・階段は壁で囲み、上り口（下りる所）に type \"opening\"（建具の無い開口）を置く。2階建てなら1階と2階の両方の階段に。",
     "・階段の上り口は、図面の「UP」（1階）・「DN」（2階）の字と矢印の根元の所。踏板の線が途中で曲がる（回り階段）時は、曲がった先の、廊下や部屋に出る所が上り口。分からなければ unsure に「階段の上り口」と書く。",
+    "・階段のある所の部屋名は、1階も2階も必ず「階段」と書く（「階段室」「吹抜」などにしない）。",
     "・窓とドアは、それぞれ実際にある壁の位置に。2階の窓は floors2 に入れる（1階に入れない）。",
+    "・ドアの見分け方：開き戸は扇形（4分の1の円）の線＝door。引き戸は壁に沿った細い線や矢印＝sliding。クローゼットの折れ戸は、くの字・ギザギザの線＝folding。勝手口は backdoor。玄関ドアは entrance。",
+    "・壁はドアの所で切らない。ドアの幅の分も含めて1本の線で通し、ドアの x,y はその壁の線の上に置く。",
     "・写真が横向き・逆さの時は、文字が読める向きに直してから読む。",
     "・日本の木造は910mm（半間455mm）の升目が基本。寸法が書いていない図面（販売図面・手書き）は、書いてある面積（1階・2階の㎡）と帖数から910の升目に合わせて寸法を決め、unsure に「寸法は面積から出した」と書く。",
     "・壁が無くても名前の違う部屋の境目（LDKと洗面、ホールと廊下など）は borders に書く（walls には入れない）。",
-    "・クローゼット・押入・物入・パントリーなどの収納も walls で囲み、rooms に名前を入れる。扉は収納の前の壁に置く。",
+    "・クローゼット・押入・物入・パントリーなどの収納も walls で囲み、rooms に名前を入れる。扉は収納の前の壁に置く（折れ戸は folding）。",
     "・囲まれた所には全部 rooms で名前を付ける（名前の無い囲みを残さない）。rooms には図面に書いてある帖数を jo に入れる（例 5.2）。",
     "・引き戸は枚数を panels に（片引き 1・引違い 2・3枚 3・4枚引違い 4）。戸が無く開いている所は opening。",
     "・面積が書いてあれば、1階を area1、2階を area2（㎡）に。外の窓が描かれていない壁は unsure に書く。",
+    "・ドアの読み落としが一番多い。全部書いたあと、rooms を上から1つずつ見て、その部屋の壁（または borders）に入口（door・sliding・folding・opening・entrance・backdoor）が1つ以上あるか確かめる。無い部屋は、図面のその部屋をもう一度よく見て探す。トイレ・洗面・浴室・クローゼット・押入・物入の扉は小さくて見落としやすい。図面に本当に描かれていない時だけ、unsure に「○○の入口が見つからない」と書く。",
+    "・窓も同じ。外壁に面した居室（LDK・洋室・和室など）に窓が1つも無い時は、図面のその部屋の外壁をもう一度見て探す。",
     "{",
     '  "v": 1,',
     '  "name": "現場名（分かれば）",',
@@ -91,7 +97,7 @@
     '  "walls": [[x1,y1,x2,y2], ...],                         // 間仕切り（縦か横の直線）',
     '  "borders": [[x1,y1,x2,y2], ...],                       // 壁の無い部屋の境目（LDKと洗面など。縦か横の直線）',
     '  "rooms": [{"name":"洋室","x":1820,"y":1820,"jo":6}, ...],  // 部屋名と、部屋の中の1点と、図面の帖数',
-    '  "openings": [{"type":"window|sweep|door|sliding|entrance|opening","x":1200,"y":0,"w":1690,"h":970}, ...],  // 窓・掃き出し・室内ドア・引戸・玄関。x,yは壁の上の開口の中心。引き戸は "panels":2 など枚数も',
+    '  "openings": [{"type":"window|sweep|door|sliding|folding|entrance|backdoor|opening","x":1200,"y":0,"w":1690,"h":970}, ...],  // 窓・掃き出し・室内ドア・引戸・折れ戸・玄関・勝手口・戸の無い開口。x,yは壁の上の開口の中心。引き戸は "panels":2 など枚数も',
     '  "ceiling": 2400,                                        // 天井高',
     '  "heights": {"story1":2900,"story2":2800,"ceiling2":2400},  // 矩計図・断面図から：1階の階高（1FL〜2FL）、2階の階高（2FL〜軒桁の上端）、2階の天井高。読めなければ書かない',
     '  "roof": {"shape":"kiri|yose|kata|riku|irimoya|maneki","pitch":4,"eave":450,"verge":300,"ridge":"x|y","material":"metal|slate|tile"},  // pitchは寸（4寸=4）、ridgeは棟の向き（xが横）',
@@ -122,6 +128,11 @@
     }
     (D.walls || []).forEach(function(w, k){ if (!Array.isArray(w) || w.length < 4) bad.push("間仕切り " + (k + 1) + " の形が違います"); else if (Math.abs(w[0] - w[2]) > 30 && Math.abs(w[1] - w[3]) > 30) warn.push("間仕切り " + (k + 1) + " が斜めなので入れません"); });
     if (!D.rooms || !D.rooms.length) warn.push("部屋名がありません");
+    /* CAD-1089：入れる前に分かる読み落とし（階段の部屋・ドアが1つも無い階） */
+    try { var st1089 = function(L){ return (Array.isArray(L) ? L : []).some(function(r){ return r && /階段/.test(String(r.name || "")); }); }, dr1089 = function(L){ return (Array.isArray(L) ? L : []).filter(function(o){ return o && !/^(window|sweep)$/.test(String(o.type || "")); }).length; };
+      if (D.floors === 2 && D.floors2){ if (!st1089(D.rooms)) warn.push("2階建てなのに、1階に「階段」の部屋がありません（入れた後、階段を置けません）"); if (!st1089(D.floors2.rooms)) warn.push("2階建てなのに、2階に「階段」の部屋がありません");
+        if ((D.floors2.rooms || []).length > 1 && !dr1089(D.floors2.openings)) warn.push("2階にドアが1つもありません（AIがドアを読み落としています）"); }
+      if ((D.rooms || []).length > 1 && !dr1089(D.openings)) warn.push("1階にドアが1つもありません（AIがドアを読み落としています）"); } catch(e){}
     try { var oA = (D.outline || []).map(function(p){ return [+p[0], +p[1]]; }), aa = 0; oA.forEach(function(p, k){ var q = oA[(k + 1) % oA.length]; aa += p[0] * q[1] - q[0] * p[1]; }); aa = Math.abs(aa) / 2e6;
       if (+D.area1 > 0 && aa > 0 && Math.abs(aa - D.area1) / D.area1 > 0.05) warn.push("外形の広さ " + aa.toFixed(1) + "㎡ と、図面に書いてある1階の面積 " + D.area1 + "㎡ が " + Math.round(Math.abs(aa - D.area1) / D.area1 * 100) + "% 違います（上の［書いてある面積で］で合わせられます）"); } catch(e){}   /* CAD-820 */
     return {bad: bad, warn: warn};
@@ -140,18 +151,44 @@
       /* CAD-747：壁の端と外壁（または別の壁）の間のすき間に、開口・ドア・引き戸が描いてある時は、AI が開口の所を壁なしで読んだ物なので、壁をつないで開口にする（綾羅木の2階：下り口の所が抜けて、階段と洋室①が1つの部屋になっていた） */
       var closeGap = function(W, O2){
         if (!Array.isArray(W) || !Array.isArray(O2)) return W;
-        var ops = O2.filter(function(o){ return o && /^(opening|door|sliding)$/.test(o.type) && isFinite(+o.x) && isFinite(+o.y); });
-        return W.map(function(w){
-          if (!Array.isArray(w) || w.length < 4) return w; var hz = Math.abs(w[1] - w[3]) < 1, vt = Math.abs(w[0] - w[2]) < 1; if (!hz && !vt) return w;
+        var ops = O2.filter(function(o){ return o && /^(opening|door|sliding|folding|backdoor)$/.test(o.type) && isFinite(+o.x) && isFinite(+o.y); });
+        /* CAD-1089（綾羅木の1階：トイレの戸の所で壁が二重になり、戸が壁の裏に隠れていた）：
+           ・1本ずつ順に直し、直した壁を次の壁が見る（前は元の並びだけ見ていたので、すき間の両側の壁が両方伸びて重なった）
+           ・同じ線の上の別の壁が、もうそのすき間を埋めている時は伸ばさない（前は [3640-4550] がある所へ [4550-6370] を伸ばして二重にしていた）
+           ・同じ線の上の別の壁の端も「止まる所」に入れる（戸の所で壁が2本に切れている時、つないで1本にする） */
+        var out = W.map(function(w){ return Array.isArray(w) ? w.slice() : w; });
+        out.forEach(function(w, wi){
+          if (!Array.isArray(w) || w.length < 4) return; var hz = Math.abs(w[1] - w[3]) < 1, vt = Math.abs(w[0] - w[2]) < 1; if (!hz && !vt) return;
           var at = hz ? w[1] : w[0], a = hz ? Math.min(w[0], w[2]) : Math.min(w[1], w[3]), b = hz ? Math.max(w[0], w[2]) : Math.max(w[1], w[3]);
-          var stops = (hz ? ex : ey).slice(); W.forEach(function(q){ if (!Array.isArray(q) || q === w) return; var qv = hz ? Math.abs(q[0] - q[2]) < 1 : Math.abs(q[1] - q[3]) < 1; if (!qv) return; var lo = hz ? Math.min(q[1], q[3]) : Math.min(q[0], q[2]), hi = hz ? Math.max(q[1], q[3]) : Math.max(q[0], q[2]); if (at >= lo - 1 && at <= hi + 1) stops.push(hz ? q[0] : q[1]); });
-          var gapOp = function(lo, hi){ return ops.some(function(o){ var u = hz ? +o.x : +o.y, v = hz ? +o.y : +o.x; return Math.abs(v - at) <= 60 && u > lo && u < hi; }); };
+          var stops = (hz ? ex : ey).slice(), same = [];
+          out.forEach(function(q, qi){ if (!Array.isArray(q) || q.length < 4 || qi === wi) return; var qh = Math.abs(q[1] - q[3]) < 1, qv = Math.abs(q[0] - q[2]) < 1;
+            if (hz ? qv : qh){ var lo = hz ? Math.min(q[1], q[3]) : Math.min(q[0], q[2]), hi = hz ? Math.max(q[1], q[3]) : Math.max(q[0], q[2]); if (at >= lo - 1 && at <= hi + 1) stops.push(hz ? q[0] : q[1]); }
+            else if ((hz ? qh : qv) && Math.abs((hz ? q[1] : q[0]) - at) <= 2){ var qa = hz ? Math.min(q[0], q[2]) : Math.min(q[1], q[3]), qb = hz ? Math.max(q[0], q[2]) : Math.max(q[1], q[3]); same.push([qa, qb]); stops.push(qa, qb); } });
+          var gapOp = function(lo, hi){ return ops.some(function(o){ var u = hz ? +o.x : +o.y, v = hz ? +o.y : +o.x; return Math.abs(v - at) <= 240 && u > lo && u < hi; }); };
+          var covered = function(lo, hi){ return same.some(function(sg){ return Math.min(hi, sg[1]) - Math.max(lo, sg[0]) > 1; }); };
           var left = stops.filter(function(x){ return x < a - 1 && a - x <= 1200; }).sort(function(x, y){ return y - x; })[0], right = stops.filter(function(x){ return x > b + 1 && x - b <= 1200; }).sort(function(x, y){ return x - y; })[0];
-          if (left != null && gapOp(left, a)) a = left; if (right != null && gapOp(b, right)) b = right;
-          return hz ? [a, at, b, at] : [at, a, at, b];
+          if (left != null && gapOp(left, a) && !covered(left, a)) a = left; if (right != null && gapOp(b, right) && !covered(b, right)) b = right;
+          out[wi] = hz ? [a, at, b, at] : [at, a, at, b];
         });
+        return out;
       };
-      D.walls = closeGap(D.walls, D.openings); if (D.floors2 && D.floors2.walls) D.floors2.walls = closeGap(D.floors2.walls, D.floors2.openings);
+      /* CAD-1089：AIが同じ線の上に重ねて書いた壁は、1本にまとめる（重なった壁は二重に数える・戸が裏に隠れる）。端と端が付いているだけの壁はそのまま */
+      var mergeCol = function(W){
+        if (!Array.isArray(W)) return W; var L = W.map(function(w){ return Array.isArray(w) ? w.slice() : w; }), again = true;
+        while (again){ again = false;
+          for (var i = 0; i < L.length && !again; i++){ var w = L[i]; if (!Array.isArray(w) || w.length < 4) continue; var hz = Math.abs(w[1] - w[3]) < 1, vt = Math.abs(w[0] - w[2]) < 1; if (!hz && !vt) continue;
+            for (var j = i + 1; j < L.length; j++){ var q = L[j]; if (!Array.isArray(q) || q.length < 4) continue; if (hz ? Math.abs(q[1] - q[3]) >= 1 : Math.abs(q[0] - q[2]) >= 1) continue; if (Math.abs((hz ? q[1] : q[0]) - (hz ? w[1] : w[0])) > 2) continue;
+              var a = hz ? Math.min(w[0], w[2]) : Math.min(w[1], w[3]), b = hz ? Math.max(w[0], w[2]) : Math.max(w[1], w[3]), qa = hz ? Math.min(q[0], q[2]) : Math.min(q[1], q[3]), qb = hz ? Math.max(q[0], q[2]) : Math.max(q[1], q[3]);
+              if (Math.min(b, qb) - Math.max(a, qa) <= 1) continue;
+              var na = Math.min(a, qa), nb = Math.max(b, qb), at = hz ? w[1] : w[0]; L[i] = hz ? [na, at, nb, at] : [at, na, at, nb]; L.splice(j, 1); again = true; break; } } }
+        return L;
+      };
+      /* 壁と同じ所に書かれた「壁の無い境目」は捨てる（壁が勝つ） */
+      var dropBd = function(B, W){ if (!Array.isArray(B) || !Array.isArray(W)) return B; return B.filter(function(q){ if (!Array.isArray(q) || q.length < 4) return true; var hz = Math.abs(q[1] - q[3]) < 31, vt = Math.abs(q[0] - q[2]) < 31; if (!hz && !vt) return true;
+        var at = hz ? q[1] : q[0], a = hz ? Math.min(q[0], q[2]) : Math.min(q[1], q[3]), b = hz ? Math.max(q[0], q[2]) : Math.max(q[1], q[3]);
+        return !W.some(function(w){ if (!Array.isArray(w) || w.length < 4) return false; if (hz ? Math.abs(w[1] - w[3]) >= 1 : Math.abs(w[0] - w[2]) >= 1) return false; if (Math.abs((hz ? w[1] : w[0]) - at) > 60) return false; var wa = hz ? Math.min(w[0], w[2]) : Math.min(w[1], w[3]), wb = hz ? Math.max(w[0], w[2]) : Math.max(w[1], w[3]); return wa <= a + 60 && wb >= b - 60; }); }); };
+      D.walls = mergeCol(closeGap(mergeCol(D.walls), D.openings)); if (D.floors2 && D.floors2.walls) D.floors2.walls = mergeCol(closeGap(mergeCol(D.floors2.walls), D.floors2.openings));
+      try { if (D.borders) D.borders = dropBd(fixW(D.borders), D.walls); if (D.floors2 && D.floors2.borders) D.floors2.borders = dropBd(fixW(D.floors2.borders), D.floors2.walls); } catch(e){}   /* CAD-1089：境目も壁と同じ升目にそろえてから比べる */
       /* 窓・ドア：割り付けの柱の間に納まる位置へ（幅を455で切り上げた柱の間の真ん中に置く。例：1690の窓→1820の柱の間の真ん中） */
       var fixO = function(OP, W){ var hy = ey.slice(), vx = ex.slice(); (W || []).forEach(function(w){ if (!Array.isArray(w)) return; if (Math.abs(w[1] - w[3]) < 1) hy.push(w[1]); else if (Math.abs(w[0] - w[2]) < 1) vx.push(w[0]); });
         return (OP || []).map(function(op){ if (!op || !(+op.w > 0)) return op; var x = +op.x, y = +op.y, dH = Math.min.apply(null, hy.map(function(v){ return Math.abs(v - y); })), dV = Math.min.apply(null, vx.map(function(v){ return Math.abs(v - x); }));
@@ -177,28 +214,51 @@
     o.forEach(function(p, k){ var q = o[(k + 1) % o.length], dx = q[0] - p[0], dy = q[1] - p[1]; if (Math.abs(dx) >= Math.abs(dy)){ if (Math.abs(dx) > 0) E.push({d: dx > 0 ? "R" : "L", v: Math.abs(dx), set: true}); } else E.push({d: dy > 0 ? "D" : "U", v: Math.abs(dy), set: true}); });
     S.edges = E; try { solve(); } catch(e){}
     var b = bbox(), tx = function(x){ return b.x0 + (x - ox); }, ty = function(y){ return b.y0 + (y - oy); };
+    try { window.__imp1089 = {dx: b.x0 - ox, dy: b.y0 - oy, rooms: [(D.rooms || []).slice(), (D.floors2 && D.floors2.rooms || []).slice()], skip: [], t: Date.now()}; } catch(e){}   /* CAD-1089 */
     S.parts2D = (D.walls || []).filter(function(w){ return Array.isArray(w) && w.length >= 4 && !(Math.abs(w[0] - w[2]) > 30 && Math.abs(w[1] - w[3]) > 30); }).map(function(w){ var h = Math.abs(w[1] - w[3]) <= 30; return h ? {x1: tx(Math.min(w[0], w[2])), y1: ty(w[1]), x2: tx(Math.max(w[0], w[2])), y2: ty(w[1]), isNew: S.mode === "zo"} : {x1: tx(w[0]), y1: ty(Math.min(w[1], w[3])), x2: tx(w[0]), y2: ty(Math.max(w[1], w[3])), isNew: S.mode === "zo"}; });
     var bd820 = function(BL){ return (Array.isArray(BL) ? BL : []).filter(function(w){ return Array.isArray(w) && w.length >= 4 && !(Math.abs(w[0] - w[2]) > 30 && Math.abs(w[1] - w[3]) > 30); }).map(function(w){ var h = Math.abs(w[1] - w[3]) <= 30, q = h ? {x1: tx(Math.min(w[0], w[2])), y1: ty(w[1]), x2: tx(Math.max(w[0], w[2])), y2: ty(w[1])} : {x1: tx(w[0]), y1: ty(Math.min(w[1], w[3])), x2: tx(w[0]), y2: ty(Math.max(w[1], w[3]))}; q.wf = "open"; q.isNew = S.mode === "zo"; return q; }); };   /* CAD-820：borders＝壁の無い部屋の境（区切り線。壁は立てない・見積に出ない） */
     S.parts2D = S.parts2D.concat(bd820(D.borders));
-    S.roomNames = (D.rooms || []).filter(function(r){ return r && r.name; }).map(function(r){ return {p: [tx(+r.x), ty(+r.y)], name: String(r.name).slice(0, 12)}; });
+    /* CAD-1089：壁も境目も無くて2つの名前が同じ囲みに入った時（LDKと廊下など）、広い方の部屋の名前が出るように、主な部屋を先に並べる（名前は先に見つかった物が勝つ） */
+    var rk1089 = function(r){ var n = String((r && r.name) || ""); return /LDK|ＬＤＫ|リビング|ダイニング|居間/.test(n) ? 0 : /洋室|和室|寝室|子供|書斎|フリールーム|主寝/.test(n) ? 1 : /キッチン|台所/.test(n) ? 2 : /ホール|廊下|玄関/.test(n) ? 4 : 3; };
+    var nm1089s = function(L){ return (Array.isArray(L) ? L : []).filter(function(r){ return r && r.name && isFinite(+r.x) && isFinite(+r.y); }).map(function(r, i){ return [r, i]; }).sort(function(a, b){ return rk1089(a[0]) - rk1089(b[0]) || a[1] - b[1]; }).map(function(e){ return {p: [tx(+e[0].x), ty(+e[0].y)], name: String(e[0].name).slice(0, 12)}; }); };
+    S.roomNames = nm1089s(D.rooms);
     var jo820 = function(RL){ return (Array.isArray(RL) ? RL : []).filter(function(r){ return r && r.name && +r.jo > 0 && isFinite(+r.x) && isFinite(+r.y); }).map(function(r){ return {name: String(r.name).slice(0, 12), jo: +r.jo, p: [tx(+r.x), ty(+r.y)]}; }); };
     window.__jo820 = {f0: jo820(D.rooms), f1: D.floors2 ? jo820(D.floors2.rooms) : []};   /* CAD-820：入れた後、図面の帖数と比べる（階ごと。その階を開いた時） */
     S.sashes = (S.sashes || []).filter(function(sa){ return !sa.drawn; });
     /* CAD-443：前の家の床の範囲・器具・照明などを残さない（新しい家として入れる） */
     ["tatami", "zones", "roomFin", "roomRecs", "fx", "lights", "tenken", "tare", "furn434"].forEach(function(k){ if (Array.isArray(S[k])) S[k] = []; });
-    var MAP = {window: ["腰窓", null], sweep: ["掃き出し", null], door: ["室内ドア", "片開き"], sliding: ["室内ドア", "片引き戸"], sliding2: ["室内ドア", "引違い戸"], entrance: ["玄関", null], opening: ["開口", null]}, skipped = 0;
+    var MAP = {window: ["腰窓", null], sweep: ["掃き出し", null], door: ["室内ドア", "片開き"], sliding: ["室内ドア", "片引き戸"], sliding2: ["室内ドア", "引違い戸"], folding: ["クローゼット", null], entrance: ["玄関", null], backdoor: ["勝手口", null], opening: ["開口", null]}, skipped = 0;
+    /* CAD-1089（翔伍 12/13「ドアがぬける」）：
+       ・AIが決まり以外の種類（folding・closet・折れ戸など）で書いた扉が、窓として入っていた → 言葉から種類を決める。分からない種類は、間仕切りの上ならドア、外壁なら窓
+       ・位置が壁から300より多くずれた窓・ドアは捨てていた → 650まで（300を超える時は、次に近い壁より100以上近い時だけ）近くの壁に付ける
+       ・壁の端からはみ出さない。入れられなかった物は、数だけでなく名前で知らせる（skip1089） */
+    var ty1089 = function(t){ t = String(t || "").toLowerCase(); if (MAP[t]) return t;
+      if (/fold|closet|bifold|折れ|折戸|クローゼット/.test(t)) return "folding"; if (/slid|hiki|引/.test(t)) return "sliding"; if (/back|kitchen|勝手/.test(t)) return "backdoor"; if (/entr|玄関/.test(t)) return "entrance";
+      if (/sweep|terrace|掃/.test(t)) return "sweep"; if (/open|arch|開口/.test(t)) return "opening"; if (/door|ドア|戸|扉/.test(t)) return "door"; if (/win|fix|窓/.test(t)) return "window"; return ""; };
+    var nm1089 = {window: "窓", sweep: "掃き出し窓", door: "ドア", sliding: "引き戸", sliding2: "引違い戸", folding: "折れ戸", entrance: "玄関ドア", backdoor: "勝手口", opening: "開口"}, skip1089 = [];
+    var host1089 = function(pt){ var L = [], P = pts();
+      P.forEach(function(a, i){ var r = segDist(pt, a, P[(i + 1) % P.length]); L.push({h: {t: "e", i: i}, d: r.d}); });
+      (S.parts2D || []).forEach(function(q, i){ if (pState(q) === "remove") return; var r = segDist(pt, [q.x1, q.y1], [q.x2, q.y2]); L.push({h: {t: "p", i: i}, d: r.d, open: q.wf === "open"}); });
+      L.sort(function(a, b){ return a.d - b.d; }); var b0 = L[0]; if (!b0) return null; if (b0.d <= 300) return b0; if (b0.d > 650) return null;
+      var nx = L.filter(function(o){ return o !== b0 && o.d > b0.d + 1; })[0]; return (!nx || nx.d - b0.d >= 100) ? b0 : null; };
+    var put1089 = function(op, fl){
+      var kd = ty1089(op.type), pt = [tx(+op.x), ty(+op.y)], nh = (isFinite(pt[0]) && isFinite(pt[1])) ? host1089(pt) : null;
+      if (!nh){ skip1089.push({fl: fl, type: kd || String(op.type || ""), name: nm1089[kd] || "窓・ドア", x: +op.x, y: +op.y, w: +op.w || 0}); return false; }
+      if (!kd) kd = nh.h.t === "p" ? "door" : "window";
+      if (nh.open){ if (kd === "opening") return true;   /* 壁の無い境目（borders）の上の「開口」は、もう通れるので何も置かない */
+        try { delete S.parts2D[nh.h.i].wf; } catch(e){} }   /* 境目の上に戸がある＝そこは壁（戸を付けるために壁にする） */
+      var m = MAP[kd], base = pickS(m[0], m[1], +op.w || 780); if (!base){ skip1089.push({fl: fl, type: kd, name: nm1089[kd] || "窓・ドア", x: +op.x, y: +op.y, w: +op.w || 0}); return false; }
+      var seg = hostSeg(nh.h), L = Math.hypot(seg[1][0] - seg[0][0], seg[1][1] - seg[0][1]), u = [(seg[1][0] - seg[0][0]) / L, (seg[1][1] - seg[0][1]) / L];
+      var along = (pt[0] - seg[0][0]) * u[0] + (pt[1] - seg[0][1]) * u[1], w = +op.w || base.w, pos = Math.max(0, Math.round(along - w / 2)); if (L >= w) pos = Math.min(pos, Math.round(L - w));
+      S.sashes.push({cat: base.cat, name: base.name, w: w, h: kd === "opening" ? Math.max(+op.h || 0, 2030) : (+op.h || base.h), wall: nh.h.t === "e" ? nh.h.i : -1, n: 1, price: 0, drawn: true, host: nh.h, pos: pos, flip: (nh.h.t === "e" && /玄関|勝手口/.test(base.cat) && !/引/.test(base.name || "")) ? 1 : 0, st: "new"});
+      try { var s752 = S.sashes[S.sashes.length - 1]; s752._o752 = 1; s752._f752 = +s752.flip || 0; } catch(e){}   /* CAD-752 */
+      return true; };
+
     /* CAD-447：取り込みの建具も、手で置く経路（addStdOpening・placeOpening）と
        同じ決まりで wall と flip を入れる。wall: 0 固定だと立体図・室内図が全部の
        建具を北の壁（wall 0）に等間隔で並べて帯になり、見積の建具行の仕様欄も
        全部「北の壁」になる（本人の実機指摘 2026-11-20）。2階分も同じ決まり。 */
-    (D.openings || []).forEach(function(op){
-      try { var m = MAP[op.type] || MAP.window, base = pickS(m[0], m[1], +op.w || 780); if (!base){ skipped++; return; }
-        var pt = [tx(+op.x), ty(+op.y)], nh = nearestHost(pt); if (!nh || nh.d > 300){ skipped++; return; }
-        var seg = hostSeg(nh.h), L = Math.hypot(seg[1][0] - seg[0][0], seg[1][1] - seg[0][1]), u = [(seg[1][0] - seg[0][0]) / L, (seg[1][1] - seg[0][1]) / L];
-        var along = (pt[0] - seg[0][0]) * u[0] + (pt[1] - seg[0][1]) * u[1], w = +op.w || base.w;
-        S.sashes.push({cat: base.cat, name: base.name, w: w, h: op.type === "opening" ? Math.max(+op.h || 0, 2030) : (+op.h || base.h), wall: nh.h.t === "e" ? nh.h.i : -1, n: 1, price: 0, drawn: true, host: nh.h, pos: Math.max(0, Math.round(along - w / 2)), flip: (nh.h.t === "e" && /玄関|勝手口/.test(base.cat) && !/引/.test(base.name || "")) ? 1 : 0, st: "new"}); try { var s752 = S.sashes[S.sashes.length - 1]; s752._o752 = 1; s752._f752 = +s752.flip || 0; } catch(e){}   /* CAD-752 */
-      } catch(e){ skipped++; }
-    });
+    (D.openings || []).forEach(function(op){ try { if (!op || !put1089(op, 0)) skipped++; } catch(e){ skipped++; } });   /* CAD-1089：置き方は put1089（上）にまとめた */
     var addFC = function(L){ (L || []).forEach(function(fc){ try { var r = fc.rect; if (!Array.isArray(r) || r.length < 4) return; var fk = fc.type === "doma" ? "flDoma" : fc.type === "tatami" ? "tatami" : null; if (!fk) return; S.tatami = S.tatami || []; S.tatami.push({x0: tx(Math.min(r[0], r[2])), y0: ty(Math.min(r[1], r[3])), x1: tx(Math.max(r[0], r[2])), y1: ty(Math.max(r[1], r[3])), fk: fk, st: "fl:" + fk}); } catch(e){} }); };
     addFC(D.floor_changes);
     if (D.name) S.genba = String(D.name).slice(0, 40);
@@ -234,16 +294,17 @@
           } } catch(e){}
         S.parts2D = (F2.walls || []).filter(function(w){ return Array.isArray(w) && w.length >= 4 && !(Math.abs(w[0] - w[2]) > 30 && Math.abs(w[1] - w[3]) > 30); }).map(function(w){ var h = Math.abs(w[1] - w[3]) <= 30; return h ? {x1: tx(Math.min(w[0], w[2])), y1: ty(w[1]), x2: tx(Math.max(w[0], w[2])), y2: ty(w[1]), isNew: S.mode === "zo"} : {x1: tx(w[0]), y1: ty(Math.min(w[1], w[3])), x2: tx(w[0]), y2: ty(Math.max(w[1], w[3])), isNew: S.mode === "zo"}; });
         S.parts2D = S.parts2D.concat(bd820(F2.borders));
-        S.roomNames = (F2.rooms || []).filter(function(r){ return r && r.name; }).map(function(r){ return {p: [tx(+r.x), ty(+r.y)], name: String(r.name).slice(0, 12)}; });
+        S.roomNames = nm1089s(F2.rooms);
         S.sashes = []; S.tatami = [];
-        (F2.openings || []).forEach(function(op){ try { var m = MAP[op.type] || MAP.window, base = pickS(m[0], m[1], +op.w || 780); if (!base){ sk2++; return; } var pt = [tx(+op.x), ty(+op.y)], nh = nearestHost(pt); if (!nh || nh.d > 300){ sk2++; return; } var seg = hostSeg(nh.h), L = Math.hypot(seg[1][0] - seg[0][0], seg[1][1] - seg[0][1]), u = [(seg[1][0] - seg[0][0]) / L, (seg[1][1] - seg[0][1]) / L], along = (pt[0] - seg[0][0]) * u[0] + (pt[1] - seg[0][1]) * u[1], w = +op.w || base.w; S.sashes.push({cat: base.cat, name: base.name, w: w, h: op.type === "opening" ? Math.max(+op.h || 0, 2030) : (+op.h || base.h), wall: nh.h.t === "e" ? nh.h.i : -1, n: 1, price: 0, drawn: true, host: nh.h, pos: Math.max(0, Math.round(along - w / 2)), flip: (nh.h.t === "e" && /玄関|勝手口/.test(base.cat) && !/引/.test(base.name || "")) ? 1 : 0, st: "new"}); try { var s752b = S.sashes[S.sashes.length - 1]; s752b._o752 = 1; s752b._f752 = +s752b.flip || 0; } catch(e){} } catch(e){ sk2++; } });
+        (F2.openings || []).forEach(function(op){ try { if (!op || !put1089(op, 1)) sk2++; } catch(e){ sk2++; } });   /* CAD-1089 */
         addFC(F2.floor_changes);
         var snap2 = flSnap(); flLoad(keep1); S.fl.push({name: (S.fl.length + 1) + "階", snap: snap2}); if (S.mode === "zo") S.floors = 2; S.fi = 0; save(); try { flTitle(); } catch(e){} two = {sk: sk2};
       }
     } catch(e){ two = null; try { if (keep1 && S.fl.length < 2) flLoad(keep1); } catch(e2){} }
     try { HB.__pinH = 0; } catch(e){} try { go("M"); } catch(e){ try { drawPlan(); } catch(e2){} }
     try { if (window.KAKU && KAKU.state && KAKU.state().tracing) KAKU.cancel(); } catch(e){} try { if (window.ZUMEN && ZUMEN.isOpen()){ ZUMEN.redraw(); ZUMEN.home(); } } catch(e){}   /* CAD-819：新しい図面のなぞる画面から入れた時は、なぞる状態を終えて家を出す */
-    toast("図面から家を作りました" + (two ? "（2階も）" : "") + (skipped ? "（入れられなかった窓・ドア " + skipped + "）" : ""));
+    var sk1089 = skipped + (two ? (two.sk || 0) : 0); try { if (window.__imp1089) window.__imp1089.skip = skip1089.slice(); } catch(e){}
+    toast("図面から家を作りました" + (two ? "（2階も）" : "") + (sk1089 ? "。近くに壁が無くて入れられなかった物 " + sk1089 + "（" + skip1089.slice(0, 3).map(function(o){ return (o.fl + 1) + "階の" + o.name; }).join("・") + (skip1089.length > 3 ? "…" : "") + "）" : ""));
     try { if (HB.__stairAsk480) setTimeout(HB.__stairAsk480, 900); } catch(e){}   /* CAD-480：階段の上り口は人が1回タップで決める */
     setTimeout(function(){ try { if (HB.__autoCheck444) HB.__autoCheck444(true); } catch(e){} }, 900);
   }

@@ -108,6 +108,12 @@
     window.addEventListener("pointerdown", arm, true);
   }
   HB.__stairApply747 = applyFloor;   /* 確かめ用 */
+  /* CAD-1089：新しい図面の階段の質問（imp1089）が使う。applyFloor と同じ決め方の「階段の部屋の四角」 */
+  HB.__stairRect1089 = function(first){
+    var lb = stairLabel(); if (!lb) return null; var R = rectAround(lb.p); if (!R) return null;
+    if (first){ try { var up = Array.isArray(S.fl) && S.fl[(S.fi || 0) + 1] && S.fl[(S.fi || 0) + 1].snap; if (up){ var R2 = rectIn747(up, lb.p); if (R2){ var I = { x0: Math.max(R.x0, R2.x0), y0: Math.max(R.y0, R2.y0), x1: Math.min(R.x1, R2.x1), y1: Math.min(R.y1, R2.y1) }; if (I.x1 - I.x0 >= 600 && I.y1 - I.y0 >= 600) R = I; } } } catch(e){} }
+    return R;
+  };
   HB.__stairAsk480 = function(){
     try {
       var stepBtn = [].slice.call(document.querySelectorAll(".steps button")).find(function(x){ return /間取り/.test(x.textContent); });
