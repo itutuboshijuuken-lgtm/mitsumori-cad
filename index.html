@@ -55157,12 +55157,14 @@ body #st2 #zRow button:is(#zUndoBtn,#zRedoBtn):disabled{opacity:.6}
     var D = window.__dot780, g = D && D.geo; if (!g) return null;
     var h = Math.abs(g.b[1] - g.a[1]) < Math.abs(g.b[0] - g.a[0]), aFirst = h ? g.a[0] <= g.b[0] : g.a[1] <= g.b[1];
     var L = Math.hypot(g.b[0] - g.a[0], g.b[1] - g.a[1]), t = g.t == null ? .5 : g.t;
-    return { lab: h ? "左の端から" : "上の端から", d: Math.round(L * (aFirst ? t : 1 - t)), L: Math.round(L), aFirst: aFirst };
+    return { lab: h ? "左の端から" : "上の端から", d: Math.round(L * (aFirst ? t : 1 - t)), L: Math.round(L * 10) / 10, aFirst: aFirst };   /* CAD-1090：全長は丸めない（1,137.5） */
   }
   function dotInfo780(){ var el = A && A.mid.querySelector("#k780DotInfo"); var r = dotRef780(); if (el && r) el.innerHTML = '<span style="color:#16A34A">●</span> ' + r.lab + " " + r.d.toLocaleString("ja-JP") + "mm（壁の芯・全長 " + r.L.toLocaleString("ja-JP") + "）"; }
   function dotPad780(){
     var r = dotRef780(), D = window.__dot780; if (!r || !D || typeof openPad !== "function") return;
-    openPad({ title: "緑の点の位置", sub: r.lab + "（壁の芯）", unit: "mm", value: r.d, done: function(v){
+    /* CAD-1090：外壁の緑の点の数字を開いた人が、辺の長さを直したかった時の出口（翔伍 12/13：ここで辺の寸法を打とうとしていた） */
+    var ex1090 = (wallObj && D.where === "wall" && D.geo && D.geo.fixSide) ? [{ label: "この壁の長さを直す", fn: function(){ var j = wallObj ? wallObj.i : -1; try { closePad(); } catch(e){} closePart(); if (j >= 0) setTimeout(function(){ tapT = Date.now(); open(j); }, 80); } }] : [];
+    openPad({ title: "緑の点の位置", sub: r.lab + "（壁の芯）", unit: "mm", value: r.d, extra: ex1090, done: function(v){
       if (!(v >= 0)) return; var g = D.geo, L = r.L || 1, f = Math.max(0, Math.min(1, v / L)), t = r.aFirst ? f : 1 - f;
       var cx = g.a[0] + (g.b[0] - g.a[0]) * t, cy = g.a[1] + (g.b[1] - g.a[1]) * t, fs = g.fixSide; g.fixSide = true; dotSet780([cx + g.n[0] * g.s * 10, cy + g.n[1] * g.s * 10]); g.fixSide = fs; dotDraw780(); dotInfo780();
     } });
@@ -55260,8 +55262,15 @@ body #st2 #zRow button:is(#zUndoBtn,#zRedoBtn):disabled{opacity:.6}
     if (!A.mid.contains(partBar)) A.mid.appendChild(partBar);
     partBar.dataset.lab = "w|" + i;
     var B = "flex:1 1 0;min-width:0;min-height:40px;border-radius:10px;border:1px solid var(--line,#DCE3EB);background:#fff;font:inherit;font-size:13px;font-weight:800;color:var(--ink,#18202A)";
-    partBar.innerHTML = '<div style="flex:1 1 auto;font-size:12px;font-weight:700;color:var(--sub,#5B6673)">外壁　' + Math.round(L).toLocaleString("ja-JP") + "mm</div>";
-    kohoBtn(partBar, "寸法", B.replace("flex:1 1 0", "flex:0 0 auto") + ";padding:0 14px", function(){ var j = wallObj ? wallObj.i : -1; closePart(); if (j >= 0){ tapT = Date.now(); open(j); } });
+    /* CAD-1090（翔伍 12/13「辺の寸法変えたいのに、やりにくい」）：外壁も間仕切り（CAD-891）と同じに、長さは青い札で出し、押すとその辺の長さの数字。
+       前は文字だけの「外壁 1,138mm」と［外壁の寸法］のボタンで、壁の上の青い数字（緑の点の位置）の方を辺の寸法と思って押してしまった。長さは丸めない（1,137.5） */
+    partBar.innerHTML = "";
+    var chip1090 = document.createElement("button"); chip1090.type = "button"; chip1090.id = "k1090LenChip";
+    chip1090.style.cssText = "flex:0 0 auto;min-height:44px;padding:4px 10px;border-radius:8px;border:1.5px solid #185FA5;background:#E6F1FB;color:#0C447C;font:inherit;font-size:12px;font-weight:800;line-height:1.3;text-align:center";
+    chip1090.style.setProperty("border", "1.5px solid #185FA5", "important"); chip1090.style.setProperty("background", "#E6F1FB", "important"); chip1090.style.setProperty("color", "#0C447C", "important");
+    chip1090.innerHTML = "外壁<br>" + (Math.round(L * 10) / 10).toLocaleString("ja-JP") + "mm";
+    chip1090.onclick = function(){ var j = wallObj ? wallObj.i : -1; closePart(); if (j >= 0){ tapT = Date.now(); open(j); } };
+    partBar.appendChild(chip1090);
     kohoBtn(partBar, "描き直す", B.replace("flex:1 1 0", "flex:0 0 auto") + ";padding:0 12px", function(){ closePart(); var rb = document.getElementById("kakuRedraw"); if (rb) rb.click(); });   /* CAD-953（翔伍 12/07「描き直すも見つからない」）：外壁を押した帯にも */
     kohoBtn(partBar, "壁の中", B.replace("flex:1 1 0", "flex:0 0 auto") + ";padding:0 12px", function(){ var wo = wallObj; if (!wo) return; wnSheet954({t: "e", i: wo.i, p: wo.p}); });   /* CAD-954 */
     var x = kohoBtn(partBar, "×", B + ";flex:0 0 44px", function(){ window.__dot780 = null; closePart(); }); x.setAttribute("aria-label", "閉じる");
@@ -55337,7 +55346,7 @@ body #st2 #zRow button:is(#zUndoBtn,#zRedoBtn):disabled{opacity:.6}
       partBar.style.cssText = "position:absolute;left:8px;right:8px;bottom:8px;z-index:4;display:flex;gap:6px;align-items:center;padding:8px;border-radius:12px;background:var(--panel,#fff);border:1px solid var(--line,#DCE3EB);box-shadow:0 4px 14px rgba(0,0,0,.12)";
     }
     if (!A.mid.contains(partBar)) A.mid.appendChild(partBar);
-    var L = Math.round(Math.hypot(q.x2 - q.x1, q.y2 - q.y1)), cur = pState(q), B = "flex:1 1 0;min-width:0;min-height:44px;border-radius:10px;border:1px solid var(--line,#DCE3EB);background:#fff;font:inherit;font-size:14px;font-weight:800;color:var(--ink,#18202A)";
+    var L = Math.round(Math.hypot(q.x2 - q.x1, q.y2 - q.y1) * 10) / 10, cur = pState(q), B = "flex:1 1 0;min-width:0;min-height:44px;border-radius:10px;border:1px solid var(--line,#DCE3EB);background:#fff;font:inherit;font-size:14px;font-weight:800;color:var(--ink,#18202A)";   /* CAD-1090：丸めない（1,137.5） */
     partBar.dataset.lab = formLab(q) + "|" + cur;
     partBar.innerHTML = "";
     /* CAD-891（翔伍の指示 2026-12-03）：名前と長さは図面と同じ青枠チップで出し、押すと長さを変えられる */
@@ -56412,14 +56421,15 @@ body #st2 #zRow button:is(#zUndoBtn,#zRedoBtn):disabled{opacity:.6}
   }
   /* 寸法：図面の上に、選んだ物から壁までの長さ。数字を押すと数字で直せる */
   function dimOff847(){ DIM847 = []; try { if (A) A.ov.querySelectorAll(".k847dim").forEach(function(e){ e.remove(); }); } catch(e){} }
-  function dimLine847(a, b, v, fn){
+  function dimLine847(a, b, v, fn, C, at){
+    C = C || ["#2563B0", "#E6F1FB", "#185FA5", "#0C447C"];   /* CAD-1090：色（線・札の地・札の枠・字）。言わなければ今までの青。at＝札の真ん中（言わなければ線の真ん中） */
     if (!A || !(v > 0)) return; var s = plan(), m = s && s.getScreenCTM(), k = (m && m.a) ? 1 / Math.abs(m.a) : 1;
     var g = document.createElementNS(NS, "g"); g.setAttribute("class", "k847dim");
-    var l = document.createElementNS(NS, "line"); l.setAttribute("x1", a[0]); l.setAttribute("y1", a[1]); l.setAttribute("x2", b[0]); l.setAttribute("y2", b[1]); l.setAttribute("stroke", "#2563B0"); l.setAttribute("stroke-width", (1.2 * k).toFixed(2)); l.setAttribute("stroke-dasharray", (4 * k).toFixed(1) + " " + (3 * k).toFixed(1)); g.appendChild(l);
-    [a, b].forEach(function(p){ var c = document.createElementNS(NS, "circle"); c.setAttribute("cx", p[0]); c.setAttribute("cy", p[1]); c.setAttribute("r", (2.2 * k).toFixed(2)); c.setAttribute("fill", "#2563B0"); g.appendChild(c); });
-    var t = Math.round(v).toLocaleString("ja-JP"), w = (t.length * 7 + 12) * k, h = 18 * k, mx = (a[0] + b[0]) / 2, my = (a[1] + b[1]) / 2;
-    var r = document.createElementNS(NS, "rect"); r.setAttribute("x", mx - w / 2); r.setAttribute("y", my - h / 2); r.setAttribute("width", w); r.setAttribute("height", h); r.setAttribute("rx", 4 * k); r.setAttribute("fill", "#E6F1FB"); r.setAttribute("stroke", "#185FA5"); r.setAttribute("stroke-width", (1 * k).toFixed(2)); g.appendChild(r);
-    var tx = document.createElementNS(NS, "text"); tx.setAttribute("x", mx); tx.setAttribute("y", my + 4.3 * k); tx.setAttribute("text-anchor", "middle"); tx.setAttribute("style", "font-size:" + (12 * k).toFixed(2) + "px;font-weight:700;fill:#0C447C"); tx.textContent = t; g.appendChild(tx);
+    var l = document.createElementNS(NS, "line"); l.setAttribute("x1", a[0]); l.setAttribute("y1", a[1]); l.setAttribute("x2", b[0]); l.setAttribute("y2", b[1]); l.setAttribute("stroke", C[0]); l.setAttribute("stroke-width", (1.2 * k).toFixed(2)); l.setAttribute("stroke-dasharray", (4 * k).toFixed(1) + " " + (3 * k).toFixed(1)); g.appendChild(l);
+    [a, b].forEach(function(p){ var c = document.createElementNS(NS, "circle"); c.setAttribute("cx", p[0]); c.setAttribute("cy", p[1]); c.setAttribute("r", (2.2 * k).toFixed(2)); c.setAttribute("fill", C[0]); g.appendChild(c); });
+    var t = (Math.round(v * 10) / 10).toLocaleString("ja-JP"), w = (t.length * 7 + 12) * k, h = 18 * k, mx = at ? at[0] : (a[0] + b[0]) / 2, my = at ? at[1] : (a[1] + b[1]) / 2;   /* CAD-1090：丸めない（707.5＋430＝1,137.5） */
+    var r = document.createElementNS(NS, "rect"); r.setAttribute("x", mx - w / 2); r.setAttribute("y", my - h / 2); r.setAttribute("width", w); r.setAttribute("height", h); r.setAttribute("rx", 4 * k); r.setAttribute("fill", C[1]); r.setAttribute("stroke", C[2]); r.setAttribute("stroke-width", (1 * k).toFixed(2)); g.appendChild(r);
+    var tx = document.createElementNS(NS, "text"); tx.setAttribute("x", mx); tx.setAttribute("y", my + 4.3 * k); tx.setAttribute("text-anchor", "middle"); tx.setAttribute("style", "font-size:" + (12 * k).toFixed(2) + "px;font-weight:700;fill:" + C[3]); tx.textContent = t; g.appendChild(tx);
     A.ov.appendChild(g); DIM847.push({ c: [mx, my], w: w / k, h: h / k, fn: fn });
   }
   /* 壁 q から、向き n（±1）にある一番近い平行な壁（外壁・間仕切り）の芯まで */
@@ -56447,7 +56457,15 @@ body #st2 #zRow button:is(#zUndoBtn,#zRedoBtn):disabled{opacity:.6}
           if (A2.T != null) dimLine847([o.x, A2.T], [o.x, o.y - ex[1]], A2.top, function(){ padFor("top", "上の壁から", adjInfo().top); }); }
       } else if (sel847.k === "dot"){
         var D = window.__dot780, g = D && D.geo; if (!g || !D.d) return; var t = g.t == null ? .5 : g.t, wx = g.b[0] - g.a[0], wy = g.b[1] - g.a[1], L = Math.hypot(wx, wy), cpt = [g.a[0] + wx * t, g.a[1] + wy * t];
-        dimLine847(g.a, cpt, L * t, dotPad780); dimLine847(cpt, g.b, L * (1 - t), dotPad780);
+        var G1090 = ["#16A34A", "#EAF7EE", "#15803D", "#166534"];   /* 緑の点までの長さ＝緑の札 */
+        var rf1090 = dotRef780(), dR1090 = rf1090 ? rf1090.d : Math.round(L * t), dO1090 = Math.round(((rf1090 ? rf1090.L : L) - dR1090) * 10) / 10;   /* 物差しの端（左・上）からは切りのいい数、反対側は残り（足すと壁の長さちょうど） */
+        var vA1090 = (!rf1090 || rf1090.aFirst) ? dR1090 : dO1090, vB1090 = (!rf1090 || rf1090.aFirst) ? dO1090 : dR1090;
+        /* 短い壁で2つの札が重ならないように：重なる分だけ、それぞれ自分の端の方へずらす（札の幅は dimLine847 と同じ決め方） */
+        var sp1090 = plan(), m1090 = sp1090 && sp1090.getScreenCTM(), k1090 = (m1090 && m1090.a) ? 1 / Math.abs(m1090.a) : 1, wd1090 = function(v){ return ((Math.round(v * 10) / 10).toLocaleString("ja-JP").length * 7 + 12) * k1090; };
+        var ux1090 = wx / (L || 1), uy1090 = wy / (L || 1), cA = [(g.a[0] + cpt[0]) / 2, (g.a[1] + cpt[1]) / 2], cB = [(cpt[0] + g.b[0]) / 2, (cpt[1] + g.b[1]) / 2];
+        var need1090 = (wd1090(vA1090) + wd1090(vB1090)) / 2 + 4 * k1090, have1090 = Math.hypot(cB[0] - cA[0], cB[1] - cA[1]), sh1090 = Math.max(0, (need1090 - have1090) / 2);
+        cA = [cA[0] - ux1090 * sh1090, cA[1] - uy1090 * sh1090]; cB = [cB[0] + ux1090 * sh1090, cB[1] + uy1090 * sh1090];
+        dimLine847(g.a, cpt, vA1090, dotPad780, G1090, cA); dimLine847(cpt, g.b, vB1090, dotPad780, G1090, cB);
       }
     } catch(e){ warn("寸法", e); }
   }
@@ -64586,9 +64604,14 @@ body.sub801 #st6.fsRoom,body.sub801 #st6[style*="fixed"]{bottom:calc(env(safe-ar
     var sv = document.querySelector('#zumenRoot svg[aria-label="平面図"]'), mid = sv && sv.parentNode; if (!mid) return;
     MADE = document.createElement("div"); MADE.id = "made953";
     MADE.style.cssText = "position:absolute;left:8px;right:8px;bottom:8px;z-index:6;display:flex;gap:8px;align-items:center;padding:8px 8px 8px 12px;border-radius:12px;background:#fff;border:1.5px solid #2E9E5B;box-shadow:0 4px 14px rgba(0,0,0,.16);color:#18202A";
-    MADE.innerHTML = '<div style="flex:1 1 auto;min-width:0;line-height:1.35"><div style="font-size:14px;font-weight:800">形ができました</div><div style="font-size:12px;color:#5B6673">寸法は、外壁を押すと直せます</div></div>';
+    MADE.innerHTML = '<div style="flex:1 1 auto;min-width:0;line-height:1.35"><div style="font-size:14px;font-weight:800">形ができました</div><div style="font-size:12px;color:#5B6673">外壁を押しても直せます</div></div>';
     var B = "flex:0 0 auto;min-height:44px;border-radius:10px;font:inherit;font-size:14px;font-weight:800;padding:0 14px";
-    var r = document.createElement("button"); r.type = "button"; r.id = "made953Redraw"; r.textContent = "描き直す"; r.style.cssText = B + ";border:1.5px solid #2E9E5B;background:#fff;color:#1F7A44";
+    /* CAD-1090（翔伍 12/13「書き始めてすぐ…辺の寸法変えたいのに、やりにくい」）：なぞった直後は寸法を直す事が多いので、ここから1回で辺の数字へ（1つ目の辺から。［次へ］でひと回り） */
+    var d1090 = document.createElement("button"); d1090.type = "button"; d1090.id = "made1090Dim"; d1090.textContent = "寸法を直す"; d1090.style.cssText = B.replace("padding:0 14px", "padding:0 12px") + ";border:1.5px solid #185FA5;background:#E6F1FB;color:#0C447C";
+    d1090.style.setProperty("border", "1.5px solid #185FA5", "important"); d1090.style.setProperty("background", "#E6F1FB", "important"); d1090.style.setProperty("color", "#0C447C", "important");
+    d1090.onclick = function(e){ e.stopPropagation(); closeMade(); try { if (window.KAKU3 && KAKU3.open) KAKU3.open(0); } catch(x){} };
+    MADE.appendChild(d1090);
+    var r = document.createElement("button"); r.type = "button"; r.id = "made953Redraw"; r.textContent = "描き直す"; r.style.cssText = B.replace("padding:0 14px", "padding:0 12px") + ";border:1.5px solid #2E9E5B;background:#fff;color:#1F7A44";
     r.onclick = function(e){ e.stopPropagation(); closeMade(); var b = document.getElementById("kakuRedraw"); if (b) b.click(); };
     r.style.setProperty("border", "1.5px solid #2E9E5B", "important"); r.style.setProperty("color", "#1F7A44", "important"); r.style.setProperty("background", "#fff", "important");
     var x = document.createElement("button"); x.type = "button"; x.textContent = "×"; x.setAttribute("aria-label", "閉じる"); x.style.cssText = B + ";width:44px;padding:0;border:1px solid #DCE3EB;background:#fff;color:#5B6673";
@@ -66809,7 +66832,7 @@ window.AREA816 = { get: function(){
 <script id="upd855">
 /* CAD-855：新しい版へ自動で切り替える。公開のたびに、この番号と version.json の番号をそろえる */
 (function(){
-  var V = "CAD-1089", K = "cadUpd855";
+  var V = "CAD-1090", K = "cadUpd855";
   window.APP_VER = V;
   function num(v){ var m = String(v || "").match(/(\d+)/); return m ? +m[1] : 0; }
   function go(v){ try { if (typeof save === "function") save(); } catch(e){} try { sessionStorage.setItem(K, v); } catch(e){} var c = ""; try { c = new URLSearchParams(location.search).get("cat") || ""; } catch(e){} location.replace(location.pathname + "?v=" + encodeURIComponent(v) + (c ? "&cat=" + encodeURIComponent(c) : "") + location.hash); }

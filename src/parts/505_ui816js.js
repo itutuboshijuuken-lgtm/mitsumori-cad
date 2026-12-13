@@ -201,9 +201,14 @@
     var sv = document.querySelector('#zumenRoot svg[aria-label="平面図"]'), mid = sv && sv.parentNode; if (!mid) return;
     MADE = document.createElement("div"); MADE.id = "made953";
     MADE.style.cssText = "position:absolute;left:8px;right:8px;bottom:8px;z-index:6;display:flex;gap:8px;align-items:center;padding:8px 8px 8px 12px;border-radius:12px;background:#fff;border:1.5px solid #2E9E5B;box-shadow:0 4px 14px rgba(0,0,0,.16);color:#18202A";
-    MADE.innerHTML = '<div style="flex:1 1 auto;min-width:0;line-height:1.35"><div style="font-size:14px;font-weight:800">形ができました</div><div style="font-size:12px;color:#5B6673">寸法は、外壁を押すと直せます</div></div>';
+    MADE.innerHTML = '<div style="flex:1 1 auto;min-width:0;line-height:1.35"><div style="font-size:14px;font-weight:800">形ができました</div><div style="font-size:12px;color:#5B6673">外壁を押しても直せます</div></div>';
     var B = "flex:0 0 auto;min-height:44px;border-radius:10px;font:inherit;font-size:14px;font-weight:800;padding:0 14px";
-    var r = document.createElement("button"); r.type = "button"; r.id = "made953Redraw"; r.textContent = "描き直す"; r.style.cssText = B + ";border:1.5px solid #2E9E5B;background:#fff;color:#1F7A44";
+    /* CAD-1090（翔伍 12/13「書き始めてすぐ…辺の寸法変えたいのに、やりにくい」）：なぞった直後は寸法を直す事が多いので、ここから1回で辺の数字へ（1つ目の辺から。［次へ］でひと回り） */
+    var d1090 = document.createElement("button"); d1090.type = "button"; d1090.id = "made1090Dim"; d1090.textContent = "寸法を直す"; d1090.style.cssText = B.replace("padding:0 14px", "padding:0 12px") + ";border:1.5px solid #185FA5;background:#E6F1FB;color:#0C447C";
+    d1090.style.setProperty("border", "1.5px solid #185FA5", "important"); d1090.style.setProperty("background", "#E6F1FB", "important"); d1090.style.setProperty("color", "#0C447C", "important");
+    d1090.onclick = function(e){ e.stopPropagation(); closeMade(); try { if (window.KAKU3 && KAKU3.open) KAKU3.open(0); } catch(x){} };
+    MADE.appendChild(d1090);
+    var r = document.createElement("button"); r.type = "button"; r.id = "made953Redraw"; r.textContent = "描き直す"; r.style.cssText = B.replace("padding:0 14px", "padding:0 12px") + ";border:1.5px solid #2E9E5B;background:#fff;color:#1F7A44";
     r.onclick = function(e){ e.stopPropagation(); closeMade(); var b = document.getElementById("kakuRedraw"); if (b) b.click(); };
     r.style.setProperty("border", "1.5px solid #2E9E5B", "important"); r.style.setProperty("color", "#1F7A44", "important"); r.style.setProperty("background", "#fff", "important");
     var x = document.createElement("button"); x.type = "button"; x.textContent = "×"; x.setAttribute("aria-label", "閉じる"); x.style.cssText = B + ";width:44px;padding:0;border:1px solid #DCE3EB;background:#fff;color:#5B6673";
