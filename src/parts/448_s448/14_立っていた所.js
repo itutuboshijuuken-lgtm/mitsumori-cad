@@ -252,14 +252,15 @@
   function rowFit(){   /* 下のボタンの列が横にはみ出す時は、ボタンの左右の余白とすき間を詰める（ボタンが画面の外に隠れないように。高さ 44 はそのまま） */
     if (!V || !V.open) return;
     var row = V.row, bs = row.children, st = [[10, 6], [8, 6], [6, 6], [5, 4], [3, 3]], i, k;
-    for (k = 0; k < bs.length; k++){ bs[k].style.fontSize = ""; bs[k].style.letterSpacing = ""; }   /* CAD-1091：小さくした字を、いったん元に戻してから測る */
+    for (k = 0; k < bs.length; k++){ if (bs[k].id === "rUndo1039" || bs[k].id === "rRedo1039") continue; if (bs[k].style.fontSize === "12px") bs[k].style.fontSize = "14px"; bs[k].style.letterSpacing = ""; }   /* CAD-1091：小さくした字を、いったん元（14px）に戻してから測る */
+    if (V.bHome && V.bHome.firstChild && V.bHome.firstChild.style && V.bHome.firstChild.style.fontSize === "12px"){ V.bHome.firstChild.style.fontSize = "14px"; if (V.bHome.lastChild !== V.bHome.firstChild && V.bHome.lastChild.style) V.bHome.lastChild.style.fontSize = "11.5px"; }
     for (i = 0; i < st.length; i++){
       for (k = 0; k < bs.length; k++) bs[k].style.padding = "0 " + st[i][0] + "px";
       row.style.gap = st[i][1] + "px";
       if (row.scrollWidth <= row.clientWidth + .5) break;
     }
     var tight1091 = row.scrollWidth > row.clientWidth + .5;   /* CAD-1091：それでもはみ出す時（ボタンが7つ＋金額が長い時）は、字を少し小さくして、最後のボタンが隠れないようにする */
-    for (k = 0; k < bs.length; k++){ if (bs[k].id === "rUndo1039" || bs[k].id === "rRedo1039") continue; bs[k].style.fontSize = tight1091 ? "12px" : ""; bs[k].style.letterSpacing = tight1091 ? "-.4px" : ""; }
+    for (k = 0; k < bs.length; k++){ if (bs[k].id === "rUndo1039" || bs[k].id === "rRedo1039") continue; if (tight1091) bs[k].style.fontSize = "12px"; bs[k].style.letterSpacing = tight1091 ? "-.4px" : ""; }
     if (tight1091 && V.bHome && V.bHome.firstChild && V.bHome.firstChild.style){ V.bHome.firstChild.style.fontSize = "12px"; if (V.bHome.lastChild !== V.bHome.firstChild && V.bHome.lastChild.style) V.bHome.lastChild.style.fontSize = "10.5px"; }
     if (tight1091 && row.scrollWidth > row.clientWidth + .5) for (k = 0; k < bs.length; k++) bs[k].style.padding = "0 1px";
   }

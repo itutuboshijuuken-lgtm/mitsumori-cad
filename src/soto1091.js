@@ -147,6 +147,8 @@ function price(){   /* 外の工事の分の見積（税込）：印の行があ
   keep = s.extras || [];
   if (!keep.some(function(x){ return x && x.soto1091; })) return 0;
   var tot = function(){ var m = Math.round(calc().mitsu || 0); return m + Math.round(m * .1); };   /* 立体の［見積もり］と同じ数え方（税込） */
+  var o = peek();
+  if (o && o.only){ try { return tot(); } catch(e){ return null; } }   /* 外の工事だけの見積：見積の合計がそのまま外の工事 */
   try { s.extras = keep.filter(function(x){ return !(x && x.soto1091); }); b = tot(); } catch(e){ b = 0; }
   s.extras = keep;
   try { a = tot(); } catch(e){ return null; }

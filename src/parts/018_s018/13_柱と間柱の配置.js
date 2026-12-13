@@ -388,7 +388,7 @@ function framePos(){
   } catch(e){ Z.err = true; try { HB.__frameErr154 = true; } catch(_){} return Z; }
 }
 function calc00(){
-  const PT = S.mode === "pt" || !!(S.soto1091 && S.soto1091.only);   /* CAD-1091：「外の工事だけ」の現場（立体の［外の工事］で選ぶ）は、追加の工事だけの見積（部分工事と同じ） */
+  const PT = S.mode === "pt" || !!(S.soto1091 && S.soto1091.only && (S.extras || []).some(e => e && e.soto1091));   /* CAD-1091：「外の工事だけ」の現場（立体の［外の工事］で選ぶ）は、追加の工事だけの見積（部分工事と同じ）。外の工事を1つも選んでいない間は、今まで通りの見積（知らないうちに見積が空にならないように） */
   const R = PT ? {b: {w: 0, h: 0}} : roof(), {W, D, n, Lc, Lc2, Hd, two, Hk, ms, kerA, kerB, nokiA, nokiB, t} = R, kata = S.roof === "kata", yose = S.roof === "yose";
   const F = two ? 2 : 1;
   const lens = PT ? [] : S.edges.map(e => e.v), per = lens.reduce((a, b) => a + b, 0);
