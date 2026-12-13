@@ -388,7 +388,7 @@ function framePos(){
   } catch(e){ Z.err = true; try { HB.__frameErr154 = true; } catch(_){} return Z; }
 }
 function calc00(){
-  const PT = S.mode === "pt";
+  const PT = S.mode === "pt" || !!(S.soto1091 && S.soto1091.only);   /* CAD-1091：「外の工事だけ」の現場（立体の［外の工事］で選ぶ）は、追加の工事だけの見積（部分工事と同じ） */
   const R = PT ? {b: {w: 0, h: 0}} : roof(), {W, D, n, Lc, Lc2, Hd, two, Hk, ms, kerA, kerB, nokiA, nokiB, t} = R, kata = S.roof === "kata", yose = S.roof === "yose";
   const F = two ? 2 : 1;
   const lens = PT ? [] : S.edges.map(e => e.v), per = lens.reduce((a, b) => a + b, 0);
@@ -807,7 +807,7 @@ function calc00(){
           const rt975 = !!(window.RW974 && RW974.tosoOn());   /* CAD-975：屋根の画面で塗装を選んでいる時は、屋根の分はそちらで数える（二重にしない） */
           if (e.senjo) work("senjo", "高圧洗浄", e.w * e.h + (rt975 ? 0 : (e.yA || 0)), "㎡");
           if (e.yojo) work("tYojo", "塗装 養生・消耗品", 1, "式");
-          work("tosou", "外壁 塗装", a, "㎡");
+          if (a > 0 || !(e.nA > 0 || e.fM > 0 || e.yA > 0)) work("tosou", "外壁 塗装", a, "㎡");   /* CAD-1091：破風だけ・軒天だけの塗装の時は、0㎡の行を出さない */
           if (e.nA > 0) work("tNoki", "塗装 軒天", e.nA, "㎡");
           if (e.fM > 0) work("tFutai", "塗装 破風・鼻隠し・雨樋", e.fM, "m");
           if (e.yA > 0 && !rt975) work("tYane", "塗装 屋根", e.yA, "㎡");
@@ -1108,7 +1108,7 @@ function calc00(){
     });
     if (ashL.length){
       const names = [...new Set(ashL.map(x => x.n))].join("・");
-      if (S.mode === "zo") rows.push({name: `足場（${names}）`, spec: "増築の足場に含む", qty: "", cost: 0, note: "増築の足場に含む"});
+      if (S.mode === "zo" && !PT) rows.push({name: `足場（${names}）`, spec: "増築の足場に含む", qty: "", cost: 0, note: "増築の足場に含む"});   /* CAD-1091：外の工事だけの現場は、家の足場が無いので、ここで足場を数える */
       else { let a = Math.max(...ashL.map(x => x.a)); const hM = Math.max(...ashL.map(x => x.h)), wk = S.ashK === "waku", key = wk ? "ashibaW" : "ashiba", pro = !!S.ashPro;
         let Hs = hM + 1, spec0 = `${fmt(a, 1)}㎡${ashL.length > 1 ? "（一番大きい分で共通）" : ""}`;
         if (pro){ if (S.ashA > 0){ a = +S.ashA; spec0 = `面積を手で入力 ${fmt(a, 1)}㎡`; } if (S.ashH > 0){ Hs = S.ashH / 1000; } else Hs = hM + (S.ashUp == null ? 1000 : S.ashUp) / 1000; const ad = Math.max(0, +S.ashAdd || 0); if (ad){ a += ad; spec0 += `＋追加${fmt(ad, 1)}㎡ ＝ ${fmt(a, 1)}㎡`; } rows.push({grp: "足場工事", ash: true}); }

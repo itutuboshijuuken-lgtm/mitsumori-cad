@@ -52,7 +52,7 @@
       if (NPTR === 1 && down && !down.multi && down.far < 9) return;   /* タップかもしれない間は、動かさない */
       if (POSE) return;
       if (VIEW === "top" && TV){
-        if (NPTR === 1){ TV.yaw -= dx * .006; TV.pitch = clamp(TV.pitch + dy * .005, .5, 1.5); }
+        if (NPTR === 1){ TV.yaw -= dx * .006; TV.pitch = clamp(TV.pitch + dy * .005, SOTO.show ? .1 : .5, 1.5);   /* CAD-1091：外の工事の間は、横からも見られる */ }
         else if (NPTR === 2){
           var d2 = dist(), c2 = mid();
           if (pinch > 0 && d2 > 0) TV.dist = clamp(TV.dist * pinch / d2, TV.fit * .3, TV.fit * 1.4);

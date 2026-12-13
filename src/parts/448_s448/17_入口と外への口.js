@@ -142,6 +142,11 @@
     watch: function(fn){ if (typeof fn === "function" && WATCH.indexOf(fn) < 0) WATCH.push(fn); return WATCH.length; },   /* 立体を開いた時 fn("open")・とじた時 fn("close") */
     mats: function(nx, ny){ return tatamiCells(nx, ny).map(function(m){ return m.slice(); }); },   /* 検査用（Fable 690）：畳の敷き方（半畳のます目 nx×ny） */
     dragLook: function(){ return !noDrag(); },   /* 検査用（Fable 692）：絵をなぞって見回せる状態か */
+    out: function(o){ o = o || {}; var ok = outGo(o.x, o.y, fin(o.yaw) ? o.yaw * Math.PI / 180 : undefined); if (ok) renderNow(); return ok; },   /* CAD-1091：外に出る（場所を渡さなければ、玄関の正面） */
+    isOut: function(){ return !!SOTO.out; },
+    soto: { set: sotoSet, show: sotoShow, mark: sotoMarkSet, state: function(){ return { show: SOTO.show, out: SOTO.out, on: sotoOn(), faces: SOTO.faces.length, skins: SOTO.skins.length, up: SOTO.up, marks: SOTO.H ? SOTO.H.children.length : 0 }; },
+      at: function(cx, cy){ var ry = sotoRay(cx, cy), f = ry ? sotoFaceAt(ry) : null; return f ? { id: f.face.id, u: f.u, z: f.z } : null; },   /* 検査用：その点の外の面 */
+      tap: function(cx, cy){ return sotoTap(cx, cy); } },
     outside: outInfo,   /* 検査用（CAD-688）：外まわり（地面・基礎・塀など）の外形 */
     /* 床の高さ（CAD-687） */
     level: function(x, y){ return MODEL ? lvOf(MODEL, x, y) : null; },                        /* その点の床の高さ（FL＝0、mm） */

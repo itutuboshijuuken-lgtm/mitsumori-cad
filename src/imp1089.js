@@ -248,13 +248,15 @@
   var CSS_FULL = "position:fixed;left:8px;right:8px;top:calc(8px + env(safe-area-inset-top, 0px));z-index:" + (Z_TOP - 1) + ";background:#fff;color:#1d2a3a;border:1.5px solid #E8742C;border-radius:12px;padding:9px 11px;box-shadow:0 4px 16px rgba(0,0,0,.25);font-size:14px;max-height:46vh;overflow:auto";
   var CSS_MINI = "position:fixed;z-index:" + (Z_TOP - 1) + ";background:#fff;border:1.5px solid #E8742C;border-radius:20px;box-shadow:0 2px 8px rgba(0,0,0,.2);padding:0";
   function placeMini(){ if (!CARD || !MINI) return; var sv = zsvg(); if (!sv) return; var r = sv.getBoundingClientRect(); CARD.style.left = (r.left + 8) + "px"; CARD.style.top = (r.top + 8) + "px"; }
+  function r3On1091(){ try { return !!(window.RITTAI && RITTAI.isOpen && RITTAI.isOpen()); } catch(e){ return false; } }
+  (function w1091(){ var r = window.RITTAI; if (!r || !r.watch){ setTimeout(w1091, 600); return; } r.watch(function(ev){ if ((ev === "open" || ev === "close") && CARD) setTimeout(function(){ try { if (CARD) CARD.style.display = (zOn() && !Q && !FLOW && !r3On1091()) ? "" : "none"; } catch(e){} }, 60); }); })();
   function showCard(fresh){
     var L = items(), sk = skips();
     if (!L.length && !sk.length){ var had = !!CARD; closeCard(); ACTIVE = false; if (had && !fresh) say("読み落としの所は、なくなりました"); return; }
     if (!ACTIVE) return;
     if (fresh){ copied = false; MINI = false; }
     if (!CARD){ CARD = el("div", CSS_FULL); document.body.appendChild(CARD); }
-    var nR = L.filter(function(o){ return o.kind === "room"; }).length, nW = L.filter(function(o){ return o.kind === "win"; }).length, nS = L.length - nR - nW, show = (zOn() && !Q && !FLOW) ? "" : "none";
+    var nR = L.filter(function(o){ return o.kind === "room"; }).length, nW = L.filter(function(o){ return o.kind === "win"; }).length, nS = L.length - nR - nW, show = (zOn() && !Q && !FLOW && !r3On1091()) ? "" : "none";   /* CAD-1091：立体を開いている間は、札を出さない（立体の上に被っていた） */
     var miss = nR + nW;
     if (MINI){
       /* 小さい札：部屋へ寄った後は図面を広く見せる（押すと元の札に戻る） */
@@ -291,7 +293,7 @@
     if (!ACTIVE) return;
     try {
       if (PID && pid() !== PID){ endQ(); closeCard(); ACTIVE = false; FLOW = false; LIST = {}; return; }   /* ほかの現場を開いたら、やめる */
-      var on = zOn(); if (CARD){ CARD.style.display = (on && !Q && !FLOW) ? "" : "none"; placeMini(); }
+      var on = zOn(); if (CARD){ CARD.style.display = (on && !Q && !FLOW && !r3On1091()) ? "" : "none"; placeMini(); }
       if (on && !Q && !FLOW && lastFi !== (S.fi || 0)){ lastFi = S.fi || 0; rescan(); }
     } catch(e){}
   }, 500);

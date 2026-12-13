@@ -82,10 +82,12 @@
   }
   function eyeLv(x, y){   /* 足もとの高さ（目の高さの土台）。階段の上にいる間は、その段の高さ */
     if (ONST && ONST.M === MODEL && VIEW === "eye"){ var s = ONST.s; if (x > s.bb[0] - 40 && x < s.bb[2] + 40 && y > s.bb[1] - 40 && y < s.bb[3] + 40) return (ONST.i + 1) * s.R + s.off; }
+    if (VIEW === "eye" && !(MODEL.fi > 0) && sotoOutAt(x, y)) return GL;   /* CAD-1091：家の外は、地面の高さ */
     return lvOf(MODEL, x, y);
   }
   function floorGo(to){   /* 階を替えて、その階の家を読み直す。できたら true */
     var ok = false, r = null, from = MODEL ? MODEL.fi || 0 : 0;
+    if (to !== 0 && (SOTO.show || SOTO.out)) sotoEnd("floor");   /* CAD-1091：2階へ替える時は、外の工事・外を歩くを終える */
     var sw = function(i){ try { if (typeof FLFN === "function") return FLFN(i) !== false; if (typeof window.flSwitch === "function"){ window.flSwitch(i); return true; } } catch(e){ warn("階を替えられませんでした", e); } return false; };
     if (!sw(to)) return false;
     clearTimeout(tmSync);
@@ -95,6 +97,7 @@
       return false;
     }
     fpPid = MODEL.pid; var rm = roomOfFp(); if (rm) fpRoom = rm;
+    else if (fp && MODEL.rooms.length && sotoOutAt(fp.x / K, fp.z / K)){ stand(null); }   /* CAD-1091：外に立ったまま階を替えた時は、その階の部屋の中へ */
     try { labels(); chips(); footBuild(); doorsAim(); mapDraw(); } catch(e){ warn("階を替えた後の画面の直し", e); }
     try { window.dispatchEvent(new CustomEvent("rittai-floor", { detail: { fi: to, why: "stairs" } })); } catch(e){}
     return true;
@@ -185,7 +188,7 @@
     n = Math.max(1, Math.ceil(Math.hypot(dx, dy) / 60));
     for (i = 0; i < n; i++){
       if (ONST){ p = stairStep(x, y, x + dx / n, y + dy / n); if (!p) break; x = p[0]; y = p[1]; }
-      else { p = push(x + dx / n, y + dy / n); x = p[0]; y = p[1]; e = stairEnter(x, y); if (e){ ONST = e; stairFloor(); } }
+      else { p = push(x + dx / n, y + dy / n); if (SOTO.out) p = sotoClamp(p[0], p[1]); x = p[0]; y = p[1]; e = stairEnter(x, y); if (e){ ONST = e; stairFloor(); } }   /* CAD-1091：外では、塀の内側まで */
     }
     fp.x = x * K; fp.z = y * K;
   }
@@ -210,7 +213,7 @@
     LOOPACT = act; mv();
     if (act){ renderNow(); LOOP = requestAnimationFrame(loop); } else renderNow();
   }
-  function onMove(){ doorsAim(); var r = roomOfFp(); if (r && r !== fpRoom){ fpRoom = r; chips(); if (!fovUser) FOVT = fovFor(roomById(r)); } mapDraw(); }
+  function onMove(){ sotoSync(); doorsAim(); var r = roomOfFp(); if (r && r !== fpRoom){ fpRoom = r; chips(); if (!fovUser) FOVT = fovFor(roomById(r)); } mapDraw(); }
   function arrive(i){
     if (!fp || !MODEL) return;
     hereNode = (typeof i === "number" && i >= 0) ? i : nodeNear();
@@ -218,7 +221,7 @@
     var r = roomOfFp(); if (r) fpRoom = r; fpPid = MODEL.pid;
     var rm = roomById(fpRoom); if (rm) fp.y = Math.min(EYE, rm.ch - 200) * K;
     if (!fovUser){ FOVT = fovFor(rm); if (!LOOP) fp.fov = FOVT; }
-    footBuild(); doorsAim(); chips(); mapDraw(); posSave(); kick(); ask();
+    sotoSync(); footBuild(); doorsAim(); chips(); mapDraw(); posSave(); kick(); ask();
   }
   function jumpTo(x, y, yaw, node){
     if (!fp || !MODEL) return;
@@ -240,14 +243,15 @@
     place(); var from = { p: [cam.position.x, cam.position.y, cam.position.z], q: pose().q, fov: cam.fov };
     TW = null; ringHide(); sheetShow(false);
     setTimeout(lensSync, 0);
-    if (v === "top"){ topFit(); posSave(true); VIEW = "top"; ceilShow(false); POSE = { a: from, t: 0, dur: .75, done: null }; if (!topHint){ topHint = true; say("部屋をタップすると、そこへ降ります。なぞると回せます。", 4200); } }
+    if (v === "top"){ topFit(); if (SOTO.show) sotoTopPose(); posSave(true); VIEW = "top"; ceilShow(false); POSE = { a: from, t: 0, dur: .75, done: null }; if (SOTO.show) say("外壁の面を押して選びます。なぞると家を回せます。", 4200); else if (!topHint){ topHint = true; say("部屋をタップすると、そこへ降ります。なぞると回せます。家の外をタップすると、外に出ます。", 4800); } }
     else {
       var nd = (typeof node === "number" && node >= 0) ? NODES[node] : null;
       var r = roomAt(MODEL, nd ? nd.x : fp.x / K, nd ? nd.y : fp.z / K);
       if (nd){ fp.x = nd.x * K; fp.z = nd.y * K; if (r) fp.yaw = wideYaw(nd.x, nd.y, r); }
+      if (SOTO.show && !nd && !(MODEL.fi > 0) && !sotoOutAt(fp.x / K, fp.z / K)){ var qs1091 = sotoSpot(); if (qs1091){ var cs1091 = push(qs1091.x, qs1091.y); fp.x = cs1091[0] * K; fp.z = cs1091[1] * K; fp.yaw = qs1091.yaw; r = null; } }   /* CAD-1091：外の工事の間は、外に立つ */
       fp.p = -.1; if (!fovUser){ FOVT = fovFor(r); fp.fov = FOVT; }
       VIEW = "eye"; POSE = { a: from, t: 0, dur: .85, done: function(){ ceilShow(true); arrive(nd ? node : -1); } };
     }
-    labels(); footBuild(); doorsAim(); mapDraw(); kick();
+    sotoSync(); labels(); footBuild(); doorsAim(); mapDraw(); kick();
     return VIEW;
   }

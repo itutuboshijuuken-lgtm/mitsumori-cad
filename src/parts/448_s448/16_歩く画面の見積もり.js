@@ -16,6 +16,7 @@
     if (!V || !V.bHome) return; var b = V.bHome, d = (E919.cur && E919.base) ? E919.cur.tot - E919.base.tot : 0;
     b.textContent = ""; b.appendChild(el("span", "font-size:14px;font-weight:700", "見積もり"));
     if (Math.abs(d) >= 1) b.appendChild(el("span", "font-size:11.5px;font-weight:800;color:" + (d > 0 ? "#B45309" : "#047857") + "!important", est919Yen(d)));
+    try { rowFit(); } catch(e){}   /* CAD-1091：金額で幅が変わるので、列を詰め直す（最後のボタンが隠れないように） */
   }
   function est919Check(){
     E919.tm = 0; if (!V || !V.open) return; var n = null;
@@ -44,7 +45,8 @@
     if (!MODEL){ footBuild(); mapDraw(); joyShow(); }
     if (KTD980) try { kt980(); } catch(e){ warn("工程の見せ方を直せませんでした", e); }   /* CAD-980 */
   }
-  function afterSync(){ if (fp && MODEL) stairKeep(fp.x / K, fp.z / K); var here = (fp && MODEL && fpPid === MODEL.pid) ? roomOfFp() : null; if (here) fpRoom = here; else if (!ONST && !keepSpot1066()) stand(fpRoom); labels(); arrive(-1); }
+  function afterSync(){ if (fp && MODEL) stairKeep(fp.x / K, fp.z / K); var here = (fp && MODEL && fpPid === MODEL.pid) ? roomOfFp() : null; if (here) fpRoom = here; else if (!ONST && !keepSpot1066() && !keepOut1091()) stand(fpRoom); labels(); arrive(-1); }
+  function keepOut1091(){ return !!(SOTO.out && fp && MODEL && !(MODEL.fi > 0) && fpPid === MODEL.pid && sotoOutAt(fp.x / K, fp.z / K)); }   /* CAD-1091：外に立っている間は、家を受け取っても、その場のまま（部屋の中へ戻さない） */
   function keepSpot1066(){   /* CAD-1066：部屋の札の外（廊下・出入口）でも、同じ家の中で物に埋まっていなければ、その場に立ったまま（家を受け取るたびに、部屋のいちばん見渡せる所＝キッチンの壁ぎわへ戻されていた） */
     if (!fp || !MODEL || fpPid !== MODEL.pid) return false;
     var x = fp.x / K, y = fp.z / K, b = MODEL.box;
@@ -88,7 +90,7 @@
     if (!V) return;
     if (STEP980 < 8){ STEP980 = 8; try { roof980(8); kt980(); ktBar980(); roofOvl980(); } catch(e){} }   /* CAD-980：次に開く時は、いつもの立体（クロス）から */
     posSave(true); V.open = false; V.box.style.display = "none"; V.sheet.style.display = "none";
-    sqEnd("close"); touchEnd("close"); watchSay("close");
+    sqEnd("close"); touchEnd("close"); try { sotoEnd("close"); } catch(e){} watchSay("close");
     if (raf){ cancelAnimationFrame(raf); raf = 0; } if (LOOP){ cancelAnimationFrame(LOOP); LOOP = 0; }
     need = false; isMoving = false; LOOPACT = false; NPTR = 0; TW = null; ONST = null; ringHide();
     if (POSE){ var dn = POSE.done; POSE = null; if (dn) try { dn(); } catch(e){} }

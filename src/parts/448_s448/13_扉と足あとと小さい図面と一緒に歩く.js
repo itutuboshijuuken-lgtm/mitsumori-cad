@@ -78,7 +78,7 @@
     });
     x.fillStyle = "#d5dae0"; MODEL.blocks.forEach(function(q){ x.fillRect(X(q[0] + 120), Y(q[1] + 120), (q[2] - q[0] - 240) * g.sc, (q[3] - q[1] - 240) * g.sc); });
     x.strokeStyle = "#2c343e"; x.lineCap = "butt"; MODEL.col.forEach(function(s){ x.lineWidth = Math.max(1.5, s[4] * 2 * g.sc); x.beginPath(); x.moveTo(X(s[0]), Y(s[1])); x.lineTo(X(s[2]), Y(s[3])); x.stroke(); });
-    var px = X(fp.x / K), py = Y(fp.z / K), yw = (VIEW === "top" && TV) ? -TV.yaw : fp.yaw, hv = Math.atan(Math.tan(fp.fov * Math.PI / 360) * (cam ? cam.aspect : 1)), L = 26;
+    var px = clamp(X(fp.x / K), 5, g.w - 5), py = clamp(Y(fp.z / K), 5, g.h - 5), yw = (VIEW === "top" && TV) ? -TV.yaw : fp.yaw, hv = Math.atan(Math.tan(fp.fov * Math.PI / 360) * (cam ? cam.aspect : 1)), L = 26;
     x.fillStyle = "rgba(37,99,176,.28)"; x.beginPath(); x.moveTo(px, py); x.arc(px, py, L, yw - Math.PI / 2 - hv, yw - Math.PI / 2 + hv); x.closePath(); x.fill();
     x.fillStyle = "#2563B0"; x.strokeStyle = "#ffffff"; x.lineWidth = 1.5; x.beginPath(); x.arc(px, py, 4.2, 0, 6.2832); x.fill(); x.stroke();
     Object.keys(PEER843).forEach(function(id){ var q = PEER843[id]; if (!q || !isFinite(q.x)) return; var qx = X(q.x), qy = Y(q.y);   /* CAD-843：一緒に歩いている人 */

@@ -3,6 +3,12 @@
     if (!R || !MODEL || !fp || POSE) return;
     folStop1068("tap");   /* CAD-1068 */
     if (V.sheet.style.display !== "none"){ sheetShow(false); return; }
+    if (SOTO.pick){ try { sotoTap(cx, cy); } catch(e){ warn("外の面をタップした時に、うまくいきませんでした", e); } return; }   /* CAD-1091：外の工事の間は、タップは「面を選ぶ・外の地面へ出る／歩く」だけ（候補の帯は出さない） */
+    if (SOTO.out || VIEW === "top"){   /* CAD-1091：外の地面をタップ＝外へ出る／そこへ歩く（物を持って置いている間は、しない） */
+      var st1091 = false, bz1091 = false;
+      try { bz1091 = !!((window.KAKU2 && KAKU2.state && KAKU2.state().tool === "put") || (window.REN839 && REN839.on && REN839.on())); } catch(e){}
+      if (!bz1091){ try { st1091 = sotoTap(cx, cy); } catch(e){ warn("外をタップした時に、うまくいきませんでした", e); } if (st1091) return; }
+    }
     if (TOUCH && !TWALK && !(KTD980 && STEP980 < 8)){ touchTap(cx, cy); return; }   /* 置く物を持っている間（RITTAI.touch）：歩かない。CAD-985：工程のつまみが下がっている間は、層を押す方が先 */
     if (V.ktSh && V.ktSh.style.display !== "none" && V.ktSh.dataset.mode !== "roof"){ ktSheetEnd980(); return; }   /* CAD-980：選ぶ板が出ている時は、閉じるだけ（屋根の範囲は続けて押せる） */
     if (KTD980 && STEP980 >= 5 && STEP980 < 8){ var rh = false; try { rh = roofTap980(cx, cy); } catch(e){ warn("屋根の面を選べませんでした", e); } if (rh) return; }   /* CAD-980：屋根の面を押して範囲を選ぶ */

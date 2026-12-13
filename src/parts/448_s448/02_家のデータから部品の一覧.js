@@ -400,7 +400,8 @@
           if (raw.tob581 !== "both" && raw.frame !== "outset"){ o.pb = 1; o.p0 = o.pk > 0 ? s0 : mid; o.p1 = o.pk > 0 ? mid : s1; } }   /* 標準の形（Fable 698）：戸袋の区間は、戸が走る面の反対側に半分の厚みの壁だけ */
         else if (t.ub && ty === "hiki") o.pk = 1;                                                                   /* 浴室の引き戸：開口は全幅。扉は浴室の側の壁の面を走る */
         else if (ty === "chigai" || ty === "hiki") o.w1 = mid;                                                      /* 引違い：開くのは片側 */
-        o.walk = (!ext && z0 <= 250 && v1 - v0 >= 1700 - Math.max(0, v0) && o.w1 - o.w0 >= 500) ? 1 : 0;                                /* 歩いて通れる開口（外へは出ない） */
+        o.walk = (!ext && z0 <= 250 && v1 - v0 >= 1700 - Math.max(0, v0) && o.w1 - o.w0 >= 500) ? 1 : 0;
+        o.out1091 = (ext && (ty === "door" || ty === "hiki") && /玄関|勝手口/.test(cat || "") && !gone && z0 <= 250 && v1 - v0 >= 1700 - Math.max(0, v0) && o.w1 - o.w0 >= 500) ? 1 : 0;   /* CAD-1091：玄関・勝手口は、歩いて外へ出られる（足あとは置かない。当たる壁だけ抜く） */                                /* 歩いて通れる開口（外へは出ない） */
         if (o.walk && !t.ub) DSL1077.push({ id: id, a: w.a, ux: w.ux, uy: w.uy, th: w.th, s0: s0, s1: s1, t: (kata && raw.frame === "outset") ? o.n * (w.th / 2 + 26) : o.pb ? o.n * Math.max(w.th / 4, 18) : 0 });   /* CAD-1077：t＝扉が走る線（壁の芯から +t の向きへ。05 の tcn と同じ） */
         if (ty !== "gap"){ M.n.doors++; unit("d:" + id, "door", { id: id, ty: ty, oya: /親子/.test(name) ? 1 : 0, a: w.a, ux: w.ux, uy: w.uy, th: w.th, s0: o.c0, s1: o.c1, z0: v0, z1: v1, n: o.n, hs: (fl & 2) ? 1 : 0, pk: o.pk, pb: o.pb || undefined, out: ((kata && raw.frame === "outset") || (t.ub && ty === "hiki")) ? 1 : 0, ext: ext, ub: t.ub ? 1 : 0, col: cc || undefined, shape: shp || undefined }); }
         M.doors.push({ id: id, ty: ty, x: w.a[0] + w.ux * (o.w0 + o.w1) / 2, y: w.a[1] + w.uy * (o.w0 + o.w1) / 2, ux: w.ux, uy: w.uy, half: w.th / 2, w: o.w1 - o.w0, nIn: nIn, walk: o.walk, ext: ext, entry: (ext && /玄関/.test(cat)) ? 1 : 0, zb: v0 });
@@ -408,7 +409,7 @@
       M.n.walls++;
       if ((low ? w.z0 : 0) < 1750 && top > 350){   /* 歩く時に当たる壁（歩いて通れる開口の所は除く） */
         var at = -e0;
-        ops.concat(xop).filter(function(o){ return o.walk; }).map(function(o){ return [o.w0 + 30, o.w1 - 30]; }).sort(function(a, b){ return a[0] - b[0]; }).concat([[w.len + e1, w.len + e1]]).forEach(function(c){
+        ops.concat(xop).filter(function(o){ return o.walk || o.out1091; }).map(function(o){ return [o.w0 + 30, o.w1 - 30]; }).sort(function(a, b){ return a[0] - b[0]; }).concat([[w.len + e1, w.len + e1]]).forEach(function(c){
           if (c[0] - at > 5) M.col.push([w.a[0] + w.ux * at, w.a[1] + w.uy * at, w.a[0] + w.ux * c[0], w.a[1] + w.uy * c[0], w.th / 2, top]);   /* 6番目＝壁の上端（CAD-1024：キッチンの後ろの腰壁の高さを見る） */
           at = Math.max(at, c[1]);
         });

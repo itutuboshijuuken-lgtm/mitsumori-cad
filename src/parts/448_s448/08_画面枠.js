@@ -74,7 +74,7 @@
     if (!V) return;
     V.bView.textContent = VIEW === "top" ? "目線" : "上から";
     try { if (window.ROOF973 && ROOF973.ui3d) ROOF973.ui3d(V.mid, VIEW); } catch(e){}   /* CAD-973：［屋根をのせる／はずす］（上から見る時だけ） */
-    try { var rb980 = document.getElementById("roof973b"); if (rb980 && STEP980 < 5) rb980.style.display = "none"; } catch(e){}   /* CAD-980：屋根の工程より前は、屋根はまだ無い */
+    try { var rb980 = document.getElementById("roof973b"); if (rb980 && (STEP980 < 5 || sotoOn())) rb980.style.display = "none"; } catch(e){}   /* CAD-1091：外の見え方の間は、屋根はいつものせる（ボタンは出さない） */   /* CAD-980：屋根の工程より前は、屋根はまだ無い */
     est919Btn();
     V.bPlan.style.display = (window.ZUMEN && typeof window.ZUMEN.open === "function") ? "" : "none";
     joyShow(); if (V.sheet.style.display !== "none") sheetDraw();
@@ -131,7 +131,9 @@
     if (V.chipSig !== sig){
       V.chipSig = sig; V.chipCur = null; V.top.textContent = ""; V.chip = Object.create(null);
       rooms.forEach(function(r, i){ var b = el("button", BTN, r.name || ("部屋" + (i + 1))); b.type = "button"; b.onclick = function(){ sheetShow(false); jumpRoom(r.id); }; V.top.appendChild(b); V.chip[r.id] = b; });
+      var bo1091 = el("button", BTN, "外"); bo1091.type = "button"; bo1091.id = "soto1091Chip"; bo1091.onclick = function(){ sheetShow(false); if (!outGo()) say("外に出られませんでした。", 2400); }; V.top.appendChild(bo1091); V.chipOut = bo1091;   /* CAD-1091：外に出る */
     }
+    if (V.chipOut){ V.chipOut.style.borderColor = SOTO.out ? "var(--ai,#2563B0)" : "var(--line,#DCE3EB)"; V.chipOut.style.color = SOTO.out ? "var(--ai,#2563B0)" : "var(--ink,#18202A)"; }
     Object.keys(V.chip).forEach(function(id){ var on = id === fpRoom, b = V.chip[id]; b.style.borderColor = on ? "var(--ai,#2563B0)" : "var(--line,#DCE3EB)"; b.style.color = on ? "var(--ai,#2563B0)" : "var(--ink,#18202A)"; });
     var cur = V.chip[fpRoom]; if (cur && V.chipCur !== fpRoom){ V.chipCur = fpRoom; try { V.top.scrollLeft = Math.max(0, cur.offsetLeft - 70); } catch(e){} }
   }
@@ -242,7 +244,7 @@
     else { TV.dist *= dist / TV.fit; TV.fit = dist; TV.hx = cx; TV.hz = cz; }
   }
   function pose(){
-    if (VIEW === "top" && TV){ var cp = Math.cos(TV.pitch); return { p: [TV.cx + TV.dist * cp * Math.sin(TV.yaw), TV.dist * Math.sin(TV.pitch) + 1, TV.cz + TV.dist * cp * Math.cos(TV.yaw)], q: [TV.cx, 1, TV.cz], fov: TV.fov }; }
+    if (VIEW === "top" && TV){ var cp = Math.cos(TV.pitch), ty1091 = SOTO.show ? 1.5 + SOTO.up * K * .5 : 1; return { p: [TV.cx + TV.dist * cp * Math.sin(TV.yaw), TV.dist * Math.sin(TV.pitch) + ty1091, TV.cz + TV.dist * cp * Math.cos(TV.yaw)], q: [TV.cx, ty1091, TV.cz], fov: TV.fov }; }   /* CAD-1091：外の工事の間は、家の真ん中あたりの高さを見る */
     var c = Math.cos(fp.p), ey = fp.y + LVY * K; return { p: [fp.x, ey, fp.z], q: [fp.x + Math.sin(fp.yaw) * c, ey + Math.sin(fp.p), fp.z - Math.cos(fp.yaw) * c], fov: fp.fov };
   }
   function place(){

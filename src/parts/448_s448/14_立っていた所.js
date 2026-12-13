@@ -80,7 +80,8 @@
   function outBuild(){
     if (!scene || !T) return;
     var M = MODEL, sig = (M && M.outl) ? JSON.stringify([M.outl, M.fi, M.doors.filter(function(d){ return d.ext; }).map(function(d){ return [d.x, d.y, d.w, d.zb, d.entry]; })]) : "";
-    if (sig && window.ROOF973 && ROOF973.sig3d) try { sig += "|" + ROOF973.sig3d(M); } catch(e){}   /* CAD-973：屋根（Opus）。屋根の形・のせる／はずすが変わったら作り直す */
+    if (sig && window.ROOF973 && ROOF973.sig3d) try { sig += "|" + ROOF973.sig3d(M); } catch(e){}
+    if (sig) sig += "|soto:" + (sotoOn() ? 1 + ":" + SOTO.up + ":" + SOTO.skins.length : 0);   /* CAD-1091：外の見え方（屋根をのせる・2階の皮）が変わったら作り直す */   /* CAD-973：屋根（Opus）。屋根の形・のせる／はずすが変わったら作り直す */
     if (OUTG && sig === OUTSIG) return;
     if (OUTG){ scene.remove(OUTG); OUTG.traverse(function(o){ if (o.geometry) try { o.geometry.dispose(); } catch(e){} }); OUTG = null; }
     OUTSIG = sig; if (!sig) return;
@@ -127,13 +128,14 @@
     partsAll.forEach(function(ac){ var m = ac.mesh(); if (!m) return; m.traverse(function(o){ if (o.isMesh){ o.castShadow = false; o.renderOrder = 9; } }); ntri += m.userData.tris || 0; G.add(m); });   /* 家の後に描く（壁に隠れる所は、描く手間がかからない）。形は、地面・家のまわり・塀の辺ごとに分ける（視界の外は描かない） */
     var sky = new T.Mesh(new T.SphereGeometry(150, 40, 20), new T.MeshBasicMaterial({ map: skyTex(), side: T.BackSide, depthWrite: false, fog: false })); sky.material.toneMapped = false; sky.position.set(cx * K, gl * K, cy * K); sky.renderOrder = 10;   /* 空は、不透明な物のいちばん最後（窓の中など、見えている所だけ塗る） */ sky.frustumCulled = false; sky.name = "sky"; G.add(sky);
     G.userData.tris = ntri; G.userData.gl = gl;
-    try { if (window.ROOF973 && ROOF973.build3d){ var n980 = G.children.length; G.userData.tris += ROOF973.build3d(T, G, M, K, mat) || 0; for (var j980 = n980; j980 < G.children.length; j980++) G.children[j980].userData.roof980 = 1; } } catch(e){ try { console.warn("[CAD-973]", e); } catch(x){} }   /* CAD-973：屋根と、外壁の上（妻の三角・軒の帯） */
+    try { G.userData.tris += sotoRoof(G, M); } catch(e){ try { console.warn("[CAD-973]", e); } catch(x){} }   /* CAD-1091：外の見え方の時は、いつも屋根をのせる（sotoRoof） */
+    try { G.userData.tris += sotoSkins(G); } catch(e){ warn("2階の外壁を作れませんでした", e); }   /* CAD-1091：階の間・2階の外壁（皮） */   /* CAD-973：屋根と、外壁の上（妻の三角・軒の帯） */
     OUTG = G; scene.add(G);
     if (KTD980) try { kt980(); } catch(e){}   /* CAD-980：屋根・基礎の見せ方を工程に合わせる */
   }
   function outVis(){
     if (!OUTG || !cam) return;
-    var on = STEP980 < 7 || VIEW !== "eye" || !MODEL || !!MODEL.outAlways || !!POSE, ops = (MODEL && MODEL.outOps) || [], v = OUTV || (OUTV = new T.Vector3()), pm = cam.projectionMatrix.elements, NR = .05, OD = [0, 1, 3, 2], i, j, k, o, hw, sg, P, Q, a, b, t, x0, x1, y0, y1;
+    var on = STEP980 < 7 || VIEW !== "eye" || !MODEL || !!MODEL.outAlways || !!POSE || sotoOn(), ops = (MODEL && MODEL.outOps) || [], v = OUTV || (OUTV = new T.Vector3()), pm = cam.projectionMatrix.elements, NR = .05, OD = [0, 1, 3, 2], i, j, k, o, hw, sg, P, Q, a, b, t, x0, x1, y0, y1;
     if (!on){
       cam.updateMatrixWorld(true);
       for (i = 0; i < ops.length && !on; i++){
@@ -250,9 +252,14 @@
   function rowFit(){   /* 下のボタンの列が横にはみ出す時は、ボタンの左右の余白とすき間を詰める（ボタンが画面の外に隠れないように。高さ 44 はそのまま） */
     if (!V || !V.open) return;
     var row = V.row, bs = row.children, st = [[10, 6], [8, 6], [6, 6], [5, 4], [3, 3]], i, k;
+    for (k = 0; k < bs.length; k++){ bs[k].style.fontSize = ""; bs[k].style.letterSpacing = ""; }   /* CAD-1091：小さくした字を、いったん元に戻してから測る */
     for (i = 0; i < st.length; i++){
       for (k = 0; k < bs.length; k++) bs[k].style.padding = "0 " + st[i][0] + "px";
       row.style.gap = st[i][1] + "px";
       if (row.scrollWidth <= row.clientWidth + .5) break;
     }
+    var tight1091 = row.scrollWidth > row.clientWidth + .5;   /* CAD-1091：それでもはみ出す時（ボタンが7つ＋金額が長い時）は、字を少し小さくして、最後のボタンが隠れないようにする */
+    for (k = 0; k < bs.length; k++){ if (bs[k].id === "rUndo1039" || bs[k].id === "rRedo1039") continue; bs[k].style.fontSize = tight1091 ? "12px" : ""; bs[k].style.letterSpacing = tight1091 ? "-.4px" : ""; }
+    if (tight1091 && V.bHome && V.bHome.firstChild && V.bHome.firstChild.style){ V.bHome.firstChild.style.fontSize = "12px"; if (V.bHome.lastChild !== V.bHome.firstChild && V.bHome.lastChild.style) V.bHome.lastChild.style.fontSize = "10.5px"; }
+    if (tight1091 && row.scrollWidth > row.clientWidth + .5) for (k = 0; k < bs.length; k++) bs[k].style.padding = "0 1px";
   }
