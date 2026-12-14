@@ -1339,7 +1339,7 @@
     try {
       if (!A || !usable() || busy() || !window.WALK2 || window.WALK2.get("hint681")) return false;
       window.WALK2.set("hint681", 1);
-      clearTimeout(tmMsg); A.msg.textContent = "部屋・ドア・間仕切り・照明をタップすると、名前や向きを変えられます。物を足すのは［置く］、壁を引くのは［壁を描く］"; A.msg.style.display = "block";
+      clearTimeout(tmMsg); A.msg.textContent = "部屋・ドア・間仕切り・照明をタップすると、名前や向きを変えられます。物を足すのは［置く］、窓・ドアは［窓・ドア］、壁を引くのは［壁］"; A.msg.style.display = "block";
       tmMsg = setTimeout(function(){ if (A) A.msg.style.display = "none"; }, 6000);
       return true;
     } catch(e){ return false; }

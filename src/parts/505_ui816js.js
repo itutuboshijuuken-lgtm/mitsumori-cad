@@ -102,8 +102,10 @@
     [".pin855[data-a=redraw]", "描き直す", "外形を最初から描き直す"],
     ["#pin855row", "上の列", "メニューの［図面の上に出す物を選ぶ］で、ここに出す物を変えられる"],
     ["#obj813Btn", "物を隠す", "照明・設備・家具を一時的に隠す"],
-    ["#kakuUndo", "戻す", "1つ前に戻す（［進める］でやり直し）"],
-    ["#k2Wall", "壁を描く", "なぞって壁・間仕切りを描く"],
+    ["#kakuUndo", "戻す・進める", "図面の左上。1つ前に戻す（［進める］でやり直し）"],
+    ["#k2Wall", "壁", "なぞって壁・間仕切りを描く"],
+    ["#fl888Btn", "床", "床の仕上げを持って、部屋をトン（部屋ぜんぶ）か四角で一部分"],
+    ["#win1092", "窓・ドア", "窓・ドアを選んで付ける（［置く］の中の窓・ドアと同じ）"],
     ["#k2Door", "置く", "ドア・窓・設備・電気。一番上に［おまかせで置く］"],
     ["#k2Era", "消しゴム", "なぞった所だけ消える。物は押すと丸ごと消える"],
     ["#k2Grab", "つかむ", "触った物（間仕切り・ドア・窓・置いた物）をつまんで、そのまま動かす"],
@@ -274,7 +276,7 @@
         if (Math.abs(jo - q.jo) > Math.max(0.4, q.jo * 0.1)) bad.push(q.name + "：図面 " + q.jo + "帖 → 今 " + jo.toFixed(1) + "帖" + (jo > q.jo ? "（収納や隣の場所が、部屋に入っているかも）" : "（壁の位置がずれているかも）")); });
       if (!bad.length){ say((S.fi ? "2階" : "1階") + "の部屋の帖数は、図面とだいたい合っています"); return; }
       var md = document.getElementById("modal"), mb = document.getElementById("mbox"); if (!md || !mb) return;
-      mb.innerHTML = "<h3>" + (S.fi ? "2階" : "1階") + "：図面の帖数と合わない部屋</h3><div style='font-size:14px;line-height:1.7;margin:6px 0 10px'>" + bad.map(function(t){ return "・" + String(t).replace(/[<>&]/g, ""); }).join("<br>") + "</div><p class='hint' style='margin:0 0 10px'>［壁を描く］で収納を囲む・［消しゴム］で余分な壁を消すと直せます。部屋を押すと広さを数字で直せます</p><button type='button' class='btn pri' id='jo820ok' style='width:100%'>わかった</button>";
+      mb.innerHTML = "<h3>" + (S.fi ? "2階" : "1階") + "：図面の帖数と合わない部屋</h3><div style='font-size:14px;line-height:1.7;margin:6px 0 10px'>" + bad.map(function(t){ return "・" + String(t).replace(/[<>&]/g, ""); }).join("<br>") + "</div><p class='hint' style='margin:0 0 10px'>［壁］で収納を囲む・［消しゴム］で余分な壁を消すと直せます。部屋を押すと広さを数字で直せます</p><button type='button' class='btn pri' id='jo820ok' style='width:100%'>わかった</button>";
       md.hidden = false; document.getElementById("jo820ok").onclick = function(){ md.hidden = true; };
     } catch(e){}
   }, 1200);

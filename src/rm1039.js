@@ -30,6 +30,8 @@ function remove(i){
   try { toast(nm(o) + "を撤去にしました（図面に赤い点線・見積に取外しと開口ふさぎ）"); } catch(e){}
   return true;
 }
+/* CAD-1092：消しゴム・つかむ等の道具を持っている時は、赤い点線を押しても［撤去をやめる］を出さない（道具の方へ通す＝消しゴムで消せる） */
+function tool1092(){ try { var t = window.KAKU2 && KAKU2.state && KAKU2.state().tool; return !!t; } catch(e){ return false; } }
 function undoRm(k){
   var r = L()[k]; if (!r) return; try { pushUndo(); } catch(e){}
   S.sashes = S.sashes || []; S.sashes.push(r.o); L().splice(k, 1);
@@ -59,7 +61,7 @@ function tick(){
   g = document.createElementNS("http://www.w3.org/2000/svg", "g"); g.id = "rm1039g";
   g.innerHTML = R.map(function(r, k){ if (!r.A || !r.B) return ""; return '<g data-rm1039="' + k + '" style="cursor:pointer"><line x1="' + r.A[0] + '" y1="' + r.A[1] + '" x2="' + r.B[0] + '" y2="' + r.B[1] + '" stroke="#C62828" stroke-width="' + sw + '" stroke-dasharray="' + sw * 3 + " " + sw * 2 + '"/><line x1="' + r.A[0] + '" y1="' + r.A[1] + '" x2="' + r.B[0] + '" y2="' + r.B[1] + '" stroke="transparent" stroke-width="' + sw * 10 + '"/></g>'; }).join("");
   svg.appendChild(g);
-  g.querySelectorAll("[data-rm1039]").forEach(function(e){ var stop = function(ev){ ev.stopPropagation(); }; e.addEventListener("pointerdown", stop); e.addEventListener("pointerup", stop); e.addEventListener("click", function(ev){ ev.stopPropagation(); ask(+e.dataset.rm1039); }); });
+  g.querySelectorAll("[data-rm1039]").forEach(function(e){ var stop = function(ev){ if (!tool1092()) ev.stopPropagation(); }; e.addEventListener("pointerdown", stop); e.addEventListener("pointerup", stop); e.addEventListener("click", function(ev){ if (tool1092()) return; ev.stopPropagation(); ask(+e.dataset.rm1039); }); });
 }
 function ask(k){
   var r = L()[k]; if (!r) return; var md = document.getElementById("modal"), mb = document.getElementById("mbox"); if (!md || !mb) return;

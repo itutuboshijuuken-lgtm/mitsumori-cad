@@ -77,7 +77,7 @@
     if (A && A.root === root && row.contains(A.b.wall) && row.contains(A.b.door) && row.contains(A.b.era) && row.contains(A.b.grab) && root.contains(A.row2) && A.mid.contains(A.ov)) return A;
     detach();
     var svg = root.querySelector('svg[aria-label="平面図"]'), mid = svg ? svg.parentNode : null; if (!mid) return null;
-    var b = { wall: btn("k2Wall", "壁を描く", function(){ pick("wall"); }), door: btn("k2Door", "置く", function(){ choosePut(); }), era: btn("k2Era", "消しゴム", function(){ pick("era"); }), grab: btn("k2Grab", "つかむ", function(){ pick("grab"); }),   /* CAD-1048：つかむ（ピンセット） */
+    var b = { wall: btn("k2Wall", "壁", function(){ pick("wall"); }), door: btn("k2Door", "置く", function(){ choosePut(); }), era: btn("k2Era", "消しゴム", function(){ pick("era"); }), grab: btn("k2Grab", "つかむ", function(){ pick("grab"); }),   /* CAD-1048：つかむ（ピンセット） */
               stop: btn("k2Stop", "やめる", function(){ off(); }), ok: btn("k2Ok", "OK", ok) };
     b.ok.style.cssText += ";background:#1d7a46;border-color:#1d7a46;color:#fff;flex:1"; b.stop.style.flex = "1";
     /* CAD-774：［外形］［間仕切り］→［壁を描く］1つ、［消す］［消しゴム］→［消しゴム］1つ（なぞる＝その所だけ・タップ＝丸ごと）。描き直すは道具の列のまま */
@@ -161,7 +161,7 @@
     if (k === "put"){ say((spec ? spec.label : "ドア窓") + "：置きたい壁をタップしてください（続けて置けます。置いた物はつかんで動かせる・ドアはタップで向きが変わる）"); return true; }
     setTimeout(dock48, 60);   /* CAD-1053：持った道具の手を、右下の隅に出す */
     if (k === "grab"){ setTimeout(ends55, 30); sayLong("つかむ：動かしたい物（間仕切り・ドア・窓・置いた物）を触って、そのまま指を動かします。間仕切りの端の丸をつかむと伸び縮み"); return true; }   /* CAD-1048：ピンセット */
-    sayLong(k === "wall" ? "壁を描く：家の中をなぞる＝間仕切り／外へはみ出して描く＝外形が広がる（OKで決定）" : "消しゴム：なぞる＝その所だけ消える／タップ＝丸ごと消える（外壁の線をタップ＝その辺が開放）");
+    sayLong(k === "wall" ? "壁：家の中をなぞる＝間仕切り／外へはみ出して描く＝外形が広がる（OKで決定）" : "消しゴム：なぞる＝その所だけ消える／タップ＝丸ごと消える（外壁の線をタップ＝その辺が開放）");
     return true;
   }
   /* なぞる道具を持ったら、家のまわりに描ける余白を出す（今の描き足すと同じ：家の大きさの3割＋600mm）。今より狭くはしない */
@@ -523,6 +523,8 @@
       if (c.t === "k"){ var o = S.tenken[c.i]; return (o && (putName59("tk", o.k) || o.name)) || "置いた物"; }
       if (c.t === "lt"){ var l = S.lights[c.i]; return (l && putName59("lt", l.k)) || "照明"; }
       if (c.t === "fx"){ var f = (S.fx || [])[c.i]; return (f && putName59("fx", f.kind || f.k)) || "電気の物"; }
+      if (c.t === "fp"){ var t = (S.tatami || [])[c.i], P0 = window.FLPAT789, k0 = t ? String(t.fk || "") : ""; return t && t.fk === "flDoma" ? "土間" : ((P0 && P0.names && P0.names[k0.indexOf("tatami") >= 0 ? "tatami" : k0]) || "床") + "（床の一部分）"; }
+      if (c.t === "rm"){ var r = (S.rm1039 || [])[c.i]; return "撤去" + (r && r.o && typeof typeOf === "function" && typeOf(r.o) === "door" ? "（ドア）" : "（窓）"); }
     } catch(x){} return "物";
   }
   function cands59(p){
@@ -531,7 +533,21 @@
     var onWall = Math.max(70, 9 * pxmm());   /* 指が壁の線の上（壁の厚みの半分＋指先の少し）なら、壁を先に */
     var w = cl.filter(function(c){ return c.t === "p" && c.d <= onWall; }).sort(function(a, b){ return a.d - b.d; });
     if (w.length){ cl = w.concat(cl.filter(function(c){ return w.indexOf(c) < 0; })); }
+    if (tool === "era" && !window.__hide369){ var mo = eraMore1092(p); cl = mo.filter(function(c){ return c.t === "rm"; }).concat(cl, mo.filter(function(c){ return c.t !== "rm"; })); }   /* CAD-1092：消しゴムは何でも消せる。撤去の赤い点線は壁より先（壁の上に描いてある印なので）、床の一部分・土間は最後 */
     return cl;
+  }
+  /* CAD-1092（翔伍 12/14「消しゴムは何でも消せる事」）：今まで消しゴムで消せなかった物
+     ・床の一部分／土間（S.tatami の part・flDoma）：中を触ると候補の最後に入る（同じ所をもう一度触ると次の候補）
+     ・窓・ドアの撤去（S.rm1039 の赤い点線）：消すと、その窓・ドアは無かった事になる（撤去の見積も消える） */
+  function eraMore1092(p){
+    var c = [];
+    try {
+      (S.rm1039 || []).forEach(function(r, k){ if (!r || !r.A || !r.B) return; var d = segDist2(p, r.A, r.B); if (d < 26 * pxmm()) c.push({ t: "rm", i: k, d: d }); });
+      (S.tatami || []).forEach(function(o, i){ if (!o || !(o.part || o.fk === "flDoma")) return; var x0 = Math.min(o.x0, o.x1), x1 = Math.max(o.x0, o.x1), y0 = Math.min(o.y0, o.y1), y1 = Math.max(o.y0, o.y1);
+        if (p[0] >= x0 && p[0] <= x1 && p[1] >= y0 && p[1] <= y1) c.push({ t: "fp", i: i, d: 1e6 + (x1 - x0) * (y1 - y0) / 1e6 }); });
+    } catch(e){ warn("消しゴム（床の一部分・撤去）", e); }
+    c.sort(function(a, b){ return a.d - b.d; });
+    return c;
   }
   function remark59(){ if (last59 && tool === "grab" && !pdrag && !drag && !ed55) mark59(last59.pk, last59.nx, last59.p, true); }   /* 触って離しただけ＝光と名前を残す */
   function shape61(pk, p, col, rgb, g){   /* 物の形どおりに光らせる（間仕切り＝線、ドア・窓＝その幅、置いた物＝その四角、小さい物＝四角） */
@@ -539,6 +555,8 @@
     try {
       if (pk.t === "p" || pk.t === "r"){ var q = (pk.t === "p" ? S.parts2D : S.tare)[pk.i]; if (q) S2("line", Object.assign({ x1: q.x1, y1: q.y1, x2: q.x2, y2: q.y2 }, st), g); }
       else if (pk.t === "k"){ var o = S.tenken[pk.i], ex = (typeof tkExt === "function") ? tkExt(o) : [300, 300]; S2("rect", { x: o.x - ex[0], y: o.y - ex[1], width: ex[0] * 2, height: ex[1] * 2, fill: "rgba(" + rgb + ",.18)", stroke: col, "stroke-width": 3, "vector-effect": "non-scaling-stroke" }, g); }
+      else if (pk.t === "fp"){ var t1 = S.tatami[pk.i]; if (t1) S2("rect", { x: Math.min(t1.x0, t1.x1), y: Math.min(t1.y0, t1.y1), width: Math.abs(t1.x1 - t1.x0), height: Math.abs(t1.y1 - t1.y0), fill: "rgba(" + rgb + ",.14)", stroke: col, "stroke-width": 3, "vector-effect": "non-scaling-stroke" }, g); }
+      else if (pk.t === "rm"){ var r1 = S.rm1039[pk.i]; if (r1 && r1.A && r1.B) S2("line", Object.assign({ x1: r1.A[0], y1: r1.A[1], x2: r1.B[0], y2: r1.B[1] }, st), g); }
       else if (pk.t === "o"){ var sa = S.sashes[pk.i], seg = hostSeg(sa.host), L = Math.hypot(seg[1][0] - seg[0][0], seg[1][1] - seg[0][1]) || 1, ux = (seg[1][0] - seg[0][0]) / L, uy = (seg[1][1] - seg[0][1]) / L; S2("line", Object.assign({ x1: seg[0][0] + ux * sa.pos, y1: seg[0][1] + uy * sa.pos, x2: seg[0][0] + ux * (sa.pos + sa.w), y2: seg[0][1] + uy * (sa.pos + sa.w) }, st), g); }
       else { var c0 = p; if (pk.t === "lt"){ var l = S.lights[pk.i]; if (l) c0 = [l.x, l.y]; } else if (pk.t === "fx"){ var fp = fxPts().filter(function(z){ return z.i === pk.i; })[0]; if (fp && !fp.seg) c0 = [fp.x, fp.y]; else if (fp && fp.seg){ S2("line", Object.assign({ x1: fp.a[0], y1: fp.a[1], x2: fp.b[0], y2: fp.b[1] }, st), g); return; } }
         S2("rect", { x: c0[0] - 180, y: c0[1] - 180, width: 360, height: 360, fill: "rgba(" + rgb + ",.18)", stroke: col, "stroke-width": 3, "vector-effect": "non-scaling-stroke" }, g); }
@@ -1354,6 +1372,8 @@
       else if (pk.t === "k"){ S.tenken.splice(pk.i, 1); save(); }
       else if (pk.t === "r"){ S.tare.splice(pk.i, 1); save(); }
       else if (pk.t === "lt"){ S.lights.splice(pk.i, 1); save(); }
+      else if (pk.t === "fp"){ S.tatami.splice(pk.i, 1); try { if (typeof fixAssign === "function") fixAssign(); } catch(x){} save(); }   /* CAD-1092 */
+      else if (pk.t === "rm"){ S.rm1039.splice(pk.i, 1); save(); }   /* CAD-1092 */
       else if (pk.t === "fx"){ undoStack.pop(); var fo = (S.fx || [])[pk.i], m = mado(); if (!fo || !fo.nid || !m) return { ok: false }; var r0 = m.write([{ op: "remove", id: fo.nid }]); if (!r0 || !r0.ok){ say("消せませんでした"); return { ok: false }; } }   /* 電気は書く窓口で消す（窓口が戻す用の控えを取るので、先に取った控えは返す） */
       try { sel = null; } catch(x){}
       if (typeof drawPlan === "function") drawPlan();
@@ -1418,6 +1438,7 @@
     acc829: function(p, pat){ return acc829(p, pat); },
     placeAt: function(x, y){ if (!A || tool !== "put" || !spec) return { ok: false }; var p = [x, y]; return !spec.put ? place(p) : spec.put === "lt" ? placeLt(p) : spec.put === "fx" ? placeFx(p) : placeTk(p); },
     moveSash: function(i, wallId, pos, host){ return moveTo(i, { wall: wallId, pos: pos, host: host }); }, flip: function(i){ return flipAt(i); },
-    tapAt: function(x, y){ if (!A || tool !== "era") return { ok: false }; var pk = thingAt([x, y]); return pk ? delThing(pk) : { ok: false, why: "nothing" }; }
+    eraCands: function(x, y){ return cands59([x, y]).map(function(c){ return { t: c.t, i: c.i, name: name59(c) }; }); },   /* CAD-1092：検査用 */
+    tapAt: function(x, y){ if (!A || tool !== "era") return { ok: false }; var pk = cands59([x, y])[0]; return pk ? delThing(pk) : { ok: false, why: "nothing" }; }
   };
 })();

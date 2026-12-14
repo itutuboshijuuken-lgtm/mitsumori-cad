@@ -47,14 +47,16 @@
     var bUndo = el("button", ""), bRedo = el("button", ""); bUndo.id = "rUndo1039"; bRedo.id = "rRedo1039"; bUndo.setAttribute("aria-label", "戻す"); bRedo.setAttribute("aria-label", "進める");
     var ur1039 = function(id){ var b0 = document.getElementById(id); if (!b0 || b0.disabled){ say(id === "undoBtn" ? "戻せる物はありません" : "進める物はありません", 1500); return; } try { b0.click(); } catch(e){} try { window.RITTAI.sync(); } catch(e){} urSt1039(); };
     bUndo.onclick = function(){ sheetShow(false); ur1039("undoBtn"); }; bRedo.onclick = function(){ sheetShow(false); ur1039("redoBtn"); };
-    [bUndo, bRedo, bPlan, bView, bHome, bSet].forEach(function(b){ b.type = "button"; row.appendChild(b); });
+    var ur1092 = el("div", ""); ur1092.id = "ur1092r"; ur1092.className = "ur1092";   /* CAD-1092：戻す・進めるは図面と同じく左上に小さく（下の列から外す） */
+    [bUndo, bRedo].forEach(function(b){ b.type = "button"; ur1092.appendChild(b); });
+    [bPlan, bView, bHome, bSet].forEach(function(b){ b.type = "button"; row.appendChild(b); });
     bClose.onclick = close; bPlan.onclick = toPlan;
     bView.onclick = function(){ sheetShow(false); setView(VIEW === "top" ? "eye" : "top", -1); };
     bHome.onclick = function(){ sheetShow(false); est919Open(); };   /* CAD-919：［入り口へ戻る］→［見積もり］（翔伍 12/05）。部屋へは上の部屋の列・小さい図面で移れる */
     bSet.onclick = function(){ sheetShow(sheet.style.display === "none"); };
     var lens = el("div", "position:absolute;left:8px;top:8px;display:flex;gap:6px;padding:4px;border-radius:999px;background:rgba(20,20,20,.35);z-index:2");   /* CAD-817：iPhone のカメラと同じ［.5］［1×］ */
     [["0.5", ".5"], ["1", "1×"]].forEach(function(q){ var b = el("button", "width:38px;height:38px;border-radius:50%;border:0;background:rgba(20,20,20,.55);color:#fff;font:800 13px/1 system-ui,sans-serif;padding:0;touch-action:manipulation", q[1]); b.type = "button"; b.dataset.l = q[0]; b.setAttribute("aria-label", q[0] === "1" ? "ふつうの見え方" : "広角"); b.addEventListener("pointerdown", function(e){ e.stopPropagation(); }); b.onclick = function(e){ e.stopPropagation(); setLens(q[0]); }; lens.appendChild(b); });
-    mid.appendChild(cvs); mid.appendChild(msg); mid.appendChild(map); mid.appendChild(joyL); mid.appendChild(joyR); mid.appendChild(lens); mid.appendChild(sheet); bot.appendChild(row);
+    mid.appendChild(cvs); mid.appendChild(msg); mid.appendChild(map); mid.appendChild(joyL); mid.appendChild(joyR); mid.appendChild(lens); mid.appendChild(ur1092); mid.appendChild(sheet); bot.appendChild(row);
     var kt = el("div", "display:flex;gap:3px;padding:5px 6px;background:var(--panel,#fff);border-bottom:1px solid var(--line,#DCE3EB);touch-action:none;flex:0 0 auto"); kt.id = "rittaiKt980";   /* CAD-980：工程のつまみ（図面の外の段に置く。図面に被せない） */
     box.appendChild(topW); box.appendChild(kt); box.appendChild(mid); box.appendChild(bot); document.body.appendChild(box);
     V = { kt: kt, fls: fls, flsSig: null, lens: lens, box: box, top: top, mid: mid, bot: bot, row: row, bSet: bSet, cvs: cvs, msg: msg, map: map, joyL: joyL, joyR: joyR, sheet: sheet, bPlan: bPlan, bView: bView, bHome: bHome, open: false, chip: Object.create(null), chipSig: null, chipCur: null, mapK: null };
