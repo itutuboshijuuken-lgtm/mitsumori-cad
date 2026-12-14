@@ -113,7 +113,7 @@
     });
     /* CAD-1114：壁の無い所の畳寄せ・畳框（木の帯。畳つら）。となりも畳寄せの角は帯を伸ばしてふさぐ */
     if (yz){   /* CAD-1116：畳寄せ・畳框の帯（木の色。畳つら）。1＝壁の無い所の畳寄せ（20）・2＝畳框（45）・3＝壁ぎわの畳寄せ（18）。帯は ins の外側の端の W 分 */
-      var YM = "fl:flMuku#b08a5c", WW = yz.map(function(f){ return f === 2 ? 45 : f === 1 ? 20 : f === 3 ? 18 : 0; });
+      var YM = "fl:plain#b08a5c" /* CAD-1123：畳寄せ・畳框も1本物＝無地 */, WW = yz.map(function(f){ return f === 2 ? 45 : f === 1 ? 20 : f === 3 ? 18 : 0; });
       var v0 = yz[1] ? iy0 - WW[1] : iy0, v1 = yz[3] ? iy1 + WW[3] : iy1;
       if (yz[0]) quadF(acc, YM, ix0 - WW[0], v0, ix0, v1, zz, 1, tag); if (yz[2]) quadF(acc, YM, ix1, v0, ix1 + WW[2], v1, zz, 1, tag);
       if (yz[1]) quadF(acc, YM, ix0, iy0 - WW[1], ix1, iy0, zz, 0, tag); if (yz[3]) quadF(acc, YM, ix0, iy1, ix1, iy1 + WW[3], zz, 0, tag); }
@@ -208,7 +208,7 @@
     var c = null; try { c = (typeof S !== "undefined" && S && S.zou936) ? S.zou936.habaki : null; } catch(e){ c = null; }
     var H = c && +c.H > 0 ? Math.min(150, +c.H) : 60, D = c && +c.D > 0 ? Math.min(20, +c.D) : 9, col = String((c && c.col) || ""), hex = "";
     if (/白|ホワイト|ｗ|^W/.test(col)) hex = ""; else if (/ダーク|ブラック|黒|ビター|ショコラ/.test(col)) hex = "#4a3526"; else if (/ミディアム|ブラウン|茶|チェリー|ウォールナット|ウオールナット/.test(col)) hex = "#8a5a3c"; else if (/グレー|灰|シルバー/.test(col)) hex = "#9ea2a6"; else if (col) hex = "#d6b98e";
-    return { H: H, D: D, ms: hex ? "fl:flMuku" + hex : "base" };
+    return { H: H, D: D, ms: hex ? "fl:plain" + hex : "base" };   /* CAD-1123：巾木は1本物。床の板の柄（継ぎ目の縞）は使わない */
   }
   function nohb1116(fr, s0, s1, tt){   /* CAD-1116：壁の線 s0〜s1 のうち、部屋の側（tt）が巾木を回さない畳の範囲に入っていない所 */
     if (!NOHABA1116.length) return [[s0, s1]];

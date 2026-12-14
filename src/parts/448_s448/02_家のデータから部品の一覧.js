@@ -535,7 +535,7 @@
           else if (window.dirAt1120 && (rd.fi == null || typeof S === "undefined" || rd.fi === (S.fi || 0))){ var da20 = window.dirAt1120(ax, ay), db20 = window.dirAt1120(bx, by); mk20 = !!(da20 && db20 && da20 !== db20); }
         }
         if (mk20){ var mc0x = q.a[0] + q.ux * q.s0 + nx * (q.t - 15), mc0y = q.a[1] + q.uy * q.s0 + ny * (q.t - 15), mc1x = q.a[0] + q.ux * q.s1 + nx * (q.t + 15), mc1y = q.a[1] + q.uy * q.s1 + ny * (q.t + 15);
-          unit("t:mk1120:" + q.id, "thing", { id: "mk1120:" + q.id, list: "mk1120", k: "flMuku", hex: "#9c7a4e", x0: Math.min(mc0x, mc1x), y0: Math.min(mc0y, mc1y), x1: Math.max(mc0x, mc1x), y1: Math.max(mc0y, mc1y), tg: A.tg, zz: 7 }); }
+          unit("t:mk1120:" + q.id, "thing", { id: "mk1120:" + q.id, list: "mk1120", k: "plain", hex: "#9c7a4e", x0: Math.min(mc0x, mc1x), y0: Math.min(mc0y, mc1y), x1: Math.max(mc0x, mc1x), y1: Math.max(mc0y, mc1y), tg: A.tg, zz: 7 }); }
         if (same20) return;
         var e = Math.max(h, Math.abs(q.t)) + 2;
         [[A, -e, q.t], [B, q.t, e]].forEach(function(p, j){

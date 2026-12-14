@@ -188,7 +188,7 @@
     if ("colorSpace" in t) t.colorSpace = T.SRGBColorSpace;
     return (TEXS[name] = t);
   }
-  var FLOORS = { flComp: ["woodA", .55], floorFin: ["stone", .5], flMuku: ["woodB", .6], flMuku30: ["woodC", .64], flHerring: ["herring", .55], flCarpet: ["tcarpet", .95] /* CAD-944：500角のタイルカーペット（前は CF の仮） */, flCF: ["cf", .5], flDoma: ["doma", .88], tatami: ["tatami", .95], carpet: ["carpet", 1], ub: ["tileS", .6], wcF: ["cf", .5], ply: ["ply", .8], none: [null, .9] };
+  var FLOORS = { plain: [null, .5] /* CAD-1123：見切り・巾木など1本物の材。板の継ぎ目が入らない無地（翔伍 12/15「なんで縞模様なん」） */, flComp: ["woodA", .55], floorFin: ["stone", .5], flMuku: ["woodB", .6], flMuku30: ["woodC", .64], flHerring: ["herring", .55], flCarpet: ["tcarpet", .95] /* CAD-944：500角のタイルカーペット（前は CF の仮） */, flCF: ["cf", .5], flDoma: ["doma", .88], tatami: ["tatami", .95], carpet: ["carpet", 1], ub: ["tileS", .6], wcF: ["cf", .5], ply: ["ply", .8], none: [null, .9] };
   /* 扉と枠の色（Fable 691）。鍵＝カタログ（CAD-705・LIXIL ラシッサS）の色の記号。色みは Fable が付けた目安で、カタログの色見本そのものではない。_＝選んでいない時 */
   var DCOL = { _: [0xdcbe8c], PW: [0xf3f1ec, 1], CT: [0xe9dcc4], CO: [0xcfae7f], CC: [0xa86b47], CM: [0x7b5c48], CD: [0x523a2c], GL: [0xcfcdc7],
     n_white: [0xf3f1ec, 1], n_ivory: [0xe9dcc4], n_lgray: [0xcfcdc7, 1], n_gray: [0xa9a9a5, 1], n_black: [0x2e2c2b, 1], n_navy: [0x2f3b52, 1], n_blue: [0x5d7896, 1], n_green: [0x5f7a62, 1], n_yellow: [0xd9b64a, 1], n_red: [0xa5483c, 1], n_pink: [0xd9a9a6, 1],
