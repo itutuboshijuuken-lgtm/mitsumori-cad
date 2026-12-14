@@ -84,104 +84,176 @@ function vert(d, s){ return s === d.fi ? Math.max(0, ch(d.fi) - d.z) + INTO : d.
 function man(a, b){ return (Math.abs(a.x - b.x) + Math.abs(a.y - b.y)) / 1000; }
 function hop(a, b){ var sa = sp(a), sb = sp(b); return vert(a, sa) + rise(sa, sb) + man(a, b) + vert(b, sb) + 2 * SLACK; }
 function hopP(P, d){ var sd = sp(d), best = Infinity; [P.fi, P.fi - 1].forEach(function(s){ if (s < -1 || (s === -1 && !RF)) return; var v = vert(P, s) + rise(s, sd) + man(P, d) + vert(d, sd) + 2 * SLACK; if (v < best) best = v; }); return best; }
-function chain(P, list){   /* 分電盤から一番近い物へ、そこから一番近い物へ…と送る */
-  var rest = list.slice(), L = 0, cur = null;
-  while (rest.length){ var bi = 0, bd = Infinity; rest.forEach(function(d, i){ var v = cur ? hop(cur, d) : hopP(P, d); if (v < bd){ bd = v; bi = i; } }); L += bd; cur = rest.splice(bi, 1)[0]; }
-  return L;
+function chain(P, list){   /* 分電盤から一番近い物へ、そこから一番近い物へ…と送る。返り {len, seq（送る順）} */
+  var rest = list.slice(), L = 0, cur = null, seq = [];
+  while (rest.length){ var bi = 0, bd = Infinity; rest.forEach(function(d, i){ var v = cur ? hop(cur, d) : hopP(P, d); if (v < bd){ bd = v; bi = i; } }); L += bd; cur = rest.splice(bi, 1)[0]; seq.push(cur); }
+  return { len: L, seq: seq };
 }
-function grow(src, list){   /* 今ある所（src）から、近い順に送る（リフォーム） */
-  var con = src.slice(), rest = list.slice(), L = 0;
-  while (rest.length && con.length){ var bi = 0, bd = Infinity; rest.forEach(function(d, i){ con.forEach(function(c){ var v = hop(c, d); if (v < bd){ bd = v; bi = i; } }); }); L += bd; con.push(rest.splice(bi, 1)[0]); }
-  return L;
+function grow(src, list){   /* 今ある所（src）から、近い順に送る（リフォーム）。返り {len, ed（[から, へ]）} */
+  var con = src.slice(), rest = list.slice(), L = 0, ed = [];
+  while (rest.length && con.length){ var bi = 0, bc = null, bd = Infinity; rest.forEach(function(d, i){ con.forEach(function(c){ var v = hop(c, d); if (v < bd){ bd = v; bi = i; bc = c; } }); }); L += bd; var nd = rest.splice(bi, 1)[0]; ed.push([bc, nd]); con.push(nd); }
+  return { len: L, ed: ed };
 }
 function chunks(a, n){ var o = []; for (var i = 0; i < a.length; i += n) o.push(a.slice(i, i + n)); return o; }
 function dist(a, b){ return Math.hypot(a.x - b.x, a.y - b.y); }
 function byRoom(list){ var m = {}; list.forEach(function(d){ var k = String(d.cid); (m[k] = m[k] || []).push(d); }); return m; }
+function rn(D, d){ return ((D.rooms[String(d.cid)] || {}).nm) || ""; }
+function rns(D, list){ var u = []; list.forEach(function(d){ var n = rn(D, d); if (n && u.indexOf(n) < 0) u.push(n); }); return u.length > 2 ? u.slice(0, 2).join("・") + "ほか" : u.join("・"); }
+function flNm(i){ try { return (S.fl && S.fl[i] && S.fl[i].name) || (i + 1) + "階"; } catch(e){ return (i + 1) + "階"; } }
 function panelPt(F, out){
   for (var i = 0; i < F.length; i++) if (F[i].panel) return { x: F[i].panel.x, y: F[i].panel.y, z: F[i].panel.z, fi: i, t: "p" };
   var D0 = F[0], ks = Object.keys(D0.rooms), pick = null;
   [/玄関/, /洗面|脱衣/, /キッチン|台所/, /ホール|廊下/].some(function(re){ var k = ks.filter(function(k){ return re.test(D0.rooms[k].nm) && D0.rooms[k].p; })[0]; if (k){ pick = D0.rooms[k]; return true; } return false; });
   out.note.push(pick ? "分電盤は図面に無いので「" + pick.nm + "」の所として計算（［置く］で分電盤を置くと正確になります）" : "分電盤は図面に無いので家の角として計算（［置く］で分電盤を置くと正確になります）");
-  if (pick) return { x: pick.p[0], y: pick.p[1], z: 1.8, fi: 0, t: "p" };
-  var b = null; try { b = bbox(); } catch(e){} return { x: b ? b.x0 : 0, y: b ? b.y0 : 0, z: 1.8, fi: 0, t: "p" };
+  if (pick) return { x: pick.p[0], y: pick.p[1], z: 1.8, fi: 0, t: "p", as: true };
+  var b = null; try { b = bbox(); } catch(e){} return { x: b ? b.x0 : 0, y: b ? b.y0 : 0, z: 1.8, fi: 0, t: "p", as: true };
 }
 var SMALL = /トイレ|便所|廊下|ホール|玄関|洗面|脱衣|収納|クローゼット|ＷＩＣ|WIC|納戸|階段|物入/;
+var EQN = { wc: ["温水便座", "便座"], wm: ["洗濯機", "洗濯"], mw: ["電子レンジ", "レンジ"] };
+function nearest(s, list){ var b = null, bv = Infinity; list.forEach(function(l){ var v = hop(s, l); if (v < bv){ bv = v; b = l; } }); return b ? { l: b, v: bv } : null; }
 
-/* ---------- 新築：回路を組む ---------- */
+/* ---------- 新築：回路を組む（回路ごとに 送る順・長さ・つなぐ物 を残す＝電灯コンセント図に描く） ---------- */
 function planNew(F){
-  var o = { a: 0, b: 0, nL: 0, nO: 0, nD: 0, imp: { o: 0, ac: 0 }, br: 0, rw: 0, note: [], ded: [] };
-  var P = panelPt(F, o);
+  var o = { a: 0, b: 0, nL: 0, nO: 0, nD: 0, imp: { o: 0, ac: 0 }, br: 0, rw: 0, note: [], ded: [], cir: [], legs: [] };
+  var P = panelPt(F, o); o.P = P;
   F.forEach(function(D){
     var L = D.dev.filter(function(d){ return d.t === "l"; }), SW = D.dev.filter(function(d){ return d.t === "s"; }), O = D.dev.filter(function(d){ return d.t === "o"; }),
         AC = D.dev.filter(function(d){ return d.t === "ac"; }), EQ = D.dev.filter(function(d){ return d.t === "wc" || d.t === "wm" || d.t === "mw"; });
     /* 専用回路：エアコン（室内機とエアコン用コンセントは1つに）・温水便座・洗濯機・電子レンジ */
     var acs = []; AC.forEach(function(d){ if (!acs.some(function(q){ return dist(q, d) < 1500; })) acs.push(d); });
-    acs.forEach(function(d){ if (d.k === "aircon" && !AC.some(function(q){ return q.k === "acout" && dist(q, d) < 1500; })) o.imp.ac++; o.b += hopP(P, d); o.nD++; o.ded.push("エアコン"); });
+    acs.forEach(function(d){ if (d.k === "aircon" && !AC.some(function(q){ return q.k === "acout" && dist(q, d) < 1500; })) o.imp.ac++; var v = hopP(P, d); o.b += v; o.nD++; o.ded.push("エアコン");
+      o.cir.push({ typ: "d", nm: "エアコン" + (rn(D, d) ? "（" + rn(D, d) + "）" : ""), len: v, cab: "2.0", seq: [d], home: true }); });
     EQ.forEach(function(d){
       var nr = O.filter(function(q){ return q.cid === d.cid && dist(q, d) < 1200; }).sort(function(p, q){ return dist(p, d) - dist(q, d); })[0];
       if (nr) O.splice(O.indexOf(nr), 1); else o.imp.o++;
-      o.b += hopP(P, nr || d); o.nD++; o.ded.push({ wc: "温水便座", wm: "洗濯機", mw: "電子レンジ" }[d.t]);
+      var t = nr || d, v = hopP(P, t); o.b += v; o.nD++; o.ded.push(EQN[d.t][0]);
+      o.cir.push({ typ: "d", nm: EQN[d.t][0] + (rn(D, d) ? "（" + rn(D, d) + "）" : ""), len: v, cab: "2.0", seq: [t], home: true, eq: nr ? null : d, eqn: EQN[d.t][1] });
     });
-    /* 照明：階ごとに1回路（20か所まで）。スイッチは同じ部屋の一番近い照明まで */
-    chunks(L, LPER).forEach(function(c){ o.a += chain(P, c); o.nL++; });
-    SW.forEach(function(s){ var c = L.filter(function(l){ return l.cid === s.cid; }); if (!c.length) c = L.filter(function(l){ return dist(l, s) < 6000; }); if (!c.length) return; o.a += Math.min.apply(null, c.map(function(l){ return hop(s, l); })); });
+    /* 照明：階ごとに1回路（20か所まで）。スイッチは同じ部屋の一番近い照明まで（その階の照明の回路に数える） */
+    chunks(L, LPER).forEach(function(c, i){ var r = chain(P, c); o.a += r.len; o.nL++; o.cir.push({ typ: "l", nm: "照明 " + flNm(D.fi) + (i ? "（" + (i + 1) + "）" : "") + "・" + c.length + "か所", len: r.len, cab: "1.6", seq: r.seq, home: true, legs: [] }); });
+    var lc = o.cir.filter(function(c){ return c.typ === "l" && c.seq[0] && c.seq[0].fi === D.fi; })[0];
+    SW.forEach(function(s){ var c = L.filter(function(l){ return l.cid === s.cid; }); if (!c.length) c = L.filter(function(l){ return dist(l, s) < 6000; }); var nb = nearest(s, c); if (!nb) return;
+      o.a += nb.v; if (lc){ lc.len += nb.v; lc.legs.push([s, nb.l]); } else o.legs.push([s, nb.l]); });
+    if (lc && lc.legs.length) lc.nm += "・スイッチ" + lc.legs.length;
     /* 普通のコンセント：1部屋1回路（8か所まで）。キッチンの近く（3m）は2回路。小さい所（トイレ・廊下・玄関・洗面など2か所まで）はまとめる */
     var G = [], small = [], M = byRoom(O);
     Object.keys(M).forEach(function(k){
       var list = M[k], nm = (D.rooms[k] || {}).nm || "", kd = D.dev.filter(function(d){ return d.t === "mw" && String(d.cid) === k; })[0];
       if (kd || /キッチン|台所/.test(nm)){
         var K = kd ? list.filter(function(q){ return dist(q, kd) < 3000; }) : list.slice(), rest = list.filter(function(q){ return K.indexOf(q) < 0; });
-        if (K.length >= 2){ K.sort(function(p, q){ return kd ? dist(p, kd) - dist(q, kd) : (p.x + p.y) - (q.x + q.y); }); G.push(K.filter(function(_, i){ return i % 2 === 0; }), K.filter(function(_, i){ return i % 2 === 1; })); }
+        if (K.length >= 2){ K.sort(function(p, q){ return kd ? dist(p, kd) - dist(q, kd) : (p.x + p.y) - (q.x + q.y); }); G.push({ k: 1, l: K.filter(function(_, i){ return i % 2 === 0; }) }, { k: 1, l: K.filter(function(_, i){ return i % 2 === 1; }) }); }
         else rest = rest.concat(K);
-        if (rest.length) G.push(rest); return;
+        if (rest.length) G.push({ l: rest }); return;
       }
       if (SMALL.test(nm) && list.length <= 2){ small = small.concat(list); return; }
-      G.push(list);
+      G.push({ l: list });
     });
-    if (small.length) G.push(small);
-    G.forEach(function(g){ chunks(g, PER).forEach(function(c){ o.a += chain(P, c); o.nO++; }); });
+    if (small.length) G.push({ l: small });
+    G.forEach(function(gq){ chunks(gq.l, PER).forEach(function(c){ var r = chain(P, c); o.a += r.len; o.nO++;
+      o.cir.push({ typ: "o", nm: "コンセント " + (rns(D, c) || flNm(D.fi)) + (gq.k ? "（キッチン）" : "") + "・" + c.length + "か所", len: r.len, cab: "1.6", seq: r.seq, home: true }); }); });
   });
+  var ord = { l: 0, o: 1, d: 2 }; o.cir.sort(function(a, b){ return ord[a.typ] - ord[b.typ]; }); o.cir.forEach(function(c, i){ c.no = String(i + 1); });
   return o;
 }
 /* ---------- リフォーム：近くからつなぐ／分電盤から ---------- */
 function planRf(F){
-  var o = { a: 0, b: 0, nL: 0, nO: 0, nD: 0, imp: { o: 0, ac: 0 }, br: 0, rw: 0, note: [], ded: [], near: 0, nearO: 0, far: 0 };
-  var P = null, needP = function(){ if (!P) P = panelPt(F, o); return P; }, ctr = 0;
+  var o = { a: 0, b: 0, nL: 0, nO: 0, nD: 0, imp: { o: 0, ac: 0 }, br: 0, rw: 0, note: [], ded: [], near: 0, nearO: 0, far: 0, cir: [], legs: [], P: null };
+  var needP = function(){ if (!o.P) o.P = panelPt(F, o); return o.P; }, ctr = 0;
   F.forEach(function(D){
     var Ln = D.dev.filter(function(d){ return d.t === "l" && d.nw; }), Lx = D.dev.filter(function(d){ return d.t === "l" && !d.nw; }),
         SW = D.dev.filter(function(d){ return d.t === "s"; }), O = D.dev.filter(function(d){ return d.t === "o"; }), AC = D.dev.filter(function(d){ return d.t === "ac"; });
+    var lrec = {};   /* 部屋ごとの照明の記録（スイッチの線をここに数える） */
     /* 新しい照明：同じ部屋の今の照明から（無ければ部屋の真ん中の今の照明から） */
     var ML = byRoom(Ln);
     Object.keys(ML).forEach(function(k){
-      var src = Lx.filter(function(d){ return String(d.cid) === k; });
-      if (!src.length){ var rm = D.rooms[k]; if (rm && rm.p){ src = [{ x: rm.p[0], y: rm.p[1], z: D.ch, fi: D.fi, t: "l" }]; ctr++; } }
-      if (!src.length){ o.a += chain(needP(), ML[k]); o.br++; o.far += ML[k].length; }
-      else { o.a += grow(src, ML[k]); o.near += ML[k].length; }
-      o.rw += ML[k].length;
+      var src = Lx.filter(function(d){ return String(d.cid) === k; }), nm = (D.rooms[k] || {}).nm || "";
+      if (!src.length){ var rm = D.rooms[k]; if (rm && rm.p){ src = [{ x: rm.p[0], y: rm.p[1], z: D.ch, fi: D.fi, t: "l", as: true }]; ctr++; } }
+      if (!src.length){ var r = chain(needP(), ML[k]); o.a += r.len; o.br++; o.far += ML[k].length; lrec[k] = { typ: "l", nm: "照明 " + nm + "（新しい回路）・" + ML[k].length + "か所", len: r.len, cab: "1.6", seq: r.seq, home: true, legs: [] }; }
+      else { var g2 = grow(src, ML[k]); o.a += g2.len; o.near += ML[k].length; lrec[k] = { typ: "n", nm: "照明 " + nm + "（今の照明から）・" + ML[k].length + "か所", len: g2.len, cab: "1.6", ed: g2.ed, home: false, legs: [] }; }
+      o.rw += ML[k].length; o.cir.push(lrec[k]);
     });
     /* スイッチ：同じ部屋の照明（新しい物・今の物）まで */
-    SW.forEach(function(s){ var c = Ln.concat(Lx).filter(function(l){ return l.cid === s.cid; }); if (!c.length){ var rm = D.rooms[String(s.cid)]; if (rm && rm.p) c = [{ x: rm.p[0], y: rm.p[1], z: D.ch, fi: D.fi, t: "l" }]; }
-      if (c.length) o.a += Math.min.apply(null, c.map(function(l){ return hop(s, l); })); o.rw++; });
+    SW.forEach(function(s){ var k = String(s.cid), c = Ln.concat(Lx).filter(function(l){ return l.cid === s.cid; }); if (!c.length){ var rm = D.rooms[k]; if (rm && rm.p) c = [{ x: rm.p[0], y: rm.p[1], z: D.ch, fi: D.fi, t: "l", as: true }]; }
+      var nb = nearest(s, c); o.rw++; if (!nb) return; o.a += nb.v;
+      if (lrec[k]){ lrec[k].len += nb.v; lrec[k].legs.push([s, nb.l]); }
+      else { lrec[k] = { typ: "n", nm: "スイッチ " + rn(D, s) + "（今の照明へ）", len: nb.v, cab: "1.6", home: false, legs: [[s, nb.l]] }; o.cir.push(lrec[k]); } });
     /* 新しいコンセント：1部屋2か所までは近くの今のコンセントから、3か所からは分電盤から新しい回路 */
     var MO = byRoom(O);
-    Object.keys(MO).forEach(function(k){ var list = MO[k];
-      if (list.length <= RFBR) list.forEach(function(d){ var s = sp(d); o.a += vert(d, s) + RFNEAR + vert({ z: .3, fi: d.fi }, s) + 2 * SLACK; o.near++; o.nearO++; });
-      else { chunks(list, PER).forEach(function(c){ o.a += chain(needP(), c); o.br++; o.nO++; }); o.far += list.length; }
+    Object.keys(MO).forEach(function(k){ var list = MO[k], nm = (D.rooms[k] || {}).nm || "";
+      if (list.length <= RFBR){ var L1 = 0; list.forEach(function(d){ var s = sp(d); L1 += vert(d, s) + RFNEAR + vert({ z: .3, fi: d.fi }, s) + 2 * SLACK; o.near++; o.nearO++; }); o.a += L1;
+        o.cir.push({ typ: "n", nm: "コンセント " + nm + "（今のコンセントから）・" + list.length + "か所", len: L1, cab: "1.6", near1: list.slice(), home: false }); }
+      else { chunks(list, PER).forEach(function(c){ var r = chain(needP(), c); o.a += r.len; o.br++; o.nO++; o.cir.push({ typ: "o", nm: "コンセント " + nm + "（新しい回路）・" + c.length + "か所", len: r.len, cab: "1.6", seq: r.seq, home: true }); }); o.far += list.length; }
       o.rw += list.length;
     });
     /* エアコン：分電盤から専用回路 */
     var acs = []; AC.forEach(function(d){ if (!acs.some(function(q){ return dist(q, d) < 1500; })) acs.push(d); });
-    acs.forEach(function(d){ if (d.k === "aircon" && !AC.some(function(q){ return q.k === "acout" && dist(q, d) < 1500; })) o.imp.ac++; o.b += hopP(needP(), d); o.br++; o.nD++; o.rw++; o.ded.push("エアコン"); o.far++; });
+    acs.forEach(function(d){ if (d.k === "aircon" && !AC.some(function(q){ return q.k === "acout" && dist(q, d) < 1500; })) o.imp.ac++; var v = hopP(needP(), d); o.b += v; o.br++; o.nD++; o.rw++; o.ded.push("エアコン"); o.far++;
+      o.cir.push({ typ: "d", nm: "エアコン" + (rn(D, d) ? "（" + rn(D, d) + "）" : ""), len: v, cab: "2.0", seq: [d], home: true }); });
   });
   if (ctr) o.note.push("今の照明が図面に無い部屋は、部屋の真ん中に今の照明があるとして計算");
   if (o.nearO) o.note.push("今のコンセントは図面に無いので、約" + RFNEAR + "m先の今のコンセントから分けるとして計算");
+  var ord = { l: 0, o: 1, d: 2, n: 3 }, n = 0; o.cir.sort(function(a, b){ return ord[a.typ] - ord[b.typ]; }); o.cir.forEach(function(c){ c.no = c.home ? "新" + (++n) : ""; });
   return o;
 }
 function plan(){
   if (!on()) return null;
   var F = floors(); CH = F.map(function(d){ return d.ch; }); RF = S.mode === "rf";
   var any = F.some(function(D){ return D.dev.some(function(d){ return d.nw; }); }); if (!any) return null;
-  return RF ? planRf(F) : planNew(F);
+  var R = RF ? planRf(F) : planNew(F); R.rf = RF; R.ch = CH.slice();
+  if (!R.P) for (var i = 0; i < F.length; i++) if (F[i].panel){ R.P = { x: F[i].panel.x, y: F[i].panel.y, z: F[i].panel.z, fi: i, t: "p" }; break; }
+  LAST = R; return R;
+}
+
+/* ---------- 電灯コンセント図に描く（CAD-1110 翔伍 12/14「図で見れる様にして」）----------
+   回路ごとに色と番号。送る順に線（実線＝天井裏、破線＝床下）。分電盤へ戻る所は矢印と回路の番号。スイッチ→照明は弧。
+   リフォームの「今の物から」は灰色（今の照明の所に「既」、今のコンセントから分ける所に「既設より」）。下に回路表 */
+var LAST = null, PAL = ["#C2410C", "#1D4ED8", "#047857", "#7C3AED", "#BE185D", "#0E7490", "#A16207", "#4D7C0F", "#9F1239", "#3730A3"];
+var TY = { l: "照明", o: "コンセント", d: "専用回路", n: "今の物から" };
+try { if (typeof withFloor416 === "function" && !withFloor416.__e1110){ var wf0 = withFloor416; withFloor416 = function(fl, fn){ var pv = window.__fl1110; window.__fl1110 = fl - 1; try { return wf0(fl, fn); } finally { window.__fl1110 = pv; } }; withFloor416.__e1110 = true; } } catch(e){}   /* 図面集で今どの階を描いているか */
+function cached(){ var sw = window.__fl1110 != null && window.__fl1110 !== (S.fi || 0); if (!sw){ try { plan(); } catch(e){} } return LAST; }   /* 階を入れ替えて描いている間は、先に組んだ物を使う */
+function f1(v){ return (+v).toFixed(1); }
+function draw(F, fi){
+  var R = cached(); if (!R || !R.cir || !R.cir.length) return null;
+  RF = R.rf; CH = R.ch;
+  var g = "", rows = [], on = function(d){ return !!d && d.fi === fi; }, pt = function(d){ return F.P([d.x, d.y]); };
+  var ln = function(A, B, c, dash){ return '<line x1="' + f1(A[0]) + '" y1="' + f1(A[1]) + '" x2="' + f1(B[0]) + '" y2="' + f1(B[1]) + '" stroke="' + c + '" stroke-width="0.9"' + (dash ? ' stroke-dasharray="3 2"' : "") + "/>"; };
+  var tx = function(x, y, t, c, fs, anc){ return '<text x="' + f1(x) + '" y="' + f1(y) + '" text-anchor="' + (anc || "middle") + '" style="font-size:' + (fs || 6) + "px;fill:" + c + ';font-weight:700">' + String(t).replace(/[&<>]/g, "") + "</text>"; };
+  var arrow = function(A, u, c, no){   /* 分電盤へ（矢印と回路の番号） */
+    var T = [A[0] + u[0] * 11, A[1] + u[1] * 11], n = [-u[1], u[0]];
+    return ln(A, T, c) + '<path d="M' + f1(T[0]) + " " + f1(T[1]) + " L" + f1(T[0] - u[0] * 3.4 + n[0] * 1.7) + " " + f1(T[1] - u[1] * 3.4 + n[1] * 1.7) + " L" + f1(T[0] - u[0] * 3.4 - n[0] * 1.7) + " " + f1(T[1] - u[1] * 3.4 - n[1] * 1.7) + 'Z" fill="' + c + '"/>' + tx(T[0] + u[0] * 5, T[1] + u[1] * 5 + 2, no, c, 6.5); };
+  R.cir.forEach(function(c, ci){
+    var s = c.seq || [], mine = s.some(on) || (c.ed || []).some(function(e){ return on(e[1]); }) || (c.legs || []).some(function(l){ return on(l[0]); }) || (c.near1 || []).some(on);
+    if (!mine) return;
+    var col = c.typ === "n" ? "#6B7280" : PAL[ci % PAL.length];
+    for (var i = 1; i < s.length; i++){ var A = s[i - 1], B = s[i];
+      if (on(A) && on(B)) g += ln(pt(A), pt(B), col, sp(A) === -1 || sp(B) === -1);
+      else if (on(B) || on(A)){ var X = on(B) ? B : A, Y = on(B) ? A : B, q = pt(X); g += tx(q[0] + 5, q[1] - 4, Y.fi > X.fi ? "↑" + flNm(Y.fi) : "↓" + flNm(Y.fi), col, 5.5, "start"); } }
+    if (c.home && on(s[0])){ var q0 = pt(s[0]), u = [0, -1];
+      if (R.P){ var pp = F.P([R.P.x, R.P.y]), dx = pp[0] - q0[0], dy = pp[1] - q0[1], dl = Math.hypot(dx, dy); if (dl > 1) u = [dx / dl, dy / dl]; }
+      g += arrow(q0, u, col, c.no) + (R.P && R.P.fi !== fi ? tx(q0[0] + u[0] * 11, q0[1] + u[1] * 11 + 9, flNm(R.P.fi) + "の分電盤へ", col, 4.8) : ""); }
+    (c.ed || []).forEach(function(e){ if (!on(e[1])) return; var A = pt(e[0]), B = pt(e[1]); g += ln(A, B, col); if (e[0].as) g += '<circle cx="' + f1(A[0]) + '" cy="' + f1(A[1]) + '" r="3.4" fill="#fff" stroke="' + col + '" stroke-width="0.7" stroke-dasharray="1.5 1"/>' + tx(A[0], A[1] + 2, "既", col, 4.6); });
+    (c.near1 || []).forEach(function(d){ if (!on(d)) return; var A = pt(d), B = [A[0] + 7, A[1] - 7]; g += ln(A, B, col, true) + tx(B[0] + 1, B[1] - 1, "既設より", col, 4.8, "start"); });
+    (c.legs || []).forEach(function(l){ if (!on(l[0])) return; var A = pt(l[0]), B = pt(l[1]), mx = (A[0] + B[0]) / 2 - (B[1] - A[1]) * .25, my = (A[1] + B[1]) / 2 + (B[0] - A[0]) * .25;
+      g += '<path d="M' + f1(A[0]) + " " + f1(A[1]) + " Q" + f1(mx) + " " + f1(my) + " " + f1(B[0]) + " " + f1(B[1]) + '" fill="none" stroke="' + col + '" stroke-width="0.7"/>';
+      if (l[1].as) g += '<circle cx="' + f1(B[0]) + '" cy="' + f1(B[1]) + '" r="3.4" fill="#fff" stroke="' + col + '" stroke-width="0.7" stroke-dasharray="1.5 1"/>' + tx(B[0], B[1] + 2, "既", col, 4.6); });
+    if (c.eq && on(c.eq)){ var E = pt(c.eq); g += '<circle cx="' + f1(E[0]) + '" cy="' + f1(E[1]) + '" r="3.2" fill="#fff" stroke="#111" stroke-width="0.8"/>' + tx(E[0], E[1] + 2, "E", "#111", 4.6) + tx(E[0], E[1] - 5, c.eqn || "", col, 4.8); }
+    else if (c.typ === "d" && on(s[0]) && s[0].t !== "o"){ var E2 = pt(s[0]); g += tx(E2[0], E2[1] - 5, c.nm.replace(/（.*$/, ""), col, 4.8); }
+    rows.push([c.no || "—", TY[c.typ], c.nm, "VVF" + c.cab + "-2C", Math.ceil(c.len) + "m", col]);
+  });
+  (R.legs || []).forEach(function(l){ if (!on(l[0])) return; var A = pt(l[0]), B = pt(l[1]); g += ln(A, B, "#6B7280", true); });
+  if (R.P && R.P.fi === fi){ var Q = F.P([R.P.x, R.P.y]);
+    g += '<rect x="' + f1(Q[0] - 6) + '" y="' + f1(Q[1] - 3) + '" width="12" height="6" fill="#fff" stroke="#111" stroke-width="0.9"' + (R.P.as ? ' stroke-dasharray="2 1.2"' : "") + '/><path d="M' + f1(Q[0] - 6) + " " + f1(Q[1] + 3) + " L" + f1(Q[0] + 6) + " " + f1(Q[1] - 3) + " L" + f1(Q[0] + 6) + " " + f1(Q[1] + 3) + 'Z" fill="#111"/>' + tx(Q[0], Q[1] - 5, R.P.as ? "分電盤（仮の場所）" : "分電盤", "#111", 5.5); }
+  return { g: g, rows: rows, note: R.note };
+}
+/* 回路表（電灯コンセント図の下）。返り {g, h} */
+function table(D, x0, y0){
+  if (!D || !D.rows.length || typeof table415 !== "function") return { g: "", h: 0 };
+  var cw = [30, 56, 172, 58, 36], rh = 13, rows = [["回路", "種類", "つなぐ物", "電線", "長さ"]].concat(D.rows.map(function(r){ var t = r[2].replace(/^(照明|コンセント|スイッチ) /, ""); return [r[0], r[1], t.length > 20 ? t.slice(0, 19) + "…" : t, r[3], r[4]]; }));   /* 文字が隣の欄にはみ出さない幅（8px の字で 20字まで） */
+  var g = table415(rows, cw, x0, y0, rh);
+  D.rows.forEach(function(r, i){ var yy = y0 + rh * (i + 1) + rh / 2; g += '<line x1="' + (x0 + 3) + '" y1="' + f1(yy) + '" x2="' + (x0 + 8) + '" y2="' + f1(yy) + '" stroke="' + r[5] + '" stroke-width="2"/>'; });
+  var L = ["実線＝天井裏の配線　破線＝床下の配線　矢印と数字＝分電盤へ（回路の番号）　弧＝スイッチから照明"].concat(D.note || []), ty = y0 + rh * rows.length + 9;
+  L.forEach(function(t, i){ g += '<text x="' + x0 + '" y="' + (ty + i * 8) + '" style="font-size:6px;fill:#111">' + String(t).replace(/[&<>]/g, "") + "</text>"; });
+  return { g: g, h: rh * rows.length + 8 + L.length * 8 + 4 };
 }
 
 /* ---------- 見積の行 ---------- */
@@ -212,5 +284,5 @@ function wrap(){ if (typeof calc !== "function" || calc.__e1109) return; var c0 
     var prev = CUR; CUR = { R: R, used: false }; try { return c0.apply(this, arguments); } finally { CUR = prev; } };
   try { Object.keys(c0).forEach(function(k){ w[k] = c0[k]; }); } catch(e){} w.__e1109 = true; window.calc = w; }
 wrap(); window.addEventListener("load", function(){ setTimeout(wrap, 0); });
-window.EL1109 = { plan: plan, put: put, PER: PER, on: on, MAP: MAP };
+window.EL1109 = { plan: plan, put: put, draw: draw, table: table, PER: PER, on: on, MAP: MAP };
 })();

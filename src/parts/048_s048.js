@@ -551,27 +551,36 @@ function drw415(kind){
       if (kind === "tenjo") g += tx415(c[0], c[1] + 5, "CH=" + fmt(+S.ch || 2400), 7) + tx415(c[0], c[1] + 14, (S.gbC || "石膏ボード9.5") + cl, 6); });
     const lights = S.lights || [];
     const sym416 = {
-      light: (x, y) => `<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="4.2" fill="#fff" stroke="#111" stroke-width="0.9"/>` + tx415(x, y + 1.9, "CL", 4.6),
+      light: (x, y, t) => `<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="4.2" fill="#fff" stroke="#111" stroke-width="0.9"/>` + tx415(x, y + 1.9, t || "CL", 4.6),   /* CAD-1110：ダウンライトは DL、レールは LR */
       outlet: (x, y) => `<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="3.2" fill="#fff" stroke="#111" stroke-width="0.8"/>` + ln415(x - 1, y - 2.2, x - 1, y + 2.2, 0.7) + ln415(x + 1, y - 2.2, x + 1, y + 2.2, 0.7) + tx415(x - 4.4, y + 1.8, "2", 4.6, "end"),
       switch: (x, y) => `<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="2.3" fill="#111"/>`,
       alarm: (x, y) => `<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="3.8" fill="#fff" stroke="#111" stroke-width="0.8"/>` + tx415(x, y + 1.9, "煙", 4.8),
       other: (x, y) => `<rect x="${(x - 2.6).toFixed(1)}" y="${(y - 2.6).toFixed(1)}" width="5.2" height="5.2" fill="#fff" stroke="#111" stroke-width="0.7"/>`,
       wire: (x, y) => `<path d="M${x - 8} ${y + 2} Q${x} ${y - 5} ${x + 8} ${y + 2}" fill="none" stroke="#111" stroke-width="0.7"/>`};
-    lights.forEach(L0 => { const c = F.P([L0.x, L0.y]); g += sym416.light(c[0], c[1]); });
-    const leg = [["light", "電灯（シーリングライト）", "天井付け", lights.length]];
+    const LT1110 = {down: "DL", rail: "LR"};
+    lights.forEach(L0 => { const c = F.P([L0.x, L0.y]); g += sym416.light(c[0], c[1], LT1110[L0.k]); });
+    const nCL = lights.filter(L0 => !LT1110[L0.k]).length, nDL = lights.filter(L0 => L0.k === "down").length, nLR = lights.filter(L0 => L0.k === "rail").length;
+    const leg = [["light", "電灯（シーリングライト）", "天井付け", nCL]];
+    if (nDL){ leg.push(["lightD", "ダウンライト", "天井埋込", nDL]); sym416.lightD = (x, y) => sym416.light(x, y, "DL"); }
+    if (nLR){ leg.push(["lightR", "ライティングレール", "天井付け", nLR]); sym416.lightR = (x, y) => sym416.light(x, y, "LR"); }
     if (kind === "denki"){
       const fx = S.fx || [], sw = [], cnt = {outlet: 0, switch: 0, alarm: 0, other: 0};
       fx.forEach(f => { const q = fxPos415(f); if (!q) return; const c = F.P(q);
         const k = f.k === "outlet" || f.k === "switch" || f.k === "alarm" ? f.k : "other"; cnt[k]++; if (k === "switch") sw.push(c); g += sym416[k](c[0], c[1]); });
+      /* CAD-1110：見積と同じ回路（EL1109）を描く。組めない時は今まで通り「スイッチから一番近い照明へ」 */
+      const e9 = (window.EL1109 && EL1109.draw) ? EL1109.draw(F, window.__fl1110 != null ? window.__fl1110 : (S.fi || 0)) : null;
+      if (e9) g += e9.g; else window.__e9 = null;
       // 配線：スイッチから一番近い照明へ（破線の弧）
-      const lp = lights.map(L0 => F.P([L0.x, L0.y]));
+      const lp = e9 ? [] : lights.map(L0 => F.P([L0.x, L0.y]));
+      if (e9) window.__e9 = e9;
       sw.forEach(c => { if (!lp.length) return; let best = lp[0]; lp.forEach(q => { if (Math.hypot(q[0] - c[0], q[1] - c[1]) < Math.hypot(best[0] - c[0], best[1] - c[1])) best = q; });
         const mx = (c[0] + best[0]) / 2 - (best[1] - c[1]) * 0.25, my = (c[1] + best[1]) / 2 + (best[0] - c[0]) * 0.25; g += `<path d="M${c[0].toFixed(1)} ${c[1].toFixed(1)} Q${mx.toFixed(1)} ${my.toFixed(1)} ${best[0].toFixed(1)} ${best[1].toFixed(1)}" fill="none" stroke="#111" stroke-width="0.6"/>`; });
       leg.push(["outlet", "コンセント（2口）", "FL+250", cnt.outlet], ["switch", "スイッチ（片切）", "FL+1,200", cnt.switch], ["alarm", "住宅用火災警報器", "電池式・天井", cnt.alarm], ["other", "その他の器具", "", cnt.other], ["wire", "配線（スイッチ→照明）", "", sw.length]);
     }
     /* CAD-415.1：凡例は記号の絵・名前・取付け高さ・数（現場の電灯コンセント図の書き方） */
     { const cw2 = [34, 132, 70, 34], x0 = 4, y0 = F.H + 4, rh = 15, rows = [["記号", "名前", "取付け高さ", "数"]].concat(leg.map(r => ["", r[1], r[2], String(r[3])]));
-      g += table415(rows, cw2, x0, y0, rh); leg.forEach((r, i) => { g += sym416[r[0]](x0 + cw2[0] / 2, y0 + rh * (i + 1) + rh / 2); }); }
+      g += table415(rows, cw2, x0, y0, rh); leg.forEach((r, i) => { g += sym416[r[0]](x0 + cw2[0] / 2, y0 + rh * (i + 1) + rh / 2); });
+      if (kind === "denki" && window.__e9 && window.EL1109){ const t9 = EL1109.table(window.__e9, x0, y0 + rh * rows.length + 8); g += t9.g; H += t9.h + 6; window.__e9 = null; } }   /* CAD-1110：回路表 */
     info = {title: kind === "tenjo" ? "天井伏図" : "電灯コンセント図", scale: "", s: F.s};
     if (kind === "tenjo") g += tx415(4, F.H + 4 + 13 * leg.length + 26, `天井：${S.gbC || "石膏ボード9.5"}${cl}・天井高 ${fmt(+S.ch || 2400)}（部屋ごとの高さが違う所は室内図による）`, 7, "start");
   }
@@ -905,8 +914,9 @@ function dzCrop477(box, on){
 }
 function dzOpen411(){
   try {
-    if (S.mode !== "zo") return;
+    if (S.mode !== "zo" && S.mode !== "rf") return;   /* CAD-1110：リフォームも開く（平面図と電灯コンセント図だけ） */
   } catch(e){}
+  try { if (window.EL1109 && EL1109.plan) EL1109.plan(); } catch(e){}   /* CAD-1110：回路は先に1回組む（階を入れ替えて描く図面も同じ番号になる） */
   const R = roof(), two = !!R.two, HBx = window.HB || HB;
   const stN = ["構造部材の位置・本数・金物は、見積即答CADの計算（壁量計算・四分割法・N値計算・スパンの目安）による。", "構造計算・設計者の確認により変わることがある。単位はmm。寸法は通り芯（柱の芯）。"];
   try { const nn897 = (window.KOZO && KOZO.nanameNote) ? KOZO.nanameNote() : ""; if (nn897) stN.push(nn897); } catch(e){}   /* CAD-897：斜めの家は、構造の図面に「あてにならない」と書く */
@@ -940,12 +950,13 @@ function dzOpen411(){
     ...pf1071(["A-12", "天井ボード割付図", () => drw415("tjBoard"), ["枚数はカット寸法の「ボード（部屋ごと）」と同じ計算。", "天井先行は端の列を切らずに張り出す数で拾っています。"]]),
     ...pf1071(["A-06", "仕上表", () => drw415("shiage"), ["仕上げは仕様の設定と、間取りで部屋ごとに指定した床による。"]]),
     ...pf1071(["A-07", "建具表", () => drw415("tategu"), ["窓・ドアは間取りで置いた物。寸法は枠外。数量は見積と同じ。"]]),
-    ...pf1071(["E-01", "電灯コンセント図", () => drw415("denki"), ["照明・コンセント・スイッチは室内図・間取りで置いた所。配線はスイッチから一番近い照明への目安。", "回路・分電盤は電気工事の業者の設計による。"]]),
+    ...pf1071(["E-01", "電灯コンセント図", () => drw415("denki"), ["照明・コンセント・スイッチは室内図・間取りで置いた所。配線は見積と同じ回路の組み方（分電盤から一番近い物へ順に送る）の目安。", "回路・分電盤・電線の太さは電気工事の業者の設計による。"]]),
     ["A-09", "建具納まり図", () => drw415("osamari"), ["内部の建具（WD）の種類ごと（2種類まで）。枠30・扉厚36・アンダーカット10の目安。", "実際の寸法は採用するメーカーの納まり図による。単位はmm。"]],
     ...pf1071(["A-08", "求積図", () => drw415("kyuseki"), ["外形を長方形に分けて計算。面積は小数点以下4位を切り捨て、合計は2位を切り捨て。"]]),
     ["S-11", "基礎断面詳細図", () => drw415("kisoD"), ((() => { try { return (window.KOZO && KOZO.kisoDanNotes && KOZO.kisoDanNotes()) || null; } catch(e){ return null; } })() || ["標準の目安。配筋・寸法・根入れは構造計算・設計者の確認・地盤調査で決める。", "コンクリート 設計基準強度21N/㎟以上・鉄筋SD295。かぶり厚さ：立ち上がり40以上・底盤60以上。継手・定着は40d以上。", "ベタ基礎は地盤の長期許容応力度20kN/㎡以上の時（平12建告1347号）。地盤調査の結果で確かめる。"])],   /* CAD-775 */
     ["A-03", "矩計図", () => HBx.__knRender410(), ["部材の寸法・間隔・高さは仕様の設定による。", "窓・建具と基礎の配筋は描いていない。単位はmm。"]]
   ].filter(Boolean);
+  if (S.mode === "rf") for (let i = L.length - 1; i >= 0; i--) if (!/^(A-01|E-01)/.test(L[i][0])) L.splice(i, 1);   /* CAD-1110：リフォームは平面図と電灯コンセント図 */
   let box = document.getElementById("dz411");
   if (!box){ box = document.createElement("div"); box.id = "dz411"; document.body.appendChild(box);
     const st = document.createElement("style"); st.textContent = `#dz411{position:fixed;inset:0;z-index:2147483646;isolation:isolate;background:#d9dde3;overflow:auto;-webkit-overflow-scrolling:touch}
@@ -978,7 +989,7 @@ setInterval(() => { try {
   const seg = document.getElementById("pvSeg"); if (!seg || document.getElementById("dzBtn411")) return;
   const b = document.createElement("button"); b.type = "button"; b.id = "dzBtn411"; b.textContent = "図面集"; b.title = "図面をまとめて印刷・PDF";
   b.addEventListener("click", e => { e.stopPropagation(); dzOpen411(); }); seg.appendChild(b);
-  const z = document.getElementById("dzBtn411"); if (z) z.style.display = S.mode === "zo" ? "" : "none";
+  const z = document.getElementById("dzBtn411"); if (z) z.style.display = (S.mode === "zo" || S.mode === "rf") ? "" : "none";   /* CAD-1110 */
 } catch(e){} }, 700);
 /* 旧 sujiAuto ラッパー（別名 sa0・フォールバック型）は段階1で blk02 の統合 sujiAuto へ畳み込み済み（冒頭で sujiWall() を試し、例外時のみ旧方式へ）。相方の sujiWall はこのブロックの全局関数のまま残してある。 */
 /* calc の旧ラッパー（別名 c0）は段階1で blk02 の統合 calc へ移設済み（後段：筋交い（壁量）の行）。ここでは除去のみ。 */
