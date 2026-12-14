@@ -52,6 +52,10 @@
   }
   function cands(h, tray){   /* CAD-847：平面図と同じ並び（見出し：この〇〇に付ける［＋付ける］／この〇〇を直す）。［付ける］の並びは、押す＝青い印の所・引っぱる＝離した所 */
     var where = h.kind, nm = W(where);
+    if (where === "wall" && !tray && isFinite(h.z) && window.ZOU935 && ZOU935.open){   /* CAD-1122：巾木の所（床から巾木の高さ＋30まで）を触ったら、巾木を選ぶ画面 */
+      var hb22 = 60; try { var c22 = S.zou936 && S.zou936.habaki; if (c22 && +c22.H > 0) hb22 = +c22.H; } catch(e){}
+      if (h.z - (h.lv || 0) <= hb22 + 30){ closeBand(); say("巾木を選びます（家じゅうの巾木。メーカー → 種類・寸法 → 色）"); ZOU935.open("habaki", function(){ try { RITTAI.sync(); } catch(e){} }); return; }
+    }
     showBand(function(b){
       var t = mk("div", "display:flex;gap:6px;align-items:center");
       t.appendChild(mk("div", "flex:1 1 auto;font-size:14px;font-weight:800;color:var(--ink,#18202A)", (h.name ? h.name + "の" : "") + nm));
@@ -76,6 +80,7 @@
       var fx = mk("div", "display:flex;gap:6px;align-items:center;width:100%"), nfx = 0;
       if (where === "ceil" && window.WCAT828 && WCAT828.pick){ nfx++; btn(fx, "仕上げ", GRY + ";flex:1 1 0", function(){ var pt = ptOf(h); closeBand(); ceilFin839(pt, h.name || ""); }); }   /* CAD-839：天井の仕上げ */
       if ((where === "wall" || where === "floor") && window.KAKU3 && KAKU3.fin){ nfx++; btn(fx, where === "wall" ? "この面の仕上げ" : "仕上げ", GRY + ";flex:1 1 0", function(){ var pt = ptOf(h); closeBand(); if (where === "wall") KAKU3.fin.wall(pt, { from3d: true }); else KAKU3.fin.floor3d(pt, h.name || ""); watchSync(); }); }   /* CAD-744 */
+      if (where === "wall" && window.ZOU935 && ZOU935.open){ nfx++; btn(fx, "巾木", GRY + ";flex:1 1 0", function(){ closeBand(); ZOU935.open("habaki", function(){ try { RITTAI.sync(); } catch(e){} }); }); }   /* CAD-1122：巾木（種類・高さ・厚み・色をカタログの商品から） */
       if (nfx){ b.appendChild(mk("div", "font-size:11px;font-weight:700;color:var(--sub,#5B6673)", "この" + nm + "を直す")); b.appendChild(fx); }
     });
   }

@@ -122,7 +122,7 @@
       show(KN[kind] + "：色", "<p class='hint' style='margin:0 0 4px'>" + e936(m.maker + " " + (g.n || "") + (g.H ? "（" + g.H + "×" + g.D + "）" : "")) + "</p>" + g.F.map(function(f, i){ return btn('data-z936c="' + i + '"', f.col || "（色の名前なし）", lens(f) + "\n品番 " + f.rows.map(function(r){ return r.hb; }).join("・")); }).join(""), back);
       mb.querySelectorAll("[data-z936c]").forEach(function(b){ b.onclick = function(){ pickF(g.F[+b.dataset.z936c]); }; });
     }
-    function pickF(f){ finish({ key: f.key, label: f.maker + " " + out(f, "").label }); }
+    function pickF(f){ finish({ key: f.key, label: f.maker + " " + out(f, "").label, H: +f.H || 0, D: +f.D || 0, col: f.col || "" }); }   /* CAD-1122：立体の巾木の高さ・厚み・色にも使う */
     maker();
   }
   /* 仕様の床の画面に出す4行（今の物と［選ぶ］） */
@@ -134,6 +134,6 @@
     }).join("") + '</div>';
   }
   function wire(el, done){ el.querySelectorAll("[data-z936]").forEach(function(b){ b.onclick = function(){ open(b.dataset.z936, done); }; }); }
-  window.ZOU935 = { pick: pick, load: load, open: open, specHtml: specHtml, wire: wire, get ready(){ return Z.ready; }, get rows(){ return Z.rows; } };
+  window.ZOU935 = { pick: pick, load: load, open: open, specHtml: specHtml, wire: wire, kn: function(k){ return KN[k] || k; }, get ready(){ return Z.ready; }, get rows(){ return Z.rows; } };
   setTimeout(load, 1500);
 })();

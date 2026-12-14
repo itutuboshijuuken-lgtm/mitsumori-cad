@@ -204,6 +204,12 @@
     } else winFit(acc, fr, d, o, tag);
   }
 
+  function hbSpec1122(){   /* CAD-1122（翔伍 12/15「巾木も立体で触れて変えれる様にしないとだよ。色とか幅とか高さとか」）：選んだ巾木（S.zou936.habaki）の高さ・厚み・色。選んでいない時は今まで通り 高さ60・厚み9・白 */
+    var c = null; try { c = (typeof S !== "undefined" && S && S.zou936) ? S.zou936.habaki : null; } catch(e){ c = null; }
+    var H = c && +c.H > 0 ? Math.min(150, +c.H) : 60, D = c && +c.D > 0 ? Math.min(20, +c.D) : 9, col = String((c && c.col) || ""), hex = "";
+    if (/白|ホワイト|ｗ|^W/.test(col)) hex = ""; else if (/ダーク|ブラック|黒|ビター|ショコラ/.test(col)) hex = "#4a3526"; else if (/ミディアム|ブラウン|茶|チェリー|ウォールナット|ウオールナット/.test(col)) hex = "#8a5a3c"; else if (/グレー|灰|シルバー/.test(col)) hex = "#9ea2a6"; else if (col) hex = "#d6b98e";
+    return { H: H, D: D, ms: hex ? "fl:flMuku" + hex : "base" };
+  }
   function nohb1116(fr, s0, s1, tt){   /* CAD-1116：壁の線 s0〜s1 のうち、部屋の側（tt）が巾木を回さない畳の範囲に入っていない所 */
     if (!NOHABA1116.length) return [[s0, s1]];
     var out = [], cur = null;
@@ -242,7 +248,7 @@
         if (g.c0){ var e0 = g.q0 + CO, a2 = Math.max(a, e0), b2 = Math.min(b, e0 + RC); ao(a2, b2, zf, zc, (a2 - e0) / RC, (b2 - e0) / RC, true); }     /* 入隅 */
         if (g.c1){ var e1 = g.q1 - CO, a3 = Math.max(a, e1 - RC), b3 = Math.min(b, e1); ao(a3, b3, zf, zc, (e1 - a3) / RC, (e1 - b3) / RC, true); }
         if (!g.tr) continue;
-        if (z0 <= .5) runs.forEach(function(q){ var zb = Math.max(q[2], 0); nohb1116(fr, q[0], q[1], t + sd * 80).forEach(function(v){ fbox(acc, fr, v[0], v[1], sd > 0 ? t : t - 9, sd > 0 ? t + 9 : t, zb, zb + 60, "base", null); }); });   /* CAD-1116：巾木を回さない畳の壁ぎわは巾木を描かない */   /* 巾木（小上がりの上は、その床から）。CAD-923：土間の所も、框・玄関巾木の上（床の高さ）にそのまま通す（ボードが框の上に載るので、巾木で隙間をふさぐ） */
+        if (z0 <= .5){ var hb22 = hbSpec1122(); runs.forEach(function(q){ var zb = Math.max(q[2], 0); nohb1116(fr, q[0], q[1], t + sd * 80).forEach(function(v){ fbox(acc, fr, v[0], v[1], sd > 0 ? t : t - hb22.D, sd > 0 ? t + hb22.D : t, zb, zb + hb22.H, hb22.ms, null); }); }); }   /* CAD-1122：選んだ巾木の高さ・厚み・色 */   /* CAD-1116：巾木を回さない畳の壁ぎわは巾木を描かない */   /* 巾木（小上がりの上は、その床から）。CAD-923：土間の所も、框・玄関巾木の上（床の高さ）にそのまま通す（ボードが框の上に載るので、巾木で隙間をふさぐ） */
         if (mawari1093() && z1 >= g.ch - .5 && z0 < g.ch - 22) fbox(acc, fr, a, b, sd > 0 ? t : t - 14, sd > 0 ? t + 14 : t, g.ch - 22, g.ch, "crown", null);   /* 廻り縁（CAD-1093：仕様の［回り縁］が「回す」の時だけ。翔伍 12/14「回さないってなってるけどある様にみえる」） */
       }
     }
