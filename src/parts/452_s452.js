@@ -630,8 +630,10 @@
     roomBar.style.flexWrap = "";
     roomBar.innerHTML = '<div style="flex:1 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:14px;font-weight:800">' + String(nm).replace(/[<&]/g, "") + '<span style="font-weight:600;font-size:12px;color:var(--sub,#5B6673)">　' + areaOf(cid, r).toFixed(1) + "㎡</span></div>";
     var mk = function(t, fn){ var b = document.createElement("button"); b.type = "button"; b.textContent = t; b.style.cssText = B; b.onclick = fn; roomBar.appendChild(b); return b; };
-    mk("名前", function(){ var rr = roomObj(roomCid); if (rr && typeof roomNameSheet === "function") roomNameSheet(rr); });
-    mk("仕上げ", function(){ finRoom(); });
+    /* CAD-1104（翔伍 12/14「名前はなくしてコントローラーのLDKをタップしたらかえれるように」「仕上げもあちこちで床いじれたら迷うからここではいらない」）：
+       ［名前］［仕上げ］のボタンはなくす。名前は帯の上の部屋名を押して変える（room1104）。床は［床］だけで変える */
+    mk("壁", function(){ finRoom("w"); });   /* CAD-1104（翔伍「名前の欄が減るから、壁と天井別々で作ろう」） */
+    mk("天井", function(){ finRoom("c"); });
     if (partRecs782(r).length) mk("角の形", function(){ cornerSheet781(r); });   /* CAD-782：土間・床の一部分の角を 斜め／R に（781 の［框の角］を広げた） */   /* CAD-744：床ぜんぶ（今の［床］／リフォームは部屋の仕上げ）と床の一部分を1つの［仕上げ］に */
     /* CAD-698：部屋の横幅・奥行を数字で（今の CAD-139 の仕組み）。動かせる間仕切りがある向きだけ出す */
     var dz = roomDims(r), seen = {};
@@ -1661,9 +1663,9 @@
     } });
   }
   /* 床：部屋ぜんぶ（今の［床］）／一部分（平面図＝指で囲む、立体＝触った所を真ん中に大きさを選ぶ） */
-  function finRoom(){   /* CAD-847：部屋の［仕上げ］は、新築でもリフォームでも床・壁・天井が1画面に（翔伍「仕上げって床だけ？」） */
+  function finRoom(only){   /* CAD-847：部屋の［仕上げ］は、新築でもリフォームでも床・壁・天井が1画面に（翔伍「仕上げって床だけ？」）。CAD-1104：only＝"w"（壁だけ）／"c"（天井だけ） */
     var r = roomObj(roomCid); if (!r) return;
-    var back = function(){ setTimeout(finRoom, 0); }, wc = !!(window.WCAT828 && WCAT828.pick);
+    var back = function(){ setTimeout(function(){ finRoom(only); }, 0); }, wc = !!(window.WCAT828 && WCAT828.pick);
     var rows = [{ id: 0, title: "床", btns: [] }, { id: 1, title: "壁", btns: [] }, { id: 2, title: "天井", btns: [] }];
     if (isRf() && typeof roomFinSheet === "function") rows[0].btns.push({ t: "床ぜんぶ", sub: "張り替え・重ね張りなど", fn: function(){ $("modal").hidden = true; roomFinSheet(r); } });
     else if (HB && typeof HB.__ltSeg50 === "function") rows[0].btns.push({ t: "床ぜんぶ", sub: "平面図の床は、下の［床］ボタンから変えます", fn: function(){ $("modal").hidden = true; if (window.FL888) FL888.flash(); } });   /* CAD-888：平面図の床の入口は［床］ボタンに一本化（翔伍 12/03） */
@@ -1673,7 +1675,8 @@
     rows[1].btns.push({ t: "一面だけ", sub: "テレビの裏だけタイル など", fn: function(){ $("modal").hidden = true; say("変えたい壁を押して、［この壁だけ］を押してください"); } });
     if (wc) rows[2].btns.push({ t: "天井ぜんぶ", sub: "この部屋の天井", fn: function(){ WCAT828.pick(r, "c", null, back); } });
     if (isRf() && typeof roomFinSheet === "function") rows.push({ id: 3, title: "工事の中身", btns: [{ t: "張り替え・下地など", sub: "リフォームの工事の中身", fn: function(){ $("modal").hidden = true; roomFinSheet(r); } }] });
-    sheet744(roomNm(r) + "の仕上げ", "", rows.filter(function(x){ return x.btns.length; }), null);
+    if (only === "w" || only === "c") rows = rows.filter(function(x){ return x.id === (only === "w" ? 1 : 2) || x.id === 3; });   /* CAD-1104：床は出さない */
+    sheet744(roomNm(r) + (only === "w" ? "の壁" : only === "c" ? "の天井" : "の仕上げ"), "", rows.filter(function(x){ return x.btns.length; }), null);
   }
   function KS744(fn){ return kindSheet744(fn); }
   function kindSheet744(fn){ sheet744("床の一部分：何にする", "", [{ id: 0, title: "床の種類", btns: FLK744.map(function(f){ return { t: f[1], fn: function(){ fn(f[0], f[1]); } }; }) }], null); }
@@ -2394,7 +2397,14 @@
   }
   var oPart847 = openPart; openPart = function(i){ var q0 = partObj, r = oPart847.apply(this, arguments); if (partObj !== q0) selEnd847 = null; if (r && r.ok) lay847(partBar, "part"); return r; };
   var oWall847 = openWall; openWall = function(i, p){ var r = oWall847.apply(this, arguments); if (r && r.ok) lay847(partBar, "wall"); return r; };
-  var oRoom847 = openRoom; openRoom = function(cid){ var r = oRoom847.apply(this, arguments); if (r && r.ok && !r.part) lay847(roomBar, "room"); return r; };
+  var oRoom847 = openRoom; openRoom = function(cid){ var r = oRoom847.apply(this, arguments); if (r && r.ok && !r.part){ lay847(roomBar, "room"); room1104(); } return r; };
+  function room1104(){   /* CAD-1104：帯の上の部屋名を押すと名前を変える（押せると分かるように ✎ を添える） */
+    try { var t = roomBar && roomBar.querySelector(".p847hd .t"); if (!t || t.dataset.r1104) return; t.dataset.r1104 = "1";
+      t.style.cursor = "pointer"; t.setAttribute("role", "button"); t.setAttribute("aria-label", "部屋の名前を変える");
+      var pen = document.createElement("span"); pen.textContent = " ✎"; pen.style.cssText = "font-size:13px;font-weight:700;color:#6B7280"; t.appendChild(pen);
+      t.addEventListener("click", function(e){ e.stopPropagation(); var rr = roomObj(roomCid); if (rr && typeof roomNameSheet === "function") roomNameSheet(rr); });
+    } catch(e){}
+  }
   var oThing847 = openThing; openThing = function(kind, i){ var r = oThing847.apply(this, arguments); if (r && r.ok) lay847(thBar, "thing"); return r; };
   var oSash847 = openSash; openSash = function(i){ var r = oSash847.apply(this, arguments); if (r && r.ok) lay847(sashBar, "sash"); return r; };
   var oTare847 = openTare; openTare = function(i){ var r = oTare847.apply(this, arguments); if (r && r.ok) lay847(partBar, "tare"); return r; };
