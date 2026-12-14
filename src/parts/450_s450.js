@@ -92,7 +92,7 @@
     [b.undo, b.redo, b.clear, b.fix, el("span", "flex:1"), b.redraw, b.cancel].forEach(function(x){ row.appendChild(x); });
     mid.appendChild(layer); mid.appendChild(msg); root.insertBefore(row, bot);
     A = { root: root, mid: mid, row: row, layer: layer, ink: ink, hint: hint, msg: msg, b: b, top: top, top0: top ? top.textContent : "" };
-    if (top) top.textContent = "見積即答CAD（" + ((typeof S !== "undefined" && S && Array.isArray(S.fl) && S.fl[S.fi || 0]) ? S.fl[S.fi || 0].name : "1階") + "）";   /* CAD-709：今の階 */   /* CAD-676：描く・置く・印刷まで入ったので、見出しは短く */
+    if (top) top.textContent = (typeof mode1107 === "function") ? mode1107()[1] : "見積即答CAD";   /* CAD-1107：題は現場の種類 */   /* CAD-709：今の階 */   /* CAD-676：描く・置く・印刷まで入ったので、見出しは短く */
     bind(layer);
     if (obsRoot) obsRoot.disconnect();
     obsRoot = new MutationObserver(function(){ onState(); }); obsRoot.observe(root, { attributes: true, attributeFilter: ["style"] });

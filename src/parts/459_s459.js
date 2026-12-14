@@ -22,7 +22,7 @@
   function ensure(){
     var r = document.getElementById("zumenRoot"); if (!r || r.style.display === "none" || !ok()) return;
     var t = r.firstElementChild; if (!t) return;
-    var want = document.body.classList.contains("z816") ? "" : "見積即答CAD（" + nm() + "）", tn = t.firstChild;   /* CAD-816：新しい図面では階は上の札の段の［1F］［2F］だけで出す */
+    var want = document.body.classList.contains("z816") ? "" : ((typeof mode1107 === "function") ? mode1107()[1] : "見積即答CAD"), tn = t.firstChild;   /* CAD-1107 */   /* CAD-816：新しい図面では階は上の札の段の［1F］［2F］だけで出す */
     if (tn && tn.nodeType === 3 && tn.nodeValue !== want) tn.nodeValue = want;
     if (t.style.display !== "flex"){ t.style.display = "flex"; t.style.alignItems = "center"; t.style.gap = "6px"; t.style.paddingTop = "calc(env(safe-area-inset-top,0px) + 4px)"; t.style.paddingBottom = "4px"; }
     var g = document.getElementById("fl709"), key = S.fl.length + "|" + S.fi;

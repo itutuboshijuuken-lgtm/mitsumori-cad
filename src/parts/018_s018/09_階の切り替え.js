@@ -10,9 +10,15 @@ function flLoad(o){
   if (typeof fixFlSheet === "function") fixFlSheet();
   try { if (typeof snapFloorsToWalls1077 === "function") snapFloorsToWalls1077(); } catch(e){ console.warn("CAD-1077 flLoad", e); }   /* CAD-1077：見積で階ごとに読む時も、壁の芯までの帯に古い床を残さない */
 }
+/* CAD-1107（翔伍 12/14「見積即答CADのところを題名消して、リフォーム、新築、増築ってわかりやすく表示したほうがいい」）：
+   上の題は「見積即答CAD（1階）」をやめて、今の現場の種類を出す。新築＝増築の印（母屋の辺 S.house）が無い zo、増築＝有る zo（アプリの今の決まりと同じ）。
+   色でも分ける（新築＝青・リフォーム＝茶・増築＝緑）。種類を変えた時（メニューの切り替え・描く時の母屋の指定）も、すぐ題が変わるように見回る */
+function mode1107(){ try { return S.mode === "rf" ? ["rf", "リフォーム"] : S.mode === "pt" ? ["pt", "部分工事"] : (typeof S.house === "number" && S.house >= 0) ? ["zo", "増築"] : ["new", "新築"]; } catch(e){ return ["new", "新築"]; } }
+function title1107(h){ h = h || document.querySelector("header.top h1"); if (!h) return; const m = mode1107(); if (h.textContent !== m[1]) h.textContent = m[1]; if (h.dataset.md1107 !== m[0]) h.dataset.md1107 = m[0]; }
+(function(){ try { const c = document.createElement("style"); c.textContent = 'html body header.top h1[data-md1107="new"]{color:#1D4E9E!important}html body header.top h1[data-md1107="rf"]{color:#A34A0B!important}html body header.top h1[data-md1107="zo"]{color:#1F7A44!important}html body header.top h1[data-md1107="pt"]{color:#4B5563!important}'; document.head.appendChild(c); } catch(e){} setInterval(function(){ try { title1107(); } catch(e){} }, 700); })();
 function flTitle(){
   const h = document.querySelector("header.top h1"); if (!h) return; if (!flTitle.base) flTitle.base = h.textContent;
-  flEnsure(); h.textContent = S.fl.length > 1 ? flTitle.base + "（" + S.fl[S.fi].name + "）" : flTitle.base;
+  flEnsure(); title1107(h);   /* CAD-1107：題は現場の種類（階は［1F］［2F］で分かる） */
   const b = $("flBtn"); if (b) b.textContent = String(S.fl[S.fi].name || "").replace(/^(\d+)階$/, "$1F");   /* CAD-472：絵ではなく「1F」の文字 */
 }
 function flSwitch(i){
