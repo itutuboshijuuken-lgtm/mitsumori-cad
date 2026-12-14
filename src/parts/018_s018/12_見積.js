@@ -294,6 +294,7 @@ const C = calc0(); if (extra){ Object.assign(C, extra.fields); C.rows = extra.ro
     C.rows.forEach(r => { if (r.grp != null && r.grp !== ""){ src = String(r.grp).replace(/^■\s*/, "").replace(/　(小計|原価).*$/, "").trim(); return; } if (!r.name) return; let k = src + "|" + r.name; seen[k] = (seen[k] || 0) + 1; if (seen[k] > 1) k += "#" + seen[k]; r.k790 = k; if (OFF[k]){ r.off790 = 1; r.cost790 = +r.cost || 0; r.cost = 0; r.hide = true; any = true; } else if (BET[k]){ r.betsu1000 = 1; r.cost1000 = +r.cost || 0; r.cost = 0; r.avg = false; r.miss = false; any = true; } else if (+GYO[k] > 0){ r.gyo1000 = +GYO[k]; r.cost1000 = +r.cost || 0; r.cost = +GYO[k]; r.avg = false; r.miss = false; r.qty = "一式"; r.spec = "業者さんの金額（この現場だけ）"; any = true; } });
     if (any) C.genka = C.rows.reduce((a, r) => a + (r.grp ? 0 : (r.cost || 0)), 0); } catch(e){ console.error("外した行", e); }
   try { if (typeof kozo478 === "function" && kozo478(C)) C.genka = C.rows.reduce((a, r) => a + (r.grp ? 0 : (r.cost || 0)), 0); } catch(e){ console.error("kozo478", e); }
+  try { if (window.EL1109 && EL1109.put) EL1109.put(C); } catch(e){ console.warn("CAD-1109", e); }   /* CAD-1109：電気の配線の行（諸経費・利益の前に入れる） */
   const sk = S.shokei.mode === "pct" ? C.genka * S.shokei.v / 100 : S.shokei.v;
   if (sk > 0){ C.rows.push({grp: "諸経費"}); C.rows.push({name: "諸経費（現場管理費・交通費・駐車場など）", spec: S.shokei.mode === "pct" ? `工事費の${fmt(S.shokei.v, 1)}%` : "1式", qty: "", cost: sk, fix: {kind: "shokei"}}); }
   C.genka = C.rows.reduce((a, r) => a + (r.cost || 0), 0);

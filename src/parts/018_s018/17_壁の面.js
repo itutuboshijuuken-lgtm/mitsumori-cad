@@ -595,14 +595,15 @@ function fxRows(work, sheet){
   const sumLen = k => F.filter(f => f.k === k).reduce((a, f) => a + fxLen1065(f), 0) / 1000;   /* CAD-1065：壁と壁の間の物は内々まで */
   const cat1074 = f => !!(f.cat705 && f.cat705.teika > 0 && (f.k === "outlet" || f.k === "switch"));   /* CAD-1074：カタログの商品を選んだ物は、材工の行に入れず下で分ける（二重に数えない） */
   const cntN = k => F.filter(f => f.k === k && !cat1074(f)).length;
-  if (cntN("outlet")) work("tConsent", "コンセント増設", cntN("outlet"), "か所");   /* CAD-1005：同じ物の2行（電気工事・材工）を1行に */
-  if (cntN("switch")) work("fxSwitch", "スイッチ増設", cntN("switch"), "か所");
+  if (cntN("outlet")) work(...(window.el1109k ? el1109k("tConsent", "コンセント増設") : ["tConsent", "コンセント増設"]), cntN("outlet"), "か所");   /* CAD-1109：配線は別の行（取付だけ） */   /* CAD-1005：同じ物の2行（電気工事・材工）を1行に */
+  if (cntN("switch")) work(...(window.el1109k ? el1109k("fxSwitch", "スイッチ増設") : ["fxSwitch", "スイッチ増設"]), cntN("switch"), "か所");
   { const G = {}; F.filter(cat1074).forEach(f => { const c = f.cat705, key = f.k + "|" + c.label + "|" + c.teika; (G[key] = G[key] || {f: f, n: 0}).n++; });
     Object.keys(G).forEach(key => { const g = G[key], tk = cat705Tk(g.f); if (tk && typeof tkRowObj379 === "function" && HB.__rows1074) HB.__rows1074.push(tkRowObj379((g.f.k === "outlet" ? "コンセント " : "スイッチ ") + tk.name, tk, g.n)); });
     /* 配線・取付の手間＝今の単価表の材工の値段（tConsent・fxSwitch）から、標準の器具の目安（300円）を引いた値段。単価表を直せば、こちらも一緒に変わる */
     const R = HB.__rows1074, WP = HB.__workP1074, STD = 300;   /* 標準の器具（コスモワイド21の本体＋枠＋プレート 定価約700円×掛率）の目安 */
     [["outlet", "tConsent", "コンセント増設"], ["switch", "fxSwitch", "スイッチ増設"]].forEach(([k, key, nm]) => {
       const n = F.filter(f => cat1074(f) && f.k === k).length; if (!n || !R || typeof WP !== "function") return;
+      if (window.el1109k) key = el1109k(key, nm)[0];   /* CAD-1109：取付だけの値段から器具の分を引く（配線は別の行） */
       const w = WP(key), u = Math.max(0, (w.p || 0) - STD);
       R.push({name: nm + " 配線・取付（器具は商品の行）", spec: `${n}か所 × ${fmt(u)}円（材工 ${fmt(w.p)}円 − 標準の器具の目安 ${fmt(STD)}円）`, qty: "", cost: u * n, avg: w.avg, miss: !w.p, fix: {kind: "work", key}, q: n});
     }); }
@@ -616,7 +617,7 @@ function fxRows(work, sheet){
   if (areaM("board")) work("fxBoard", "板張り", areaM("board"), "㎡");
   if (areaM("tile")) work("fxTile", "タイル仕上げ", areaM("tile"), "㎡");
   if (cnt("niche")){ const nw = F.filter(f => f.k === "niche" && f.nb === "waku").length, nc = cnt("niche") - nw; work("fxNiche", `ニッチ（下面${nc ? " クロス巻き" + nc : ""}${nw ? " 窓枠" + nw : ""}）`, cnt("niche"), "か所"); if (nw) work("fxNicheWaku", "ニッチ 下面 窓枠（加算）", nw, "か所"); }
-  if (cnt("sconce")) work("fxSconce", "壁付け照明", cnt("sconce"), "か所");
+  if (cnt("sconce")) work(...(window.el1109k ? el1109k("fxSconce", "壁付け照明") : ["fxSconce", "壁付け照明"]), cnt("sconce"), "か所");
   if (sumLen("indirect")) work("fxIndirect", "間接照明", sumLen("indirect"), "m");
   if (sumLen("curtbox")) work("fxCurtBox", "カーテンボックス", sumLen("curtbox"), "m");
   if (areaM("shikkui")) work("fxShikkui", "漆喰", areaM("shikkui"), "㎡");
@@ -625,7 +626,7 @@ function fxRows(work, sheet){
   if (sumLen("cshelf")) work("fxCShelf", "カウンター棚", sumLen("cshelf"), "m");
   const LN = {down: ["ダウンライト", "lt-down"], ceil: ["シーリングライト", "lt-ceil"], rail: ["ライティングレール", "lt-rail"]};
   (S.lights || []).forEach(l => {});
-  ["down", "ceil", "rail"].forEach(k => ["new", "swap", "remove"].forEach(a => { const n = (S.lights || []).filter(l => l.k === k && (l.act || "new") === a).length; if (n){ const key = {"down-new": "ltDownNew", "down-swap": "ltDownSwap", "down-remove": "ltDownDel", "ceil-new": "ltCeilNew", "ceil-swap": "ltCeilSwap", "ceil-remove": "ltCeilDel", "rail-new": "ltRailNew", "rail-swap": "ltRailSwap", "rail-remove": "ltRailDel"}[k + "-" + a]; work(key, `${LTN[k]} ${LTA[a]}`, n, "か所"); } }));
+  ["down", "ceil", "rail"].forEach(k => ["new", "swap", "remove"].forEach(a => { const n = (S.lights || []).filter(l => l.k === k && (l.act || "new") === a).length; if (n){ const key = {"down-new": "ltDownNew", "down-swap": "ltDownSwap", "down-remove": "ltDownDel", "ceil-new": "ltCeilNew", "ceil-swap": "ltCeilSwap", "ceil-remove": "ltCeilDel", "rail-new": "ltRailNew", "rail-swap": "ltRailSwap", "rail-remove": "ltRailDel"}[k + "-" + a]; work(...(window.el1109k ? el1109k(key, `${LTN[k]} ${LTA[a]}`) : [key, `${LTN[k]} ${LTA[a]}`]), n, "か所"); } }));   /* CAD-1109：新設は取付だけ（配線は別の行） */
   if (sumLen("rod")) work("fxRod", "カーテンレール", sumLen("rod"), "m");
   if (cnt("alarm")) work("fxAlarm", "住宅用火災警報器", cnt("alarm"), "か所");
   if (cnt("hanger")) work("fxHanger", "室内物干し", cnt("hanger"), "か所");

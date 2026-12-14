@@ -454,7 +454,7 @@ function calc00(){
     stairRows();
     const f = (S.tenken || []).filter(o => o.k === "floor").length, c = (S.tenken || []).filter(o => o.k === "ceil").length;
     if (f) work("tenkenF", "床下点検口", f, "か所"); if (c) work("tenkenC", "天井点検口", c, "か所");
-    const ac = (S.tenken || []).filter(o => o.k === "acout").length; if (ac) work("acOutlet", "エアコン用コンセント（天井付け）", ac, "か所");
+    const ac = (S.tenken || []).filter(o => o.k === "acout").length; if (ac) work(...(window.el1109k ? el1109k("acOutlet", "エアコン用コンセント（天井付け）") : ["acOutlet", "エアコン用コンセント（天井付け）"]), ac, "か所");   /* CAD-1109 */
     const dn = (S.tenken || []).filter(o => o.k === "dansa").length; if (dn) work("shikiiTear", "敷居撤去・段差調整", dn, "か所");
     const sp = (S.tenken || []).filter(o => o.k === "senpan").length;
     // CAD-224: 仕様側（設備工事の sentaku）にも洗濯機パンがある時は exRows 側で1行に寄せるので、ここでは図面分だけの時だけ出す（二重取り防止）

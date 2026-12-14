@@ -178,7 +178,7 @@
     var box = document.createElement("div"); box.id = "est721";
     box.style.cssText = "position:fixed;inset:0;z-index:2147483050;display:none;flex-direction:column;background:#F3EBDD;color:#382E24;font-size:14px;line-height:1.45";
     var top = document.createElement("div"); top.style.cssText = "padding:calc(env(safe-area-inset-top,0px) + 8px) 12px 8px;background:#3D2C1C;color:#F7EEDD;font-size:13px;font-weight:700;letter-spacing:.05em";
-    top.textContent = "見積即答CAD　見積";
+    top.dataset.ttl1107 = "見積"; top.textContent = ((typeof mode1107 === "function") ? mode1107()[1] : "見積即答CAD") + "　見積";   /* CAD-1109：題は現場の種類 */
     var mid = document.createElement("div"); mid.style.cssText = "flex:1;min-height:0;overflow:auto;-webkit-overflow-scrolling:touch;padding:10px 10px 16px";
     var bot = document.createElement("div"); bot.style.cssText = "display:flex;gap:8px;align-items:center;padding:6px 8px calc(env(safe-area-inset-bottom,0px) + 6px);background:#43301d;border-top:1px solid #2a1d12";
     var B = "flex:0 0 auto;min-height:44px;padding:0 14px;border-radius:6px;border:1px solid #AB9479;background:#FFFAF0;font:inherit;font-size:14px;font-weight:800;color:#382E24";

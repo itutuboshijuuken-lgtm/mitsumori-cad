@@ -15,7 +15,7 @@
     var box = document.createElement("div"); box.id = "spec730";
     box.style.cssText = "position:fixed;inset:0;z-index:2147483050;display:none;flex-direction:column;background:var(--bg,#F7F9FC);color:var(--ink,#18202A)";
     var top = document.createElement("div"); top.style.cssText = "padding:calc(env(safe-area-inset-top,0px) + 8px) 12px 8px;background:#fff;border-bottom:1px solid var(--line,#DCE3EB);font-size:12px;color:var(--sub,#5B6673);font-weight:700";
-    top.textContent = "見積即答CAD　仕様";
+    top.dataset.ttl1107 = "仕様"; top.textContent = ((typeof mode1107 === "function") ? mode1107()[1] : "見積即答CAD") + "　仕様";   /* CAD-1109：題は現場の種類 */
     var mid = document.createElement("div"); mid.id = "spec730mid"; mid.style.cssText = "flex:1;min-height:0;overflow:auto;-webkit-overflow-scrolling:touch;padding:4px 12px 20px";
     var bot = document.createElement("div"); bot.style.cssText = "display:flex;gap:8px;align-items:center;padding:6px 8px calc(env(safe-area-inset-bottom,0px) + 6px);background:#fff;border-top:1px solid var(--line,#DCE3EB)";
     var B = "flex:0 0 auto;min-height:44px;padding:0 14px;border-radius:10px;border:1px solid var(--line,#DCE3EB);background:#fff;font:inherit;font-size:14px;font-weight:800;color:var(--ink,#18202A)";

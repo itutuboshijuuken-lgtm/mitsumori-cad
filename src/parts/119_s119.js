@@ -103,9 +103,9 @@
     if (cnt("pendant")) work("fxPendant", "ペンダントライト（レール用）", cnt("pendant"), "か所");
     if (cnt("tv")) work("fxTv", "テレビ端子", cnt("tv"), "か所");
     if (cnt("lan")) work("fxLan", "LAN端子", cnt("lan"), "か所");
-    if (cnt("usb")) work("fxUsb", "USBコンセント", cnt("usb"), "か所");
-    if (cnt("sensor")) work("fxSensor", "人感センサースイッチ", cnt("sensor"), "か所");
-    if (cnt("dimmer")) work("fxDimmer", "調光スイッチ", cnt("dimmer"), "か所");
+    if (cnt("usb")){ var knusb = window.el1109k ? el1109k("fxUsb", "USBコンセント") : ["fxUsb", "USBコンセント"]; work(knusb[0], knusb[1], cnt("usb"), "か所"); }
+    if (cnt("sensor")){ var knsensor = window.el1109k ? el1109k("fxSensor", "人感センサースイッチ") : ["fxSensor", "人感センサースイッチ"]; work(knsensor[0], knsensor[1], cnt("sensor"), "か所"); }
+    if (cnt("dimmer")){ var kndimmer = window.el1109k ? el1109k("fxDimmer", "調光スイッチ") : ["fxDimmer", "調光スイッチ"]; work(kndimmer[0], kndimmer[1], cnt("dimmer"), "か所"); }
     if (area("eco")) work("fxEco", "エコカラット", area("eco"), "㎡");
     if (cnt("shelf")){
       var boards = F.filter(function(f){ return f.k === "shelf"; }).reduce(function(a, f){ return a + (f.n || 3); }, 0);

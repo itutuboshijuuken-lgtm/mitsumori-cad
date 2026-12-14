@@ -125,7 +125,7 @@
     });
     sv.appendChild(g);
   }
-  function title893(){ var L = document.querySelectorAll(".bar h1"); for (var i = 0; i < L.length; i++){ if (/見積即答CAD/.test(L[i].textContent || "") && L[i].getClientRects().length) return L[i]; } for (i = 0; i < L.length; i++){ if (L[i].getAttribute("data-w893")) return L[i]; } return null; }
+  function title893(){ var L = document.querySelectorAll(".bar h1"); for (var i = 0; i < L.length; i++){ if ((/見積即答CAD/.test(L[i].textContent || "") || L[i].hasAttribute("data-md1107")) && L[i].getClientRects().length) return L[i];   /* CAD-1109：題が現場の種類（新築など）になったので、その札も見る */ } for (i = 0; i < L.length; i++){ if (L[i].getAttribute("data-w893")) return L[i]; } return null; }
   function pill893(show){
     var pill = document.getElementById("w893pill"), h1 = title893();
     if (!show || !show.length){ if (pill) pill.remove(); if (h1 && h1.getAttribute("data-w893")){ h1.style.display = ""; h1.removeAttribute("data-w893"); } return; }
