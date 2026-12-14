@@ -50,10 +50,25 @@
   function upper(){ try { return typeof S !== "undefined" && S && (S.fi || 0) > 0; } catch(e){ return false; } }
   function under(id){ return !!UNDER[id]; }
   function underWhy(){ return "2階には床下点検口・床下収納は付きません（床の下は1階の天井です）"; }
+  var ONE_HOUSE1105 = { "tk:kitchen": 1, "tk:stair": 1, "fx:panel": 1, "fx:doorphone": 1, "tk:floor": 1, "tk:yukaten": 1 };
+  var ONE_ROOM1105 = { "tk:wc": 1, "tk:bath": 1, "tk:senmen": 1, "tk:senpan": 1, "tk:geta": 1, "tk:tearai": 1, "tk:yukashu": 1 };
+  function inPoly1105(P, x, y){ var c = false; for (var i = 0, j = P.length - 1; i < P.length; j = i++){ if ((P[i][1] > y) !== (P[j][1] > y) && x < (P[j][0] - P[i][0]) * (y - P[i][1]) / (P[j][1] - P[i][1]) + P[i][0]) c = !c; } return c; }
+  function have1105(id, roomName){
+    try { if (!ONE_HOUSE1105[id] && !ONE_ROOM1105[id]) return false; var q = id.split(":");
+      if (q[0] === "fx") return (S.fx || []).some(function(f){ return f && (f.k || f.kind) === q[1]; });
+      var L = (S.tenken || []).filter(function(o){ return o && o.k === q[1]; }); if (!L.length) return false; if (ONE_HOUSE1105[id]) return true;
+      var md = window.MADO && MADO.read ? MADO.read() : null, rs = ((md && md.rooms) || []).filter(function(r){ return r && r.poly && r.poly.length > 2 && String(r.name || "") === String(roomName || ""); });
+      return L.some(function(o){ return rs.some(function(r){ return inPoly1105(r.poly, o.x, o.y); }); });
+    } catch(e){ return false; }
+  }
   function cands(ctx){
     ctx = ctx || {}; var k = kind(ctx.room), w = ctx.where || "room", L = w === "wall" ? T.wall[k] : w === "floor" ? T.floor[k] : w === "ceil" ? T.ceil[k] : ROOMMIX[k];
     var up = ctx.upper != null ? !!ctx.upper : upper();
     L = (L || []).slice(); if (up){ L = L.filter(function(id){ return !UNDER[id]; }); ["tk:ceil", "lt:down", "lt:ceil", "tk:pillar"].forEach(function(id){ if (L.indexOf(id) < 0) L.push(id); }); }
+    /* CAD-1105（翔伍 12/14「キッチンとか何個もつくもんではないから、キッチン置かれた後は優先して標示しなくていい」）：
+       1つしか付かない物は、もう置いてあれば先に出さない（［ほか］からは選べる）。家に1つ＝キッチン・階段・分電盤・ドアホン・床下点検口／部屋に1つ＝便器・浴槽・洗面台・洗濯機パン・下駄箱・手洗い・床下収納 */
+    L = L.filter(function(id){ return !have1105(id, ctx.room); });
+    if (L.length < 3){ (w === "wall" ? ["fx:outlet", "fx:switch", "fx:rail"] : up ? ["lt:down", "lt:ceil", "tk:ceil", "tk:pillar"] : ["lt:down", "lt:ceil", "lt:rail", "tk:pillar"]).forEach(function(id){ if (L.indexOf(id) < 0 && !have1105(id, ctx.room)) L.push(id); }); }
     return L.map(find).filter(function(it){ return it && okMode(it, ctx.mode); }).slice(0, 3);
   }
   /* その他：壁＝壁に付く物（fx と 枕棚・中段棚）、床・天井＝照明と設備（tk）。新築ではリフォームだけの物を出さない */
