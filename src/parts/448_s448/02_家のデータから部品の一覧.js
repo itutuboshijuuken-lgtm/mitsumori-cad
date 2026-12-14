@@ -31,6 +31,7 @@
      家ごとの記録の字がまだ無いので、立体の設定（walk2-v1 の dh）に持つ。初めの 180 は「床の厚み40＋土台120＋基礎パッキン20」＝基礎の天端の高さ */
   var DH0 = 180;
   function dhGet(){ var v = DH0; try { var g = window.WALK2.get("dh"); if (fin(g) && g >= 0 && g <= 600) v = Math.round(g); } catch(e){} return v; }
+  var NOHABA1116 = [];   /* CAD-1116：巾木を回さない畳の範囲（05 の巾木がここを避ける） */
   function lvOf(M, x, y){   /* その点の床の高さ（FL＝0、mm）。後から置いた範囲が勝つ。範囲の外は、部屋ごとの高さ */
     var L = M.lv || [], i, q;
     for (i = L.length - 1; i >= 0; i--){ q = L[i]; if (x > q[0] && x < q[2] && y > q[1] && y < q[3]) return q[4]; }
@@ -239,6 +240,7 @@
       return own;
     }
     /* 畳を敷く範囲の寄せ（Fable 690）：範囲の4辺 [左, 上, 右, 下] を、壁がある辺は壁の厚みの半分、段の框がある辺は框の見込み（105）だけ内へ寄せる */
+    NOHABA1116 = [];
     function sideIns(x0, y0, x1, y1, lvIn, kam){
       var yz = [0, 0, 0, 0], kk = -1;
       /* CAD-1114：となりが畳か（壁の無い所で、となりも畳なら何も付けない） */
@@ -252,7 +254,7 @@
           var s0 = (w.a[0] - ax) * dx + (w.a[1] - ay) * dy, s1 = (w.b[0] - ax) * dx + (w.b[1] - ay) * dy, lo = Math.max(0, Math.min(s0, s1)), hi = Math.min(L, Math.max(s0, s1));
           if (hi - lo > 1){ cov += hi - lo; th = Math.max(th, (w.th || 120) / 2); }
         });
-        if (cov >= L * .6) return Math.round(th) + 1;
+        if (cov >= L * .6){ yz[kk] = 3; return Math.round(th) + 1 + 18; }   /* CAD-1117（翔伍 12/15「残りの３方畳寄せが絵ではあるかわからない」）：壁ぎわも畳寄せ（見付18）を描く */
         if (lvOf(M, (ax + bx) / 2 + ox * 80, (ay + by) / 2 + oy * 80) < lvIn - 8) return 105;
         /* CAD-1114（翔伍 12/14 綾羅木の和室のLDK側＝畳寄せ）：壁の無い所で、となりが同じ高さの違う床なら畳寄せ（見付20）。範囲で畳框を選んだ時は畳框（見付45）。見積（068 の畳寄せ・畳框）と同じ決まり */
         if (!tatAt((ax + bx) / 2 + ox * 80, (ay + by) / 2 + oy * 80)){ yz[kk] = kam ? 2 : 1; return kam ? 45 : 20; }
@@ -278,7 +280,7 @@
       if (fk === "flDoma"){ M.doma = 1; if (DH > 0) RLV[r.id] = -DH; }
       var rxs = r.poly.map(function(p){ return p[0]; }), rys = r.poly.map(function(p){ return p[1]; }), rbb = [Math.min.apply(null, rxs), Math.min.apply(null, rys), Math.max.apply(null, rxs), Math.max.apply(null, rys)];
       if (vertOf(r.poly, holes, rbb)){ d.fr = 1; RFR[r.id] = 1; }   /* 板の向き（fr＝南北に流す）：アプリ共通の物差しに合わせる（Fable 693） */
-      var rq = ring(r.poly); if (fk === "tatami" && rq.length === 4 && !holes.length && axisPoly([rq])) { d.ins = sideIns(rbb[0], rbb[1], rbb[2], rbb[3], RLV[r.id] || 0); if (d.ins.yz) d.yz = d.ins.yz; }   /* 四角い畳の部屋：畳を敷く。CAD-1114：壁の無い所の畳寄せ（yz） */
+      var rq = ring(r.poly); if (fk === "tatami" && rq.length === 4 && !holes.length && axisPoly([rq])) { d.ins = sideIns(rbb[0], rbb[1], rbb[2], rbb[3], RLV[r.id] || 0); if (d.ins.yz) d.yz = d.ins.yz; NOHABA1116.push({x0: rbb[0], y0: rbb[1], x1: rbb[2], y1: rbb[3]}); }   /* 四角い畳の部屋：畳を敷く。CAD-1114：壁の無い所の畳寄せ（yz） */
       var rlv = LV.filter(function(q){ return q[0] < rbb[2] - 1 && q[2] > rbb[0] + 1 && q[1] < rbb[3] - 1 && q[3] > rbb[1] + 1; });
       if (rlv.length) d.lv = rlv;
       if (RLV[r.id]) d.dz = RLV[r.id];
@@ -491,7 +493,7 @@
           if (ch914){ d.pcs = pc914.map(function(p){ return [p[0], p[1], p[2], p[3], lvOf(M, (p[0] + p[2]) / 2, (p[1] + p[3]) / 2) || 0]; }); if (M.n) M.n.lvCut = (M.n.lvCut || 0) + 1; }
         }
         if (t.room ? RFR[t.room] : Math.abs(t.y1 - t.y0) > Math.abs(t.x1 - t.x0) * 1.05) d.fr = 1;   /* 部屋の中の物は部屋の向き。部屋の外の物は、その物の外形で（物差しと同じ 1.05 倍の決まり） */
-        if (d.k === "tatami"){ d.ins = sideIns(Math.min(t.x0, t.x1), Math.min(t.y0, t.y1), Math.max(t.x0, t.x1), Math.max(t.y0, t.y1), tz2 || 0, rw2.ed1114 === "kam"); if (d.ins.yz) d.yz = d.ins.yz; }   /* CAD-1114：壁の無い所の畳寄せ・畳框（yz） */
+        if (d.k === "tatami"){ d.ins = sideIns(Math.min(t.x0, t.x1), Math.min(t.y0, t.y1), Math.max(t.x0, t.x1), Math.max(t.y0, t.y1), tz2 || 0, rw2.ed1114 === "kam"); if (d.ins.yz) d.yz = d.ins.yz; if (!rw2.hb1116) NOHABA1116.push({x0: Math.min(t.x0, t.x1), y0: Math.min(t.y0, t.y1), x1: Math.max(t.x0, t.x1), y1: Math.max(t.y0, t.y1)}); }   /* CAD-1116：巾木を回さない畳（標準）は、その壁ぎわの巾木を描かない */   /* CAD-1114：壁の無い所の畳寄せ・畳框（yz） */
       } else if (t.list === "zones"){
         if (!ZK[t.kind] || ![t.x0, t.y0, t.x1, t.y1].every(fin)) return;
         d = { id: id, list: "zones", k: ZK[t.kind], x0: t.x0, y0: t.y0, x1: t.x1, y1: t.y1 };

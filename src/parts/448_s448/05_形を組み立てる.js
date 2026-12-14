@@ -112,9 +112,11 @@
       else { quadF(acc, "heri", a, b, c, b + HW, zz, 0, tag); quadF(acc, "fl:tatami", a, b + HW, c, e - HW, zz, 0, tag); quadF(acc, "heri", a, e - HW, c, e, zz, 0, tag); }
     });
     /* CAD-1114：壁の無い所の畳寄せ・畳框（木の帯。畳つら）。となりも畳寄せの角は帯を伸ばしてふさぐ */
-    if (yz){ var YM = "fl:flMuku#dcc08e", v0 = yz[1] ? y0 : iy0, v1 = yz[3] ? y1 : iy1;
-      if (yz[0]) quadF(acc, YM, x0, v0, ix0, v1, zz, 1, tag); if (yz[2]) quadF(acc, YM, ix1, v0, x1, v1, zz, 1, tag);
-      if (yz[1]) quadF(acc, YM, ix0, y0, ix1, iy0, zz, 0, tag); if (yz[3]) quadF(acc, YM, ix0, iy1, ix1, y1, zz, 0, tag); }
+    if (yz){   /* CAD-1116：畳寄せ・畳框の帯（木の色。畳つら）。1＝壁の無い所の畳寄せ（20）・2＝畳框（45）・3＝壁ぎわの畳寄せ（18）。帯は ins の外側の端の W 分 */
+      var YM = "fl:flMuku#b08a5c", WW = yz.map(function(f){ return f === 2 ? 45 : f === 1 ? 20 : f === 3 ? 18 : 0; });
+      var v0 = yz[1] ? iy0 - WW[1] : iy0, v1 = yz[3] ? iy1 + WW[3] : iy1;
+      if (yz[0]) quadF(acc, YM, ix0 - WW[0], v0, ix0, v1, zz, 1, tag); if (yz[2]) quadF(acc, YM, ix1, v0, ix1 + WW[2], v1, zz, 1, tag);
+      if (yz[1]) quadF(acc, YM, ix0, iy0 - WW[1], ix1, iy0, zz, 0, tag); if (yz[3]) quadF(acc, YM, ix0, iy1, ix1, iy1 + WW[3], zz, 0, tag); }
     return true;
   }
   function floorGrid(acc, d, pts, holes, fm, tf){
@@ -202,6 +204,14 @@
     } else winFit(acc, fr, d, o, tag);
   }
 
+  function nohb1116(fr, s0, s1, tt){   /* CAD-1116：壁の線 s0〜s1 のうち、部屋の側（tt）が巾木を回さない畳の範囲に入っていない所 */
+    if (!NOHABA1116.length) return [[s0, s1]];
+    var out = [], cur = null;
+    for (var s = s0; s < s1 - .5; s += 50){ var e = Math.min(s1, s + 50), m = (s + e) / 2, x = fr.a[0] + fr.ux * m - fr.uy * tt, y = fr.a[1] + fr.uy * m + fr.ux * tt;
+      if (NOHABA1116.some(function(r){ return x > r.x0 && x < r.x1 && y > r.y0 && y < r.y1; })){ cur = null; continue; }
+      if (cur) cur[1] = e; else { cur = [s, e]; out.push(cur); } }
+    return out;
+  }
   function buildWall(d){
     var acc = new Acc(), fr = d, h = d.th / 2;
     if (d.ghost){ fbox(acc, fr, 0, d.len, -h, h, 0, d.top, "ghost", { k: "ghost", wall: d.id }); return acc.mesh(); }
@@ -232,7 +242,7 @@
         if (g.c0){ var e0 = g.q0 + CO, a2 = Math.max(a, e0), b2 = Math.min(b, e0 + RC); ao(a2, b2, zf, zc, (a2 - e0) / RC, (b2 - e0) / RC, true); }     /* 入隅 */
         if (g.c1){ var e1 = g.q1 - CO, a3 = Math.max(a, e1 - RC), b3 = Math.min(b, e1); ao(a3, b3, zf, zc, (e1 - a3) / RC, (e1 - b3) / RC, true); }
         if (!g.tr) continue;
-        if (z0 <= .5) runs.forEach(function(q){ var zb = Math.max(q[2], 0); fbox(acc, fr, q[0], q[1], sd > 0 ? t : t - 9, sd > 0 ? t + 9 : t, zb, zb + 60, "base", null); });   /* 巾木（小上がりの上は、その床から）。CAD-923：土間の所も、框・玄関巾木の上（床の高さ）にそのまま通す（ボードが框の上に載るので、巾木で隙間をふさぐ） */
+        if (z0 <= .5) runs.forEach(function(q){ var zb = Math.max(q[2], 0); nohb1116(fr, q[0], q[1], t + sd * 80).forEach(function(v){ fbox(acc, fr, v[0], v[1], sd > 0 ? t : t - 9, sd > 0 ? t + 9 : t, zb, zb + 60, "base", null); }); });   /* CAD-1116：巾木を回さない畳の壁ぎわは巾木を描かない */   /* 巾木（小上がりの上は、その床から）。CAD-923：土間の所も、框・玄関巾木の上（床の高さ）にそのまま通す（ボードが框の上に載るので、巾木で隙間をふさぐ） */
         if (mawari1093() && z1 >= g.ch - .5 && z0 < g.ch - 22) fbox(acc, fr, a, b, sd > 0 ? t : t - 14, sd > 0 ? t + 14 : t, g.ch - 22, g.ch, "crown", null);   /* 廻り縁（CAD-1093：仕様の［回り縁］が「回す」の時だけ。翔伍 12/14「回さないってなってるけどある様にみえる」） */
       }
     }

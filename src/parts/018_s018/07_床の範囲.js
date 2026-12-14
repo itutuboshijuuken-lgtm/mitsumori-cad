@@ -423,6 +423,19 @@ function withUp1111(fn){   /* 外周が同じ2階建の時、床の行（張る�
   const sv = S.tatami; S.tatami = (sv || []).concat(up);
   try { return fn(); } finally { S.tatami = sv; }
 }
+function noHaba1116(bb){   /* CAD-1117（翔伍 12/15「畳寄せの上に巾木回すかもえらべるように。綾羅木は回さない」）：巾木を回さない畳の壁ぎわの長さ（mm）。巾木の見積から引く。外周が同じ2階建は2階の畳も足す */
+  if (!HB.__tatEdges1116) return 0;
+  let m = 0;
+  try { m += HB.__tatEdges1116(bb).nohb; } catch(e){ console.warn("CAD-1116 nohb", e); }
+  const Q = window.__pure765;
+  if (!bb && Q && Q.b && (Q.b.tatami || []).length){
+    const sv = {t: S.tatami, p: S.parts2D, z: S.zones, s: S.sashes};
+    S.tatami = Q.b.tatami; S.parts2D = Q.b.parts2D || []; S.zones = Q.b.zones || []; S.sashes = Q.b.sashes || [];
+    try { m += HB.__tatEdges1116().nohb; } catch(e){ console.warn("CAD-1116 nohb2", e); }
+    finally { S.tatami = sv.t; S.parts2D = sv.p; S.zones = sv.z; S.sashes = sv.s; }
+  }
+  return m * 1000;
+}
 function upTrim1111(work){   /* 外周が同じ2階建の2階の畳框・畳寄せ・座上げ：2階の壁・ゾーンで部屋を見て数える（行の名前の頭に「2階」） */
   const Q = window.__pure765; if (!Q || !Q.b || !(Q.b.tatami || []).length || !HB.__trimRows) return;
   const sv = {t: S.tatami, p: S.parts2D, z: S.zones, s: S.sashes};

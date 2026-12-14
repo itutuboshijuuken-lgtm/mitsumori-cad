@@ -79,7 +79,7 @@
   HB.__FLN = FLN;
   const AGEFIN = {tatami: "畳", flComp: "フローリング", flMuku: "無垢板15ミリ", flCF: "クッションフロア"};
   HB.__ageLabel = r => "小上がり／FL+" + (r.h || 300) + "・" + (AGEFIN[r.fin] || "畳");
-  HB.__trimRows = function(work){
+  HB.__tatEdges1116 = function(bb){   /* CAD-1116：畳の縁の長さ（m）。yose＝畳寄せ・gama＝畳框・nohb＝巾木を回さない畳の壁ぎわ（建具の所は除く。巾木の見積から引く）。bb＝部屋の四角（その中の畳だけ） */
     /* CAD-1114（翔伍 12/14「敷居があるやつなら畳寄せいらないけど、敷居無いやつは畳寄せいるよね？畳つらまで」「隣の部屋と床がちがっても畳寄せ４方回す場合もある」、綾羅木の和室のLDK側＝畳寄せ）：
        畳の各辺を所ごとに分けて数える。
        ・壁の所＝畳寄せ。ただし敷居のある建具（引き戸・引違い・引込み・襖・障子・折れ戸の下レール・掃き出し窓）の所は数えない。
@@ -87,7 +87,7 @@
        ・壁の無い所：となりも畳＝何も無し／となりが違う床（同じ高さ）＝畳寄せ（範囲で「畳框」を選んだ時は畳框）／段差（土間・小上がり・置き床）＝畳框
        ・長さは壁の面から面（壁のある辺は、壁の厚みの半分＝外壁75・間仕切り60 を引いた内側で数える）
        前は辺ごとに「半分以上に壁があれば辺ぜんぶ畳寄せ、無ければぜんぶ畳框」で、壁の芯の長さ・建具も引かず、畳どうしの所まで畳框にしていた（2階を全部畳にすると畳框 39m） */
-    let gama = 0, yose = 0;
+    let gama = 0, yose = 0, nohb = 0;
     const T = 80, recs = S.tatami || [], walls = [], doors = [];
     const lin = (x1, y1, x2, y2, o) => { if (Math.abs(x1 - x2) < 1 && Math.abs(y1 - y2) >= 1) return Object.assign({vt: 1, c: x1, lo: Math.min(y1, y2), hi: Math.max(y1, y2)}, o); if (Math.abs(y1 - y2) < 1 && Math.abs(x1 - x2) >= 1) return Object.assign({vt: 0, c: y1, lo: Math.min(x1, x2), hi: Math.max(x1, x2)}, o); return null; };
     (S.parts2D || []).forEach(q => { if (!q || q.wf === "open" || q.fl2 || (typeof pState === "function" && pState(q) === "remove")) return; const w = lin(q.x1, q.y1, q.x2, q.y2, {h: 60}); if (w) walls.push(w); });
@@ -119,6 +119,7 @@
       if ((S.zones || []).some(z => z && z.k === "doma" && x > Math.min(z.x0, z.x1) && x < Math.max(z.x0, z.x1) && y > Math.min(z.y0, z.y1) && y < Math.max(z.y0, z.y1))) return "step";
       return "flat"; };
     recs.forEach(r => {
+      if (bb && !((r.x0 + r.x1) / 2 > bb.x0 && (r.x0 + r.x1) / 2 < bb.x1 && (r.y0 + r.y1) / 2 > bb.y0 && (r.y0 + r.y1) / 2 < bb.y1)) return;
       const w = (r.x1 - r.x0) / 1000, d = (r.y1 - r.y0) / 1000;
       if (r.fk === "flAge"){ if ((r.fin || "tatami") === "tatami") gama += 2 * (w + d); return; }
       if (r.fk || !(r.x1 > r.x0 && r.y1 > r.y0)) return;
@@ -131,14 +132,19 @@
         const a0 = lo[k], a1 = hi[k]; if (!(a1 - a0 > 1)) return;
         const wk = cap(wl[k], a0, a1), sl = cap(on(doors, e[0], e[1]).filter(v => v.sill).map(v => [v.lo, v.hi]), a0, a1);
         yose += len(sub(wk, sl)) / 1000;
+        if (!r.hb1116) nohb += len(sub(wk, cap(on(doors, e[0], e[1]).map(v => [v.lo, v.hi]), a0, a1))) / 1000;   /* CAD-1116：畳寄せの上に巾木を回さない（標準・綾羅木）＝この壁ぎわは巾木を数えない */
         sub([[a0, a1]], wk).forEach(v => {   /* 壁の無い所：となりを 100 ごとに見る */
           for (let t = v[0]; t < v[1] - .5; t += 100){ const t1 = Math.min(v[1], t + 100), m = (t + t1) / 2, k2 = e[0] ? across(r, e[1] + e[4] * 100, m) : across(r, m, e[1] + e[4] * 100), L = (t1 - t) / 1000;
             if (k2 === "step" || (k2 === "flat" && r.ed1114 === "kam")) gama += L; else if (k2 === "flat") yose += L; }
         });
       });
     });
-    if (gama > 0.05) work("tatGama", "畳框", Math.round(gama * 10) / 10, "m");
-    if (yose > 0.05) work("tatYose", "畳寄せ", Math.round(yose * 10) / 10, "m");
+    return {yose: yose, gama: gama, nohb: nohb};
+  };
+  HB.__trimRows = function(work){
+    const e = HB.__tatEdges1116();
+    if (e.gama > 0.05) work("tatGama", "畳框", Math.round(e.gama * 10) / 10, "m");
+    if (e.yose > 0.05) work("tatYose", "畳寄せ", Math.round(e.yose * 10) / 10, "m");
   };
   HB.__floorArm = null;
 
