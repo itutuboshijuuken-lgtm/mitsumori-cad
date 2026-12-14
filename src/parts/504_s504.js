@@ -25,7 +25,7 @@
     raw = document.createElementNS(NS, "polyline"); st = document.createElementNS(NS, "polyline");
     [[raw, "#2563B0", ".35", "2"], [st, "#2563B0", "1", "3"]].forEach(function(a){ a[0].setAttribute("fill", "none"); a[0].setAttribute("stroke", a[1]); a[0].setAttribute("stroke-opacity", a[2]); a[0].setAttribute("stroke-width", a[3]); a[0].setAttribute("stroke-linejoin", "round"); a[0].setAttribute("stroke-linecap", "round"); ink.appendChild(a[0]); });
     gold = document.createElementNS(NS, "circle"); gold.setAttribute("r", 6); gold.setAttribute("fill", "#B8923F"); gold.setAttribute("stroke", "#fff"); gold.setAttribute("stroke-width", "2"); gold.style.display = "none"; ink.appendChild(gold);
-    var c = document.createElementNS(NS, "circle"); c.setAttribute("cx", R); c.setAttribute("cy", R); c.setAttribute("r", 4); c.setAttribute("fill", "none"); c.setAttribute("stroke", "#B8923F"); c.setAttribute("stroke-width", "2"); ink.appendChild(c);
+    var c = document.createElementNS(NS, "circle"); c.setAttribute("cx", R); c.setAttribute("cy", R); c.setAttribute("r", 4); c.setAttribute("fill", "none"); c.setAttribute("stroke", "#B8923F"); c.setAttribute("stroke-width", "2"); c.setAttribute("class", "ctr1096"); ink.appendChild(c);   /* CAD-1096：物を動かす時（grab）は出さない（ur1092 の CSS） */
     box.appendChild(inner); box.appendChild(ink); document.body.appendChild(box);
   }
   function snap(mode){   /* 図面を1回だけ写す */

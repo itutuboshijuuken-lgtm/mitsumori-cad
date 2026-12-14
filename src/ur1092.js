@@ -36,6 +36,8 @@
     U("::before") + "{content:\"\"!important;position:absolute!important;inset:3px 5px 15px!important;background:var(--tool-art) center/contain no-repeat!important}",
     U("::after") + "{position:absolute!important;inset:auto 0 1px!important;text-align:center!important;font:600 10px/13px system-ui,-apple-system,sans-serif!important;color:#374151!important;background:transparent!important;white-space:nowrap!important}",
     U(":disabled") + "," + U(".off1039") + "{opacity:.4!important}",
+    /* CAD-1096（翔伍 12/14「丸が二つあるからわかりにくい。青の方がみえやすいから青のこそうか」）：物を動かす時の虫眼鏡は、真ん中の金の小さい丸を出さない（青い丸だけ）。線をなぞる時は今まで通り出す */
+    "#loupe811[data-mode=\"grab\"] .ctr1096{display:none!important}",
     /* 図面の上の文字は、戻す・進めるの下から出す（重ねない） */
     "#zumenRoot #k2Msg,#zumenRoot #k3Msg{top:62px!important}",
     /* 立体の「上から」の［屋根をのせる］は右へ */
