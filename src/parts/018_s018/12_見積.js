@@ -324,6 +324,13 @@ function calc0(...a){
       const in43 = (o, z) => o.x > Math.min(z.x0, z.x1) && o.x < Math.max(z.x0, z.x1) && o.y > Math.min(z.y0, z.y1) && o.y < Math.max(z.y0, z.y1);   /* CAD-1043：立体・図面の物で選んだ商品（cat705）を、その部屋の「図から」の設備へ */
       zs("ub").slice(exN("ub")).forEach(z => { const w = Math.abs(z.x1 - z.x0), h = Math.abs(z.y1 - z.y0), lo = Math.min(w, h), hi = Math.max(w, h), tb = (S.tenken || []).filter(o => o.k === "bath" && o.cat705 && o.cat705.teika > 0 && in43(o, z))[0]; mk("ub", Object.assign({n: 1, tear: false, size: lo < 1500 ? "1216" : hi >= 2000 ? "1620" : "1616"}, tb ? {cat705: tb.cat705} : {})); });
       const nt = zs("toilet").length - exN("toilet"); if (nt > 0){ const wc43 = (S.tenken || []).filter(o => o.k === "wc").slice(exN("toilet"), exN("toilet") + nt).filter(o => o.cat705 && o.cat705.teika > 0); wc43.forEach(o => mk("toilet", {n: 1, nw: true, cf: false, cross: false, acc: false, cat705: o.cat705})); if (nt > wc43.length) mk("toilet", {n: nt - wc43.length, nw: true, cf: false, cross: false, acc: false}); }
+    } else {
+      /* CAD-1121（翔伍 12/15「ユニットバスの詳細設定できないやん」）：リフォームでも、立体・図面の浴室・トイレで商品を選んだら、手で足した設備が無い分を見積に入れる。
+         設備の中身はリフォームの「取替え」の標準（今の物の撤去・設備・電気・枠など）＋選んだ商品の定価×掛率。手で足した設備がある時は、前から順にその設備へ商品を貸す（CAD-1043） */
+      const exN = k => (S.extras || []).filter(e => e.k === k).reduce((s2, e) => s2 + Math.max(1, Math.round(e.n || 1)), 0);
+      const mkR = (ek, over) => { const e = {k: ek, auto: true}; EXT[ek].f.forEach(([f, , , v]) => e[f] = v); Object.assign(e, JSON.parse(JSON.stringify(EXT[ek].d)), over); S.extras = S.extras || []; S.extras.push(e); added.push(e); };
+      (S.tenken || []).filter(o => o.k === "bath" && o.state !== "remove" && o.cat705 && o.cat705.teika > 0).slice(exN("ub")).forEach(o => mkR("ub", {n: 1, size: o.ubSize || "1616", cat705: o.cat705}));
+      (S.tenken || []).filter(o => o.k === "wc" && o.state !== "remove" && o.cat705 && o.cat705.teika > 0).slice(exN("toilet")).forEach(o => mkR("toilet", {n: 1, cat705: o.cat705}));
     }
     (() => {
       const mkE = (ek, over) => { const e = {k: ek, auto: true}; EXT[ek].f.forEach(([f, , , v]) => e[f] = v); Object.assign(e, JSON.parse(JSON.stringify(EXT[ek].d)), over); S.extras = S.extras || []; S.extras.push(e); added.push(e); };

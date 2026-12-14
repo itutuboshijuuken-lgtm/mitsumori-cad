@@ -254,7 +254,7 @@
       if (window.CAT705 && CAT705.openKitchen) CAT705.openKitchen(o, k || "", function(sa, kf){ edit(function(){ if (kf) sa.kf = kf; else delete sa.kf; }, "キッチンを「" + (sa.cat705 ? sa.cat705.label : "") + "」にしました（見積は定価×掛率）"); });
     }); }]);   /* CAD-929/931 */
     var EQ1043 = { wc: "toilet", bath: "ub", senmen: "senmen", tearai: "tearai" }, ek1043 = list === "tenken" ? EQ1043[o.k] : null;
-    if (ek1043 && (ek1043 === "senmen" || ek1043 === "tearai" || S.mode === "zo") && window.CAT705 && CAT705.openEq) B2.push(["商品・色", function(){   /* CAD-1043：トイレ・浴室・洗面・手洗いも、その物からカタログの商品へ（キッチンと同じ） */
+    if (ek1043 && window.CAT705 && CAT705.openEq) B2.push(["商品・色", function(){   /* CAD-1121：リフォームでも出す（前は増築・新築だけ。翔伍 12/15「ユニットバスの詳細設定できないやん」） */   /* CAD-1043：トイレ・浴室・洗面・手洗いも、その物からカタログの商品へ（キッチンと同じ） */
       closeBand(); if (ek1043 === "ub"){ try { var z43 = (S.zones || []).filter(function(z){ return z.k === "ub" && o.x > Math.min(z.x0, z.x1) && o.x < Math.max(z.x0, z.x1) && o.y > Math.min(z.y0, z.y1) && o.y < Math.max(z.y0, z.y1); })[0]; if (z43){ var w43 = Math.abs(z43.x1 - z43.x0), h43 = Math.abs(z43.y1 - z43.y0), lo43 = Math.min(w43, h43), hi43 = Math.max(w43, h43); o.ubSize = lo43 < 1500 ? "1216" : hi43 >= 2000 ? "1620" : "1616"; } } catch(e){} }
       CAT705.openEq(o, ek1043, function(sa){ edit(function(){}, "「" + (sa.cat705 ? sa.cat705.label : "") + "」にしました（見積は定価×掛率）"); }); }]);
     if (list === "tenken" && (o.k === "makura" || o.k === "chudan")){   /* CAD-1044：壁いっぱい／壁の無い端の納め */
