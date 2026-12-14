@@ -984,7 +984,7 @@ function dzOpen411(){
     const v1115 = (v, fn) => () => { window.__rfv1115 = v; try { return fn(); } finally { window.__rfv1115 = null; } };
     for (let i = L.length - 1; i >= 0; i--){ if (!/^A-01(_2F)?$/.test(L[i][0])) continue; const [no, name, fn] = L[i], fl = name.replace(/平面図$/, "");
       L.splice(i, 1, [no.replace("A-01", "A-01a"), fl + "改修前平面図（今の家）", v1115("before", fn), ["今の家（工事の前）。撤去する壁も描いている。", "寸法は柱の芯。単位はmm。"]],
-        [no.replace("A-01", "A-01b"), fl + "改修後平面図（工事）", v1115("after", fn), ["朱（赤）＝工事する所。部屋名の下に工事する部位。", "寸法は柱の芯。単位はmm。建具・設備の位置は計画の目安。"]]); }
+        [no.replace("A-01", "A-01b"), fl + "改修後平面図（工事）", v1115("after", fn), ["朱（赤）＝工事する所。部屋名の下に工事する部位。手すりは 長さL・太さφ・高さH（床から）、段差解消は今の段差の高さ。", "寸法は柱の芯。単位はmm。建具・設備の位置は計画の目安。"]]); }
     try { if (window.RK1113 && RK1113.on()) L.splice(1, 0, ["K-02", "補修の継手（根継ぎ・土台差し替え）", () => drw415("hosyu"), ["番号は図の○と同じ。継手の形は大工の決まり。", "土台と基礎の緊結は見積書にも書く。"]]); } catch(e){}
     /* その現場の工事で要る図面だけ：天井の工事がある→天井伏図・ボード割付（下地からなら天井下地伏図）、建具を替える→建具表、電気を足す→電灯コンセント図 */
     const nd = {tj: false, tjS: false, tg: false, el: false, lt: false};

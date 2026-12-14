@@ -310,11 +310,29 @@
       let hx = (o.w || 0) / 2, hy = (o.d || 0) / 2; try { const e = tkExt(o); hx = e[0]; hy = e[1]; } catch(e){}
       if (!(hx > 0 && hy > 0)) return;
       const A = P([o.x - hx, o.y - hy]), B = P([o.x + hx, o.y + hy]), x0 = Math.min(A[0], B[0]), y0 = Math.min(A[1], B[1]), W2 = Math.abs(B[0] - A[0]), H2 = Math.abs(B[1] - A[1]);
-      const nm = String(TKN[o.k]).replace(/（.*$/, "");
+      const nm = String(TKN[o.k]).replace(/（.*$/, "") + (o.k === "dansa" ? (o.dh > 0 ? ` 段差${o.dh}mm` : " 段差＿＿mm") : "");   /* CAD-1116：段差の高さ（介護保険の申請で要る） */
       g += `<rect x="${r2(x0)}" y="${r2(y0)}" width="${r2(W2)}" height="${r2(H2)}" fill="${R}" fill-opacity="0.07" stroke="${R}" stroke-width="0.9"/>`;
       const big = W2 >= nm.length * 6.2 + 2 && H2 >= 9;
       g += `<text x="${r2(x0 + W2 / 2)}" y="${r2(big ? y0 + H2 / 2 + 2.2 : y0 + H2 + 7.5)}" text-anchor="middle" ${hl} style="font-size:6px;font-weight:700;fill:${R}">${esc(nm)}</text>`;
     });
+    try {   /* CAD-1116：手すり（壁の物）＝部屋側に赤の二重線と「長さ・太さ・高さ」（介護保険の申請で要る） */
+      const g0 = fxProj();
+      (S.fx || []).forEach(f => {
+        if (!f || f.k !== "rail" || typeof f.w !== "number") return;
+        const w = fxWall(g0, f.w), n = [-w.uy, w.ux], u0 = +f.u || 0, len = +f.len || 0, vt = !!f.v;
+        const mid = [w.a[0] + w.ux * (u0 + (vt ? 0 : len / 2)), w.a[1] + w.uy * (u0 + (vt ? 0 : len / 2))];
+        const at = sg => [mid[0] + n[0] * sg * 150, mid[1] + n[1] * sg * 150];
+        let sg = 1;
+        if (f.w < 100) sg = inside(at(1), p) ? 1 : -1;
+        else if (f.sd === 1 || f.sd === -1) sg = f.sd;
+        else if (f.rm != null){ const r = roomAt(...at(1)); sg = r && r.cid === f.rm ? 1 : -1; }
+        const d = (f.w < 100 ? 75 : 60) + 55, off = (q, k) => [q[0] + n[0] * sg * k, q[1] + n[1] * sg * k];
+        const A = [w.a[0] + w.ux * u0, w.a[1] + w.uy * u0], B = vt ? [A[0] + w.ux * 120, A[1] + w.uy * 120] : [w.a[0] + w.ux * (u0 + len), w.a[1] + w.uy * (u0 + len)];
+        [d, d + 45].forEach(k => { const a = P(off(A, k)), b = P(off(B, k)); g += `<line x1="${r2(a[0])}" y1="${r2(a[1])}" x2="${r2(b[0])}" y2="${r2(b[1])}" stroke="${R}" stroke-width="0.9"/>`; });
+        const T = P(off(vt ? A : mid, d + 260)), z = Math.round(+f.z || 0);
+        g += `<text x="${r2(T[0])}" y="${r2(T[1] + 2.2)}" text-anchor="middle" ${hl} style="font-size:6px;font-weight:700;fill:${R}">${vt ? "縦手すり" : "手すり"} L${fmt(Math.round(len))}・φ${+f.dia || 35}${z ? "・H" + fmt(z) : ""}</text>`;
+      });
+    } catch(e){}
     try {   /* 部屋ごとの工事（床・壁・天井・補修）を部屋名の下に朱書き */
       roomsCalc().rooms.forEach(r => {
         const e = (typeof roomFinOf === "function" ? roomFinOf(r) : null) || {};
