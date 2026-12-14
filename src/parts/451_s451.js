@@ -241,7 +241,7 @@
     clearTimeout(aimTm818);
     if (aim818 && !aim818.set && e.pointerId === aim818.id){ e.stopPropagation(); aim818.set = true; aim818.id = null; aimMark818(aim818.q, ""); say("起点が決まりました。どこを触っても、線は起点から始まります。" + (tool === "era" ? "消したい所まで" : "描きたい所まで") + "なぞってください"); return; }
     if (tapK && e.pointerId === tapK.id){ var k = tapK; tapK = null; hiOff(); if (e.type === "pointerup" && Date.now() - k.t < 500){ e.stopPropagation(); cancelInk(); if (k.c61) era61Up(e, k); else tapEdge(e, k.sel); return; } }
-    if (tool === "put" || tool === "grab"){ var mv59 = drag && drag.moved; putUp(e); loupe55(e, false); if (tool === "grab"){ if (mv59) last59 = null; setTimeout(ends55, 30); if (!mv59) setTimeout(remark59, 40); } return; }
+    if (tool === "put" || tool === "grab"){ var mv59 = drag && drag.moved; putUp(e); loupe55(e, false); if (tool === "grab"){ var pk03 = pk1103; if (mv59) last59 = null; setTimeout(ends55, 30); if (!mv59) setTimeout(remark59, 40); setTimeout(function(){ band1103(pk03); }, 80); } return; }
     if (!ink || e.pointerId !== ink.id) return;
     e.stopPropagation();
     var P = ink.pts; live57off(); try { ink.el.remove(); } catch(x){} ink = null;
@@ -569,7 +569,16 @@
     say("「" + name59(pk) + "」をつまみました" + (nx ? "　違う時は、同じ所をもう一度触る→「" + name59(nx) + "」" : ""), true);
   }
   /* ---------- CAD-1048：［つかむ］（ピンセット）。触った物をつまんで、そのまま動かす（長押しなし） ---------- */
+  /* CAD-1103（翔伍 12/14「掴んだらコントローラーもだしてほしい。微調整様に」）：つかんで離したら、その物の帯（十字で微調整）を出す。間仕切りの端の伸び縮みは今まで通り */
+  var pk1103 = null;
+  function band1103(pk){
+    try { var K = window.KAKU3; if (!K || !pk || tool !== "grab") return;
+      if (pk.t === "k") K.thing("tk", pk.i); else if (pk.t === "lt") K.thing("lt", pk.i); else if (pk.t === "fx") K.thing("fx", pk.i);
+      else if (pk.t === "o") K.sash(pk.i); else if (pk.t === "p") K.part(pk.i); else if (pk.t === "r") K.tare(pk.i);
+    } catch(e){ warn("つかんだ物の帯", e); }
+  }
   function grabDown48(e, p){
+    pk1103 = null;
     var cs5 = []; (S.parts2D || []).forEach(function(q5, i5){ var lp = Math.hypot(q5.x2 - q5.x1, q5.y2 - q5.y1) / pxmm(), re5 = Math.min(16, lp * 0.22);   /* 端の丸の当たり：短い壁は真ん中をつまめるように小さく */
       ["1", "2"].forEach(function(n){ var sp = scr55([q5["x" + n], q5["y" + n]]); if (sp && Math.hypot(e.clientX - sp[0], e.clientY - sp[1]) < re5) cs5.push({ i: i5, k: n }); }); });
     if (cs5.length){ try { if (window.SND1047) SND1047.play("tick"); } catch(x){} endStart55(cs5, e); return; }   /* CAD-1055：端の丸をつまんだ＝伸び縮み（丸が先。T字で端が重なる時は、動かした向きの壁） */
@@ -578,6 +587,7 @@
     var again = last59 && Date.now() - last59.t < 3000 && Math.hypot(e.clientX - last59.x, e.clientY - last59.y) < 24;   /* 同じ所をもう一度触った＝次の候補 */
     var ix = 0; if (again){ var pv = last59.key, at = -1; cl.forEach(function(c, n){ if (key59(c) === pv) at = n; }); ix = at >= 0 ? (at + 1) % cl.length : 0; }
     pk = cl[ix]; last59 = { x: e.clientX, y: e.clientY, t: Date.now(), key: key59(pk), pk: pk, nx: cl.length > 1 ? cl[(ix + 1) % cl.length] : null, p: p };
+    pk1103 = pk;
     mark59(pk, cl.length > 1 ? cl[(ix + 1) % cl.length] : null, p);
     try { if (window.SND1047) SND1047.play("tick"); } catch(x){}
     try { if (navigator.vibrate) navigator.vibrate(10); } catch(x){}

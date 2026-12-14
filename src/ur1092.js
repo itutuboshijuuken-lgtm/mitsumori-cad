@@ -49,6 +49,8 @@
     "#flstrip1100 .sw svg{display:block;width:100%;height:100%}",
     "#flstrip1100 .sw.more{border-style:dashed;font:800 20px/28px system-ui,sans-serif;text-align:center;color:#4B5563}",
     "#flstrip1100 .n{font:700 10px/12px system-ui,-apple-system,sans-serif;text-align:center;white-space:normal;word-break:keep-all;overflow-wrap:anywhere;min-height:24px}",
+    /* CAD-1103：十字（微調整）の帯が出ている間は、道具を持った手の絵を出さない（手が十字に被る） */
+    "body:has(.p847pad) #pen1048{display:none!important}",
     /* 図面の上の文字は、戻す・進めるの下から出す（重ねない） */
     "#zumenRoot #k2Msg,#zumenRoot #k3Msg{top:62px!important}",
     /* 立体の「上から」の［屋根をのせる］は右へ */

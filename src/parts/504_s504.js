@@ -34,6 +34,8 @@
     var r = sv.getBoundingClientRect(); srcRect = { left: r.left, top: r.top, w: r.width, h: r.height };
     var cl = sv.cloneNode(true); cl.removeAttribute("id"); cl.setAttribute("width", r.width); cl.setAttribute("height", r.height); cl.style.cssText = "position:absolute;left:0;top:0;width:" + r.width + "px;height:" + r.height + "px;display:block" + (mode === "out" ? ";opacity:.3" : "");
     inner.appendChild(cl);
+    /* CAD-1102（翔伍 12/14「点線はみえないとあわせれないやん」）：方眼の点線（#k2Grid＝図面とは別の重ね絵）も虫眼鏡に写す。図面の上に重ねる（画面と同じ重なり） */
+    try { var gd = document.getElementById("k2Grid"); if (gd && getComputedStyle(gd).display !== "none"){ var gr = gd.getBoundingClientRect(); if (gr.width > 0 && gr.height > 0){ var gc = gd.cloneNode(true); gc.removeAttribute("id"); gc.setAttribute("width", gr.width); gc.setAttribute("height", gr.height); gc.style.cssText = "position:absolute;left:" + (gr.left - r.left) + "px;top:" + (gr.top - r.top) + "px;width:" + gr.width + "px;height:" + gr.height + "px;display:block;pointer-events:none"; inner.appendChild(gc); } } } catch(eG){}
   }
   function place(x, y){
     var hb = 0; try { hb = document.querySelector("header.top").getBoundingClientRect().bottom; } catch(e){}

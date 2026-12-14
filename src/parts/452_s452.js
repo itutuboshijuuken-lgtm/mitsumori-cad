@@ -62,6 +62,12 @@
     try { if (window.KAKU2 && window.KAKU2.state().tool) return true; } catch(e){}
     return false;
   }
+  /* CAD-1103（翔伍 12/14「掴んだらコントローラーもだしてほしい。微調整様に」）：［つかむ］を持っている時は、つかんだ物の帯（十字の微調整）を開いてよい */
+  function busyG(){
+    try { if (window.KAKU && window.KAKU.state().tracing) return true; } catch(e){}
+    try { var t = window.KAKU2 && window.KAKU2.state().tool; if (t && t !== "grab") return true; } catch(e){}
+    return false;
+  }
   function appOk(){
     try { if (typeof HB !== "undefined" && HB && HB.__nbtut) return false; } catch(e){}
     try { return typeof S !== "undefined" && S && Array.isArray(S.edges) && S.edges.length >= 3 && typeof editEdge === "function" && typeof pts === "function"; } catch(e){ return false; }
@@ -246,7 +252,7 @@
     return (thObj.k === "stair" ? "階段　上り：" + ({ n: "上", e: "右", s: "下", w: "左" }[thObj.dir || "n"] || "") + "　" : nm + "　") + sz;
   }
   function openThing(kind, i){
-    if (!A || busy() || editing) return { ok: false };
+    if (!A || busyG() || editing) return { ok: false };
     var o = kind === "lt" ? (S.lights || [])[i] : kind === "fx" ? (S.fx || [])[i] : (S.tenken || [])[i]; if (!o) return { ok: false };
     thObj = o; thKind = kind; thNid = o.nid || null;
     if (!thBar){ thBar = document.createElement("div"); thBar.id = "k3ThingBar"; thBar.style.cssText = "position:absolute;left:8px;right:8px;bottom:8px;z-index:4;display:flex;gap:6px;align-items:center;padding:8px;border-radius:12px;background:var(--panel,#fff);border:1px solid var(--line,#DCE3EB);box-shadow:0 4px 14px rgba(0,0,0,.12)"; }
@@ -527,7 +533,7 @@
     draw();
   }
   function openSash(i){
-    if (!A || busy() || editing) return { ok: false };
+    if (!A || busyG() || editing) return { ok: false };
     var sa = (S.sashes || [])[i]; if (!sa) return { ok: false };
     sashObj = sa;
     if (!sashBar){ sashBar = document.createElement("div"); sashBar.id = "k3SashBar"; sashBar.style.cssText = "position:absolute;left:8px;right:8px;bottom:8px;z-index:4;display:flex;gap:6px;align-items:center;padding:8px;border-radius:12px;background:var(--panel,#fff);border:1px solid var(--line,#DCE3EB);box-shadow:0 4px 14px rgba(0,0,0,.12)"; }
@@ -1359,14 +1365,14 @@
     rebind779();
     var o = zopen();
     if (!o){ if (editing){ try { if (typeof closePad === "function") closePad(); } catch(e){} endEdit(true); } closePart(); wasOpen = false; return; }
-    if (partObj && (busy() || partIdx() < 0)) closePart();
+    if (partObj && (busyG() || partIdx() < 0)) closePart();   /* CAD-1103：つかむ中は帯を残す */
     else if (partObj && partBar && partBar.dataset.lab !== formLab(partObj) + "|" + pState(partObj)) openPart(partIdx());   /* 形・状態を変えたら帯も変える */
-    if (tareObj){ var tj = (S.tare || []).indexOf(tareObj); if (busy() || tj < 0) closePart(); else if (partBar && partBar.dataset.lab !== "t|" + tareLab(tareObj)) openTare(tj); }
-    if (thObj && (busy() || thIdx() < 0)) closeThing();
+    if (tareObj){ var tj = (S.tare || []).indexOf(tareObj); if (busyG() || tj < 0) closePart(); else if (partBar && partBar.dataset.lab !== "t|" + tareLab(tareObj)) openTare(tj); }
+    if (thObj && (busyG() || thIdx() < 0)) closeThing();
     else if (thObj && thBar && thBar.isConnected && !padOpen() && thBar.dataset.sig !== adjSig()) openThing(thKind, thIdx());   /* CAD-700：数字や矢印で動かしたら、帯の数字も変える */
     if (sashObj){
       var sj = (S.sashes || []).indexOf(sashObj);
-      if (busy() || sj < 0) closeSash();
+      if (busyG() || sj < 0) closeSash();
       else if (sashBar && sashBar.dataset.lab !== sashLab(sashObj) + "|" + (sashObj.flip || 0)) openSash(sj);   /* 変えたら帯も変える */
     }
     if (roomCid != null){
