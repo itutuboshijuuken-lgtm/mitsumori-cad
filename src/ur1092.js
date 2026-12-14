@@ -38,6 +38,8 @@
     U(":disabled") + "," + U(".off1039") + "{opacity:.4!important}",
     /* CAD-1096（翔伍 12/14「丸が二つあるからわかりにくい。青の方がみえやすいから青のこそうか」）：物を動かす時の虫眼鏡は、真ん中の金の小さい丸を出さない（青い丸だけ）。線をなぞる時は今まで通り出す */
     "#loupe811[data-mode=\"grab\"] .ctr1096{display:none!important}",
+    /* CAD-1097（翔伍 12/14「床を選ぶ時だけ床を表示する」）：図面の床の絵（部屋の床の柄・畳）と床の凡例は、［床］で床を選んでいる時だけ画面に出す。印刷・図面集・立体・見積は変えない */
+    "@media screen{body:not(.fl1097) #zumenRoot svg g[data-fl789],body:not(.fl1097) #zumenRoot svg [data-flleg1097],body:not(.fl1097) #loupe811 g[data-fl789],body:not(.fl1097) #loupe811 [data-flleg1097]{display:none!important}}",
     /* 図面の上の文字は、戻す・進めるの下から出す（重ねない） */
     "#zumenRoot #k2Msg,#zumenRoot #k3Msg{top:62px!important}",
     /* 立体の「上から」の［屋根をのせる］は右へ */
@@ -71,6 +73,14 @@
       g.r1092 = row;
     }
   }
+  /* CAD-1097：今［床］で床を選んでいるか（床の一覧を開いている・床を持っている・四角を引いている） */
+  function flOn(){
+    try { if (window.FLARM810 || document.getElementById("k3RectBar")) return true;
+      var md = document.getElementById("modal"), mb = document.getElementById("mbox"); if (md && !md.hidden && mb && (mb.querySelector(".fl888pb") || /どの床を持ちますか/.test(mb.textContent || ""))) return true;
+      var b = document.getElementById("fl888Btn"); return !!(b && b.getAttribute("aria-pressed") === "true");
+    } catch(e){ return false; }
+  }
+  setInterval(function(){ try { document.body.classList.toggle("fl1097", flOn()); } catch(e){} }, 200);
   setInterval(function(){ try { tick(); } catch(e){} }, 400);
   try { tick(); } catch(e){}
   window.UR1092 = { tick: tick };

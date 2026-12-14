@@ -291,7 +291,7 @@
       if (FP.has(base)) L.rooms.forEach(function(r){ if (!r.at || /浴|風呂|UB|ユニット|階段|吹抜|吹き抜け|玄関|土間|ポーチ/.test(r.name || "")) return; var rb = (r.poly || []).reduce(function(b, p){ return [Math.min(b[0], p[0]), Math.min(b[1], p[1]), Math.max(b[2], p[0]), Math.max(b[3], p[1])]; }, [1e9, 1e9, -1e9, -1e9]); if (L.floors.some(function(q){ return !q.pts && q.x0 <= rb[0] + 5 && q.y0 <= rb[1] + 5 && q.x1 >= rb[2] - 5 && q.y1 >= rb[3] - 5; })) return;   /* CAD-795：床の一部分が部屋の真ん中に掛かっても、残りは標準の床の柄のまま（部屋ぜんぶを覆う時だけ描かない） */ L.flDef.push({ k: base, poly: r.poly, holes: r.holes || [], at: r.at }); if (used.indexOf(base) < 0) used.push(base); });
       if (used.length){
         var fy = ty + hT + (L.legend ? 750 : 380) * f, fx = B.x0, sw2 = 620 * f, sh2 = 340 * f, maxX = Math.max(B.x1, B.x0 + 6500);
-        used.forEach(function(k){ var nm = NM893[k] || FP.names[k] || k, w = tw(nm, ts.leg); if (fx > B.x0 && fx + sw2 + 160 * f + w > maxX){ fx = B.x0; fy += 480 * f; } L.flLeg.push({ k: SW893[k] || k, nc893: !!SW893[k], x: fx, y: fy - sh2 / 2, w: sw2, h: sh2, lw: sw2 + 160 * f + w }); label("leg", nm, fx + sw2 + 160 * f + w / 2, fy, ts.leg, 0); fx += sw2 + 160 * f + w + 360 * f; legW = Math.max(legW, fx); });
+        used.forEach(function(k){ var nm = NM893[k] || FP.names[k] || k, w = tw(nm, ts.leg); if (fx > B.x0 && fx + sw2 + 160 * f + w > maxX){ fx = B.x0; fy += 480 * f; } L.flLeg.push({ k: SW893[k] || k, nc893: !!SW893[k], x: fx, y: fy - sh2 / 2, w: sw2, h: sh2, lw: sw2 + 160 * f + w }); label("leg", nm, fx + sw2 + 160 * f + w / 2, fy, ts.leg, 0); try { L.labels[L.labels.length - 1].fl1097 = 1; } catch(e1097){} fx += sw2 + 160 * f + w + 360 * f; legW = Math.max(legW, fx); });
         flBot = fy + 300 * f;
       }
       /* CAD-810（翔伍 11/30「図面の下の床の説明を活かして床を選びたい」「畳がない」）：画面では、まだ使っていない床も凡例の下に薄く並べて選べるようにする（印刷では出さない） */
@@ -420,16 +420,16 @@
       gN.addEventListener("click", function(e){ e.stopPropagation(); if (typeof window.turnNorth799 === "function") window.turnNorth799(); });
     } catch(e){ warn("北の印", e); }
     arr(L.legend).forEach(function(q){ pen(S("rect", { x: q.x, y: q.y - 90 * L.f, width: 420 * L.f, height: 180 * L.f, fill: q.k === "new" ? NEWF : q.k === "rm" ? "none" : "#fff", stroke: q.k === "rm" ? RED : INK }, g), q.k === "rm" ? 1 : 1.1, q.k === "rm" ? [6, 4] : null); });
-    try { var FP3 = window.FLPAT789; if (FP3 && L.flLeg && L.flLeg.length){ var dL = "", gLT = null; L.flLeg.forEach(function(q, n){ pen(S("rect", { x: q.x, y: q.y, width: q.w, height: q.h, fill: "#fff", stroke: INK }, g), .8);
-        var tq = FP3.tex ? FP3.tex(q.k) : null; if (tq){ if (!gLT){ gLT = S("g", { "data-fl789": "tex" }, g); } var pidL = "fl791L" + n, pl = S("pattern", { id: pidL, patternUnits: "userSpaceOnUse", width: tq.mm * .35, height: tq.mm * .35, x: q.x, y: q.y }, gLT), iml = S("image", { width: tq.mm * .35, height: tq.mm * .35, preserveAspectRatio: "none" }, pl); iml.setAttribute("href", tq.url); pen(S("rect", { x: q.x, y: q.y, width: q.w, height: q.h, fill: "url(#" + pidL + ")", stroke: INK }, gLT), .8); }   /* CAD-791：凡例も画面は絵 */ FP3.segs(q.k, q.x, q.y, q.x + q.w, q.y + q.h, q.k === "tatami" ? .2 : .3).forEach(function(sg){ dL += "M" + sg[0].toFixed(1) + " " + sg[1].toFixed(1) + "L" + sg[2].toFixed(1) + " " + sg[3].toFixed(1); }); }); if (dL){ var lnL = line(g, dL, FP3.color, .5); if (gLT){ lnL.setAttribute("data-fl789", "line"); lnL.style.display = "none"; g.appendChild(gLT); } } } } catch(eF3){ warn("床の凡例", eF3); }   /* CAD-789：床の柄の凡例 */
+    try { var FP3 = window.FLPAT789; if (FP3 && L.flLeg && L.flLeg.length){ var dL = "", gLT = null, gFL = S("g", { "data-flleg1097": "1" }, g);   /* CAD-1097：床の凡例は［床］を選んでいる時だけ画面に出す */ L.flLeg.forEach(function(q, n){ pen(S("rect", { x: q.x, y: q.y, width: q.w, height: q.h, fill: "#fff", stroke: INK }, gFL), .8);
+        var tq = FP3.tex ? FP3.tex(q.k) : null; if (tq){ if (!gLT){ gLT = S("g", { "data-fl789": "tex" }, gFL); } var pidL = "fl791L" + n, pl = S("pattern", { id: pidL, patternUnits: "userSpaceOnUse", width: tq.mm * .35, height: tq.mm * .35, x: q.x, y: q.y }, gLT), iml = S("image", { width: tq.mm * .35, height: tq.mm * .35, preserveAspectRatio: "none" }, pl); iml.setAttribute("href", tq.url); pen(S("rect", { x: q.x, y: q.y, width: q.w, height: q.h, fill: "url(#" + pidL + ")", stroke: INK }, gLT), .8); }   /* CAD-791：凡例も画面は絵 */ FP3.segs(q.k, q.x, q.y, q.x + q.w, q.y + q.h, q.k === "tatami" ? .2 : .3).forEach(function(sg){ dL += "M" + sg[0].toFixed(1) + " " + sg[1].toFixed(1) + "L" + sg[2].toFixed(1) + " " + sg[3].toFixed(1); }); }); if (dL){ var lnL = line(gFL, dL, FP3.color, .5); if (gLT){ lnL.setAttribute("data-fl789", "line"); lnL.style.display = "none"; gFL.appendChild(gLT); } } } } catch(eF3){ warn("床の凡例", eF3); }   /* CAD-789：床の柄の凡例 */
     try { var FP5 = window.FLPAT789, ARM5 = window.FLARM810 || null;   /* CAD-810：凡例で床を選ぶ（押せる所・持っている床の金の枠・まだ使っていない床）。印刷では消える（data-sh786） */
-      if (FP5 && L.flLegX && L.flLegX.length){ var gX5 = S("g", { "data-sh786": "1", opacity: .55 }, g);
+      if (FP5 && L.flLegX && L.flLegX.length){ var gX5 = S("g", { "data-sh786": "1", "data-flleg1097": "1", opacity: .55 }, g);
         L.flLegX.forEach(function(q, n){ var tq = FP5.tex ? FP5.tex(q.k) : null;
           if (tq){ var pid5 = "fl810X" + n, pl5 = S("pattern", { id: pid5, patternUnits: "userSpaceOnUse", width: tq.mm * .35, height: tq.mm * .35, x: q.x, y: q.y }, gX5), im5 = S("image", { width: tq.mm * .35, height: tq.mm * .35, preserveAspectRatio: "none" }, pl5); im5.setAttribute("href", tq.url); pen(S("rect", { x: q.x, y: q.y, width: q.w, height: q.h, fill: "url(#" + pid5 + ")", stroke: INK }, gX5), .8); }
           else pen(S("rect", { x: q.x, y: q.y, width: q.w, height: q.h, fill: "#fff", stroke: INK }, gX5), .8);
           var t5 = S("text", { x: q.tx, y: q.ty + q.fs * .36, "font-size": q.fs, "text-anchor": "middle", fill: INK }, gX5); t5.textContent = q.nm; });
       }
-      var gH5 = S("g", { "data-sh786": "1" }, g);
+      var gH5 = S("g", { "data-sh786": "1", "data-flleg1097": "1" }, g);
       (L.flLeg || []).concat(L.flLegX || []).forEach(function(q){
         if (q.k === ARM5) pen(S("rect", { x: q.x - 90, y: q.y - 90, width: (q.lw || q.w) + 180, height: q.h + 180, rx: 60, fill: "#F3E2B3", "fill-opacity": .45, stroke: "#B8923F" }, gH5), 3);
         if (q.nc893) return;   /* CAD-895：置き床・座上げの凡例は押しても持たない（仕上げと高さは［床］ボタンで必ず聞く） */
@@ -439,6 +439,7 @@
       var at = { x: q.cx, y: q.cy + q.size * .36, "font-size": q.size, "text-anchor": "middle", fill: q.k === "area" ? SUB : INK, "font-weight": q.k === "room" || q.k === "title" ? 600 : 400 }, halo = q.k === "dim" || q.k === "room" || q.k === "area";
       if (halo){ at.stroke = "#fff"; at["stroke-width"] = (q.size * (q.k === "dim" ? .18 : .42)).toFixed(1);   /* CAD-698：部屋名・広さは白抜きを太く（通り芯の一点鎖線が字の間に見えないように） */ at["stroke-linejoin"] = "round"; at["paint-order"] = "stroke"; }   /* 文字のまわりを白く抜く（下の線が字にかからない） */
       if (q.k === "room" || q.k === "area") at["data-lk"] = q.k;   /* CAD-813：拡大した時に隠す目印 */
+      if (q.fl1097) at["data-flleg1097"] = "1";   /* CAD-1097：床の凡例の名前 */
       var t = S("text", at, g);
       if (halo) t.style.paintOrder = "stroke";
       if (q.rot) t.setAttribute("transform", "rotate(-90 " + q.cx + " " + q.cy + ")");
