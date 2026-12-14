@@ -76,7 +76,7 @@
   /* CAD-1097：今［床］で床を選んでいるか（床の一覧を開いている・床を持っている・四角を引いている） */
   function flOn(){
     try { if (window.FLARM810 || document.getElementById("k3RectBar")) return true;
-      var md = document.getElementById("modal"), mb = document.getElementById("mbox"); if (md && !md.hidden && mb && (mb.querySelector(".fl888pb") || /どの床を持ちますか/.test(mb.textContent || ""))) return true;
+      var md = document.getElementById("modal"), mb = document.getElementById("mbox"); if (md && !md.hidden && mb && (mb.querySelector(".fl888pb,#fl888More,#fl888End,.fl888std") || /どの床を持ちますか|床を選ぶ/.test(mb.textContent || ""))) return true;
       var b = document.getElementById("fl888Btn"); return !!(b && b.getAttribute("aria-pressed") === "true");
     } catch(e){ return false; }
   }
