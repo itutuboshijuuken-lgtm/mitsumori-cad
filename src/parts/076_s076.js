@@ -158,8 +158,12 @@
     const p = pts(), lwO = 1.7, lwP = 1.3;
     let black = "", white = "";
     const partSegs = [], fkSegs385 = [];   /* CAD-385: ふかし壁は帯の片側に 90mm 分の帯を足す */
+    const v1115 = window.__rfv1115, red1115 = [];   /* CAD-1115：改修前＝今ある壁（撤去する壁も描く・新しい壁は描かない）／改修後＝新しい壁は朱、撤去する壁は朱の破線 */
     (S.parts2D || []).forEach(q => {
-      if (pState(q) === "remove") return;
+      const st1115 = pState(q);
+      if (v1115 === "before"){ if (st1115 === "new" || st1115 === "remove") return; }
+      else if (st1115 === "remove"){ if (v1115 === "after") red1115.push(["rm", q]); return; }
+      if (v1115 === "after" && st1115 === "new") red1115.push(["nw", q]);
       if (partForm292(q) === "open") return;   /* CAD-292: 開放は完成図でも壁として描かない */
       const Lh = Math.hypot(q.x2 - q.x1, q.y2 - q.y1); if (Lh < 30) return;
       const ux = (q.x2 - q.x1) / Lh, uy = (q.y2 - q.y1) / Lh, ext = 40;
@@ -174,7 +178,12 @@
     fkSegs385.forEach(([a, c]) => { white += `<polygon points="${pvBandPts(P, a, c, Math.max(0.6, bandP * 0.375 - lwP))}" fill="#fff"/>`; });   /* CAD-385 */
     for (let i = 0; i < p.length; i++){ if (i === S.noWall) continue; white += `<polygon points="${pvBandPts(P, p[i], p[(i + 1) % p.length], Math.max(0.6, bandO / 2 - lwO))}" fill="#fff"/>`; }
     if (S.noWall >= 0 && p[S.noWall]){ const a = P(p[S.noWall]), c = P(p[(S.noWall + 1) % p.length]); white += `<line x1="${r2(a[0])}" y1="${r2(a[1])}" x2="${r2(c[0])}" y2="${r2(c[1])}" stroke="#111" stroke-width="1.1" stroke-dasharray="5 4"/>`; }
-    return black + white;
+    let red = "";   /* CAD-1115：改修後の朱 */
+    red1115.forEach(([k, q]) => { let a = [q.x1, q.y1], c = [q.x2, q.y2];
+      if (k === "nw"){ const L = Math.hypot(c[0] - a[0], c[1] - a[1]) || 1, ux = (c[0] - a[0]) / L * 40, uy = (c[1] - a[1]) / L * 40; a = [a[0] - ux, a[1] - uy]; c = [c[0] + ux, c[1] + uy]; }
+      if (k === "nw") red += `<polygon points="${pvBandPts(P, a, c, bandP / 2)}" fill="#D32F2F" fill-opacity="0.9"/>`;
+      else { red += `<polygon points="${pvBandPts(P, a, c, bandP / 2)}" fill="none" stroke="#D32F2F" stroke-width="0.9" stroke-dasharray="3 2"/>`; const A = P(a), C = P(c), M = [(A[0] + C[0]) / 2, (A[1] + C[1]) / 2]; red += `<path d="M${r2(M[0] - 3)} ${r2(M[1] - 3)} L${r2(M[0] + 3)} ${r2(M[1] + 3)} M${r2(M[0] + 3)} ${r2(M[1] - 3)} L${r2(M[0] - 3)} ${r2(M[1] + 3)}" stroke="#D32F2F" stroke-width="1"/>`; } });
+    return black + white + red;
   }
 
   /* ===== 建具・窓の記号（planExtras と同じ吊元・向きの決め方） ===== */
@@ -183,6 +192,7 @@
     const p = pts();
     (S.sashes || []).forEach(sa => {
       if (!sa.drawn || !sa.host) return;
+      if (window.__rfv1115 && !red1115ok(sa)) return;   /* CAD-1115：改修前は新しく付ける窓・ドア（新しい壁の物も）を描かない／改修後は撤去する壁の物を描かない */
       const seg = hostSeg(sa.host); if (!seg) return;
       const [a, c] = seg, L = Math.hypot(c[0] - a[0], c[1] - a[1]) || 1;
       const u = [(c[0] - a[0]) / L, (c[1] - a[1]) / L];
@@ -269,6 +279,61 @@
   }
 
   /* ===== 部屋名＋帖数 ===== */
+  /* ===== CAD-1115：リフォームの改修前・改修後（補助金の申請に出す「改修前・後の平面図」。工事する所は朱） ===== */
+  function red1115ok(sa){
+    const v = window.__rfv1115; if (!v) return true;
+    let st = "new"; try { st = sState(sa); } catch(e){}
+    const q = sa.host && sa.host.t !== "e" ? (S.parts2D || [])[sa.host.i] : null, ps = q ? pState(q) : "keep";
+    if (v === "before") return st !== "new" && ps !== "new" && ps !== "remove";   /* 改修前は壁の状態を入れ替えて描く（pvRender）。remove＝本当は新しい壁 */
+    return ps !== "remove";
+  }
+  function pvRed1115(P, s, bandO, bandP){
+    const R = "#D32F2F", hl = 'paint-order="stroke" stroke="#fff" stroke-width="2.2" stroke-linejoin="round"';
+    let g = "";
+    const p = pts(), TAG = {new: "新設", waku: "枠交換", ip: "内窓", fusuma: "襖張替", shoji: "障子張替"};
+    (S.sashes || []).forEach(sa => {
+      if (!sa.drawn || !sa.host || !red1115ok(sa)) return;
+      let st = "new"; try { st = sState(sa); } catch(e){} if (st === "keep") return;
+      const seg = hostSeg(sa.host); if (!seg) return;
+      const [a, c] = seg, L = Math.hypot(c[0] - a[0], c[1] - a[1]) || 1, u = [(c[0] - a[0]) / L, (c[1] - a[1]) / L];
+      let n = [-u[1], u[0]]; const mid = [(a[0] + c[0]) / 2, (a[1] + c[1]) / 2];
+      if (sa.host.t === "e" && inside([mid[0] + n[0] * 50, mid[1] + n[1] * 50], p)) n = [-n[0], -n[1]];   /* 外を向く法線（字は内側へ） */
+      const p0 = Math.max(0, Math.min(sa.pos || 0, L - sa.w)), w = Math.min(sa.w, L);
+      const A = P([a[0] + u[0] * p0, a[1] + u[1] * p0]), B = P([a[0] + u[0] * (p0 + w), a[1] + u[1] * (p0 + w)]);
+      const hb = (sa.host.t === "e" ? bandO : bandP) / 2 + 2.2, o = (Pt, k) => [r2(Pt[0] + n[0] * k), r2(Pt[1] + n[1] * k)];
+      g += `<polygon points="${o(A, hb).join(",")} ${o(B, hb).join(",")} ${o(B, -hb).join(",")} ${o(A, -hb).join(",")}" fill="none" stroke="${R}" stroke-width="1.1"/>`;
+      const M = [(A[0] + B[0]) / 2, (A[1] + B[1]) / 2], T = o(M, sa.host.t === "e" ? -(hb + 6.5) : hb + 6.5);
+      g += `<text x="${T[0]}" y="${r2(T[1] + 2.2)}" text-anchor="middle" ${hl} style="font-size:6.5px;font-weight:700;fill:${R}">${TAG[st] || "工事"}</text>`;
+    });
+    (S.tenken || []).forEach(o => {   /* 置いた設備（便器・浴槽・キッチンなど）＝工事で付ける物 */
+      if (!o || o.k === "acout" || typeof TKN === "undefined" || !TKN[o.k]) return;
+      let hx = (o.w || 0) / 2, hy = (o.d || 0) / 2; try { const e = tkExt(o); hx = e[0]; hy = e[1]; } catch(e){}
+      if (!(hx > 0 && hy > 0)) return;
+      const A = P([o.x - hx, o.y - hy]), B = P([o.x + hx, o.y + hy]), x0 = Math.min(A[0], B[0]), y0 = Math.min(A[1], B[1]), W2 = Math.abs(B[0] - A[0]), H2 = Math.abs(B[1] - A[1]);
+      const nm = String(TKN[o.k]).replace(/（.*$/, "");
+      g += `<rect x="${r2(x0)}" y="${r2(y0)}" width="${r2(W2)}" height="${r2(H2)}" fill="${R}" fill-opacity="0.07" stroke="${R}" stroke-width="0.9"/>`;
+      const big = W2 >= nm.length * 6.2 + 2 && H2 >= 9;
+      g += `<text x="${r2(x0 + W2 / 2)}" y="${r2(big ? y0 + H2 / 2 + 2.2 : y0 + H2 + 7.5)}" text-anchor="middle" ${hl} style="font-size:6px;font-weight:700;fill:${R}">${esc(nm)}</text>`;
+    });
+    try {   /* 部屋ごとの工事（床・壁・天井・補修）を部屋名の下に朱書き */
+      roomsCalc().rooms.forEach(r => {
+        const e = (typeof roomFinOf === "function" ? roomFinOf(r) : null) || {};
+        const has = k => (e[k] || S[{f: "rfFloor", w: "rfWall", c: "rfCeil"}[k]] || "none") !== "none";
+        const ws = [has("f") && "床", has("w") && "壁", has("c") && "天井", e.wc && "補修"].filter(Boolean);
+        if (!ws.length) return;
+        const c = P(r.p);
+        g += `<text x="${r2(c[0])}" y="${r2(c[1] + 26)}" text-anchor="middle" ${hl} style="font-size:7.5px;font-weight:700;fill:${R}">改修：${ws.join("・")}</text>`;
+      });
+    } catch(e){}
+    return g;
+  }
+  function pvLegend1115(y){
+    const R = "#D32F2F", t = (x, s) => `<text x="${x}" y="${y + 2.5}" style="font-size:7px;fill:#111">${s}</text>`;
+    return `<g>` + `<rect x="14" y="${y - 3}" width="16" height="6" fill="${R}"/>` + t(34, "新しく作る壁") +
+      `<rect x="98" y="${y - 3}" width="16" height="6" fill="none" stroke="${R}" stroke-width="0.9" stroke-dasharray="3 2"/>` + t(118, "撤去する壁") +
+      `<rect x="174" y="${y - 3.5}" width="16" height="7" fill="none" stroke="${R}" stroke-width="1.1"/>` + t(194, "工事する建具・設備（朱＝工事する所）") + `</g>`;
+  }
+
   function pvRooms(P){
     let g = "";
     try {
@@ -330,12 +395,17 @@
   }
 
   /* ===== 本体 ===== */
-  function pvRender(){
+  function pvRender(){   /* CAD-1115：改修前の図は、撤去する壁＝今ある壁、新しい壁＝まだ無い壁として描く（部屋の形も工事前で出す） */
+    const P0 = S.parts2D, bf = window.__rfv1115 === "before" && Array.isArray(P0);
+    if (bf) S.parts2D = P0.map(q => { const st = pState(q); return st === "new" ? Object.assign({}, q, {state: "remove"}) : st === "remove" ? Object.assign({}, q, {state: "keep"}) : q; });
+    try { pvRender0(); } finally { if (bf) S.parts2D = P0; }
+  }
+  function pvRender0(){
     const svg = $id("pvSvg"); if (!svg) return;
     if (!S.edges || !S.edges.length){ svg.innerHTML = ""; pvLegend(null); return; }
     const b = bbox(), W = 360, mL = 94, mT = 94, mR = 42, mB = 38;   /* CAD-345：上と左の余白は通り芯の符号（寸法の全長線より外）の分も含む（旧 68） */
     const s = Math.min((W - mL - mR) / b.w, (470 - mT - mB) / b.h);
-    const H = Math.round(mT + b.h * s + mB);
+    const H = Math.round(mT + b.h * s + mB) + (window.__rfv1115 === "after" ? 20 : 0);   /* CAD-1115：改修後は下に凡例の段 */
     const P = q => [mL + (q[0] - b.x0) * s, mT + (q[1] - b.y0) * s];
     const bandO = Math.max(8, 165 * s), bandP = Math.max(6.5, 120 * s);
     let g = gridChain409(P, b, mT - 79 + 10, mL - 79 + 10) + pvDims(P, s, b, mL, mT);   /* CAD-409 */
@@ -344,6 +414,7 @@
     g += pvWalls(P, bandO, bandP);
     g += pvSashes(P, s, bandO, bandP);
     g += pvRooms(P);
+    if (window.__rfv1115 === "after"){ g += pvRed1115(P, s, bandO, bandP); g += pvLegend1115(H - 8); }   /* CAD-1115 */
     const F = pvFrame();
     if (pvStructOn) g += '<g opacity="0.85">' + pvMarks(P, F, bandO, s) + "</g>" + braceSvg413(P, 1, s, bandO / 2 + 1);   /* CAD-413：軸組図に筋交いの三角 */   /* CAD-271 B9／CAD-409：軸組図として読めるよう濃く（柱は☒） */
     g += pvNorth(W);
