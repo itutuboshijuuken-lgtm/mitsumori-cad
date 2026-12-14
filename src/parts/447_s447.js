@@ -433,7 +433,7 @@
   function clampFx(f, L, H){               /* 室内図の fxClamp() と同じ収め方 */
     var typ = FK[f.k][1];
     if (typ === "wall") return;
-    if (typ === "pt"){ f.u = Math.max(0, Math.min(L, f.u)); f.z = Math.max(0, Math.min(H, f.z)); return; }
+    if (typ === "pt"){ f.u = Math.max(0, Math.min(L, f.u)); f.z = Math.max(0, Math.min(H, f.z)); try { if (window.fxAvoid1119) window.fxTell1119(window.fxAvoid1119(f)); } catch(e){} return; }   /* CAD-1119：柱・間柱を避ける */
     if (AREA.indexOf(f.k) >= 0){ f.len = Math.max(100, Math.min(L, f.len)); f.hgt = Math.max(100, Math.min(H, f.hgt)); f.u = Math.max(0, Math.min(L - f.len, f.u)); f.z = Math.max(0, Math.min(H - f.hgt, f.z)); return; }
     if (f.v){ f.len = Math.max(100, Math.min(H, f.len)); f.u = Math.max(0, Math.min(L, f.u)); f.z = Math.max(0, Math.min(H - f.len, f.z)); }
     else { f.len = Math.max(100, Math.min(L, f.len)); f.u = Math.max(0, Math.min(L - f.len, f.u)); f.z = Math.max(0, Math.min(H, f.z)); }

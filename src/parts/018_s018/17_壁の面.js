@@ -359,9 +359,45 @@ function fxStartPlace(k){
   } else { fxPending = k; fxUI(); }
 }
 // 置いた物がはみ出さないように範囲に収める
+/* ===== CAD-1119（翔伍 12/15「この収まりはだめだろ。ちゃんと柱を避けさせないと。柱削いでスイッチつけないでしょ」） =====
+   スイッチ・コンセント・壁付け照明（ボックスに入れる物）は、柱・間柱にかからない所にしか付けない。
+   ボックスの幅60（中心から30）＋すき間5で、柱（壁ごとの wn954.p、無ければ S.pil・105）・間柱（45で見る）の面から外す。
+   置く・動かす（十字・立体の指）たびに fxClamp で寄せる：柱の真ん中を越えるまでは手前の面に止まり、越えたら向こうの面へ（わざと越えた時だけ越える）。
+   もう置いてある物も、図面を描くたびに見て（tidyFloors587→fxFixAll1119）、かかっていたら寄せて知らせる。 */
+const FXBOX1119 = new Set(["switch", "outlet", "sconce"]);
+let fxPostC1119 = null, fxTellT1119 = 0;
+function fxPostsOn1119(wi){   /* その壁の柱・間柱：壁の始まりからの距離 t・半分の幅 h */
+  const key = JSON.stringify([S.edges, S.parts2D, S.colP, S.colPe, S.colPi, S.pil, S.modul, S.noWall]);
+  if (!fxPostC1119 || fxPostC1119.k !== key){ let Z = null; try { Z = framePos(); } catch(e){ Z = null; } fxPostC1119 = {k: key, posts: (Z && Z.posts) || [], studs: (Z && Z.studs) || []}; }
+  let W = null; try { W = fxWall(fxProj(), wi); } catch(e){ W = null; } if (!W || !(W.L > 0)) return [];
+  const wn = wi >= 100 ? ((S.parts2D || [])[wi - 100] || {}).wn954 : ((S.edges || [])[wi] || {}).wn954;
+  const ph = ((wn && +wn.p) || +S.pil || 105) / 2, out = [];
+  const add = (arr, h, nm) => arr.forEach(p => { if (!p) return; const dx = p.x - W.a[0], dy = p.y - W.a[1], t = dx * W.ux + dy * W.uy, n = Math.abs(dx * W.uy - dy * W.ux); if (n < 40 && t > -h && t < W.L + h) out.push({t, h, nm}); });
+  add(fxPostC1119.posts, ph, "柱"); add(fxPostC1119.studs, 22.5, "間柱");
+  return out;
+}
+function fxAvoid1119(f){   /* かかっていたら f.u を寄せる。{moved, nm}。寄せる所が無い時は {blocked} */
+  if (!f || !FXBOX1119.has(f.k) || !Number.isFinite(+f.u)) return null;
+  const ps = fxPostsOn1119(f.w); if (!ps.length) return null;
+  const BH = 35, u = +f.u, hit = ps.filter(p => Math.abs(u - p.t) < p.h + BH); if (!hit.length) return null;
+  let L = 0; try { L = fxWall(fxProj(), f.w).L; } catch(e){ return null; }
+  const free = v => v >= BH && v <= L - BH && !ps.some(p => Math.abs(v - p.t) < p.h + BH - .5);
+  const cand = []; hit.forEach(p => { cand.push(p.t - p.h - BH, p.t + p.h + BH); });
+  const ok = cand.filter(free).sort((a, b) => Math.abs(a - u) - Math.abs(b - u));
+  const nm = hit.some(p => p.nm === "柱") ? "柱" : "間柱";
+  if (!ok.length) return {moved: false, blocked: true, nm};
+  f.u = Math.round(ok[0]); return {moved: true, nm};
+}
+window.fxAvoid1119 = fxAvoid1119;
+function fxTell1119(a){ if (!a || !(a.moved || a.blocked)) return; const t = Date.now(); if (t - fxTellT1119 < 2500) return; fxTellT1119 = t;
+  try { toast(a.blocked ? `${a.nm}があって、この壁には付けられません（${a.nm}を削いでは付けません）` : `${a.nm}があるので、${a.nm}の横に寄せました（${a.nm}を削いでは付けません）`); } catch(e){} }
+window.fxTell1119 = fxTell1119;
+function fxFixAll1119(){   /* もう置いてある物：柱・間柱にかかっていたら寄せる。寄せた数 */
+  let n = 0; (S.fx || []).forEach(f => { const a = fxAvoid1119(f); if (a && a.moved) n++; }); return n;
+}
 function fxClamp(f){
   const W0 = fxWall(fxProj(), f.w), L = W0.L, H = Math.min(chEff(), W0.H || chEff());
-  if (FK[f.k][1] === "pt"){ f.u = Math.max(0, Math.min(L, f.u)); f.z = Math.max(0, Math.min(H, f.z)); return; }
+  if (FK[f.k][1] === "pt"){ f.u = Math.max(0, Math.min(L, f.u)); f.z = Math.max(0, Math.min(H, f.z)); fxTell1119(fxAvoid1119(f)); return; }
   if (AREA.includes(f.k)){ f.len = Math.max(100, Math.min(L, f.len)); f.hgt = Math.max(100, Math.min(H, f.hgt)); f.u = Math.max(0, Math.min(L - f.len, f.u)); f.z = Math.max(0, Math.min(H - f.hgt, f.z)); return; }
   if (f.v){ f.len = Math.max(100, Math.min(H, f.len)); f.u = Math.max(0, Math.min(L, f.u)); f.z = Math.max(0, Math.min(H - f.len, f.z)); }
   else { f.len = Math.max(100, Math.min(L, f.len)); f.u = Math.max(0, Math.min(L - f.len, f.u)); f.z = Math.max(0, Math.min(H, f.z)); }
@@ -427,7 +463,7 @@ function fxPlace(hit){
   else if (k === "board" && !(fxPendSz && fxPendSz.k === k)){ const Hw = Math.min(chEff(), fxWall(g, hit.w).H || chEff()); f.len = L; f.u = 0; f.z = 0; f.hgt = Hw; }
   else if (FK[k][1] === "seg" || AREA.includes(k)){ const d = Object.assign({}, FKDEF[k], fxPendSz && fxPendSz.k === k ? fxPendSz : {}), len = Math.min(d.len, L); f.len = len; f.u = snap(Math.max(0, Math.min(L - len, hit.u - len / 2))); f.z = d.z; if (d.hgt) f.hgt = k === "demo" ? S.ch : d.hgt; }
   else { if ((S.fx || []).some(o => o.k === "accent" && o.w === hit.w && (!o.sd || !hit.sd || o.sd === hit.sd))){ toast("この壁はもう アクセントクロス です"); return; } f.pat = fxPendSz && fxPendSz.k === "accent" ? fxPendSz.pat : "gray"; }
-  if (AREA.includes(k) || FK[k][1] === "seg"){ try { fxClamp(f); } catch(er){} }
+  if (AREA.includes(k) || FK[k][1] === "seg" || FK[k][1] === "pt"){ try { fxClamp(f); } catch(er){} }   /* CAD-1119：点の物（スイッチなど）も柱・間柱を避ける */
   pushUndo(); S.fx = S.fx || []; S.fx.push(f); save(); toast(`${FK[k][0]} を置きました`); sel = {t: "fx", i: S.fx.length - 1}; drawRoom();
   })(hit);
   if (HB.__fxSeg23) HB.__fxSeg23(k23, n23);

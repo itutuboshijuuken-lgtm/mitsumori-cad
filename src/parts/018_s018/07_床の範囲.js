@@ -480,6 +480,7 @@ function tidyFloors587(){
   try { if (snapFloorsToWalls1077()) ch = true; } catch(e){ console.warn("CAD-1077 snap", e); }
   try { const rp = hiddenFloors1108(); if (rp.changed) ch = true; if (rp.length) tell1108(rp); } catch(e){ console.warn("CAD-1108", e); }   /* CAD-1108：見えていない床 */
   try { if (mergeFloorsInRoom587()) ch = true; } catch(e){ console.warn("CAD-593 merge", e); }
+  try { const n19 = fxFixAll1119(); if (n19){ ch = true; toast(`スイッチ・コンセントが${n19}か所、柱・間柱にかかっていたので横に寄せました`); } } catch(e){ console.warn("CAD-1119", e); }   /* CAD-1119 */
   return ch;
 }
 // 畳・土間・水回り・収納が、外周の外に出たり、重なったりしないように整える（あとに置いた物が優先）
