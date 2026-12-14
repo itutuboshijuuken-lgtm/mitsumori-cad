@@ -1,5 +1,6 @@
   /* ===== 3. 形を組み立てる ===== */
   /* 面をためて、材料ごとにまとめた1つの形にする。三角ごとに札（どの面・どの部屋・どの物か）を持つ */
+  function mawari1093(){ try { return !!(typeof S !== "undefined" && S && S.rfMawari); } catch(e){ return false; } }   /* CAD-1093：回り縁を回すか（仕様の天井タブ） */
   function Acc(){ this.b = Object.create(null); this.keys = []; }
   Acc.prototype.tri = function(mk, a, b, c, n, ua, ub, uc, tag){
     var g = this.b[mk]; if (!g){ g = this.b[mk] = { p: [], n: [], u: [], t: [] }; this.keys.push(mk); }
@@ -228,7 +229,7 @@
         if (g.c1){ var e1 = g.q1 - CO, a3 = Math.max(a, e1 - RC), b3 = Math.min(b, e1); ao(a3, b3, zf, zc, (e1 - a3) / RC, (e1 - b3) / RC, true); }
         if (!g.tr) continue;
         if (z0 <= .5) runs.forEach(function(q){ var zb = Math.max(q[2], 0); fbox(acc, fr, q[0], q[1], sd > 0 ? t : t - 9, sd > 0 ? t + 9 : t, zb, zb + 60, "base", null); });   /* 巾木（小上がりの上は、その床から）。CAD-923：土間の所も、框・玄関巾木の上（床の高さ）にそのまま通す（ボードが框の上に載るので、巾木で隙間をふさぐ） */
-        if (z1 >= g.ch - .5 && z0 < g.ch - 22) fbox(acc, fr, a, b, sd > 0 ? t : t - 14, sd > 0 ? t + 14 : t, g.ch - 22, g.ch, "crown", null);   /* 廻り縁 */
+        if (mawari1093() && z1 >= g.ch - .5 && z0 < g.ch - 22) fbox(acc, fr, a, b, sd > 0 ? t : t - 14, sd > 0 ? t + 14 : t, g.ch - 22, g.ch, "crown", null);   /* 廻り縁（CAD-1093：仕様の［回り縁］が「回す」の時だけ。翔伍 12/14「回さないってなってるけどある様にみえる」） */
       }
     }
     function piece(s0, s1, z0, z1, endL, endR, top, bot){
