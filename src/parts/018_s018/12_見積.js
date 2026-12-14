@@ -91,10 +91,11 @@ function calc(){
   try { window.__pf775 = (S.mode === "zo" && S.fl.length === 2) ? {a: cur === 0 ? keep : S.fl[0].snap, b: cur === 1 ? keep : S.fl[1].snap, floors: fl0, i: -1} : null; } catch(e){ window.__pf775 = null; }   /* CAD-775 */   // 増築：階ごとに1階建として数え、下の仕分けで、基礎・土台は1階だけ、屋根は最上階だけにする
   const ashWL291 = [], ashPick291 = [];   /* CAD-291: 足場を建物全体で拾い直すため、階ごとの外周と（面ごとに選ぶ場合の）選んだ面の長さ・区間の数を控える */
   try { S.fl.forEach((f, i) => { if (window.__pf775) window.__pf775.i = i; flLoad(i === cur ? keep : f.snap);
+    window.__fl1111 = {i: i, below: i > 0 ? (i - 1 === cur ? keep : (S.fl[i - 1] && S.fl[i - 1].snap)) : null};   /* CAD-1112：この階の番号と下の階（階段の穴を引く） */
     try { ashWL291[i] = S.edges ? S.edges.reduce((a, e, j) => a + (j !== S.house && j !== S.noWall ? e.v : 0), 0) : 0; } catch(e){ ashWL291[i] = 0; }
     try { if (S.gaiMode === "pick" && S.edges){ const nE = S.edges.length, on291 = j => j !== S.house && !(S.gaiFace && S.gaiFace[j + "-1"] === false); let L = 0, runs = 0; S.edges.forEach((e, j) => { if (!on291(j)) return; L += e.v; if (!on291((j + nE - 1) % nE)) runs++; }); ashPick291[i] = {L, runs}; } } catch(e){}
     try { parts.push(S.edges ? calc0() : null); } catch(e){ parts.push(null); } }); }
-  finally { window.__pf775 = null; flLoad(keep); S.floors = fl0; }
+  finally { window.__pf775 = null; window.__fl1111 = null; flLoad(keep); S.floors = fl0; }
   const rows = [], gomi = {}, num = k => parts.reduce((a, p) => a + (p ? +p[k] || 0 : 0), 0);
   let ashAt291 = -1, ashFl291 = 0, ashSeq291 = 0, labAt291 = -1, labFl291 = 0, labSeq291 = 0, seq291 = 0; const labKind291 = {}; let unpSeen291 = false;   /* CAD-291: 建物に1つしかない物の差し込み位置と順番 */
   parts.forEach((p, i) => {

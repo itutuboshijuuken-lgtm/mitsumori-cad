@@ -374,24 +374,63 @@ function hiddenFloors1108(){
   return rep;
 }
 HB.__hidden1108 = hiddenFloors1108;
-/* CAD-1108：見積の「標準の床」（延床から床の範囲・浴室・土間を引いた残り）から、2階の階段の穴も引く。
-   床合板（CAD-993）は穴を張らないのに、仕上げの床だけ穴の上も数えていた（綾羅木：2階 3.3㎡）。新築・増築の階ごとの見積（__pf775）の2階だけ。
-   外周が同じ2階建（2階を1階にまとめて数える）の時も、2階の穴を引く。1階の階段の下は、床合板と同じく今まで通り数える（翔伍に確認中） */
-function holeFin1108(){
+/* ===== CAD-1112（翔伍 12/14「（階段の下に床は）貼りません。でも床合板はあるよ」「2階もなおさないと」） =====
+   見積の「標準の床」（延床から、床の範囲・浴室・土間を引いた残り）を、階ごとに正しく数える。
+   (a) 階段の下（階段下を物入・トイレにした階段・撤去する階段は除く）と、2階の階段の穴は、仕上げの床を数えない。床合板は今まで通り数える（階段の下は張る・穴は張らない）。
+   (b) 外周が同じ2階建（2階を1階にまとめて数える計算＝__pure765）でも、2階で選んだ床の範囲（張る床・畳・座上げ）を見積に入れ、標準の床からその分を引く。
+       前は2階の床の範囲を読んでいなかったので、2階は全部「標準の床」で数えていた（綾羅木：2階の部屋をヘリンボーンにしても見積が変わらなかった）。
+       2階の浴室・土間も、2階の床の範囲と重ねて引く（前は1階の床の範囲と重ねて引いていたので、2階の浴室の足元が標準の床に残ることがあった）。
+   階ごとの見積（12_見積の階ごとの回し）では __fl1111＝{i, below}（その階の番号と、下の階のデータ）が入る。 */
+const area1111 = rs => (rs || []).reduce((a, r) => a + (r && r.x1 > r.x0 && r.y1 > r.y0 ? (r.x1 - r.x0) * (r.y1 - r.y0) : 0), 0) / 1e6;
+const sub1111 = (a, r) => { const ix0 = Math.max(a.x0, r.x0), ix1 = Math.min(a.x1, r.x1), iy0 = Math.max(a.y0, r.y0), iy1 = Math.min(a.y1, r.y1); if (ix0 >= ix1 || iy0 >= iy1) return [a]; const o = [];
+  if (iy0 > a.y0) o.push({x0: a.x0, y0: a.y0, x1: a.x1, y1: iy0}); if (iy1 < a.y1) o.push({x0: a.x0, y0: iy1, x1: a.x1, y1: a.y1});
+  if (ix0 > a.x0) o.push({x0: a.x0, y0: iy0, x1: ix0, y1: iy1}); if (ix1 < a.x1) o.push({x0: ix1, y0: iy0, x1: a.x1, y1: iy1}); return o; };
+const union1111 = rs => { let ps = []; (rs || []).forEach(h => { if (!(h && h.x1 > h.x0 && h.y1 > h.y0)) return; let q = [{x0: h.x0, y0: h.y0, x1: h.x1, y1: h.y1}]; ps.forEach(o => { q = q.flatMap(x => sub1111(x, o)); }); ps = ps.concat(q); }); return ps; };
+const minus1111 = (ps, rs) => { (rs || []).forEach(r => { if (r && r.x1 > r.x0 && r.y1 > r.y0) ps = ps.flatMap(x => sub1111(x, r)); }); return ps; };
+const cutZones1111 = zs => (zs || []).filter(z => zoneCutQ198(z) && z.x1 - z.x0 >= 100 && z.y1 - z.y0 >= 100);
+function zoneCutOf1111(zones, recs){   /* zoneFinCut と同じ（浴室・土間の足元−床の範囲と重なる所）を、渡した階のデータで */
+  return area1111(minus1111(union1111(cutZones1111(zones)), recs));
+}
+function hideCut1111(hides, recs, zones){   /* 階段の下・穴のうち、床の範囲にも浴室・土間にも入っていない所（そこは標準の床に入っている） */
+  return area1111(minus1111(minus1111(union1111(hides), recs), cutZones1111(zones)));
+}
+function hideFin1111(bb){   /* 今読み込まれている階の、階段の下＋穴（bb＝部屋の外形の四角で切る時） */
   try {
-    const P = window.__pf775, Q = window.__pure765;   /* __pf775＝階ごとに数える時の2階。__pure765＝外周が同じ2階建を1階にまとめて数える時（2階の床の範囲は足していないので、穴は丸ごと標準の床に入っている） */
-    const dn = (P && P.i === 1) ? P.a : (!P && Q && Q.a) ? Q.a : null; if (!dn) return 0;
-    const sub = (a, r) => { const ix0 = Math.max(a.x0, r.x0), ix1 = Math.min(a.x1, r.x1), iy0 = Math.max(a.y0, r.y0), iy1 = Math.min(a.y1, r.y1); if (ix0 >= ix1 || iy0 >= iy1) return [a]; const o = [];
-      if (iy0 > a.y0) o.push({x0: a.x0, y0: a.y0, x1: a.x1, y1: iy0}); if (iy1 < a.y1) o.push({x0: a.x0, y0: iy1, x1: a.x1, y1: a.y1});
-      if (ix0 > a.x0) o.push({x0: a.x0, y0: iy0, x1: ix0, y1: iy1}); if (ix1 < a.x1) o.push({x0: ix1, y0: iy0, x1: a.x1, y1: iy1}); return o; };
-    let ps = [];
-    stairRects1108(dn.tenken, "hole", false).forEach(h => { let q = [h]; ps.forEach(o => { q = q.flatMap(x => sub(x, o)); }); ps = ps.concat(q); });   /* 穴どうしの重なりは1回 */
-    const cutBy = (P && P.i === 1) ? (S.tatami || []).concat((S.zones || []).filter(z => zoneCutQ198(z))) : ((Q.b && Q.b.zones) || []).filter(z => z && (z.k === "ub" || z.k === "toilet") && zoneCutQ198(z));
-    cutBy.forEach(r => { if (r && r.x1 > r.x0 && r.y1 > r.y0) ps = ps.flatMap(x => sub(x, r)); });   /* 床の範囲・浴室・土間は、もう引いてある */
-    return ps.reduce((a, x) => a + (x.x1 - x.x0) * (x.y1 - x.y0), 0) / 1e6;
+    const F = window.__fl1111, below = F ? F.below : null;
+    let hs = stairRects1108(S.tenken, "under", false).concat(below ? stairRects1108(below.tenken, "hole", false) : []);
+    if (bb) hs = hs.map(h => ({x0: Math.max(h.x0, bb.x0), y0: Math.max(h.y0, bb.y0), x1: Math.min(h.x1, bb.x1), y1: Math.min(h.y1, bb.y1)})).filter(h => h.x1 > h.x0 && h.y1 > h.y0);
+    return hs.length ? hideCut1111(hs, S.tatami, S.zones) : 0;
   } catch(e){ return 0; }
 }
-function tell1108(rep){   /* 直した所を、画面の上に理由と一緒に出す（押すか12秒で消える） */
+function finCut1111(){   /* 標準の床（延床）から引く量の合計：床の範囲＋浴室・土間＋階段の下・穴 */
+  const Q = window.__pure765;
+  if (Q && Q.a && Q.b){
+    try {
+      const st = Q.a.tenken;
+      return area1111(Q.a.tatami) + zoneCutOf1111(Q.a.zones, Q.a.tatami) + hideCut1111(stairRects1108(st, "under", false), Q.a.tatami, Q.a.zones)
+           + upCut1111();
+    } catch(e){ console.warn("CAD-1112 finCut", e); }
+  }
+  return tatArea() + zoneFinCut() + hideFin1111();
+}
+function upCut1111(){   /* 外周が同じ2階建の2階の分：2階の床の範囲＋2階の浴室・土間＋階段の穴 */
+  const Q = window.__pure765; if (!Q || !Q.a || !Q.b) return 0;
+  try { return area1111(Q.b.tatami) + zoneCutOf1111(Q.b.zones, Q.b.tatami) + hideCut1111(stairRects1108(Q.a.tenken, "hole", false), Q.b.tatami, Q.b.zones); } catch(e){ return 0; }
+}
+function withUp1111(fn){   /* 外周が同じ2階建の時、床の行（張る床・畳の枚数）を数える間だけ、2階の床の範囲も足して数える（面積・枚数を足すだけで、形は使わない） */
+  const Q = window.__pure765, up = Q && Q.b && Array.isArray(Q.b.tatami) ? Q.b.tatami.filter(r => r && r.x1 > r.x0 && r.y1 > r.y0) : [];
+  if (!up.length) return fn();
+  const sv = S.tatami; S.tatami = (sv || []).concat(up);
+  try { return fn(); } finally { S.tatami = sv; }
+}
+function upTrim1111(work){   /* 外周が同じ2階建の2階の畳框・畳寄せ・座上げ：2階の壁・ゾーンで部屋を見て数える（行の名前の頭に「2階」） */
+  const Q = window.__pure765; if (!Q || !Q.b || !(Q.b.tatami || []).length || !HB.__trimRows) return;
+  const sv = {t: S.tatami, p: S.parts2D, z: S.zones};
+  S.tatami = Q.b.tatami; S.parts2D = Q.b.parts2D || []; S.zones = Q.b.zones || [];
+  try { HB.__trimRows(function(){ const a = Array.prototype.slice.call(arguments); a[1] = "2階 " + a[1]; return work.apply(null, a); }); }
+  catch(e){ console.warn("CAD-1112 upTrim", e); }
+  finally { S.tatami = sv.t; S.parts2D = sv.p; S.zones = sv.z; }
+}function tell1108(rep){   /* 直した所を、画面の上に理由と一緒に出す（押すか12秒で消える） */
   try {
     if (!rep || !rep.length || typeof document === "undefined") return;
     const NM = { flComp: "フローリング", flSheet: "フローリング", floorFin: "フロアタイル", flCF: "クッションフロア", flMuku: "無垢板15ミリ", flMuku30: "無垢板30ミリ", flHerring: "ヘリンボーン", flCarpet: "タイルカーペット", flDoma: "土間", tatami: "畳" };   /* 開いた直後は FLPAT789 がまだ無い */
