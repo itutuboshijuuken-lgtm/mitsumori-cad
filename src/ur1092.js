@@ -40,6 +40,15 @@
     "#loupe811[data-mode=\"grab\"] .ctr1096{display:none!important}",
     /* CAD-1097（翔伍 12/14「床を選ぶ時だけ床を表示する」）：図面の床の絵（部屋の床の柄・畳）と床の凡例は、［床］で床を選んでいる時だけ画面に出す。印刷・図面集・立体・見積は変えない */
     "@media screen{body:not(.fl1097) #zumenRoot svg g[data-fl789],body:not(.fl1097) #zumenRoot svg [data-flleg1097],body:not(.fl1097) #loupe811 g[data-fl789],body:not(.fl1097) #loupe811 [data-flleg1097]{display:none!important}}",
+    "#flstrip1100{flex:0 0 auto;padding:4px 6px 2px;background:#fff;border-top:1px solid #D5D9DF}",
+    "#flstrip1100 .t{font:700 11px/14px system-ui,-apple-system,sans-serif;color:#4B5563;margin:0 2px 3px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}",
+    "#flstrip1100 .r{display:flex;gap:5px}",
+    "#flstrip1100 button{flex:1 1 0;min-width:0;display:flex;flex-direction:column;align-items:center;gap:2px;padding:3px 2px;border-radius:8px;border:1px solid #D5D9DF;background:#fff;color:#1F2937;font:inherit}",
+    "#flstrip1100 button.on{border:2px solid #1F2937;background:#F3F4F6}",
+    "#flstrip1100 .sw{display:block;width:100%;max-width:56px;height:30px;border-radius:4px;overflow:hidden;border:1px solid #9CA3AF}",
+    "#flstrip1100 .sw svg{display:block;width:100%;height:100%}",
+    "#flstrip1100 .sw.more{border-style:dashed;font:800 20px/28px system-ui,sans-serif;text-align:center;color:#4B5563}",
+    "#flstrip1100 .n{font:700 10px/12px system-ui,-apple-system,sans-serif;text-align:center;white-space:normal;word-break:keep-all;overflow-wrap:anywhere;min-height:24px}",
     /* 図面の上の文字は、戻す・進めるの下から出す（重ねない） */
     "#zumenRoot #k2Msg,#zumenRoot #k3Msg{top:62px!important}",
     /* 立体の「上から」の［屋根をのせる］は右へ */
@@ -80,7 +89,57 @@
       var b = document.getElementById("fl888Btn"); return !!(b && b.getAttribute("aria-pressed") === "true");
     } catch(e){ return false; }
   }
-  setInterval(function(){ try { document.body.classList.toggle("fl1097", flOn()); } catch(e){} }, 200);
+  /* ===== CAD-1100（翔伍 12/14「床選んだら図面の下に並べようか？タップしたらおける、違う床にしたい時はすぐ選び直せる」「床の表示オンオフ。オフの時はゆかはいじれない、ゆかに関する設定もでてこない」
+     「よく使う物だけ表示して、ヘリンボーンとか頼まれたら施工側はめんどくさいから隠しておきたい」）=====
+     ・［床］の札＝床の表示のオン・オフ（覚えておく）。オンの時だけ、図面と下の列の間に「よく使う床」が並ぶ
+     ・並びの床を押す＝その床を持つ（今までの凡例で持つのと同じ：部屋をトン＝部屋ぜんぶ／なぞる＝その所だけ・壁に吸い付く）。別の床を押せばすぐ持ち替え。もう一度押すと離す
+     ・ヘリンボーン・無垢板などは並べない（［＋ほか］から選べる）
+     ・オフの時：図面の床の柄・床の凡例を出さない。部屋の［仕上げ］にも床の項目を出さない */
+  var COMMON1100 = ["flCF", "flComp", "floorFin", "tatami", "flDoma"];
+  var FLON = false; try { FLON = localStorage.getItem("flOn1100") === "1"; } catch(e){}
+  function K3(){ return window.KAKU3 && KAKU3.fin; }
+  function armed1100(){ try { var F = K3(); return F && F.armed ? F.armed() : null; } catch(e){ return null; } }
+  function setFl(on){
+    FLON = !!on; try { localStorage.setItem("flOn1100", FLON ? "1" : "0"); } catch(e){}
+    if (!FLON){ try { var F = K3(); if (F && F.armed && F.armed()) F.arm(null); } catch(e){} }
+    paint1100();
+  }
+  window.FLON1100 = function(){ return FLON; };
+  function nm1100(k){ try { var P = window.FLPAT789; return (P && P.names && P.names[k]) || ({ flCF: "クッションフロア", flComp: "フローリング", floorFin: "フロアタイル", tatami: "畳", flDoma: "土間" })[k] || k; } catch(e){ return k; } }
+  function strip1100(){
+    var row = document.getElementById("kakuRow"); if (!row) return null;
+    var st = document.getElementById("flstrip1100");
+    if (!st){
+      st = document.createElement("div"); st.id = "flstrip1100";
+      var h = "<div class='t'>床を押して、部屋をトン（部屋ぜんぶ）／なぞる（その所だけ）</div><div class='r'>";
+      COMMON1100.forEach(function(k){ var sw = ""; try { sw = window.FLPAT789 && FLPAT789.svg ? FLPAT789.svg(k, 56, 30) : ""; } catch(e){} h += "<button type='button' data-fk1100='" + k + "'><span class='sw'>" + sw + "</span><span class='n'>" + nm1100(k) + "</span></button>"; });
+      h += "<button type='button' data-fk1100='more'><span class='sw more'>＋</span><span class='n'>ほかの床</span></button></div>";
+      st.innerHTML = h;
+      st.addEventListener("click", function(e){
+        var b = e.target && e.target.closest ? e.target.closest("[data-fk1100]") : null; if (!b) return;
+        var k = b.getAttribute("data-fk1100"), F = K3();
+        if (k === "more"){ try { if (F && F.armed && F.armed()) F.arm(null); } catch(x){} try { if (window.FL888 && FL888.open) FL888.open(); } catch(x){} return; }
+        try { if (!F || !F.arm) return; if (armed1100() === k) F.arm(null); else F.arm(k); } catch(x){}
+        paint1100();
+      });
+    }
+    if (st.parentNode !== row.parentNode || st.nextSibling !== row) row.parentNode.insertBefore(st, row);
+    return st;
+  }
+  function paint1100(){
+    try {
+      var b = document.getElementById("fl888Btn");
+      if (b && !b.dataset.w1100){ b.dataset.w1100 = "1"; b.onclick = function(e){ if (e){ e.preventDefault(); e.stopPropagation(); } setFl(!FLON); }; }
+      if (b) b.setAttribute("aria-pressed", FLON ? "true" : "false");
+      var st = strip1100(); if (st) st.style.display = FLON ? "" : "none";
+      var on = armed1100();
+      if (st) Array.prototype.forEach.call(st.querySelectorAll("[data-fk1100]"), function(x){ x.classList.toggle("on", x.getAttribute("data-fk1100") === on); });
+      /* 床を持っている時の帯（k3RectBar）は、並びと同じ事を言うので、並びが出ている間は図面に被せない */
+      var kb = document.getElementById("k3RectBar"); if (kb && FLON && on) kb.style.display = "none";
+      document.body.classList.toggle("fl1097", FLON || flOn());
+    } catch(e){}
+  }
+  setInterval(paint1100, 250);
   setInterval(function(){ try { tick(); } catch(e){} }, 400);
   try { tick(); } catch(e){}
   window.UR1092 = { tick: tick };

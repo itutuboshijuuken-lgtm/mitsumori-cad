@@ -1662,6 +1662,7 @@
     if (isRf() && typeof roomFinSheet === "function") rows[0].btns.push({ t: "床ぜんぶ", sub: "張り替え・重ね張りなど", fn: function(){ $("modal").hidden = true; roomFinSheet(r); } });
     else if (HB && typeof HB.__ltSeg50 === "function") rows[0].btns.push({ t: "床ぜんぶ", sub: "平面図の床は、下の［床］ボタンから変えます", fn: function(){ $("modal").hidden = true; if (window.FL888) FL888.flash(); } });   /* CAD-888：平面図の床の入口は［床］ボタンに一本化（翔伍 12/03） */
     rows[0].btns.push({ t: "床の一部分だけ", sub: "キッチンの足元だけCF など。指でなぞって囲む", fn: function(){ kindSheet744(function(fk, nm){ $("modal").hidden = true; startRect744(fk, nm); }); } });
+    if (window.FLON1100 && !FLON1100()) rows[0].btns = [];   /* CAD-1100：床の表示がオフの時は、床の項目を出さない（翔伍「オフにしてる時はゆかはいじれない、ゆかに関する設定もでてこない」） */
     if (wc) rows[1].btns.push({ t: "壁ぜんぶ", sub: "この部屋の壁（クロス・塗り壁など）", fn: function(){ WCAT828.pick(r, "w", null, back); } });
     rows[1].btns.push({ t: "一面だけ", sub: "テレビの裏だけタイル など", fn: function(){ $("modal").hidden = true; say("変えたい壁を押して、［この壁だけ］を押してください"); } });
     if (wc) rows[2].btns.push({ t: "天井ぜんぶ", sub: "この部屋の天井", fn: function(){ WCAT828.pick(r, "c", null, back); } });
