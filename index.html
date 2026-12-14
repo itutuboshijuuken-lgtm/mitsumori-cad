@@ -5218,6 +5218,48 @@ function withUp1111(fn){   /* 外周が同じ2階建の時、床の行（張る�
   const sv = S.tatami; S.tatami = (sv || []).concat(up);
   try { return fn(); } finally { S.tatami = sv; }
 }
+/* ===== CAD-1120（翔伍 12/15「ドアの下のフローリングどうなってる？見切りあるか無いかわかりにくいし、なんでそこだけ色が明るい？2重で見積もりしてないか？」） =====
+   ドアごとに見切りが入るかを決める（立体の帯と見積の見切り材を同じにする）：
+   ・両側の床が違う（種類・品番）→ 見切り
+   ・同じ床でも、床見切り「あり」で板の向きが部屋ごとに変わる所 → 見切り（向きが同じ＝収納とその部屋 などは通す）
+   ・床見切り「なし」で同じ床 → フローリングを通す（見切りなし）
+   ・どちらかが畳 → 敷居・畳寄せの決まり（ここでは数えない）
+   床の面積は前から両側の床の範囲を壁の芯で突き合わせて数えていて、二重ではない（立体のドアの下の床は絵だけ）。 */
+function dirAt1120(x, y){   /* その点の板の向き（V/H）。床見切り「なし」は家じゅう同じ */
+  try { const J = window.__judge582 && window.__judge582(); if (!J) return null; if (J.mode582 === "nashi") return "U"; const ri = J.roomIdxAt(x, y); return ri >= 0 && J.infos[ri] ? (J.infos[ri].vert ? "V" : "H") : null; } catch(e){ return null; }
+}
+function floorAt1120(x, y){   /* その点の床：{k, p}（種類・品番）。範囲が無い所は標準の床 */
+  const rs = S.tatami || [];
+  for (let i = rs.length - 1; i >= 0; i--){ const r = rs[i]; if (r && x > r.x0 && x < r.x1 && y > r.y0 && y < r.y1) return {k: r.fk || "tatami", p: r.tk388 || ""}; }
+  return {k: S.flType === "flSheet" ? "flComp" : (S.flType || "floorFin"), p: S.tk388 || ""};
+}
+function doorMikiri1120(bb){   /* 今の階の建具（間仕切りに付く・床まで）ごとに {x, y, w, need, why} */
+  const out = [];
+  (S.sashes || []).forEach(s => {
+    if (!s || s.fl2 || s.fl === 2 || !s.host || s.host.t !== "p" || !/室内ドア|クローゼット|開口|襖|障子/.test(String(s.cat || "") + String(s.name || ""))) return;
+    if (typeof sState === "function"){ try { if (sState(s) === "remove") return; } catch(e){} }
+    const q = (S.parts2D || [])[s.host.i]; if (!q) return;
+    const L = Math.hypot(q.x2 - q.x1, q.y2 - q.y1); if (!(L > 1)) return;
+    const ux = (q.x2 - q.x1) / L, uy = (q.y2 - q.y1) / L, w = +s.w || 0, o0 = Math.max(0, Math.min(+s.pos || 0, Math.max(0, L - w))), m = o0 + w / 2;
+    const x = q.x1 + ux * m, y = q.y1 + uy * m;
+    if (bb && !(x > bb.x0 - 150 && x < bb.x1 + 150 && y > bb.y0 - 150 && y < bb.y1 + 150)) return;
+    const g = 100, ax = x - uy * g, ay = y + ux * g, bx = x + uy * g, by = y - ux * g, A = floorAt1120(ax, ay), B = floorAt1120(bx, by);
+    if (A.k === "tatami" || B.k === "tatami") return;
+    let need = false, why = "";
+    if (A.k !== B.k || A.p !== B.p){ need = true; why = "床が違う"; }
+    else { const da = dirAt1120(ax, ay), db = dirAt1120(bx, by); if (da && db && da !== db){ need = true; why = "板の向きが変わる"; } }
+    out.push({x, y, ux, uy, w: w * (s.n || 1), need, why});
+  });
+  return out;
+}
+function doorMikiriAll1120(bb){   /* 見積用：外周が同じ2階建（2階を1階にまとめて数える）の時は、1階・2階それぞれのデータに入れ替えて数える（まとめた壁だと部屋の分かれ方が変わるため） */
+  const Q = window.__pure765;
+  if (bb || !Q || !Q.a || !Q.b) return doorMikiri1120(bb);
+  const one = D => { const sv = {t: S.tatami, p: S.parts2D, z: S.zones, s: S.sashes, n: S.roomNames}; S.tatami = D.tatami || []; S.parts2D = D.parts2D || []; S.zones = D.zones || []; S.sashes = D.sashes || []; S.roomNames = D.roomNames || [];   /* 部屋の名前も（収納は属する部屋の板の向き） */
+    try { return doorMikiri1120(); } catch(e){ return []; } finally { S.tatami = sv.t; S.parts2D = sv.p; S.zones = sv.z; S.sashes = sv.s; S.roomNames = sv.n; } };
+  return one(Q.a).concat(one(Q.b));
+}
+window.doorMikiri1120 = doorMikiri1120; window.dirAt1120 = dirAt1120;
 function noHaba1116(bb){   /* CAD-1117（翔伍 12/15「畳寄せの上に巾木回すかもえらべるように。綾羅木は回さない」）：巾木を回さない畳の壁ぎわの長さ（mm）。巾木の見積から引く。外周が同じ2階建は2階の畳も足す */
   if (!HB.__tatEdges1116) return 0;
   let m = 0;
@@ -8926,12 +8968,17 @@ function calc00(){
     if (zh936){ zouMat936(zh936, hl * 1000, "幅木（材料）", `まわり${HB.__uchi958 ? "（内々）" : ""} ${fmt(perTotal / 1000, 1)}m − 出入口 ${fmt(cut / 1000, 1)}m${nhT} ＋15%余裕 ＝ ${fmt(hl, 1)}m`, 99999); work("habakiWork", "幅木 取付手間", hl, "m", `${fmt(hl, 1)}m × ${fmt(workP("habakiWork").p)}円`); }
     else { work("habaki", "幅木（材料）", hl, "m", `まわり${HB.__uchi958 ? "（内々）" : ""} ${fmt(perTotal / 1000, 1)}m − 出入口 ${fmt(cut / 1000, 1)}m${nhT} ＋15%余裕 ＝ ${fmt(hl, 1)}m × ${fmt(workP("habaki").p)}円`); work("habakiWork", "幅木 取付手間", hl, "m", `${fmt(hl, 1)}m × ${fmt(workP("habakiWork").p)}円`); }
     const doors = o ? o.doors : S.sashes.filter(s => /室内ドア|クローゼット|玄関|勝手口/.test(s.cat)).reduce((a, s) => a + s.w * s.n, 0);
-    const mk = o ? Math.max(1, Math.ceil((doors + 1820 * nFloors * 0.5) / 1800 * 1.5)) : Math.max(3, Math.ceil((doors + 1820 * nFloors) / 1800 * 1.5));
+    /* CAD-1120：見切りはドアごとに決めた所（床が違う・板の向きが変わる）の幅で数える。前は建具の幅の合計＋階ごとに1.82m を ×1.5 した大まかな本数だった */
+    let dmk = null; try { dmk = doorMikiriAll1120(o && o.bb); } catch(e){ dmk = null; }
+    const mkW = dmk ? dmk.filter(d => d.need).reduce((a, d) => a + d.w, 0) : 0;
+    const mk = dmk ? (mkW > 0 ? Math.max(1, Math.ceil(mkW / 1800 * 1.1)) : 0) : (o ? Math.max(1, Math.ceil((doors + 1820 * nFloors * 0.5) / 1800 * 1.5)) : Math.max(3, Math.ceil((doors + 1820 * nFloors) / 1800 * 1.5)));
+    const mkT1120 = dmk ? `ドアの下（床が違う・板の向きが変わる所）${fmt(mkW / 1000, 1)}m` : "出入口・床の切り替え用";
+    if (mk > 0)
     { const tkm388 = (typeof tkEntry388A === "function") ? tkEntry388A(S.tkMikiri388) : null;   /* CAD-388：見切り材の定価を選んでいる間は定価×掛率（行の数え方は従来どおり） */
       const zm936 = (S.zou936 && S.zou936.mikiri) || !tkm388 ? zouPick936("mikiri") : null;   /* CAD-936：選んだ見切り（無ければ床に合わせて自動） */
-      if (zm936){ zouMat936(zm936, mk * 1800, "見切り材（材料）", `出入口・床の切り替え用 ${mk}本分（1.8m換算・余裕込み）`, 1800); work("mikiriWork", "見切り材 取付手間", mk, "本", `${mk}本（1.8m換算） × ${fmt(workP("mikiriWork").p)}円`); }
-      else if (tkm388){ const um388 = tkUnit379(tkm388); work("mikiriWork", "見切り材 取付手間", mk, "本", `${mk}本 × ${fmt(workP("mikiriWork").p)}円`); rows.push({name: `見切り材（材料：${tkm388.maker} ${tkm388.name}）`, spec: `出入口・床の切り替え用 ${mk}本（余裕込み）× ${fmt(um388)}円（定価${fmt(tkm388.price)}円 × 掛率${fmt(tkRatePct379(tkm388.maker), 1)}%・${tkm388.maker}）`, qty: "", cost: um388 * mk, avg: false, fix: {kind: "teika379", maker: tkm388.maker}, q: mk}); }
-      else { work("mikiri", "見切り材（材料）", mk, "本", `出入口・床の切り替え用 ${mk}本（余裕込み）× ${fmt(workP("mikiri").p)}円`); work("mikiriWork", "見切り材 取付手間", mk, "本", `${mk}本 × ${fmt(workP("mikiriWork").p)}円`); } }
+      if (zm936){ zouMat936(zm936, mk * 1800, "見切り材（材料）", `${mkT1120} ${mk}本分（1.8m換算・余裕込み）`, 1800); work("mikiriWork", "見切り材 取付手間", mk, "本", `${mk}本（1.8m換算） × ${fmt(workP("mikiriWork").p)}円`); }
+      else if (tkm388){ const um388 = tkUnit379(tkm388); work("mikiriWork", "見切り材 取付手間", mk, "本", `${mk}本 × ${fmt(workP("mikiriWork").p)}円`); rows.push({name: `見切り材（材料：${tkm388.maker} ${tkm388.name}）`, spec: `${mkT1120} ${mk}本（余裕込み）× ${fmt(um388)}円（定価${fmt(tkm388.price)}円 × 掛率${fmt(tkRatePct379(tkm388.maker), 1)}%・${tkm388.maker}）`, qty: "", cost: um388 * mk, avg: false, fix: {kind: "teika379", maker: tkm388.maker}, q: mk}); }
+      else { work("mikiri", "見切り材（材料）", mk, "本", `${mkT1120} ${mk}本（余裕込み）× ${fmt(workP("mikiri").p)}円`); work("mikiriWork", "見切り材 取付手間", mk, "本", `${mk}本 × ${fmt(workP("mikiriWork").p)}円`); } }
   }
   function okiRows(a, perim){
     const nA = Math.ceil(a * 7 * 1.1), nB = Math.ceil(a / 1.092 * 1.05);
@@ -9532,7 +9579,7 @@ function calc00(){
     } else {
       roomStats(ch).forEach(m => {
         const poly = [[m.bb.x0, m.bb.y0], [m.bb.x1, m.bb.y0], [m.bb.x1, m.bb.y1], [m.bb.x0, m.bb.y1]];
-        scopes.push({label: `${roomLbl(m.r)}　${fmt(m.area, 1)}㎡`, cid: m.cid, area: m.area, ca: m.ca, wallN: m.wall, ff: m.f, rp: (m.rr && (m.f !== "none" || (m.rr.yk && Object.keys(m.rr.yk).some(k => m.rr.yk[k]))) && window.RR959) ? RR959.plan(m.rr, m.area) : null,   /* CAD-959：3Dで選んだ床。CAD-965：床は工事なしでも床下だけ選んだ部屋は入れる */ fw: m.w, fc: m.c, wc: m.wc, cl: m.cl, ft: m.ft, wm: m.wm || S.rfWallMat, cm: m.cm || S.rfCeilMat, ccur: m.cc || S.rfCeilCur || "board", maw: m.mw ? m.mw === "yes" : !!S.rfMawari, tat: m.tat, zcut: m.zcut || 0, hid: hideFin1111(m.bb), nhb: noHaba1116(m.bb), ecu: cuts198.roomFloor[m.cid] || 0, ccW: cuts198.roomW[m.cid] || 0, ccC: cuts198.roomC[m.cid] || 0, perOki: m.per, perHab: Math.max(0, m.per - uchiDed958(m)), uchi958: uchiDed958(m) > 0, dim: (q => [q.w, q.h])(coreBB951(m)), sd954: sides954(coreBB951(m)), lbl951: roomLbl(m.r), hab: {cut: m.cut, doors: m.doors}, jr: () => joistRuns(m.bb.w >= m.bb.h, poly, m.bb)});
+        scopes.push({label: `${roomLbl(m.r)}　${fmt(m.area, 1)}㎡`, cid: m.cid, area: m.area, ca: m.ca, wallN: m.wall, ff: m.f, rp: (m.rr && (m.f !== "none" || (m.rr.yk && Object.keys(m.rr.yk).some(k => m.rr.yk[k]))) && window.RR959) ? RR959.plan(m.rr, m.area) : null,   /* CAD-959：3Dで選んだ床。CAD-965：床は工事なしでも床下だけ選んだ部屋は入れる */ fw: m.w, fc: m.c, wc: m.wc, cl: m.cl, ft: m.ft, wm: m.wm || S.rfWallMat, cm: m.cm || S.rfCeilMat, ccur: m.cc || S.rfCeilCur || "board", maw: m.mw ? m.mw === "yes" : !!S.rfMawari, tat: m.tat, zcut: m.zcut || 0, hid: hideFin1111(m.bb), nhb: noHaba1116(m.bb), ecu: cuts198.roomFloor[m.cid] || 0, ccW: cuts198.roomW[m.cid] || 0, ccC: cuts198.roomC[m.cid] || 0, perOki: m.per, perHab: Math.max(0, m.per - uchiDed958(m)), uchi958: uchiDed958(m) > 0, dim: (q => [q.w, q.h])(coreBB951(m)), sd954: sides954(coreBB951(m)), lbl951: roomLbl(m.r), hab: {cut: m.cut, doors: m.doors, bb: m.bb}, jr: () => joistRuns(m.bb.w >= m.bb.h, poly, m.bb)});
         { const rq1033 = (m.rr && m.rr.rect && m.f !== "none" && window.RR959 && RR959.rectA) ? RR959.rectA(m.r, m.rr.rect) : null;   /* CAD-1033：床は一部だけ（四角）。床の量はその広さ・天井と壁は部屋ぜんぶのまま */
           if (rq1033){ const sc9 = scopes[scopes.length - 1]; sc9.ca = m.ca || m.area; sc9.area = rq1033.a; sc9.rp = RR959.plan(m.rr, rq1033.a); sc9.tat = 0; sc9.zcut = 0; sc9.ecu = 0; sc9.perOki = 2 * (rq1033.w + rq1033.h) / 1000; sc9.dim = [rq1033.w, rq1033.h]; sc9.jr = () => joistRuns(rq1033.w >= rq1033.h, rq1033.poly, rq1033.bb); sc9.label += `（床は一部 ${fmt(rq1033.a, 1)}㎡）`; } }
       });
@@ -48424,7 +48471,16 @@ body #st2 #zRow button:is(#zUndoBtn,#zRedoBtn):disabled{opacity:.6}
         if (Math.abs(q.ux) > .01 && Math.abs(q.uy) > .01) return;   /* 斜めの壁は今まで通り */
         var nx = -q.uy, ny = q.ux, h = q.th / 2, sm = (q.s0 + q.s1) / 2, mx = q.a[0] + q.ux * sm, my = q.a[1] + q.uy * sm, g = h + 40;
         var ax = mx - nx * g, ay = my - ny * g, bx = mx + nx * g, by = my + ny * g, A = flAt(ax, ay), B = flAt(bx, by);
-        if (!A || !B || lvOf(M, ax, ay) || lvOf(M, bx, by) || (A.k === B.k && A.hex === B.hex)) return;
+        if (!A || !B || lvOf(M, ax, ay) || lvOf(M, bx, by)) return;
+        /* CAD-1120：見切りの帯（見積の見切り材と同じ決まり）。床が違う所、同じ床でも床見切り「あり」で板の向きが変わる所。畳の側は今まで通り敷居 */
+        var same20 = A.k === B.k && A.hex === B.hex, mk20 = false;
+        if (A.k !== "tatami" && B.k !== "tatami"){
+          if (!same20) mk20 = true;
+          else if (window.dirAt1120 && (rd.fi == null || typeof S === "undefined" || rd.fi === (S.fi || 0))){ var da20 = window.dirAt1120(ax, ay), db20 = window.dirAt1120(bx, by); mk20 = !!(da20 && db20 && da20 !== db20); }
+        }
+        if (mk20){ var mc0x = q.a[0] + q.ux * q.s0 + nx * (q.t - 15), mc0y = q.a[1] + q.uy * q.s0 + ny * (q.t - 15), mc1x = q.a[0] + q.ux * q.s1 + nx * (q.t + 15), mc1y = q.a[1] + q.uy * q.s1 + ny * (q.t + 15);
+          unit("t:mk1120:" + q.id, "thing", { id: "mk1120:" + q.id, list: "mk1120", k: "flMuku", hex: "#9c7a4e", x0: Math.min(mc0x, mc1x), y0: Math.min(mc0y, mc1y), x1: Math.max(mc0x, mc1x), y1: Math.max(mc0y, mc1y), tg: A.tg, zz: 7 }); }
+        if (same20) return;
         var e = Math.max(h, Math.abs(q.t)) + 2;
         [[A, -e, q.t], [B, q.t, e]].forEach(function(p, j){
           var src = p[0]; if (p[2] - p[1] < 1) return;
@@ -67685,7 +67741,7 @@ window.AREA816 = { get: function(){
 <script id="upd855">
 /* CAD-855：新しい版へ自動で切り替える。公開のたびに、この番号と version.json の番号をそろえる */
 (function(){
-  var V = "CAD-1119", K = "cadUpd855";
+  var V = "CAD-1120", K = "cadUpd855";
   window.APP_VER = V;
   function num(v){ var m = String(v || "").match(/(\d+)/); return m ? +m[1] : 0; }
   function go(v){ try { if (typeof save === "function") save(); } catch(e){} try { sessionStorage.setItem(K, v); } catch(e){} var c = ""; try { c = new URLSearchParams(location.search).get("cat") || ""; } catch(e){} location.replace(location.pathname + "?v=" + encodeURIComponent(v) + (c ? "&cat=" + encodeURIComponent(c) : "") + location.hash); }

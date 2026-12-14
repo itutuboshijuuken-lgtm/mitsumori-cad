@@ -423,6 +423,48 @@ function withUp1111(fn){   /* 外周が同じ2階建の時、床の行（張る�
   const sv = S.tatami; S.tatami = (sv || []).concat(up);
   try { return fn(); } finally { S.tatami = sv; }
 }
+/* ===== CAD-1120（翔伍 12/15「ドアの下のフローリングどうなってる？見切りあるか無いかわかりにくいし、なんでそこだけ色が明るい？2重で見積もりしてないか？」） =====
+   ドアごとに見切りが入るかを決める（立体の帯と見積の見切り材を同じにする）：
+   ・両側の床が違う（種類・品番）→ 見切り
+   ・同じ床でも、床見切り「あり」で板の向きが部屋ごとに変わる所 → 見切り（向きが同じ＝収納とその部屋 などは通す）
+   ・床見切り「なし」で同じ床 → フローリングを通す（見切りなし）
+   ・どちらかが畳 → 敷居・畳寄せの決まり（ここでは数えない）
+   床の面積は前から両側の床の範囲を壁の芯で突き合わせて数えていて、二重ではない（立体のドアの下の床は絵だけ）。 */
+function dirAt1120(x, y){   /* その点の板の向き（V/H）。床見切り「なし」は家じゅう同じ */
+  try { const J = window.__judge582 && window.__judge582(); if (!J) return null; if (J.mode582 === "nashi") return "U"; const ri = J.roomIdxAt(x, y); return ri >= 0 && J.infos[ri] ? (J.infos[ri].vert ? "V" : "H") : null; } catch(e){ return null; }
+}
+function floorAt1120(x, y){   /* その点の床：{k, p}（種類・品番）。範囲が無い所は標準の床 */
+  const rs = S.tatami || [];
+  for (let i = rs.length - 1; i >= 0; i--){ const r = rs[i]; if (r && x > r.x0 && x < r.x1 && y > r.y0 && y < r.y1) return {k: r.fk || "tatami", p: r.tk388 || ""}; }
+  return {k: S.flType === "flSheet" ? "flComp" : (S.flType || "floorFin"), p: S.tk388 || ""};
+}
+function doorMikiri1120(bb){   /* 今の階の建具（間仕切りに付く・床まで）ごとに {x, y, w, need, why} */
+  const out = [];
+  (S.sashes || []).forEach(s => {
+    if (!s || s.fl2 || s.fl === 2 || !s.host || s.host.t !== "p" || !/室内ドア|クローゼット|開口|襖|障子/.test(String(s.cat || "") + String(s.name || ""))) return;
+    if (typeof sState === "function"){ try { if (sState(s) === "remove") return; } catch(e){} }
+    const q = (S.parts2D || [])[s.host.i]; if (!q) return;
+    const L = Math.hypot(q.x2 - q.x1, q.y2 - q.y1); if (!(L > 1)) return;
+    const ux = (q.x2 - q.x1) / L, uy = (q.y2 - q.y1) / L, w = +s.w || 0, o0 = Math.max(0, Math.min(+s.pos || 0, Math.max(0, L - w))), m = o0 + w / 2;
+    const x = q.x1 + ux * m, y = q.y1 + uy * m;
+    if (bb && !(x > bb.x0 - 150 && x < bb.x1 + 150 && y > bb.y0 - 150 && y < bb.y1 + 150)) return;
+    const g = 100, ax = x - uy * g, ay = y + ux * g, bx = x + uy * g, by = y - ux * g, A = floorAt1120(ax, ay), B = floorAt1120(bx, by);
+    if (A.k === "tatami" || B.k === "tatami") return;
+    let need = false, why = "";
+    if (A.k !== B.k || A.p !== B.p){ need = true; why = "床が違う"; }
+    else { const da = dirAt1120(ax, ay), db = dirAt1120(bx, by); if (da && db && da !== db){ need = true; why = "板の向きが変わる"; } }
+    out.push({x, y, ux, uy, w: w * (s.n || 1), need, why});
+  });
+  return out;
+}
+function doorMikiriAll1120(bb){   /* 見積用：外周が同じ2階建（2階を1階にまとめて数える）の時は、1階・2階それぞれのデータに入れ替えて数える（まとめた壁だと部屋の分かれ方が変わるため） */
+  const Q = window.__pure765;
+  if (bb || !Q || !Q.a || !Q.b) return doorMikiri1120(bb);
+  const one = D => { const sv = {t: S.tatami, p: S.parts2D, z: S.zones, s: S.sashes, n: S.roomNames}; S.tatami = D.tatami || []; S.parts2D = D.parts2D || []; S.zones = D.zones || []; S.sashes = D.sashes || []; S.roomNames = D.roomNames || [];   /* 部屋の名前も（収納は属する部屋の板の向き） */
+    try { return doorMikiri1120(); } catch(e){ return []; } finally { S.tatami = sv.t; S.parts2D = sv.p; S.zones = sv.z; S.sashes = sv.s; S.roomNames = sv.n; } };
+  return one(Q.a).concat(one(Q.b));
+}
+window.doorMikiri1120 = doorMikiri1120; window.dirAt1120 = dirAt1120;
 function noHaba1116(bb){   /* CAD-1117（翔伍 12/15「畳寄せの上に巾木回すかもえらべるように。綾羅木は回さない」）：巾木を回さない畳の壁ぎわの長さ（mm）。巾木の見積から引く。外周が同じ2階建は2階の畳も足す */
   if (!HB.__tatEdges1116) return 0;
   let m = 0;

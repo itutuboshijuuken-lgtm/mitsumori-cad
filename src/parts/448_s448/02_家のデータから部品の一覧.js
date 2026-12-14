@@ -527,7 +527,16 @@
         if (Math.abs(q.ux) > .01 && Math.abs(q.uy) > .01) return;   /* 斜めの壁は今まで通り */
         var nx = -q.uy, ny = q.ux, h = q.th / 2, sm = (q.s0 + q.s1) / 2, mx = q.a[0] + q.ux * sm, my = q.a[1] + q.uy * sm, g = h + 40;
         var ax = mx - nx * g, ay = my - ny * g, bx = mx + nx * g, by = my + ny * g, A = flAt(ax, ay), B = flAt(bx, by);
-        if (!A || !B || lvOf(M, ax, ay) || lvOf(M, bx, by) || (A.k === B.k && A.hex === B.hex)) return;
+        if (!A || !B || lvOf(M, ax, ay) || lvOf(M, bx, by)) return;
+        /* CAD-1120：見切りの帯（見積の見切り材と同じ決まり）。床が違う所、同じ床でも床見切り「あり」で板の向きが変わる所。畳の側は今まで通り敷居 */
+        var same20 = A.k === B.k && A.hex === B.hex, mk20 = false;
+        if (A.k !== "tatami" && B.k !== "tatami"){
+          if (!same20) mk20 = true;
+          else if (window.dirAt1120 && (rd.fi == null || typeof S === "undefined" || rd.fi === (S.fi || 0))){ var da20 = window.dirAt1120(ax, ay), db20 = window.dirAt1120(bx, by); mk20 = !!(da20 && db20 && da20 !== db20); }
+        }
+        if (mk20){ var mc0x = q.a[0] + q.ux * q.s0 + nx * (q.t - 15), mc0y = q.a[1] + q.uy * q.s0 + ny * (q.t - 15), mc1x = q.a[0] + q.ux * q.s1 + nx * (q.t + 15), mc1y = q.a[1] + q.uy * q.s1 + ny * (q.t + 15);
+          unit("t:mk1120:" + q.id, "thing", { id: "mk1120:" + q.id, list: "mk1120", k: "flMuku", hex: "#9c7a4e", x0: Math.min(mc0x, mc1x), y0: Math.min(mc0y, mc1y), x1: Math.max(mc0x, mc1x), y1: Math.max(mc0y, mc1y), tg: A.tg, zz: 7 }); }
+        if (same20) return;
         var e = Math.max(h, Math.abs(q.t)) + 2;
         [[A, -e, q.t], [B, q.t, e]].forEach(function(p, j){
           var src = p[0]; if (p[2] - p[1] < 1) return;
