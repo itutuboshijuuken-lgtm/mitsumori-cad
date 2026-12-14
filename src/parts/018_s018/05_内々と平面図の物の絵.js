@@ -282,6 +282,10 @@ function tenkenSvg(o, i, P){
         const q0 = ay44 ? P([o.x - hx, Math.min(e0, e1)]) : P([Math.min(e0, e1), o.y - hy]), q1 = ay44 ? P([o.x + hx, Math.max(e0, e1)]) : P([Math.max(e0, e1), o.y + hy]);
         const rx = Math.min(q0[0], q1[0]), ry = Math.min(q0[1], q1[1]), rw = Math.max(1.6, Math.abs(q1[0] - q0[0])), rh = Math.max(1.6, Math.abs(q1[1] - q0[1]));
         g += t === "plate" ? `<rect x="${rx}" y="${ry}" width="${rw}" height="${rh}" fill="${col}"/>` : `<rect x="${rx}" y="${ry}" width="${rw}" height="${rh}" fill="${t === "sode" ? "#8A9099" : "none"}" stroke="#5B6673" stroke-width="1" ${t === "tare" ? 'stroke-dasharray="3 2"' : ""}/>`; }); } catch(e){}
+    if (mk && (o.hp1118 === "shita" || o.hp1118 === "kabe")){ try {   /* CAD-1118：ハンガーパイプ（奥の壁から300・一点鎖線） */
+      const DV = ({ n: [0, -1], s: [0, 1], e: [1, 0], w: [-1, 0] })[o.dir] || [0, -1], ay18 = o.dir === "e" || o.dir === "w", dep = ay18 ? 2 * hx : 2 * hy, off = Math.min(300, dep - 40);
+      const pc = ay18 ? o.x + DV[0] * hx - DV[0] * off : o.y + DV[1] * hy - DV[1] * off, p0 = ay18 ? P([pc, o.y - hy + 20]) : P([o.x - hx + 20, pc]), p1 = ay18 ? P([pc, o.y + hy - 20]) : P([o.x + hx - 20, pc]);
+      g += `<line x1="${p0[0]}" y1="${p0[1]}" x2="${p1[0]}" y2="${p1[1]}" stroke="#4B5563" stroke-width="1.2" stroke-dasharray="10 3 2 3"/>`; } catch(e){} }
     g += `<text x="${cx}" y="${ins ? cy - 1 : y0 + H2 + 11}" text-anchor="middle" class="halo" style="font-size:9px;font-weight:800;fill:${col}">${mk ? "枕棚" : "中段"}</text><text x="${cx}" y="${ins ? cy + 9 : y0 + H2 + 21}" text-anchor="middle" class="halo" style="font-size:8px;font-weight:700;fill:${col}">H${fmt(o.h || 0)}</text></g>`;
     if (isSel && Date.now() - flashAt < 2500){ g += pulseAt([cx, cy]); flashClear(); }
     return g;
@@ -676,11 +680,14 @@ function shelfSheet(i){
     $("mbox").innerHTML = `<h3>${nm}の寸法</h3>
     <h3 style="font-size:14px;margin:8px 0 4px">高さ（床から）</h3><div style="${grid}">${HH.map(v => chip("h", v, o.h)).join("")}${chip("h", "pad", 0, "数字で")}</div>
     <h3 style="font-size:14px;margin:8px 0 4px">幅（壁に沿って）</h3><div style="${grid}">${W.map(v => chip("w", v, o.w)).join("")}${chip("w", "pad", 0, "数字で")}</div>
-    <h3 style="font-size:14px;margin:8px 0 4px">奥行</h3><div style="${grid}">${D.map(v => chip("d", v, o.d)).join("")}${chip("d", "pad", 0, "数字で")}</div>
+    <h3 style="font-size:14px;margin:8px 0 4px">奥行</h3><div style="${grid}">${D.map(v => chip("d", v, o.d)).join("")}${chip("d", "pad", 0, "数字で")}</div>${mk ? `
+    <h3 style="font-size:14px;margin:8px 0 4px">ハンガーパイプ</h3><div style="${grid}">${chip("hp", "none", o.hp1118 || "none", "付けない")}${chip("hp", "shita", o.hp1118 || "none", "棚の下")}${chip("hp", "kabe", o.hp1118 || "none", "壁付け")}</div>
+    <p class="hint" style="margin:4px 0 0">棚の下＝棚板にブラケット／壁付け＝両端の壁にソケット（裏に下地合板）</p>` : ""}
     <div class="row" style="margin-top:12px"><button class="btn pri" id="shOk" type="button">閉じる</button></div>`;
     $("shOk").onclick = () => { $("modal").hidden = true; };
     $("mbox").querySelectorAll("[data-sh]").forEach(b => b.onclick = () => {
       const g = b.dataset.sh, v = b.dataset.v;
+      if (g === "hp"){ pushUndo(); if (v === "none") delete o.hp1118; else o.hp1118 = v; save(); drawPlan(); render(); return; }   /* CAD-1118 */
       const apply = x => { pushUndo(); if (g === "h") o.h = x; else if (g === "w") o.w = x; else if (g === "d") ctShift(o, x); try { moveTenken(o, 0, 0); } catch(er){} save(); drawPlan(); render(); };
       if (v === "pad"){
         $("modal").hidden = true;

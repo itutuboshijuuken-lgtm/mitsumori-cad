@@ -637,6 +637,18 @@ function fxRows(work, sheet){
     const u65 = uchiW1065(o), W65 = u65.w, nm = TKN[o.k], note = `${fmt(W65)}×${fmt(o.d)}・高さ${fmt(o.h || 0)}${u65.span ? "（内々" + (u65.cut ? "・芯々" + fmt(o.w) + "から直した" : "") + "）" : ""}`;   /* CAD-1065：内々で拾う */
     work("shTop", `${nm} 棚板（集成材・取付）`, W65 * o.d / 1e6, "㎡", note);
     work("shRail", `${nm} 棚受け桟（壁側・左右）`, (W65 + 2 * o.d) / 1000, "m", note);
+    if (o.k === "makura" && (o.hp1118 === "shita" || o.hp1118 === "kabe")){   /* CAD-1118：ハンガーパイプ（付け方で金物と下地が変わる） */
+      const nMid = W65 > 900 ? Math.ceil(W65 / 900) - 1 : 0, ends = shelfEnds1044(o) || [], wallEnds = [0, 1].filter(j => !ends[j]).length;
+      const hn = `${fmt(W65)}（内々）・${o.hp1118 === "shita" ? "棚の下に付ける" : "壁に付ける"}`;
+      work("hgPipe", `${nm} ハンガーパイプ（φ25 ステンレス）`, W65 / 1000, "m", hn);
+      if (o.hp1118 === "shita") work("hgBrEnd", `${nm} ハンガーパイプ 端部ブラケット（棚板に留める）`, 2, "個", hn);
+      else {
+        work("hgSocket", `${nm} ハンガーパイプ 壁付けソケット`, 2, "個", hn);
+        if (wallEnds) work("hgBase", `${nm} ハンガーパイプ ソケットの下地（合板t12・間柱に留める）`, wallEnds, "か所", `${hn}・壁の無い端はエンド板に直に留める`);
+      }
+      if (nMid) work("hgBrMid", `${nm} ハンガーパイプ 中間ブラケット（棚の下・900ごと）`, nMid, "個", hn);
+      work("hgWork", `${nm} ハンガーパイプ 取付手間`, 1, "か所", hn);
+    }
     { const se = (shelfEnds1044(o) || []).filter(Boolean), n44 = se.length, t44 = se[0];   /* CAD-1044：壁の無い端（両端なら2） */
       if (n44 && t44 === "plate") work("shEnd", `${nm} エンド板（壁付け・壁の無い端）`, n44, "枚", note); else if (n44 && t44 === "sode") work("shSode", `${nm} 端の袖壁（造作・床から天井）`, n44, "か所", note); else if (n44 && t44 === "tare") work("shTare", `${nm} 端の垂れ壁（造作・天井から棚の下まで）`, n44, "か所", note); }
   });

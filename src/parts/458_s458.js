@@ -259,6 +259,8 @@
       CAT705.openEq(o, ek1043, function(sa){ edit(function(){}, "「" + (sa.cat705 ? sa.cat705.label : "") + "」にしました（見積は定価×掛率）"); }); }]);
     if (list === "tenken" && (o.k === "makura" || o.k === "chudan")){   /* CAD-1044：壁いっぱい／壁の無い端の納め */
       B2.push(["壁いっぱい", function(){ var w44 = 0; edit(function(){ var j = idx(list, id), oo = j >= 0 ? S[list][j] : o; oo.w = 99999; try { if (typeof tkFit830 === "function") tkFit830(oo, true); } catch(e){} w44 = oo.w; }, null); say("壁いっぱい（幅 " + (w44 || 0).toLocaleString("ja-JP") + "mm）にしました（ドア・開口はよけます）"); }]);
+      if (o.k === "makura") B2.push(["ハンガーパイプ", function(){ colBand929("ハンガーパイプ（付け方で金物と下地が変わります）", [["none", "付けない"], ["shita", "棚の下に付ける（棚板にブラケット）"], ["kabe", "壁に付ける（両端にソケット・裏に下地合板）"]], o.hp1118 || "none", function(k){   /* CAD-1118 */
+        edit(function(){ var j = idx(list, id), oo = j >= 0 ? S[list][j] : o; if (k === "none") delete oo.hp1118; else oo.hp1118 = k; }, k === "none" ? "ハンガーパイプを外しました" : "ハンガーパイプを「" + ({ shita: "棚の下に付ける", kabe: "壁に付ける" })[k] + "」にしました（パイプ・金物・下地が見積に入ります）"); }); }]);
       var se44 = []; try { se44 = (window.shelfEnds1044 && shelfEnds1044(o)) || []; } catch(e){}
       if (se44[0] || se44[1]) B2.push(["端の納め", function(){ colBand929("壁の無い端の納め", [["plate", "専用エンド板（壁に打ち付け）"], ["sode", "袖壁（床から天井まで造作）"], ["tare", "垂れ壁（天井から棚の下まで）"]], o.se === "sode" || o.se === "tare" ? o.se : "plate", function(k){
         edit(function(){ var j = idx(list, id); (j >= 0 ? S[list][j] : o).se = k; }, "端を「" + ({ plate: "専用エンド板", sode: "袖壁", tare: "垂れ壁" })[k] + "」にしました（見積も変わります）"); }); }]);

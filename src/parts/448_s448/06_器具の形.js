@@ -424,6 +424,18 @@
         d.se.forEach(function(t, j){ if (!t) return; var s0 = j ? 1 : -1, e0 = ay44 ? d.y + s0 * d.hy : d.x + s0 * d.hx, th = t === "plate" ? 20 : 120, e1 = e0 + s0 * (t === "plate" ? -th : th), a0 = Math.min(e0, e1), a1 = Math.max(e0, e1), zA = t === "tare" ? z0 : t === "plate" ? Math.max(0, z0 - 300) : 0, zB = t === "plate" ? zt : ch44, mk44 = t === "plate" ? "wood" : "cloth";
           if (ay44) fbox(acc, FR0, d.x - d.hx, d.x + d.hx, a0, a1, zA, zB, mk44, tag); else fbox(acc, FR0, a0, a1, d.y - d.hy, d.y + d.hy, zA, zB, mk44, tag); });
       }
+      if (!gh && d.k === "makura" && d.hp){   /* CAD-1118：ハンガーパイプ（φ25・奥の壁から300）。棚の下＝棚の下50に端部・中間ブラケット／壁付け＝棚の下70・両端の壁にソケット */
+        var DV18 = ({ n: [0, -1], s: [0, 1], e: [1, 0], w: [-1, 0] })[d.dir] || [0, -1], ay18 = d.dir === "e" || d.dir === "w", dep18 = ay18 ? 2 * d.hx : 2 * d.hy;
+        var l0 = ay18 ? d.y - d.hy : d.x - d.hx, l1 = ay18 ? d.y + d.hy : d.x + d.hx, off18 = Math.min(300, dep18 - 40);
+        var pc18 = ay18 ? d.x + DV18[0] * d.hx - DV18[0] * off18 : d.y + DV18[1] * d.hy - DV18[1] * off18, zp18 = z0 - (d.hp === "kabe" ? 70 : 50);
+        var P18 = function(s){ return ay18 ? [pc18 * K, zp18 * K, s * K] : [s * K, zp18 * K, pc18 * K]; };
+        var BX18 = function(s0, s1, q0, q1, za, zb){ if (ay18) fbox(acc, FR0, pc18 + q0, pc18 + q1, s0, s1, za, zb, "sill", tag); else fbox(acc, FR0, s0, s1, pc18 + q0, pc18 + q1, za, zb, "sill", tag); };
+        rod(acc, "sill", P18(l0 + 2), P18(l1 - 2), 12.5 * K, tag);
+        var L18 = l1 - l0, nm18 = L18 > 900 ? Math.ceil(L18 / 900) - 1 : 0, k18;
+        if (d.hp === "shita"){ BX18(l0 + 20, l0 + 40, -8, 8, zp18, z0); BX18(l1 - 40, l1 - 20, -8, 8, zp18, z0); }
+        else { BX18(l0, l0 + 8, -30, 30, zp18 - 30, zp18 + 30); BX18(l1 - 8, l1, -30, 30, zp18 - 30, zp18 + 30); }
+        for (k18 = 1; k18 <= nm18; k18++){ var m18 = l0 + L18 * k18 / (nm18 + 1); BX18(m18 - 10, m18 + 10, -8, 8, zp18, z0); }
+      }
     } else {
       var fk = FLOORS[d.k] ? d.k : "floorFin";
       var fx0 = Math.min(d.x0, d.x1), fx1 = Math.max(d.x0, d.x1), fy0 = Math.min(d.y0, d.y1), fy1 = Math.max(d.y0, d.y1), ft = oz + (d.list === "zones" ? 2 : d.zz || 3), ftag = d.tg || { k: "floor", id: d.id, list: d.list };   /* CAD-1077：ドアの下の床（dsl1077）は、元の床（範囲・部屋）を触ったのと同じ。ほかの床より 1 上 */
