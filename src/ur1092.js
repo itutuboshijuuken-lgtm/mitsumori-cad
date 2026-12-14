@@ -102,6 +102,7 @@
   function setFl(on){
     FLON = !!on; try { localStorage.setItem("flOn1100", FLON ? "1" : "0"); } catch(e){}
     if (!FLON){ try { var F = K3(); if (F && F.armed && F.armed()) F.arm(null); } catch(e){} }
+    else { try { if (window.KAKU2 && KAKU2.state && KAKU2.state().tool) KAKU2.off(); } catch(e){} }   /* CAD-1101：選べるのは1つだけ（床をオン＝持っている道具は離す） */
     paint1100();
   }
   window.FLON1100 = function(){ return FLON; };
@@ -128,6 +129,8 @@
   }
   function paint1100(){
     try {
+      /* CAD-1101（翔伍 12/14「消しゴムとゆか両方光ってるし、どれか一つしかえらべれないようにして」）：道具（壁・窓・ドア・置く・消しゴム・つかむ）を持ったら床はオフ */
+      try { if (FLON && window.KAKU2 && KAKU2.state && KAKU2.state().tool){ setFl(false); return; } } catch(e){}
       var b = document.getElementById("fl888Btn");
       if (b && !b.dataset.w1100){ b.dataset.w1100 = "1"; b.onclick = function(e){ if (e){ e.preventDefault(); e.stopPropagation(); } setFl(!FLON); }; }
       if (b) b.setAttribute("aria-pressed", FLON ? "true" : "false");
@@ -135,7 +138,7 @@
       var on = armed1100();
       if (st) Array.prototype.forEach.call(st.querySelectorAll("[data-fk1100]"), function(x){ x.classList.toggle("on", x.getAttribute("data-fk1100") === on); });
       /* 床を持っている時の帯（k3RectBar）は、並びと同じ事を言うので、並びが出ている間は図面に被せない */
-      var kb = document.getElementById("k3RectBar"); if (kb && FLON && on) kb.style.display = "none";
+      var kb = document.getElementById("k3RectBar"); if (kb && FLON && on && /ほかの床/.test(kb.textContent || "") && !/OK/.test(kb.textContent || "")) kb.style.display = "none";   /* 持っている帯だけ隠す（なぞった後の［OK］の帯は隠さない＝CAD-1101） */
       document.body.classList.toggle("fl1097", FLON || flOn());
     } catch(e){}
   }

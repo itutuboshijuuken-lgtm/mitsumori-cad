@@ -1905,7 +1905,9 @@
       g._raw = mk("2", ".3"); g._st = mk("2.6", "1"); A.ov.insertBefore(g, rect744.mk || null); rect744.el = g; hint813(); drawLine813(); return; }
     /* ① 起点：押したまま指をずらす */
     rect744.stage = "aim"; rect744.t0 = Date.now(); rect744.d0 = [e.clientX, e.clientY]; rect744.mv = 0; rect744.sp = null;
-    rect744.poly = face813(roomPoly812(e.clientX, e.clientY));
+    var rp1101 = roomPoly812(e.clientX, e.clientY);
+    if (!rp1101){ rect744.id = null; rect744.stage = "idle"; say("床は部屋の中にだけ置けます。部屋の中から、なぞり始めてください"); return; }   /* CAD-1101（翔伍 12/14 家の外に緑の枠ができて消えない）：部屋の外では始めない */
+    rect744.poly = face813(rp1101);
     var sn = snap813(e.clientX, e.clientY); rect744.aim = sn ? sn.q : null; if (sn) mark813(sn.q, sn.k); hint813(sn && sn.k);
   }
   function drawLine813(){ var r = rect744; if (!r || !r.el || !r.sp) return; var NZ = window.NAZORU794, sp = r.sp;
