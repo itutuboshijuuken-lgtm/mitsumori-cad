@@ -1820,11 +1820,21 @@
   function roomPoly812(cx, cy){ try { var q = toPlan(cx, cy), md = MADO.read(); if (!q || !md) return null; var best = null; (md.rooms || []).forEach(function(r){ if (r.poly && r.poly.length > 2 && inPoly812(r.poly, q[0], q[1]) && (!best || r.area < best.area)) best = r; }); return best ? best.poly : null; } catch(e){ return null; } }
   function inPoly812(P, x, y){ var c = false; for (var i = 0, j = P.length - 1; i < P.length; j = i++){ if ((P[i][1] > y) !== (P[j][1] > y) && x < (P[j][0] - P[i][0]) * (y - P[i][1]) / (P[j][1] - P[i][1]) + P[i][0]) c = !c; } return c; }
   function clamp812(cx, cy){
-    var P = rect744 && rect744.poly; if (!P) return [cx, cy]; var q = toPlan(cx, cy); if (!q || inPoly812(P, q[0], q[1])) return [cx, cy];
+    var P = rect744 && rect744.poly; if (!P) return [cx, cy]; var q = toPlan(cx, cy); if (!q) return [cx, cy];
+    var inside = inPoly812(P, q[0], q[1]);
     var best = null, bd = 1e18, i, n = P.length;
     for (i = 0; i < n; i++){ var a = P[i], b = P[(i + 1) % n], dx = b[0] - a[0], dy = b[1] - a[1], L2 = dx * dx + dy * dy; if (!L2) continue; var t = Math.max(0, Math.min(1, ((q[0] - a[0]) * dx + (q[1] - a[1]) * dy) / L2)), x = a[0] + dx * t, y = a[1] + dy * t, d = (x - q[0]) * (x - q[0]) + (y - q[1]) * (y - q[1]); if (d < bd){ bd = d; best = [x, y]; } }
-    if (!best) return [cx, cy]; var s = plan(), m = s && s.getScreenCTM(); if (!m) return [cx, cy]; var pt = s.createSVGPoint(); pt.x = best[0]; pt.y = best[1]; pt = pt.matrixTransform(m); return [pt.x, pt.y];
+    var s = plan(), m = s && s.getScreenCTM(); if (!m) return [cx, cy];
+    if (inside){
+      /* CAD-1098（翔伍 12/14「なぞるときは壁に吸われるようにしてね」）：部屋の中でも、壁の面の近く（指で16px）なら壁の面に吸い付く。角の近くなら角に */
+      var sn = 16 / (Math.abs(m.a) || 1), vb = null, vd = 1e18;
+      P.forEach(function(v){ var d2 = (v[0] - q[0]) * (v[0] - q[0]) + (v[1] - q[1]) * (v[1] - q[1]); if (d2 < vd){ vd = d2; vb = v; } });
+      if (vb && Math.sqrt(vd) < sn * 1.3) best = [vb[0], vb[1]];
+      else if (!best || Math.sqrt(bd) >= sn) return [cx, cy];
+    }
+    if (!best) return [cx, cy]; var pt = s.createSVGPoint(); pt.x = best[0]; pt.y = best[1]; pt = pt.matrixTransform(m); return [pt.x, pt.y];
   }
+
   /* ---------- CAD-813（翔伍 11/30「まず起点を決めるのが難しい」「操作が複雑になってきたから都度説明つけて」）----------
      iPhone の文字カーソルと同じ考え：① 押したまま指をずらすと金の点（起点）がついてくる。部屋の角・壁の面・置いた床の角に吸い付く。虫めがねにも金の点。
      指を離すと起点が決まる（凡例で床を持っている時の素早いトンは今まで通り「部屋ぜんぶ」）。

@@ -464,7 +464,10 @@
     S("path", { d: "M" + (c.x + fx * 420) + " " + (c.y + fy * 420) + "L" + (c.x + px * 150 + fx * 120) + " " + (c.y + py * 150 + fy * 120) + "L" + (c.x - px * 150 + fx * 120) + " " + (c.y - py * 150 + fy * 120) + "Z", fill: ACC }, V.gMe);
     pen(S("circle", { cx: c.x, cy: c.y, r: 130, fill: "#fff", stroke: ACC }, V.gMe), 1.4); restroke();
   }
-  function home(){ if (!G || !G.ext) return; var e = G.ext; vb = [e[0], e[1], e[2] - e[0], e[3] - e[1]]; view(true); }
+  function home(){ if (!G || !G.ext) return; var e = G.ext; vb = [e[0], e[1], e[2] - e[0], e[3] - e[1]];
+    /* CAD-1098：全体を見る時は、左上の［戻す］［進める］（CAD-1092）の分だけ上を空けて、図面（通り芯の丸など）が札の下に入らないようにする */
+    try { var r = V && V.svg.getBoundingClientRect(), pad = 64; if (r && r.width > 0 && r.height > pad * 2){ var We = vb[2], He = vb[3], k = Math.max(We / r.width, He / (r.height - pad)); vb = [e[0] - (r.width * k - We) / 2, e[1] - pad * k, r.width * k, r.height * k]; } } catch(eH){}
+    view(true); }
   function scale(){ if (!V || !vb) return 0; var r = V.svg.getBoundingClientRect(); return (r.width > 0 && r.height > 0) ? Math.max(vb[2] / r.width, vb[3] / r.height) : vb[2] / 390; }
   function restroke(){ var k = kNow; if (!V || !(k > 0)) return; V.pens.forEach(function(q){ q.el.setAttribute("stroke-width", (q.w * k).toFixed(2)); if (q.dash) q.el.setAttribute("stroke-dasharray", q.dash.map(function(x){ return (x * k).toFixed(1); }).join(" ")); }); }
   function view(force){ if (!V || !vb) return; V.svg.setAttribute("viewBox", vb.map(function(v){ return v.toFixed(1); }).join(" "));
