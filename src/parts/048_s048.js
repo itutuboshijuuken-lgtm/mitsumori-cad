@@ -651,6 +651,25 @@ function drw415(kind){
     H = yN + 6;
     info = {title: shita ? "天井下地伏図" : "天井ボード割付図", scale: "", s: F.s};
   }
+  else if (kind === "shiage" && S.mode === "rf"){   /* CAD-1113：リフォームの仕上表＝部屋ごとに「何をどうするか」（工事なしは「そのまま」）。色・品は選んだ物 */
+    let rooms = []; try { rooms = roomsCalc().rooms || []; } catch(e){}
+    const lab = (k, v) => { try { const o = RF_OPT[k].find(q => q[0] === v); return o ? o[1] : ""; } catch(e){ return ""; } };
+    const pick = (r, part) => { try { const o = window.WCAT828 && WCAT828.recAt ? WCAT828.recAt(r.cid) : null, it = o && o[part]; return it ? (it.k1106 ? it.colName : ((it.maker ? it.maker + " " : "") + (it.name || ""))) : ""; } catch(e){ return ""; } };
+    const cut = (t, n) => { t = String(t || ""); return t.length > n ? t.slice(0, n - 1) + "…" : t; };
+    const rows = [["室名", "床", "壁", "天井", "補修（壁の中）"]];
+    rooms.forEach(r => { const e = roomFinOf(r) || {};
+      const f = e.f || S.rfFloor || "none", w = e.w || S.rfWall || "none", c = e.c || S.rfCeil || "none";
+      const fl = f === "none" ? "そのまま" : lab("f", f) + (e.t ? "・" + lab("t", e.t) : "");
+      const wm = e.wm || S.rfWallMat || "cloth", cm = e.cm || S.rfCeilMat || "cloth", pw = pick(r, "w"), pc = pick(r, "c");
+      const wl = w === "none" ? "そのまま" : lab("w", w) + (wm !== "cloth" ? "・" + lab("wm", wm) : "") + (pw ? "（" + pw + "）" : "");
+      const cl = c === "none" ? "そのまま" : lab("c", c) + (cm !== "cloth" ? "・" + lab("cm", cm) : "") + (pc ? "（" + pc + "）" : "");
+      let hs = ""; try { if (e.wc && window.WC1034){ const P = WC1034.planW(e.wc); hs = [P.nk ? "根継ぎ" + P.nk : "", P.kae ? "柱" + P.kae : "", P.dodai ? "土台" : ""].filter(Boolean).join("・"); } } catch(x){}
+      rows.push([cut(roomLbl(r), 7), cut(fl, 14), cut(wl, 20), cut(cl, 18), cut(hs || "—", 12)]); });
+    if (rows.length === 1) rows.push(["（部屋がありません）", "", "", "", ""]);
+    const cw = [62, 120, 168, 152, 104]; W = cw.reduce((a, c) => a + c, 0) + 8; g += table415(rows, cw, 4, 6, 16); H = 6 + 16 * rows.length + 24;
+    g += tx415(4, H - 8, "工事なしの所は「そのまま」。色・品は［壁］［天井］［床］で選んだ物。補修の継手は K-02。", 7, "start");
+    info = {title: "仕上表", fit: true};
+  }
   else if (kind === "shiage"){
     let rooms = []; try { rooms = roomsCalc().rooms || []; } catch(e){}
     const recs = (S.tatami || []).concat(S.zones || []), nmOf = k => { try { const w = WORK.find(r => r[0] === k); return w ? w[1].replace(/（仮）/g, "").replace(/^床\s*/, "") : ""; } catch(e){ return ""; } };
@@ -664,7 +683,7 @@ function drw415(kind){
     info = {title: "仕上表", fit: true};
   }
   else if (kind === "tategu"){
-    const grp = {}; (S.sashes || []).forEach(sa => { if (!sa.drawn) return; const ext = sa.host && sa.host.t === "e", door = /玄関|勝手口|ドア|引戸|引き戸|開き/.test((sa.cat || "") + (sa.name || "")), pre = ext ? (door ? "AD" : "AW") : "WD";
+    const grp = {}; (S.sashes || []).forEach(sa => { if (!sa.drawn) return; if (S.mode === "rf"){ try { if (/^(keep|remove)$/.test(typeof sState === "function" ? sState(sa) : (sa.st || ""))) return; } catch(e){} }   /* CAD-1113：リフォームは今のまま・撤去の窓を表に入れない */ const ext = sa.host && sa.host.t === "e", door = /玄関|勝手口|ドア|引戸|引き戸|開き/.test((sa.cat || "") + (sa.name || "")), pre = ext ? (door ? "AD" : "AW") : "WD";
       const key = [pre, sa.cat, sa.name, sa.w, sa.h].join("|"); grp[key] = grp[key] || {pre, cat: sa.cat || "", name: sa.name || "", w: sa.w, h: sa.h, n: 0, ext}; grp[key].n += sa.n || 1; });
     const list = Object.values(grp).sort((a, c) => a.pre.localeCompare(c.pre) || c.w - a.w), no = {};
     const rows = [["符号", "種類", "品名・形", "幅×高さ（枠外）", "数量", "場所"]];
@@ -809,6 +828,10 @@ function drw415(kind){
   else if (kind === "kakou"){   /* CAD-1016：刻みの一覧（手刻み）。中身は別ファイル kakou.js */
     const r1016 = (() => { try { return window.KAKOU ? KAKOU.sheet({ln: ln415, tx: tx415, table: table415}) : null; } catch(e){ return null; } })();
     if (r1016){ g += r1016.g; W = r1016.W; H = r1016.H; info = r1016.info; } else { g = tx415(180, 120, "加工図を読み込み中です。少し待ってから開き直してください", 8); info = {title: "刻みの一覧（手刻み）", fit: true}; }
+  }
+  else if (kind === "hosyu"){   /* CAD-1113：リフォームの補修の継手（根継ぎ・土台差し替え）。中身は rk1113.js */
+    const r1113 = (() => { try { return window.RK1113 ? RK1113.sheet({ln: ln415, tx: tx415, table: table415, frame: planFrame415, base: planBase415}) : null; } catch(e){ return null; } })();
+    if (r1113){ g += r1113.g; W = r1113.W; H = r1113.H; info = r1113.info; } else { g = tx415(180, 120, "補修の継手はありません", 8); info = {title: "補修の継手", fit: true}; }
   }
   else if (kind === "ancT"){   /* CAD-907（Fable） */
     const r907 = (() => { try { return (window.KOZO && KOZO.ancSheet) ? KOZO.ancSheet({ln: ln415, tx: tx415, table: table415}) : null; } catch(e){ return null; } })();
@@ -956,7 +979,16 @@ function dzOpen411(){
     ["S-11", "基礎断面詳細図", () => drw415("kisoD"), ((() => { try { return (window.KOZO && KOZO.kisoDanNotes && KOZO.kisoDanNotes()) || null; } catch(e){ return null; } })() || ["標準の目安。配筋・寸法・根入れは構造計算・設計者の確認・地盤調査で決める。", "コンクリート 設計基準強度21N/㎟以上・鉄筋SD295。かぶり厚さ：立ち上がり40以上・底盤60以上。継手・定着は40d以上。", "ベタ基礎は地盤の長期許容応力度20kN/㎡以上の時（平12建告1347号）。地盤調査の結果で確かめる。"])],   /* CAD-775 */
     ["A-03", "矩計図", () => HBx.__knRender410(), ["部材の寸法・間隔・高さは仕様の設定による。", "窓・建具と基礎の配筋は描いていない。単位はmm。"]]
   ].filter(Boolean);
-  if (S.mode === "rf") for (let i = L.length - 1; i >= 0; i--) if (!/^(A-01|E-01)/.test(L[i][0])) L.splice(i, 1);   /* CAD-1110：リフォームは平面図と電灯コンセント図 */
+  if (S.mode === "rf"){   /* CAD-1110／1113：リフォームは、リフォームで使う図面だけ */
+    try { if (window.RK1113 && RK1113.on()) L.splice(1, 0, ["K-02", "補修の継手（根継ぎ・土台差し替え）", () => drw415("hosyu"), ["番号は図の○と同じ。継手の形は大工の決まり。", "土台と基礎の緊結は見積書にも書く。"]]); } catch(e){}
+    /* その現場の工事で要る図面だけ：天井の工事がある→天井伏図・ボード割付（下地からなら天井下地伏図）、建具を替える→建具表、電気を足す→電灯コンセント図 */
+    const nd = {tj: false, tjS: false, tg: false, el: false, lt: false};
+    try { (roomsCalc().rooms || []).forEach(r => { const e = roomFinOf(r) || {}, c = e.c || S.rfCeil || "none", cs = e.cl && e.cl.sel; if (c === "board" || c === "frame" || /^(board|noen|uke|tsuri)$/.test(cs || "")) nd.tj = true; if (c === "frame" || /^(noen|uke|tsuri)$/.test(cs || "")) nd.tjS = true; }); } catch(e){}
+    try { nd.tg = (S.sashes || []).some(sa => sa.drawn && !/^(keep|remove)$/.test(typeof sState === "function" ? sState(sa) : (sa.st || ""))); } catch(e){}
+    try { nd.lt = (S.lights || []).some(l => (l.act || "new") !== "keep"); } catch(e){}
+    try { nd.el = !!(window.EL1109 && EL1109.plan()); } catch(e){}
+    const keep = new RegExp("^(A-01|K-02|A-06" + (nd.lt || nd.tj ? "|A-05" : "") + (nd.tjS ? "|A-11" : "") + (nd.tj ? "|A-12" : "") + (nd.tg ? "|A-07" : "") + (nd.el ? "|E-01" : "") + ")");
+    if (!window.__dzAll1113) for (let i = L.length - 1; i >= 0; i--) if (!keep.test(L[i][0])) L.splice(i, 1); }
   let box = document.getElementById("dz411");
   if (!box){ box = document.createElement("div"); box.id = "dz411"; document.body.appendChild(box);
     const st = document.createElement("style"); st.textContent = `#dz411{position:fixed;inset:0;z-index:2147483646;isolation:isolate;background:#d9dde3;overflow:auto;-webkit-overflow-scrolling:touch}
