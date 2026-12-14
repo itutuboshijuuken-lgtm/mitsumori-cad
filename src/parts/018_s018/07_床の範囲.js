@@ -275,10 +275,158 @@ function snapFloorsToWalls1077(){
   return ch;
 }
 HB.__snapFloors1077 = snapFloorsToWalls1077;
+/* ===== CAD-1111（翔伍 12/14「凡例にヘリンボーンが出るということはどこかに使われてる。ありえない収まりか、2重になってる」「そこそこ大きくてもちゃんとせんと。デタラメにつくるな」） =====
+   見えていない床（図面では見えないのに、見積・凡例・立体には入っている床）を、アプリが自分で見つけて直す。
+   綾羅木の1階で実際にあった物：階段の下のヘリンボーン 3.3㎡（LDKをトンで張り替えても、囲んで置いた床として守られて残り、階段の絵に隠れていた）、
+   玄関の土間のまわり・壁の中の幅60〜75の古いヘリンボーン（約0.5㎡）。
+   図面を描くたび（床を置いた時も fixAssign→ここ）に、全部の階を見る（今の階は S、ほかの階は S.fl[i].snap。階段と床の四角だけで決めるので、壁や部屋は読まない）。
+   (1) 重なり：あとに置いた物が勝つ（fixAssign と同じ決まり）。下に隠れた分を外す。
+   (2) 階段の下：段の下は階段の絵で隠れて見えない。床は置けない（外す）。階段下を物入・トイレにした階段（o.ub）と、撤去する階段の下は残す。
+       2階より上は、下の階の階段の上＝階段の穴。床は置けない（外す）。
+   (3) 細い切れ（幅150未満）：実際には無い床（壁の中・土間のふちに残った古い床）。となりの張る床（いちばん長く接している物）にそろえる。
+       となりに張る床が無ければ外す。土間・小上がり・置き床（高さのある範囲）は触らない。
+   外した・そろえた所は、画面の上に理由と一緒に短く出す。外した所の見積は、今まで通り「標準の床」で数える。 */
+function stairRects1108(tenken, kind, all){   /* kind＝"under"（この階の階段の下）／"hole"（下の階の階段＝穴）。all＝階段下を使う階段も入れる（凡例の見え方用） */
+  return (Array.isArray(tenken) ? tenken : []).filter(o => o && o.k === "stair" && Number.isFinite(o.x) && Number.isFinite(o.y) && o.state !== "remove" && (all || kind === "hole" || !o.ub))
+    .map(o => { const e = tkExt(o); return {x0: o.x - e[0], y0: o.y - e[1], x1: o.x + e[0], y1: o.y + e[1], t: kind}; })
+    .filter(r => r.x1 - r.x0 > 1 && r.y1 - r.y0 > 1);
+}
+function floorData1108(i){
+  if (!Array.isArray(S.fl) || !S.fl.length) return i === 0 ? S : null;
+  if (i === (S.fi || 0)) return S;
+  const f = S.fl[i]; return f && f.snap ? f.snap : null;
+}
+function hideRects1108(i, all){   /* その階で、床が図面で見えない所 */
+  const me = floorData1108(i), dn = i > 0 ? floorData1108(i - 1) : null;
+  return stairRects1108(me && me.tenken, "under", all).concat(dn ? stairRects1108(dn.tenken, "hole", all) : []);
+}
+window.HIDE1108 = function(i, all){ try { return hideRects1108(Number.isFinite(i) ? i : (S.fi || 0), !!all).map(r => ({x0: r.x0, y0: r.y0, x1: r.x1, y1: r.y1, t: r.t})); } catch(e){ return []; } };
+function cleanFloors1108(list, hides, rep){
+  const ok = r => r && Number.isFinite(r.x0) && Number.isFinite(r.y0) && Number.isFinite(r.x1) && Number.isFinite(r.y1) && r.x1 > r.x0 && r.y1 > r.y0;
+  const prot = r => r.fk === "flDoma" || r.fk === "flAge" || r.fk === "flOki" || !!r.h || !!r.za;
+  const A = r => (r.x1 - r.x0) * (r.y1 - r.y0) / 1e6;
+  const hit = (a, b) => Math.min(a.x1, b.x1) - Math.max(a.x0, b.x0) > .5 && Math.min(a.y1, b.y1) - Math.max(a.y0, b.y0) > .5;
+  const fkOf = r => r.fk || "tatami";
+  const ONE = ["mk", "mkLen", "cut781"];   /* 1つの範囲に1回だけ数える物（見切り・角の加工）は、いちばん大きい切れに残す */
+  const cut = (r, b) => {   /* r から四角 b を引いた残り（細い切れも捨てずに返す。細い切れは (3) でとなりにそろえる） */
+    if (!hit(r, b)) return [r];
+    const ix0 = Math.max(r.x0, b.x0), ix1 = Math.min(r.x1, b.x1), iy0 = Math.max(r.y0, b.y0), iy1 = Math.min(r.y1, b.y1), o = [];
+    if (iy0 > r.y0 + .5) o.push({x0: r.x0, y0: r.y0, x1: r.x1, y1: iy0});
+    if (iy1 < r.y1 - .5) o.push({x0: r.x0, y0: iy1, x1: r.x1, y1: r.y1});
+    if (ix0 > r.x0 + .5) o.push({x0: r.x0, y0: iy0, x1: ix0, y1: iy1});
+    if (ix1 < r.x1 - .5) o.push({x0: ix1, y0: iy0, x1: r.x1, y1: iy1});
+    if (!o.length) return [];
+    let big = 0; o.forEach((p, k) => { if (A(p) > A(o[big])) big = k; });
+    return o.map((p, k) => { const q = cpRec141(r, p); if (k > 0){ if (q.id) q.id = zid(); delete q.nid; } if (k !== big) ONE.forEach(f => { delete q[f]; }); delete q._a; return q; });
+  };
+  const add = (why, fk, a) => { if (a > 1e-6) rep.push({why: why, fk: fk, a: a}); };
+  /* (1) 重なり：うしろ（あとに置いた物）から見て、先に置いた物の隠れた分を外す */
+  let res = [];
+  const win = [];
+  for (let i = list.length - 1; i >= 0; i--){
+    const r = list[i]; if (!ok(r)){ res.unshift(r); continue; }
+    let ps = [r];
+    win.forEach(w => { ps = ps.flatMap(p => cut(p, w)); });
+    add("over", fkOf(r), A(r) - ps.reduce((s, p) => s + A(p), 0));
+    ps.forEach(p => win.push(p)); res = ps.concat(res);
+  }
+  /* (2) 階段の下・階段の穴 */
+  (hides || []).forEach(h => {
+    res = res.flatMap(r => { if (!ok(r) || prot(r) || !hit(r, h)) return [r]; const ps = cut(r, h); add(h.t, fkOf(r), A(r) - ps.reduce((s, p) => s + A(p), 0)); return ps; });
+  });
+  /* (3) 細い切れ（幅150未満）を、となりの張る床にそろえる（となりがそろった細い切れでもよい。角の小さい切れまで順につながる） */
+  const thin = r => ok(r) && !prot(r) && Math.min(r.x1 - r.x0, r.y1 - r.y0) < 150;
+  const host = r => ok(r) && !prot(r) && !!r.fk && r.fk !== "tatami" && !thin(r);
+  const touch = (a, b) => { const ox = Math.min(a.x1, b.x1) - Math.max(a.x0, b.x0), oy = Math.min(a.y1, b.y1) - Math.max(a.y0, b.y0); return (Math.abs(ox) <= 1 && oy > 1) ? oy : (Math.abs(oy) <= 1 && ox > 1) ? ox : 0; };
+  const FIN = ["fk", "st", "tk388", "pat888", "det", "fin"], MARK = ["rm", "ec"];
+  const sig = (r, F) => JSON.stringify(F.map(f => r[f] === undefined ? null : r[f]));
+  let pend = res.filter(thin);
+  const done = new Set();
+  for (let it = 0; it < 12 && pend.length; it++){
+    const can = res.filter(o => host(o) || done.has(o)), next = [], now = [];
+    pend.forEach(q => {
+      let best = null, bl = 0;
+      can.forEach(o => { if (o === q) return; const l = touch(q, o); if (l > bl){ bl = l; best = o; } });
+      if (!best){ next.push(q); return; }
+      if (sig(q, FIN) !== sig(best, FIN)) add("thin", fkOf(q), A(q));
+      FIN.concat(MARK).forEach(f => { if (best[f] === undefined) delete q[f]; else q[f] = f === "det" ? JSON.parse(JSON.stringify(best[f])) : best[f]; });
+      now.push(q);
+    });
+    now.forEach(q => done.add(q));
+    if (!now.length) break;
+    pend = next;
+  }
+  if (pend.length){ pend.forEach(q => add("thinX", fkOf(q), A(q))); res = res.filter(r => pend.indexOf(r) < 0); }
+  return res;
+}
+function hiddenFloors1108(){
+  const rep = [];
+  if (typeof S === "undefined" || !S) return rep;
+  const n = Array.isArray(S.fl) && S.fl.length ? S.fl.length : 1;
+  for (let i = 0; i < n; i++){
+    const D = floorData1108(i); if (!D || !Array.isArray(D.tatami) || !D.tatami.length) continue;
+    const before = JSON.stringify(D.tatami), r1 = [];
+    const res = cleanFloors1108(D.tatami, hideRects1108(i, false), r1);   /* 触らなかった記録は同じ物のまま（開いている画面の記録を切らない） */
+    if (JSON.stringify(res) === before) continue;
+    D.tatami = res; rep.changed = true;
+    r1.forEach(x => { x.fi = i; rep.push(x); });
+  }
+  return rep;
+}
+HB.__hidden1108 = hiddenFloors1108;
+/* CAD-1108：見積の「標準の床」（延床から床の範囲・浴室・土間を引いた残り）から、2階の階段の穴も引く。
+   床合板（CAD-993）は穴を張らないのに、仕上げの床だけ穴の上も数えていた（綾羅木：2階 3.3㎡）。新築・増築の階ごとの見積（__pf775）の2階だけ。
+   外周が同じ2階建（2階を1階にまとめて数える）の時も、2階の穴を引く。1階の階段の下は、床合板と同じく今まで通り数える（翔伍に確認中） */
+function holeFin1108(){
+  try {
+    const P = window.__pf775, Q = window.__pure765;   /* __pf775＝階ごとに数える時の2階。__pure765＝外周が同じ2階建を1階にまとめて数える時（2階の床の範囲は足していないので、穴は丸ごと標準の床に入っている） */
+    const dn = (P && P.i === 1) ? P.a : (!P && Q && Q.a) ? Q.a : null; if (!dn) return 0;
+    const sub = (a, r) => { const ix0 = Math.max(a.x0, r.x0), ix1 = Math.min(a.x1, r.x1), iy0 = Math.max(a.y0, r.y0), iy1 = Math.min(a.y1, r.y1); if (ix0 >= ix1 || iy0 >= iy1) return [a]; const o = [];
+      if (iy0 > a.y0) o.push({x0: a.x0, y0: a.y0, x1: a.x1, y1: iy0}); if (iy1 < a.y1) o.push({x0: a.x0, y0: iy1, x1: a.x1, y1: a.y1});
+      if (ix0 > a.x0) o.push({x0: a.x0, y0: iy0, x1: ix0, y1: iy1}); if (ix1 < a.x1) o.push({x0: ix1, y0: iy0, x1: a.x1, y1: iy1}); return o; };
+    let ps = [];
+    stairRects1108(dn.tenken, "hole", false).forEach(h => { let q = [h]; ps.forEach(o => { q = q.flatMap(x => sub(x, o)); }); ps = ps.concat(q); });   /* 穴どうしの重なりは1回 */
+    const cutBy = (P && P.i === 1) ? (S.tatami || []).concat((S.zones || []).filter(z => zoneCutQ198(z))) : ((Q.b && Q.b.zones) || []).filter(z => z && (z.k === "ub" || z.k === "toilet") && zoneCutQ198(z));
+    cutBy.forEach(r => { if (r && r.x1 > r.x0 && r.y1 > r.y0) ps = ps.flatMap(x => sub(x, r)); });   /* 床の範囲・浴室・土間は、もう引いてある */
+    return ps.reduce((a, x) => a + (x.x1 - x.x0) * (x.y1 - x.y0), 0) / 1e6;
+  } catch(e){ return 0; }
+}
+function tell1108(rep){   /* 直した所を、画面の上に理由と一緒に出す（押すか12秒で消える） */
+  try {
+    if (!rep || !rep.length || typeof document === "undefined") return;
+    const NM = { flComp: "フローリング", flSheet: "フローリング", floorFin: "フロアタイル", flCF: "クッションフロア", flMuku: "無垢板15ミリ", flMuku30: "無垢板30ミリ", flHerring: "ヘリンボーン", flCarpet: "タイルカーペット", flDoma: "土間", tatami: "畳" };   /* 開いた直後は FLPAT789 がまだ無い */
+    const nm = k => { try { return (window.FLPAT789 && FLPAT789.names && FLPAT789.names[k]) || NM[k] || "床"; } catch(e){ return NM[k] || "床"; } };
+    const fa = a => a >= .095 ? a.toFixed(1) + "㎡" : "0.1㎡未満";
+    const multi = Array.isArray(S.fl) && S.fl.length > 1;
+    const TX = { over: "ほかの床の下に重なって隠れていた床（{L}）を外しました",
+      under: "階段の下の床（{L}）を外しました。階段の下は階段の絵で隠れて見えないので、床は置けません（階段下を物入・トイレにした階段は置けます）",
+      hole: "階段の穴の上の床（{L}）を外しました。下の階の階段の上は穴なので、床は置けません",
+      thin: "壁の中や土間のふちに残っていた細い切れ（{L}）を、となりの床にそろえました",
+      thinX: "どこにもつながっていない細い切れ（{L}）を外しました" };
+    const ORD = ["under", "hole", "over", "thin", "thinX"], g = {}, keys = [];
+    /* 同じ階・同じ理由は、開いている間に1回だけ出す（LDK をトンで張るたびに「階段の下」が出ると、うるさいため。外すのは毎回する） */
+    const SEEN = tell1108.seen || (tell1108.seen = {});
+    rep.forEach(x => { if (!(x.a > 1e-4)) return; const k = (multi ? x.fi : 0) + "|" + x.why; if (SEEN[k] && !g[k]) return; if (!g[k]){ g[k] = {fi: x.fi, why: x.why, by: {}}; keys.push(k); } g[k].by[x.fk] = (g[k].by[x.fk] || 0) + x.a; });
+    if (!keys.length) return;
+    keys.forEach(k => { SEEN[k] = 1; });
+    keys.sort((a, b) => (g[a].fi - g[b].fi) || (ORD.indexOf(g[a].why) - ORD.indexOf(g[b].why)));
+    let d = document.getElementById("fix1108"); if (d) d.remove();
+    d = document.createElement("div"); d.id = "fix1108"; d.setAttribute("role", "status");
+    d.style.cssText = "position:fixed;left:50%;transform:translateX(-50%);top:calc(env(safe-area-inset-top,0px) + 64px);z-index:2147483000;width:min(92vw,440px);box-sizing:border-box;background:#fff;border:1px solid #D5D9DF;border-radius:12px;box-shadow:0 6px 24px rgba(15,23,42,.18);padding:10px 12px;font:13px/1.55 system-ui,-apple-system,sans-serif;color:#1F2937";
+    const t = document.createElement("div"); t.style.cssText = "font-weight:700;margin-bottom:4px"; t.textContent = "見えていない床を直しました"; d.appendChild(t);
+    keys.forEach(k => { const e = g[k], L = Object.keys(e.by).map(f => nm(f) + " " + fa(e.by[f])).join("・"), p = document.createElement("div");
+      p.style.cssText = "margin:3px 0"; p.textContent = (multi ? ((S.fl[e.fi] && S.fl[e.fi].name) || (e.fi + 1) + "階") + "：" : "") + TX[e.why].replace("{L}", L); d.appendChild(p); });
+    const s2 = document.createElement("div"); s2.style.cssText = "margin-top:4px;color:#6B7280;font-size:12px"; s2.textContent = "見積・凡例・立体も同じに直っています（押すと閉じます）"; d.appendChild(s2);
+    d.addEventListener("click", () => d.remove());
+    document.body.appendChild(d);
+    setTimeout(() => { try { d.remove(); } catch(e){} }, 12000);
+  } catch(e){ console.warn("CAD-1108 tell", e); }
+}
 function tidyFloors587(){
   let ch = false;
   try { if (splitFloorsAtWalls587()) ch = true; } catch(e){ console.warn("CAD-593 split", e); }
   try { if (snapFloorsToWalls1077()) ch = true; } catch(e){ console.warn("CAD-1077 snap", e); }
+  try { const rp = hiddenFloors1108(); if (rp.changed) ch = true; if (rp.length) tell1108(rp); } catch(e){ console.warn("CAD-1108", e); }   /* CAD-1108：見えていない床 */
   try { if (mergeFloorsInRoom587()) ch = true; } catch(e){ console.warn("CAD-593 merge", e); }
   return ch;
 }

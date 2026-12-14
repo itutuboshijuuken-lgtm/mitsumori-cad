@@ -1752,7 +1752,7 @@ if (cut198 > 0){ const fo198 = Math.min(clOld, cut198); clOld -= fo198; clNew = 
     { const IL406 = intLines406(); if (IL406.kiso.length){ const L2 = IL406.kisoM, nS = IL406.kiso.filter(l => l.sup).length, nK = IL406.kiso.length - nS, wN = workP("kisoNuno"), nuno = S.kisoType === "nuno";   /* CAD-406：基礎伏図と同じ線（intLines406）。桁の下＋区画（20㎡・5460）を割る線。輪郭で切った長さ */
       rows.push({name: "内部の基礎（立ち上がり）", spec: `${nS ? `内部の桁の下${nS}本` : ""}${nS && nK ? "＋" : ""}${nK ? `区画を割る${nK}本（1区画20㎡・長い辺5.46m以内）` : ""} 計${fmt(L2, 1)}m${nuno ? "・布基礎" : ""}`, qty: `${fmt(L2, 1)}m`, cost: (nuno ? wN.p : w2.p) * L2, avg: nuno ? wN.avg : w2.avg, fix: {kind: "work", key: nuno ? "kisoNuno" : "kisoRise"}}); } }
   }
-  if (wood) floorFin(Math.max(0, nobe - tatArea() - zoneFinCut()), two ? "1・2階 " : "");   // CAD-192: 土間・浴室ゾーンの足元は残りの床から引く
+  if (wood) floorFin(Math.max(0, nobe - tatArea() - zoneFinCut() - holeFin1108()), two ? "1・2階 " : "");   // CAD-192: 土間・浴室ゾーンの足元は残りの床から引く。CAD-1108：2階の階段の穴も引く
   else { work("domaCon", "土間コンクリート", area, "㎡"); if (S.floor === "oki"){ okiRows(area, per); floorFin(Math.max(0, area - tatArea()), "1階 "); } else work("domaFin", "土間仕上げ", area, "㎡"); if (two) floorFin(area, "2階 "); }
   if (HB.__floorRows) HB.__floorRows(floorFin); if (HB.__trimRows) HB.__trimRows(work); tatamiRows(); tenkenRows(); HB.__sheetFx = sheet; HB.__rows1074 = rows; HB.__workP1074 = workP; fxRows(work, sheet);
   { const b958 = (per * (S.floor === "doma" ? F - 1 : F) || 0) + PI1.lenFloor * 2; let d958 = 0; if (S.floor !== "doma"){ try { d958 = roomStats(S.ch).reduce((a, m) => a + uchiDed958(m), 0); } catch(e){} }   /* CAD-958：分かる部屋の分だけ内々に */

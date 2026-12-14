@@ -288,7 +288,20 @@
         var x0 = Math.min(t.x0, t.x1), x1 = Math.max(t.x0, t.x1), y0 = Math.min(t.y0, t.y1), y1 = Math.max(t.y0, t.y1); if (x1 - x0 < 50 || y1 - y0 < 50) return; var fq = { k: k, x0: x0, y0: y0, x1: x1, y1: y1 }; try { var hx827 = window.tkHex827 && t.raw && tkHex827(t.raw.tk388); if (hx827) fq.hex = hx827; } catch(e){} try { if (window.KCUT781 && KCUT781.at) fq.pts = KCUT781.at(x0, y0, x1, y1); } catch(e){} L.floors.push(fq);   /* CAD-795：角の斜め・R の形も持たせる */ if (used.indexOf(k) < 0) used.push(k); });
       /* 床を決めていない部屋は、家全体の標準の床（flType）の柄。浴室・階段・吹抜・玄関の土間には描かない（標準の床ではないため） */
       var base = String((rd.base && rd.base.flType) || "floorFin"); if (base === "flSheet") base = "flComp"; L.flDef = [];
-      if (FP.has(base)) L.rooms.forEach(function(r){ if (!r.at || /浴|風呂|UB|ユニット|階段|吹抜|吹き抜け|玄関|土間|ポーチ/.test(r.name || "")) return; var rb = (r.poly || []).reduce(function(b, p){ return [Math.min(b[0], p[0]), Math.min(b[1], p[1]), Math.max(b[2], p[0]), Math.max(b[3], p[1])]; }, [1e9, 1e9, -1e9, -1e9]); if (L.floors.some(function(q){ return !q.pts && q.x0 <= rb[0] + 5 && q.y0 <= rb[1] + 5 && q.x1 >= rb[2] - 5 && q.y1 >= rb[3] - 5; })) return;   /* CAD-795：床の一部分が部屋の真ん中に掛かっても、残りは標準の床の柄のまま（部屋ぜんぶを覆う時だけ描かない） */ L.flDef.push({ k: base, poly: r.poly, holes: r.holes || [], at: r.at }); if (used.indexOf(base) < 0) used.push(base); });
+      /* CAD-1108（翔伍 12/14「ここにヘリンボーンがでるということはどこかに使われてる」）：凡例は図面で見えている床だけ。
+         標準の床は、部屋が床の範囲で全部埋まっていても下に敷いて描くので、見えている所（壁ぎわ120・階段の下・階段の穴を除いて、どの床の範囲にも入っていない所が0.1㎡以上）がある時だけ凡例に出す */
+      var HID1108 = []; try { HID1108 = window.HIDE1108 ? HIDE1108(rd.fi, true) : []; } catch(eH){ HID1108 = []; }
+      var seen1108 = function(P, H, b){
+        if (!Array.isArray(P) || P.length < 3) return false; var n = 0, x, y, k, dm, dd, inR = function(q){ return x >= q.x0 && x <= q.x1 && y >= q.y0 && y <= q.y1; };
+        for (y = b[1] + 50; y < b[3]; y += 100) for (x = b[0] + 50; x < b[2]; x += 100){
+          if (!inPoly(x, y, P) || arr(H).some(function(Q){ return Array.isArray(Q) && Q.length >= 3 && inPoly(x, y, Q); })) continue;
+          dm = 1e9; for (k = 0; k < P.length; k++){ dd = segD(x, y, P[k], P[(k + 1) % P.length]); if (dd < dm) dm = dd; } if (dm < 120) continue;
+          if (L.floors.some(inR) || HID1108.some(inR)) continue;
+          if (++n >= 10) return true;
+        }
+        return false;
+      };
+      if (FP.has(base)) L.rooms.forEach(function(r){ if (!r.at || /浴|風呂|UB|ユニット|階段|吹抜|吹き抜け|玄関|土間|ポーチ/.test(r.name || "")) return; var rb = (r.poly || []).reduce(function(b, p){ return [Math.min(b[0], p[0]), Math.min(b[1], p[1]), Math.max(b[2], p[0]), Math.max(b[3], p[1])]; }, [1e9, 1e9, -1e9, -1e9]); if (L.floors.some(function(q){ return !q.pts && q.x0 <= rb[0] + 5 && q.y0 <= rb[1] + 5 && q.x1 >= rb[2] - 5 && q.y1 >= rb[3] - 5; })) return;   /* CAD-795：床の一部分が部屋の真ん中に掛かっても、残りは標準の床の柄のまま（部屋ぜんぶを覆う時だけ描かない） */ L.flDef.push({ k: base, poly: r.poly, holes: r.holes || [], at: r.at }); if (used.indexOf(base) < 0 && seen1108(r.poly, r.holes, rb)) used.push(base); });
       if (used.length){
         var fy = ty + hT + (L.legend ? 750 : 380) * f, fx = B.x0, sw2 = 620 * f, sh2 = 340 * f, maxX = Math.max(B.x1, B.x0 + 6500);
         used.forEach(function(k){ var nm = NM893[k] || FP.names[k] || k, w = tw(nm, ts.leg); if (fx > B.x0 && fx + sw2 + 160 * f + w > maxX){ fx = B.x0; fy += 480 * f; } L.flLeg.push({ k: SW893[k] || k, nc893: !!SW893[k], x: fx, y: fy - sh2 / 2, w: sw2, h: sh2, lw: sw2 + 160 * f + w }); label("leg", nm, fx + sw2 + 160 * f + w / 2, fy, ts.leg, 0); try { L.labels[L.labels.length - 1].fl1097 = 1; } catch(e1097){} fx += sw2 + 160 * f + w + 360 * f; legW = Math.max(legW, fx); });
