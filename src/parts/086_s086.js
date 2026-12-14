@@ -794,6 +794,9 @@
     if (kind === "tatami"){   // CAD-191: 畳の状態（新調／表替え／既存）も、この決め直しシートで変えられるようにする
       h += "<p class='hint' style='margin:10px 0 4px'>状態</p><div class='seg' style='flex-wrap:wrap'>"
         + [["new", "新調"], ["omote", "表替え"], ["keep", "既存"]].map(function(x){ return "<button type='button' data-sst191='" + x[0] + "' aria-pressed='" + ((r.st || "new") === x[0]) + "'>" + x[1] + "</button>"; }).join("") + "</div>";
+      /* CAD-1114（翔伍 12/14「隣の部屋と床がちがっても畳寄せ４方回す場合もある」）：壁の無い所（となりが違う床・同じ高さ）の縁。標準は畳寄せ */
+      h += "<p class='hint' style='margin:10px 0 4px'>壁の無い所（となりが違う床）の縁</p><div class='seg' style='flex-wrap:wrap'>"
+        + [["", "畳寄せ"], ["kam", "畳框"]].map(function(x){ return "<button type='button' data-sed1114='" + x[0] + "' aria-pressed='" + ((r.ed1114 || "") === x[0]) + "'>" + x[1] + "</button>"; }).join("") + "</div>";
     }
     h += "<div class='row'><button class='btn sub' id='dsDel' type='button' style='color:var(--ng)'>この床を消す</button><button class='btn pri' id='dsOk' type='button'>OK</button></div>";
     $("mbox").innerHTML = h;
@@ -815,6 +818,9 @@
     });
     $("mbox").querySelectorAll("[data-sst191]").forEach(function(b){   // CAD-191: 状態の書き換え（見積は tatamiRows が r.st を読んで連動）
       b.onclick = function(){ pushUndo(); r.st = b.dataset.sst191; save(); drawPlan(); detSheet138(i); };
+    });
+    $("mbox").querySelectorAll("[data-sed1114]").forEach(function(b){   // CAD-1114：壁の無い所の縁（見積の畳寄せ・畳框と立体が読む）
+      b.onclick = function(){ pushUndo(); if (b.dataset.sed1114) r.ed1114 = b.dataset.sed1114; else delete r.ed1114; save(); drawPlan(); detSheet138(i); };
     });
     $("mbox").querySelectorAll("[data-snum]").forEach(function(b){
       b.onclick = function(){

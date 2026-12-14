@@ -101,7 +101,7 @@
     return out;
   }
   /* 畳を敷く：範囲（壁の芯。mm）から ins だけ内へ寄せた中を、半畳のます目で割る。1枚ごとに、畳表（目は長手）と、長手の両側に縁（28）。畳どうしの間は 2 のすき間（2 下がった暗い面が見える）。z は畳の上面（mm） */
-  function tatamiDraw(acc, x0, y0, x1, y1, ins, z, tag){
+  function tatamiDraw(acc, x0, y0, x1, y1, ins, z, tag, yz){
     var nx = clamp(Math.round((x1 - x0) / 910), 1, 16), ny = clamp(Math.round((y1 - y0) / 910), 1, 16);
     var ix0 = x0 + ins[0], iy0 = y0 + ins[1], ix1 = x1 - ins[2], iy1 = y1 - ins[3], cw = (ix1 - ix0) / nx, chh = (iy1 - iy0) / ny, HW = 28, zz = z * K;
     if (!(cw > 300) || !(chh > 300)) return false;
@@ -111,6 +111,10 @@
       if (ay){ quadF(acc, "heri", a, b, a + HW, e, zz, 1, tag); quadF(acc, "fl:tatami", a + HW, b, c - HW, e, zz, 1, tag); quadF(acc, "heri", c - HW, b, c, e, zz, 1, tag); }
       else { quadF(acc, "heri", a, b, c, b + HW, zz, 0, tag); quadF(acc, "fl:tatami", a, b + HW, c, e - HW, zz, 0, tag); quadF(acc, "heri", a, e - HW, c, e, zz, 0, tag); }
     });
+    /* CAD-1114：壁の無い所の畳寄せ・畳框（木の帯。畳つら）。となりも畳寄せの角は帯を伸ばしてふさぐ */
+    if (yz){ var YM = "fl:flMuku#dcc08e", v0 = yz[1] ? y0 : iy0, v1 = yz[3] ? y1 : iy1;
+      if (yz[0]) quadF(acc, YM, x0, v0, ix0, v1, zz, 1, tag); if (yz[2]) quadF(acc, YM, ix1, v0, x1, v1, zz, 1, tag);
+      if (yz[1]) quadF(acc, YM, ix0, y0, ix1, iy0, zz, 0, tag); if (yz[3]) quadF(acc, YM, ix0, iy1, ix1, y1, zz, 0, tag); }
     return true;
   }
   function floorGrid(acc, d, pts, holes, fm, tf){
@@ -314,7 +318,7 @@
     var lvg = !!(d.lv || d.dz || d.fho) && axisPoly([pts].concat(holes)), z00 = (!lvg && d.dz) ? d.dz * K : 0;   /* lvg＝高さのちがう床を、ます目で張る（CAD-687）。ななめの辺がある部屋は、部屋まるごとの高さだけ */
     if (lvg) floorGrid(acc, d, pts, holes, fm, tf);
     var tat = false;
-    if (!lvg && d.ins){ var bxs = d.poly.map(function(p){ return p[0]; }), bys = d.poly.map(function(p){ return p[1]; }); tat = tatamiDraw(acc, Math.min.apply(null, bxs), Math.min.apply(null, bys), Math.max.apply(null, bxs), Math.max.apply(null, bys), d.ins, (d.dz || 0), tf); }   /* 四角い畳の部屋：畳を敷く（Fable 690） */
+    if (!lvg && d.ins){ var bxs = d.poly.map(function(p){ return p[0]; }), bys = d.poly.map(function(p){ return p[1]; }); tat = tatamiDraw(acc, Math.min.apply(null, bxs), Math.min.apply(null, bys), Math.max.apply(null, bxs), Math.max.apply(null, bys), d.ins, (d.dz || 0), tf, d.yz); }   /* 四角い畳の部屋：畳を敷く（Fable 690） */
     if (d.ob) d.ob.forEach(function(e){ kamachi(acc, { a: [e[0], e[1]], ux: e[2], uy: e[3] }, 0, e[4], e[5], e[6], { k: "step", room: d.id }); });
     tris.forEach(function(t){
       var a = all[t[0]], b = all[t[1]], c = all[t[2]], ua = [a[0] * K, a[1] * K], ub = [b[0] * K, b[1] * K], uc = [c[0] * K, c[1] * K];

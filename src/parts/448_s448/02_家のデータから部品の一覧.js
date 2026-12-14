@@ -239,8 +239,12 @@
       return own;
     }
     /* 畳を敷く範囲の寄せ（Fable 690）：範囲の4辺 [左, 上, 右, 下] を、壁がある辺は壁の厚みの半分、段の框がある辺は框の見込み（105）だけ内へ寄せる */
-    function sideIns(x0, y0, x1, y1, lvIn){
+    function sideIns(x0, y0, x1, y1, lvIn, kam){
+      var yz = [0, 0, 0, 0], kk = -1;
+      /* CAD-1114：となりが畳か（壁の無い所で、となりも畳なら何も付けない） */
+      function tatAt(x, y){ return arr(rd.things).some(function(t){ return t && t.list === "tatami" && (!t.kind || t.kind === "tatami") && t.state !== "remove" && [t.x0, t.y0, t.x1, t.y1].every(fin) && x > Math.min(t.x0, t.x1) && x < Math.max(t.x0, t.x1) && y > Math.min(t.y0, t.y1) && y < Math.max(t.y0, t.y1); }); }
       function one(ax, ay, bx, by, ox, oy){
+        kk++;
         var L = Math.hypot(bx - ax, by - ay), dx = (bx - ax) / L, dy = (by - ay) / L, cov = 0, th = 0;
         arr(rd.walls).forEach(function(w){
           if (!w || !Array.isArray(w.a) || !Array.isArray(w.b) || w.state === "remove" || w.form === "open" || !fin(w.ux) || !fin(w.uy)) return;
@@ -249,9 +253,14 @@
           if (hi - lo > 1){ cov += hi - lo; th = Math.max(th, (w.th || 120) / 2); }
         });
         if (cov >= L * .6) return Math.round(th) + 1;
-        return lvOf(M, (ax + bx) / 2 + ox * 80, (ay + by) / 2 + oy * 80) < lvIn - 8 ? 105 : 0;
+        if (lvOf(M, (ax + bx) / 2 + ox * 80, (ay + by) / 2 + oy * 80) < lvIn - 8) return 105;
+        /* CAD-1114（翔伍 12/14 綾羅木の和室のLDK側＝畳寄せ）：壁の無い所で、となりが同じ高さの違う床なら畳寄せ（見付20）。範囲で畳框を選んだ時は畳框（見付45）。見積（068 の畳寄せ・畳框）と同じ決まり */
+        if (!tatAt((ax + bx) / 2 + ox * 80, (ay + by) / 2 + oy * 80)){ yz[kk] = kam ? 2 : 1; return kam ? 45 : 20; }
+        return 0;
       }
-      return [one(x0, y0, x0, y1, -1, 0), one(x0, y0, x1, y0, 0, -1), one(x1, y0, x1, y1, 1, 0), one(x0, y1, x1, y1, 0, 1)];
+      var res = [one(x0, y0, x0, y1, -1, 0), one(x0, y0, x1, y0, 0, -1), one(x1, y0, x1, y1, 1, 0), one(x0, y1, x1, y1, 0, 1)];
+      if (yz.some(Boolean)) res.yz = yz;
+      return res;
     }
     function unit(key, kind, d){ while (used[key]){ M.warn.push("同じ名前の部品：" + key); key += "~"; } used[key] = 1; M.units.push({ key: key, kind: kind, d: d, sig: kind + JSON.stringify(d) }); }
     function roomCh(id){ var r = id ? roomBy[id] : null; return (r && r.ch) || rd.ch; }
@@ -269,7 +278,7 @@
       if (fk === "flDoma"){ M.doma = 1; if (DH > 0) RLV[r.id] = -DH; }
       var rxs = r.poly.map(function(p){ return p[0]; }), rys = r.poly.map(function(p){ return p[1]; }), rbb = [Math.min.apply(null, rxs), Math.min.apply(null, rys), Math.max.apply(null, rxs), Math.max.apply(null, rys)];
       if (vertOf(r.poly, holes, rbb)){ d.fr = 1; RFR[r.id] = 1; }   /* 板の向き（fr＝南北に流す）：アプリ共通の物差しに合わせる（Fable 693） */
-      var rq = ring(r.poly); if (fk === "tatami" && rq.length === 4 && !holes.length && axisPoly([rq])) d.ins = sideIns(rbb[0], rbb[1], rbb[2], rbb[3], RLV[r.id] || 0);   /* 四角い畳の部屋：畳を敷く */
+      var rq = ring(r.poly); if (fk === "tatami" && rq.length === 4 && !holes.length && axisPoly([rq])) { d.ins = sideIns(rbb[0], rbb[1], rbb[2], rbb[3], RLV[r.id] || 0); if (d.ins.yz) d.yz = d.ins.yz; }   /* 四角い畳の部屋：畳を敷く。CAD-1114：壁の無い所の畳寄せ（yz） */
       var rlv = LV.filter(function(q){ return q[0] < rbb[2] - 1 && q[2] > rbb[0] + 1 && q[1] < rbb[3] - 1 && q[3] > rbb[1] + 1; });
       if (rlv.length) d.lv = rlv;
       if (RLV[r.id]) d.dz = RLV[r.id];
@@ -482,7 +491,7 @@
           if (ch914){ d.pcs = pc914.map(function(p){ return [p[0], p[1], p[2], p[3], lvOf(M, (p[0] + p[2]) / 2, (p[1] + p[3]) / 2) || 0]; }); if (M.n) M.n.lvCut = (M.n.lvCut || 0) + 1; }
         }
         if (t.room ? RFR[t.room] : Math.abs(t.y1 - t.y0) > Math.abs(t.x1 - t.x0) * 1.05) d.fr = 1;   /* 部屋の中の物は部屋の向き。部屋の外の物は、その物の外形で（物差しと同じ 1.05 倍の決まり） */
-        if (d.k === "tatami") d.ins = sideIns(Math.min(t.x0, t.x1), Math.min(t.y0, t.y1), Math.max(t.x0, t.x1), Math.max(t.y0, t.y1), tz2 || 0);
+        if (d.k === "tatami"){ d.ins = sideIns(Math.min(t.x0, t.x1), Math.min(t.y0, t.y1), Math.max(t.x0, t.x1), Math.max(t.y0, t.y1), tz2 || 0, rw2.ed1114 === "kam"); if (d.ins.yz) d.yz = d.ins.yz; }   /* CAD-1114：壁の無い所の畳寄せ・畳框（yz） */
       } else if (t.list === "zones"){
         if (!ZK[t.kind] || ![t.x0, t.y0, t.x1, t.y1].every(fin)) return;
         d = { id: id, list: "zones", k: ZK[t.kind], x0: t.x0, y0: t.y0, x1: t.x1, y1: t.y1 };

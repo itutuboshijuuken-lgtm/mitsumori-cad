@@ -80,22 +80,62 @@
   const AGEFIN = {tatami: "畳", flComp: "フローリング", flMuku: "無垢板15ミリ", flCF: "クッションフロア"};
   HB.__ageLabel = r => "小上がり／FL+" + (r.h || 300) + "・" + (AGEFIN[r.fin] || "畳");
   HB.__trimRows = function(work){
+    /* CAD-1114（翔伍 12/14「敷居があるやつなら畳寄せいらないけど、敷居無いやつは畳寄せいるよね？畳つらまで」「隣の部屋と床がちがっても畳寄せ４方回す場合もある」、綾羅木の和室のLDK側＝畳寄せ）：
+       畳の各辺を所ごとに分けて数える。
+       ・壁の所＝畳寄せ。ただし敷居のある建具（引き戸・引違い・引込み・襖・障子・折れ戸の下レール・掃き出し窓）の所は数えない。
+         敷居の無い開口（開き戸・親子ドア・開口（建具なし）・上吊り・アウトセット）は畳寄せ（畳つらまで）
+       ・壁の無い所：となりも畳＝何も無し／となりが違う床（同じ高さ）＝畳寄せ（範囲で「畳框」を選んだ時は畳框）／段差（土間・小上がり・置き床）＝畳框
+       ・長さは壁の面から面（壁のある辺は、壁の厚みの半分＝外壁75・間仕切り60 を引いた内側で数える）
+       前は辺ごとに「半分以上に壁があれば辺ぜんぶ畳寄せ、無ければぜんぶ畳框」で、壁の芯の長さ・建具も引かず、畳どうしの所まで畳框にしていた（2階を全部畳にすると畳框 39m） */
     let gama = 0, yose = 0;
-    (S.tatami || []).forEach(r => {
+    const T = 80, recs = S.tatami || [], walls = [], doors = [];
+    const lin = (x1, y1, x2, y2, o) => { if (Math.abs(x1 - x2) < 1 && Math.abs(y1 - y2) >= 1) return Object.assign({vt: 1, c: x1, lo: Math.min(y1, y2), hi: Math.max(y1, y2)}, o); if (Math.abs(y1 - y2) < 1 && Math.abs(x1 - x2) >= 1) return Object.assign({vt: 0, c: y1, lo: Math.min(x1, x2), hi: Math.max(x1, x2)}, o); return null; };
+    (S.parts2D || []).forEach(q => { if (!q || q.wf === "open" || q.fl2 || (typeof pState === "function" && pState(q) === "remove")) return; const w = lin(q.x1, q.y1, q.x2, q.y2, {h: 60}); if (w) walls.push(w); });
+    let P = []; try { P = pts(); } catch(e){ P = []; }
+    P.forEach((p, i) => { const n = P[(i + 1) % P.length], w = n && lin(p[0], p[1], n[0], n[1], {h: 75}); if (w) walls.push(w); });
+    const sillOf = s => { if (s.sill === 0) return false; if (s.sill) return true; const t = String(s.name || "") + String(s.cat || "");
+      if (/上吊り/.test(t) || s.frame === "outset") return false;
+      if (/引|襖|障子|折れ戸|掃き出し|玄関|勝手口/.test(t)) return true;
+      return false; };
+    (S.sashes || []).forEach(s => {
+      if (!s || s.fl2 || s.fl === 2 || !/室内ドア|クローゼット|掃き出し|玄関|勝手口|襖|障子|開口/.test(String(s.cat || "") + String(s.name || ""))) return;   /* 床まである開口だけ（腰窓などは下が壁） */
+      if (typeof sState === "function"){ try { if (sState(s) === "remove") return; } catch(e){} }
+      let a, b;
+      if (s.host && s.host.t === "p"){ const q = (S.parts2D || [])[s.host.i]; if (!q) return; a = [q.x1, q.y1]; b = [q.x2, q.y2]; }
+      else { const wi = s.host ? s.host.i : s.wall; if (wi == null || wi < 0 || !P.length) return; a = P[wi]; b = P[(wi + 1) % P.length]; if (!a || !b) return; }
+      const L = Math.hypot(b[0] - a[0], b[1] - a[1]); if (!(L > 1)) return;
+      const w = +s.w || 0, o0 = Math.max(0, Math.min(+s.pos || 0, Math.max(0, L - w))), f = t => [a[0] + (b[0] - a[0]) * t / L, a[1] + (b[1] - a[1]) * t / L], p0 = f(o0), p1 = f(o0 + w);
+      const d = lin(p0[0], p0[1], p1[0], p1[1], {sill: sillOf(s)}); if (d) doors.push(d);
+    });
+    /* 1本の線の上の区間の足し引き */
+    const uni = iv => { const o = []; iv.filter(v => v[1] - v[0] > .5).sort((x, y) => x[0] - y[0]).forEach(v => { const l = o[o.length - 1]; if (l && v[0] <= l[1] + .5) l[1] = Math.max(l[1], v[1]); else o.push([v[0], v[1]]); }); return o; };
+    const cap = (iv, a0, a1) => uni(iv.map(v => [Math.max(a0, v[0]), Math.min(a1, v[1])]));
+    const sub = (iv, cut) => { let o = iv.map(v => v.slice()); cut.forEach(c => { o = o.flatMap(v => c[1] <= v[0] || c[0] >= v[1] ? [v] : [[v[0], c[0]], [c[1], v[1]]].filter(x => x[1] - x[0] > .5)); }); return o; };
+    const len = iv => iv.reduce((a, v) => a + v[1] - v[0], 0);
+    const on = (arr, vt, c) => arr.filter(w => w.vt === vt && Math.abs(w.c - c) <= T);
+    const step = r => r.fk === "flDoma" || r.fk === "flAge" || r.fk === "flOki" || !!r.h || !!r.za;
+    const across = (r, x, y) => {   /* となりの床：tat＝畳／step＝段差／flat＝同じ高さの違う床 */
+      for (let i = recs.length - 1; i >= 0; i--){ const o = recs[i]; if (!o || o === r || !(x > o.x0 && x < o.x1 && y > o.y0 && y < o.y1)) continue; if (step(o)) return "step"; return o.fk ? "flat" : "tat"; }
+      if ((S.zones || []).some(z => z && z.k === "doma" && x > Math.min(z.x0, z.x1) && x < Math.max(z.x0, z.x1) && y > Math.min(z.y0, z.y1) && y < Math.max(z.y0, z.y1))) return "step";
+      return "flat"; };
+    recs.forEach(r => {
       const w = (r.x1 - r.x0) / 1000, d = (r.y1 - r.y0) / 1000;
       if (r.fk === "flAge"){ if ((r.fin || "tatami") === "tatami") gama += 2 * (w + d); return; }
-      if (r.fk) return;
-      let rc = null; try { rc = tkRoomRect((r.x0 + r.x1) / 2, (r.y0 + r.y1) / 2); } catch(e){}
-      const T = 80;   /* CAD-1077：外壁は芯から面まで 75 なので 60 では外壁の側が畳框になっていた */
-      /* CAD-1077：その辺に本当の壁があるか（壁の無い間仕切り＝wf "open" の所は、となりの床との境なので畳框） */
-      const onWall = (vt, c, a0, a1) => { const sg = []; (S.parts2D || []).forEach(q => { if (!q || q.wf === "open" || q.fl2 || (typeof pState === "function" && pState(q) === "remove")) return; if (vt ? (Math.abs(q.x1 - q.x2) < 1 && Math.abs(q.x1 - c) <= T) : (Math.abs(q.y1 - q.y2) < 1 && Math.abs(q.y1 - c) <= T)) sg.push(vt ? [Math.min(q.y1, q.y2), Math.max(q.y1, q.y2)] : [Math.min(q.x1, q.x2), Math.max(q.x1, q.x2)]); });
-        try { const P = pts(); P.forEach((p, i) => { const n = P[(i + 1) % P.length]; if (vt ? (Math.abs(p[0] - n[0]) < 1 && Math.abs(p[0] - c) <= T) : (Math.abs(p[1] - n[1]) < 1 && Math.abs(p[1] - c) <= T)) sg.push(vt ? [Math.min(p[1], n[1]), Math.max(p[1], n[1])] : [Math.min(p[0], n[0]), Math.max(p[0], n[0])]); }); } catch(e){ return true; }
-        let L = 0, e = a0; sg.map(g => [Math.max(a0, g[0]), Math.min(a1, g[1])]).filter(g => g[1] > g[0]).sort((x, y) => x[0] - y[0]).forEach(g => { const g0 = Math.max(g[0], e); if (g[1] > g0){ L += g[1] - g0; e = g[1]; } });
-        return L >= (a1 - a0) * .5; };
-      const nW = !!(rc && Math.abs(r.y0 - rc.y0) <= T && onWall(0, r.y0, r.x0, r.x1)), sW = !!(rc && Math.abs(r.y1 - rc.y1) <= T && onWall(0, r.y1, r.x0, r.x1));
-      const wW = !!(rc && Math.abs(r.x0 - rc.x0) <= T && onWall(1, r.x0, r.y0, r.y1)), eW = !!(rc && Math.abs(r.x1 - rc.x1) <= T && onWall(1, r.x1, r.y0, r.y1));
-      yose += (nW ? w : 0) + (sW ? w : 0) + (wW ? d : 0) + (eW ? d : 0);
-      gama += (nW ? 0 : w) + (sW ? 0 : w) + (wW ? 0 : d) + (eW ? 0 : d);
+      if (r.fk || !(r.x1 > r.x0 && r.y1 > r.y0)) return;
+      /* 4辺：[縦か, 線の位置, 始まり, 終わり, 外へ向く向き] 左・上・右・下 */
+      const sd = [[1, r.x0, r.y0, r.y1, -1], [0, r.y0, r.x0, r.x1, -1], [1, r.x1, r.y0, r.y1, 1], [0, r.y1, r.x0, r.x1, 1]];
+      const wl = sd.map(e => cap(on(walls, e[0], e[1]).map(v => [v.lo, v.hi]).concat(on(doors, e[0], e[1]).map(v => [v.lo, v.hi])), e[2], e[3]));
+      const ins = sd.map((e, k) => { if (len(wl[k]) < (e[3] - e[2]) * .3) return 0; return Math.max(0, ...on(walls, e[0], e[1]).filter(v => v.hi > e[2] && v.lo < e[3]).map(v => v.h)); });
+      const lo = [r.y0 + ins[1], r.x0 + ins[0], r.y0 + ins[1], r.x0 + ins[0]], hi = [r.y1 - ins[3], r.x1 - ins[2], r.y1 - ins[3], r.x1 - ins[2]];   /* 内々の範囲 */
+      sd.forEach((e, k) => {
+        const a0 = lo[k], a1 = hi[k]; if (!(a1 - a0 > 1)) return;
+        const wk = cap(wl[k], a0, a1), sl = cap(on(doors, e[0], e[1]).filter(v => v.sill).map(v => [v.lo, v.hi]), a0, a1);
+        yose += len(sub(wk, sl)) / 1000;
+        sub([[a0, a1]], wk).forEach(v => {   /* 壁の無い所：となりを 100 ごとに見る */
+          for (let t = v[0]; t < v[1] - .5; t += 100){ const t1 = Math.min(v[1], t + 100), m = (t + t1) / 2, k2 = e[0] ? across(r, e[1] + e[4] * 100, m) : across(r, m, e[1] + e[4] * 100), L = (t1 - t) / 1000;
+            if (k2 === "step" || (k2 === "flat" && r.ed1114 === "kam")) gama += L; else if (k2 === "flat") yose += L; }
+        });
+      });
     });
     if (gama > 0.05) work("tatGama", "畳框", Math.round(gama * 10) / 10, "m");
     if (yose > 0.05) work("tatYose", "畳寄せ", Math.round(yose * 10) / 10, "m");

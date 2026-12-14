@@ -425,11 +425,11 @@ function withUp1111(fn){   /* 外周が同じ2階建の時、床の行（張る�
 }
 function upTrim1111(work){   /* 外周が同じ2階建の2階の畳框・畳寄せ・座上げ：2階の壁・ゾーンで部屋を見て数える（行の名前の頭に「2階」） */
   const Q = window.__pure765; if (!Q || !Q.b || !(Q.b.tatami || []).length || !HB.__trimRows) return;
-  const sv = {t: S.tatami, p: S.parts2D, z: S.zones};
-  S.tatami = Q.b.tatami; S.parts2D = Q.b.parts2D || []; S.zones = Q.b.zones || [];
+  const sv = {t: S.tatami, p: S.parts2D, z: S.zones, s: S.sashes};
+  S.tatami = Q.b.tatami; S.parts2D = Q.b.parts2D || []; S.zones = Q.b.zones || []; S.sashes = Q.b.sashes || [];   /* CAD-1114：2階の建具（敷居の所）も2階の物で見る */
   try { HB.__trimRows(function(){ const a = Array.prototype.slice.call(arguments); a[1] = "2階 " + a[1]; return work.apply(null, a); }); }
   catch(e){ console.warn("CAD-1112 upTrim", e); }
-  finally { S.tatami = sv.t; S.parts2D = sv.p; S.zones = sv.z; }
+  finally { S.tatami = sv.t; S.parts2D = sv.p; S.zones = sv.z; S.sashes = sv.s; }
 }function tell1108(rep){   /* 直した所を、画面の上に理由と一緒に出す（押すか12秒で消える） */
   try {
     if (!rep || !rep.length || typeof document === "undefined") return;

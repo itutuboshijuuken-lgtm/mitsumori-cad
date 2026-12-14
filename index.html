@@ -5203,11 +5203,11 @@ function withUp1111(fn){   /* 外周が同じ2階建の時、床の行（張る�
 }
 function upTrim1111(work){   /* 外周が同じ2階建の2階の畳框・畳寄せ・座上げ：2階の壁・ゾーンで部屋を見て数える（行の名前の頭に「2階」） */
   const Q = window.__pure765; if (!Q || !Q.b || !(Q.b.tatami || []).length || !HB.__trimRows) return;
-  const sv = {t: S.tatami, p: S.parts2D, z: S.zones};
-  S.tatami = Q.b.tatami; S.parts2D = Q.b.parts2D || []; S.zones = Q.b.zones || [];
+  const sv = {t: S.tatami, p: S.parts2D, z: S.zones, s: S.sashes};
+  S.tatami = Q.b.tatami; S.parts2D = Q.b.parts2D || []; S.zones = Q.b.zones || []; S.sashes = Q.b.sashes || [];   /* CAD-1114：2階の建具（敷居の所）も2階の物で見る */
   try { HB.__trimRows(function(){ const a = Array.prototype.slice.call(arguments); a[1] = "2階 " + a[1]; return work.apply(null, a); }); }
   catch(e){ console.warn("CAD-1112 upTrim", e); }
-  finally { S.tatami = sv.t; S.parts2D = sv.p; S.zones = sv.z; }
+  finally { S.tatami = sv.t; S.parts2D = sv.p; S.zones = sv.z; S.sashes = sv.s; }
 }function tell1108(rep){   /* 直した所を、画面の上に理由と一緒に出す（押すか12秒で消える） */
   try {
     if (!rep || !rep.length || typeof document === "undefined") return;
@@ -17606,22 +17606,62 @@ document.addEventListener("click", function(e){
   const AGEFIN = {tatami: "畳", flComp: "フローリング", flMuku: "無垢板15ミリ", flCF: "クッションフロア"};
   HB.__ageLabel = r => "小上がり／FL+" + (r.h || 300) + "・" + (AGEFIN[r.fin] || "畳");
   HB.__trimRows = function(work){
+    /* CAD-1114（翔伍 12/14「敷居があるやつなら畳寄せいらないけど、敷居無いやつは畳寄せいるよね？畳つらまで」「隣の部屋と床がちがっても畳寄せ４方回す場合もある」、綾羅木の和室のLDK側＝畳寄せ）：
+       畳の各辺を所ごとに分けて数える。
+       ・壁の所＝畳寄せ。ただし敷居のある建具（引き戸・引違い・引込み・襖・障子・折れ戸の下レール・掃き出し窓）の所は数えない。
+         敷居の無い開口（開き戸・親子ドア・開口（建具なし）・上吊り・アウトセット）は畳寄せ（畳つらまで）
+       ・壁の無い所：となりも畳＝何も無し／となりが違う床（同じ高さ）＝畳寄せ（範囲で「畳框」を選んだ時は畳框）／段差（土間・小上がり・置き床）＝畳框
+       ・長さは壁の面から面（壁のある辺は、壁の厚みの半分＝外壁75・間仕切り60 を引いた内側で数える）
+       前は辺ごとに「半分以上に壁があれば辺ぜんぶ畳寄せ、無ければぜんぶ畳框」で、壁の芯の長さ・建具も引かず、畳どうしの所まで畳框にしていた（2階を全部畳にすると畳框 39m） */
     let gama = 0, yose = 0;
-    (S.tatami || []).forEach(r => {
+    const T = 80, recs = S.tatami || [], walls = [], doors = [];
+    const lin = (x1, y1, x2, y2, o) => { if (Math.abs(x1 - x2) < 1 && Math.abs(y1 - y2) >= 1) return Object.assign({vt: 1, c: x1, lo: Math.min(y1, y2), hi: Math.max(y1, y2)}, o); if (Math.abs(y1 - y2) < 1 && Math.abs(x1 - x2) >= 1) return Object.assign({vt: 0, c: y1, lo: Math.min(x1, x2), hi: Math.max(x1, x2)}, o); return null; };
+    (S.parts2D || []).forEach(q => { if (!q || q.wf === "open" || q.fl2 || (typeof pState === "function" && pState(q) === "remove")) return; const w = lin(q.x1, q.y1, q.x2, q.y2, {h: 60}); if (w) walls.push(w); });
+    let P = []; try { P = pts(); } catch(e){ P = []; }
+    P.forEach((p, i) => { const n = P[(i + 1) % P.length], w = n && lin(p[0], p[1], n[0], n[1], {h: 75}); if (w) walls.push(w); });
+    const sillOf = s => { if (s.sill === 0) return false; if (s.sill) return true; const t = String(s.name || "") + String(s.cat || "");
+      if (/上吊り/.test(t) || s.frame === "outset") return false;
+      if (/引|襖|障子|折れ戸|掃き出し|玄関|勝手口/.test(t)) return true;
+      return false; };
+    (S.sashes || []).forEach(s => {
+      if (!s || s.fl2 || s.fl === 2 || !/室内ドア|クローゼット|掃き出し|玄関|勝手口|襖|障子|開口/.test(String(s.cat || "") + String(s.name || ""))) return;   /* 床まである開口だけ（腰窓などは下が壁） */
+      if (typeof sState === "function"){ try { if (sState(s) === "remove") return; } catch(e){} }
+      let a, b;
+      if (s.host && s.host.t === "p"){ const q = (S.parts2D || [])[s.host.i]; if (!q) return; a = [q.x1, q.y1]; b = [q.x2, q.y2]; }
+      else { const wi = s.host ? s.host.i : s.wall; if (wi == null || wi < 0 || !P.length) return; a = P[wi]; b = P[(wi + 1) % P.length]; if (!a || !b) return; }
+      const L = Math.hypot(b[0] - a[0], b[1] - a[1]); if (!(L > 1)) return;
+      const w = +s.w || 0, o0 = Math.max(0, Math.min(+s.pos || 0, Math.max(0, L - w))), f = t => [a[0] + (b[0] - a[0]) * t / L, a[1] + (b[1] - a[1]) * t / L], p0 = f(o0), p1 = f(o0 + w);
+      const d = lin(p0[0], p0[1], p1[0], p1[1], {sill: sillOf(s)}); if (d) doors.push(d);
+    });
+    /* 1本の線の上の区間の足し引き */
+    const uni = iv => { const o = []; iv.filter(v => v[1] - v[0] > .5).sort((x, y) => x[0] - y[0]).forEach(v => { const l = o[o.length - 1]; if (l && v[0] <= l[1] + .5) l[1] = Math.max(l[1], v[1]); else o.push([v[0], v[1]]); }); return o; };
+    const cap = (iv, a0, a1) => uni(iv.map(v => [Math.max(a0, v[0]), Math.min(a1, v[1])]));
+    const sub = (iv, cut) => { let o = iv.map(v => v.slice()); cut.forEach(c => { o = o.flatMap(v => c[1] <= v[0] || c[0] >= v[1] ? [v] : [[v[0], c[0]], [c[1], v[1]]].filter(x => x[1] - x[0] > .5)); }); return o; };
+    const len = iv => iv.reduce((a, v) => a + v[1] - v[0], 0);
+    const on = (arr, vt, c) => arr.filter(w => w.vt === vt && Math.abs(w.c - c) <= T);
+    const step = r => r.fk === "flDoma" || r.fk === "flAge" || r.fk === "flOki" || !!r.h || !!r.za;
+    const across = (r, x, y) => {   /* となりの床：tat＝畳／step＝段差／flat＝同じ高さの違う床 */
+      for (let i = recs.length - 1; i >= 0; i--){ const o = recs[i]; if (!o || o === r || !(x > o.x0 && x < o.x1 && y > o.y0 && y < o.y1)) continue; if (step(o)) return "step"; return o.fk ? "flat" : "tat"; }
+      if ((S.zones || []).some(z => z && z.k === "doma" && x > Math.min(z.x0, z.x1) && x < Math.max(z.x0, z.x1) && y > Math.min(z.y0, z.y1) && y < Math.max(z.y0, z.y1))) return "step";
+      return "flat"; };
+    recs.forEach(r => {
       const w = (r.x1 - r.x0) / 1000, d = (r.y1 - r.y0) / 1000;
       if (r.fk === "flAge"){ if ((r.fin || "tatami") === "tatami") gama += 2 * (w + d); return; }
-      if (r.fk) return;
-      let rc = null; try { rc = tkRoomRect((r.x0 + r.x1) / 2, (r.y0 + r.y1) / 2); } catch(e){}
-      const T = 80;   /* CAD-1077：外壁は芯から面まで 75 なので 60 では外壁の側が畳框になっていた */
-      /* CAD-1077：その辺に本当の壁があるか（壁の無い間仕切り＝wf "open" の所は、となりの床との境なので畳框） */
-      const onWall = (vt, c, a0, a1) => { const sg = []; (S.parts2D || []).forEach(q => { if (!q || q.wf === "open" || q.fl2 || (typeof pState === "function" && pState(q) === "remove")) return; if (vt ? (Math.abs(q.x1 - q.x2) < 1 && Math.abs(q.x1 - c) <= T) : (Math.abs(q.y1 - q.y2) < 1 && Math.abs(q.y1 - c) <= T)) sg.push(vt ? [Math.min(q.y1, q.y2), Math.max(q.y1, q.y2)] : [Math.min(q.x1, q.x2), Math.max(q.x1, q.x2)]); });
-        try { const P = pts(); P.forEach((p, i) => { const n = P[(i + 1) % P.length]; if (vt ? (Math.abs(p[0] - n[0]) < 1 && Math.abs(p[0] - c) <= T) : (Math.abs(p[1] - n[1]) < 1 && Math.abs(p[1] - c) <= T)) sg.push(vt ? [Math.min(p[1], n[1]), Math.max(p[1], n[1])] : [Math.min(p[0], n[0]), Math.max(p[0], n[0])]); }); } catch(e){ return true; }
-        let L = 0, e = a0; sg.map(g => [Math.max(a0, g[0]), Math.min(a1, g[1])]).filter(g => g[1] > g[0]).sort((x, y) => x[0] - y[0]).forEach(g => { const g0 = Math.max(g[0], e); if (g[1] > g0){ L += g[1] - g0; e = g[1]; } });
-        return L >= (a1 - a0) * .5; };
-      const nW = !!(rc && Math.abs(r.y0 - rc.y0) <= T && onWall(0, r.y0, r.x0, r.x1)), sW = !!(rc && Math.abs(r.y1 - rc.y1) <= T && onWall(0, r.y1, r.x0, r.x1));
-      const wW = !!(rc && Math.abs(r.x0 - rc.x0) <= T && onWall(1, r.x0, r.y0, r.y1)), eW = !!(rc && Math.abs(r.x1 - rc.x1) <= T && onWall(1, r.x1, r.y0, r.y1));
-      yose += (nW ? w : 0) + (sW ? w : 0) + (wW ? d : 0) + (eW ? d : 0);
-      gama += (nW ? 0 : w) + (sW ? 0 : w) + (wW ? 0 : d) + (eW ? 0 : d);
+      if (r.fk || !(r.x1 > r.x0 && r.y1 > r.y0)) return;
+      /* 4辺：[縦か, 線の位置, 始まり, 終わり, 外へ向く向き] 左・上・右・下 */
+      const sd = [[1, r.x0, r.y0, r.y1, -1], [0, r.y0, r.x0, r.x1, -1], [1, r.x1, r.y0, r.y1, 1], [0, r.y1, r.x0, r.x1, 1]];
+      const wl = sd.map(e => cap(on(walls, e[0], e[1]).map(v => [v.lo, v.hi]).concat(on(doors, e[0], e[1]).map(v => [v.lo, v.hi])), e[2], e[3]));
+      const ins = sd.map((e, k) => { if (len(wl[k]) < (e[3] - e[2]) * .3) return 0; return Math.max(0, ...on(walls, e[0], e[1]).filter(v => v.hi > e[2] && v.lo < e[3]).map(v => v.h)); });
+      const lo = [r.y0 + ins[1], r.x0 + ins[0], r.y0 + ins[1], r.x0 + ins[0]], hi = [r.y1 - ins[3], r.x1 - ins[2], r.y1 - ins[3], r.x1 - ins[2]];   /* 内々の範囲 */
+      sd.forEach((e, k) => {
+        const a0 = lo[k], a1 = hi[k]; if (!(a1 - a0 > 1)) return;
+        const wk = cap(wl[k], a0, a1), sl = cap(on(doors, e[0], e[1]).filter(v => v.sill).map(v => [v.lo, v.hi]), a0, a1);
+        yose += len(sub(wk, sl)) / 1000;
+        sub([[a0, a1]], wk).forEach(v => {   /* 壁の無い所：となりを 100 ごとに見る */
+          for (let t = v[0]; t < v[1] - .5; t += 100){ const t1 = Math.min(v[1], t + 100), m = (t + t1) / 2, k2 = e[0] ? across(r, e[1] + e[4] * 100, m) : across(r, m, e[1] + e[4] * 100), L = (t1 - t) / 1000;
+            if (k2 === "step" || (k2 === "flat" && r.ed1114 === "kam")) gama += L; else if (k2 === "flat") yose += L; }
+        });
+      });
     });
     if (gama > 0.05) work("tatGama", "畳框", Math.round(gama * 10) / 10, "m");
     if (yose > 0.05) work("tatYose", "畳寄せ", Math.round(yose * 10) / 10, "m");
@@ -21375,6 +21415,9 @@ if (typeof module !== "undefined" && module.exports) module.exports = {polyOf, a
     if (kind === "tatami"){   // CAD-191: 畳の状態（新調／表替え／既存）も、この決め直しシートで変えられるようにする
       h += "<p class='hint' style='margin:10px 0 4px'>状態</p><div class='seg' style='flex-wrap:wrap'>"
         + [["new", "新調"], ["omote", "表替え"], ["keep", "既存"]].map(function(x){ return "<button type='button' data-sst191='" + x[0] + "' aria-pressed='" + ((r.st || "new") === x[0]) + "'>" + x[1] + "</button>"; }).join("") + "</div>";
+      /* CAD-1114（翔伍 12/14「隣の部屋と床がちがっても畳寄せ４方回す場合もある」）：壁の無い所（となりが違う床・同じ高さ）の縁。標準は畳寄せ */
+      h += "<p class='hint' style='margin:10px 0 4px'>壁の無い所（となりが違う床）の縁</p><div class='seg' style='flex-wrap:wrap'>"
+        + [["", "畳寄せ"], ["kam", "畳框"]].map(function(x){ return "<button type='button' data-sed1114='" + x[0] + "' aria-pressed='" + ((r.ed1114 || "") === x[0]) + "'>" + x[1] + "</button>"; }).join("") + "</div>";
     }
     h += "<div class='row'><button class='btn sub' id='dsDel' type='button' style='color:var(--ng)'>この床を消す</button><button class='btn pri' id='dsOk' type='button'>OK</button></div>";
     $("mbox").innerHTML = h;
@@ -21396,6 +21439,9 @@ if (typeof module !== "undefined" && module.exports) module.exports = {polyOf, a
     });
     $("mbox").querySelectorAll("[data-sst191]").forEach(function(b){   // CAD-191: 状態の書き換え（見積は tatamiRows が r.st を読んで連動）
       b.onclick = function(){ pushUndo(); r.st = b.dataset.sst191; save(); drawPlan(); detSheet138(i); };
+    });
+    $("mbox").querySelectorAll("[data-sed1114]").forEach(function(b){   // CAD-1114：壁の無い所の縁（見積の畳寄せ・畳框と立体が読む）
+      b.onclick = function(){ pushUndo(); if (b.dataset.sed1114) r.ed1114 = b.dataset.sed1114; else delete r.ed1114; save(); drawPlan(); detSheet138(i); };
     });
     $("mbox").querySelectorAll("[data-snum]").forEach(function(b){
       b.onclick = function(){
@@ -47904,8 +47950,12 @@ body #st2 #zRow button:is(#zUndoBtn,#zRedoBtn):disabled{opacity:.6}
       return own;
     }
     /* 畳を敷く範囲の寄せ（Fable 690）：範囲の4辺 [左, 上, 右, 下] を、壁がある辺は壁の厚みの半分、段の框がある辺は框の見込み（105）だけ内へ寄せる */
-    function sideIns(x0, y0, x1, y1, lvIn){
+    function sideIns(x0, y0, x1, y1, lvIn, kam){
+      var yz = [0, 0, 0, 0], kk = -1;
+      /* CAD-1114：となりが畳か（壁の無い所で、となりも畳なら何も付けない） */
+      function tatAt(x, y){ return arr(rd.things).some(function(t){ return t && t.list === "tatami" && (!t.kind || t.kind === "tatami") && t.state !== "remove" && [t.x0, t.y0, t.x1, t.y1].every(fin) && x > Math.min(t.x0, t.x1) && x < Math.max(t.x0, t.x1) && y > Math.min(t.y0, t.y1) && y < Math.max(t.y0, t.y1); }); }
       function one(ax, ay, bx, by, ox, oy){
+        kk++;
         var L = Math.hypot(bx - ax, by - ay), dx = (bx - ax) / L, dy = (by - ay) / L, cov = 0, th = 0;
         arr(rd.walls).forEach(function(w){
           if (!w || !Array.isArray(w.a) || !Array.isArray(w.b) || w.state === "remove" || w.form === "open" || !fin(w.ux) || !fin(w.uy)) return;
@@ -47914,9 +47964,14 @@ body #st2 #zRow button:is(#zUndoBtn,#zRedoBtn):disabled{opacity:.6}
           if (hi - lo > 1){ cov += hi - lo; th = Math.max(th, (w.th || 120) / 2); }
         });
         if (cov >= L * .6) return Math.round(th) + 1;
-        return lvOf(M, (ax + bx) / 2 + ox * 80, (ay + by) / 2 + oy * 80) < lvIn - 8 ? 105 : 0;
+        if (lvOf(M, (ax + bx) / 2 + ox * 80, (ay + by) / 2 + oy * 80) < lvIn - 8) return 105;
+        /* CAD-1114（翔伍 12/14 綾羅木の和室のLDK側＝畳寄せ）：壁の無い所で、となりが同じ高さの違う床なら畳寄せ（見付20）。範囲で畳框を選んだ時は畳框（見付45）。見積（068 の畳寄せ・畳框）と同じ決まり */
+        if (!tatAt((ax + bx) / 2 + ox * 80, (ay + by) / 2 + oy * 80)){ yz[kk] = kam ? 2 : 1; return kam ? 45 : 20; }
+        return 0;
       }
-      return [one(x0, y0, x0, y1, -1, 0), one(x0, y0, x1, y0, 0, -1), one(x1, y0, x1, y1, 1, 0), one(x0, y1, x1, y1, 0, 1)];
+      var res = [one(x0, y0, x0, y1, -1, 0), one(x0, y0, x1, y0, 0, -1), one(x1, y0, x1, y1, 1, 0), one(x0, y1, x1, y1, 0, 1)];
+      if (yz.some(Boolean)) res.yz = yz;
+      return res;
     }
     function unit(key, kind, d){ while (used[key]){ M.warn.push("同じ名前の部品：" + key); key += "~"; } used[key] = 1; M.units.push({ key: key, kind: kind, d: d, sig: kind + JSON.stringify(d) }); }
     function roomCh(id){ var r = id ? roomBy[id] : null; return (r && r.ch) || rd.ch; }
@@ -47934,7 +47989,7 @@ body #st2 #zRow button:is(#zUndoBtn,#zRedoBtn):disabled{opacity:.6}
       if (fk === "flDoma"){ M.doma = 1; if (DH > 0) RLV[r.id] = -DH; }
       var rxs = r.poly.map(function(p){ return p[0]; }), rys = r.poly.map(function(p){ return p[1]; }), rbb = [Math.min.apply(null, rxs), Math.min.apply(null, rys), Math.max.apply(null, rxs), Math.max.apply(null, rys)];
       if (vertOf(r.poly, holes, rbb)){ d.fr = 1; RFR[r.id] = 1; }   /* 板の向き（fr＝南北に流す）：アプリ共通の物差しに合わせる（Fable 693） */
-      var rq = ring(r.poly); if (fk === "tatami" && rq.length === 4 && !holes.length && axisPoly([rq])) d.ins = sideIns(rbb[0], rbb[1], rbb[2], rbb[3], RLV[r.id] || 0);   /* 四角い畳の部屋：畳を敷く */
+      var rq = ring(r.poly); if (fk === "tatami" && rq.length === 4 && !holes.length && axisPoly([rq])) { d.ins = sideIns(rbb[0], rbb[1], rbb[2], rbb[3], RLV[r.id] || 0); if (d.ins.yz) d.yz = d.ins.yz; }   /* 四角い畳の部屋：畳を敷く。CAD-1114：壁の無い所の畳寄せ（yz） */
       var rlv = LV.filter(function(q){ return q[0] < rbb[2] - 1 && q[2] > rbb[0] + 1 && q[1] < rbb[3] - 1 && q[3] > rbb[1] + 1; });
       if (rlv.length) d.lv = rlv;
       if (RLV[r.id]) d.dz = RLV[r.id];
@@ -48147,7 +48202,7 @@ body #st2 #zRow button:is(#zUndoBtn,#zRedoBtn):disabled{opacity:.6}
           if (ch914){ d.pcs = pc914.map(function(p){ return [p[0], p[1], p[2], p[3], lvOf(M, (p[0] + p[2]) / 2, (p[1] + p[3]) / 2) || 0]; }); if (M.n) M.n.lvCut = (M.n.lvCut || 0) + 1; }
         }
         if (t.room ? RFR[t.room] : Math.abs(t.y1 - t.y0) > Math.abs(t.x1 - t.x0) * 1.05) d.fr = 1;   /* 部屋の中の物は部屋の向き。部屋の外の物は、その物の外形で（物差しと同じ 1.05 倍の決まり） */
-        if (d.k === "tatami") d.ins = sideIns(Math.min(t.x0, t.x1), Math.min(t.y0, t.y1), Math.max(t.x0, t.x1), Math.max(t.y0, t.y1), tz2 || 0);
+        if (d.k === "tatami"){ d.ins = sideIns(Math.min(t.x0, t.x1), Math.min(t.y0, t.y1), Math.max(t.x0, t.x1), Math.max(t.y0, t.y1), tz2 || 0, rw2.ed1114 === "kam"); if (d.ins.yz) d.yz = d.ins.yz; }   /* CAD-1114：壁の無い所の畳寄せ・畳框（yz） */
       } else if (t.list === "zones"){
         if (!ZK[t.kind] || ![t.x0, t.y0, t.x1, t.y1].every(fin)) return;
         d = { id: id, list: "zones", k: ZK[t.kind], x0: t.x0, y0: t.y0, x1: t.x1, y1: t.y1 };
@@ -48728,7 +48783,7 @@ body #st2 #zRow button:is(#zUndoBtn,#zRedoBtn):disabled{opacity:.6}
     return out;
   }
   /* 畳を敷く：範囲（壁の芯。mm）から ins だけ内へ寄せた中を、半畳のます目で割る。1枚ごとに、畳表（目は長手）と、長手の両側に縁（28）。畳どうしの間は 2 のすき間（2 下がった暗い面が見える）。z は畳の上面（mm） */
-  function tatamiDraw(acc, x0, y0, x1, y1, ins, z, tag){
+  function tatamiDraw(acc, x0, y0, x1, y1, ins, z, tag, yz){
     var nx = clamp(Math.round((x1 - x0) / 910), 1, 16), ny = clamp(Math.round((y1 - y0) / 910), 1, 16);
     var ix0 = x0 + ins[0], iy0 = y0 + ins[1], ix1 = x1 - ins[2], iy1 = y1 - ins[3], cw = (ix1 - ix0) / nx, chh = (iy1 - iy0) / ny, HW = 28, zz = z * K;
     if (!(cw > 300) || !(chh > 300)) return false;
@@ -48738,6 +48793,10 @@ body #st2 #zRow button:is(#zUndoBtn,#zRedoBtn):disabled{opacity:.6}
       if (ay){ quadF(acc, "heri", a, b, a + HW, e, zz, 1, tag); quadF(acc, "fl:tatami", a + HW, b, c - HW, e, zz, 1, tag); quadF(acc, "heri", c - HW, b, c, e, zz, 1, tag); }
       else { quadF(acc, "heri", a, b, c, b + HW, zz, 0, tag); quadF(acc, "fl:tatami", a, b + HW, c, e - HW, zz, 0, tag); quadF(acc, "heri", a, e - HW, c, e, zz, 0, tag); }
     });
+    /* CAD-1114：壁の無い所の畳寄せ・畳框（木の帯。畳つら）。となりも畳寄せの角は帯を伸ばしてふさぐ */
+    if (yz){ var YM = "fl:flMuku#dcc08e", v0 = yz[1] ? y0 : iy0, v1 = yz[3] ? y1 : iy1;
+      if (yz[0]) quadF(acc, YM, x0, v0, ix0, v1, zz, 1, tag); if (yz[2]) quadF(acc, YM, ix1, v0, x1, v1, zz, 1, tag);
+      if (yz[1]) quadF(acc, YM, ix0, y0, ix1, iy0, zz, 0, tag); if (yz[3]) quadF(acc, YM, ix0, iy1, ix1, y1, zz, 0, tag); }
     return true;
   }
   function floorGrid(acc, d, pts, holes, fm, tf){
@@ -48941,7 +49000,7 @@ body #st2 #zRow button:is(#zUndoBtn,#zRedoBtn):disabled{opacity:.6}
     var lvg = !!(d.lv || d.dz || d.fho) && axisPoly([pts].concat(holes)), z00 = (!lvg && d.dz) ? d.dz * K : 0;   /* lvg＝高さのちがう床を、ます目で張る（CAD-687）。ななめの辺がある部屋は、部屋まるごとの高さだけ */
     if (lvg) floorGrid(acc, d, pts, holes, fm, tf);
     var tat = false;
-    if (!lvg && d.ins){ var bxs = d.poly.map(function(p){ return p[0]; }), bys = d.poly.map(function(p){ return p[1]; }); tat = tatamiDraw(acc, Math.min.apply(null, bxs), Math.min.apply(null, bys), Math.max.apply(null, bxs), Math.max.apply(null, bys), d.ins, (d.dz || 0), tf); }   /* 四角い畳の部屋：畳を敷く（Fable 690） */
+    if (!lvg && d.ins){ var bxs = d.poly.map(function(p){ return p[0]; }), bys = d.poly.map(function(p){ return p[1]; }); tat = tatamiDraw(acc, Math.min.apply(null, bxs), Math.min.apply(null, bys), Math.max.apply(null, bxs), Math.max.apply(null, bys), d.ins, (d.dz || 0), tf, d.yz); }   /* 四角い畳の部屋：畳を敷く（Fable 690） */
     if (d.ob) d.ob.forEach(function(e){ kamachi(acc, { a: [e[0], e[1]], ux: e[2], uy: e[3] }, 0, e[4], e[5], e[6], { k: "step", room: d.id }); });
     tris.forEach(function(t){
       var a = all[t[0]], b = all[t[1]], c = all[t[2]], ua = [a[0] * K, a[1] * K], ub = [b[0] * K, b[1] * K], uc = [c[0] * K, c[1] * K];
@@ -49494,7 +49553,7 @@ body #st2 #zRow button:is(#zUndoBtn,#zRedoBtn):disabled{opacity:.6}
           var zc914 = pz914(mx2, my2); if (zc914 === null) continue;
           quadF(acc, "fl:" + fk + (d.hex || ""), gxs[gi], gys[gj], gxs[gi + 1], gys[gj + 1], zc914 * K, d.fr, ftag);
         }
-      } else if (!(fk === "tatami" && d.ins && tatamiDraw(acc, fx0, fy0, fx1, fy1, d.ins, ft, ftag))) quadF(acc, "fl:" + fk + (d.hex || ""), fx0, fy0, fx1, fy1, ft * K, d.fr, ftag);   /* 畳は敷き、板は部屋の向きに流す（Fable 690） */
+      } else if (!(fk === "tatami" && d.ins && tatamiDraw(acc, fx0, fy0, fx1, fy1, d.ins, ft, ftag, d.yz))) quadF(acc, "fl:" + fk + (d.hex || ""), fx0, fy0, fx1, fy1, ft * K, d.fr, ftag);   /* 畳は敷き、板は部屋の向きに流す（Fable 690） */
     }
     if (d.mke && !gh){   /* 見切り（Fable 701）：幅 28・床の仕上げの少し上に、アルミ色の細い帯 */
       var mz = ((d.z || 0) + 7) * K, mtag = { k: "floor", id: d.id, list: d.list };
@@ -67414,7 +67473,7 @@ window.AREA816 = { get: function(){
 <script id="upd855">
 /* CAD-855：新しい版へ自動で切り替える。公開のたびに、この番号と version.json の番号をそろえる */
 (function(){
-  var V = "CAD-1113", K = "cadUpd855";
+  var V = "CAD-1114", K = "cadUpd855";
   window.APP_VER = V;
   function num(v){ var m = String(v || "").match(/(\d+)/); return m ? +m[1] : 0; }
   function go(v){ try { if (typeof save === "function") save(); } catch(e){} try { sessionStorage.setItem(K, v); } catch(e){} var c = ""; try { c = new URLSearchParams(location.search).get("cat") || ""; } catch(e){} location.replace(location.pathname + "?v=" + encodeURIComponent(v) + (c ? "&cat=" + encodeURIComponent(c) : "") + location.hash); }

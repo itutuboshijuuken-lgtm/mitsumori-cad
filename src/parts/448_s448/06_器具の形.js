@@ -440,7 +440,7 @@
           var zc914 = pz914(mx2, my2); if (zc914 === null) continue;
           quadF(acc, "fl:" + fk + (d.hex || ""), gxs[gi], gys[gj], gxs[gi + 1], gys[gj + 1], zc914 * K, d.fr, ftag);
         }
-      } else if (!(fk === "tatami" && d.ins && tatamiDraw(acc, fx0, fy0, fx1, fy1, d.ins, ft, ftag))) quadF(acc, "fl:" + fk + (d.hex || ""), fx0, fy0, fx1, fy1, ft * K, d.fr, ftag);   /* 畳は敷き、板は部屋の向きに流す（Fable 690） */
+      } else if (!(fk === "tatami" && d.ins && tatamiDraw(acc, fx0, fy0, fx1, fy1, d.ins, ft, ftag, d.yz))) quadF(acc, "fl:" + fk + (d.hex || ""), fx0, fy0, fx1, fy1, ft * K, d.fr, ftag);   /* 畳は敷き、板は部屋の向きに流す（Fable 690） */
     }
     if (d.mke && !gh){   /* 見切り（Fable 701）：幅 28・床の仕上げの少し上に、アルミ色の細い帯 */
       var mz = ((d.z || 0) + 7) * K, mtag = { k: "floor", id: d.id, list: d.list };
