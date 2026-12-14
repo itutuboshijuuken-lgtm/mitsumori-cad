@@ -723,6 +723,7 @@ function wcCuts831(ch){
   let ms = []; try { ms = roomStats(ch); } catch(e){ return out; }
   /* CAD-832：カタログから選んだアクセントの面（その部屋に面した長さ×高さ） */
   const accA = {}; try { const g = fxProj(), R = roomsCalc(); (S.fx || []).filter(f => f.k === "accent" && f.pat === "cat" && f.cat).forEach(f => { const w = fxWall(g, f.w), a = accLen829(w, f) * w.H / 1e6; if (!(a > 0)) return; const r = f.rm != null && R.byCid ? R.byCid[f.rm] : null;
+    if (f.cat.k1106){ out.items.push({ part: "アクセント", cid: f.rm != null ? f.rm : null, r: r, a: a, it: f.cat, k1106: 1, own: !!(r && wcKeep1106(r)) }); if (f.rm != null) accA[f.rm] = (accA[f.rm] || 0) + a; return; }   /* CAD-1106：標準の色の面は今のクロスの行のまま（壁がそのままの部屋は、この面だけ張り替え） */
     out.items.push({ part: "アクセント", cid: f.rm != null ? f.rm : null, r: r, a: a, it: f.cat }); out.tw += a; if (f.rm != null){ out.cutW[f.rm] = (out.cutW[f.rm] || 0) + a; accA[f.rm] = (accA[f.rm] || 0) + a; } }); } catch(e){}
   /* CAD-839：一部分に貼ったカタログの物（エコカラット・タイル・羽目板・腰壁）。部屋は貼った面の側 */
   try { const g = fxProj(), R2 = roomsCalc(); (S.fx || []).filter(f => f.k !== "accent" && f.cat && CATK839.has(f.k) && f.len > 0 && f.hgt > 0).forEach(f => { const a = f.len * f.hgt / 1e6, cid = fxRoom839(g, f), r = cid != null && R2.byCid ? R2.byCid[cid] : null; out.items.push({ part: "壁の一部", cid: cid, r: r, a: a, it: f.cat }); }); } catch(e){}
@@ -731,15 +732,32 @@ function wcCuts831(ch){
   L.forEach(o => {
     let r = null; try { r = roomAt(o.x, o.y); } catch(e){} if (!r || seen.has(r.cid)) return; seen.add(r.cid);
     const m = ms.find(q => q.cid === r.cid); if (!m) return;
-    if (o.w){ const a = Math.max(0, (m.wall || 0) - (accA[r.cid] || 0)); if (a > 0){ out.cutW[r.cid] = (out.cutW[r.cid] || 0) + a; out.tw += a; out.items.push({ part: "壁", cid: r.cid, r: m.r, a: a, it: o.w }); } }   /* アクセントの面は、壁の商品から除く */
-    if (o.c){ const a = Math.max(0, m.ca || m.area || 0); if (a > 0){ out.cutC[r.cid] = a; out.tc += a; out.items.push({ part: "天井", cid: r.cid, r: m.r, a: a, it: o.c }); } }
+    if (o.w && o.w.k1106){ const a = Math.max(0, (m.wall || 0) - (accA[r.cid] || 0)); if (a > 0 && !wcKeep1106(m.r || r)) out.items.push({ part: "壁", cid: r.cid, r: m.r, a: a, it: o.w, k1106: 1 }); }   /* CAD-1106：今のクロスの行から引かない（差額だけ） */
+    else if (o.w){ const a = Math.max(0, (m.wall || 0) - (accA[r.cid] || 0)); if (a > 0){ out.cutW[r.cid] = (out.cutW[r.cid] || 0) + a; out.tw += a; out.items.push({ part: "壁", cid: r.cid, r: m.r, a: a, it: o.w }); } }   /* アクセントの面は、壁の商品から除く */
+    if (o.c && o.c.k1106){ const a = Math.max(0, m.ca || m.area || 0); if (a > 0 && !wcKeep1106(m.r || r, "c")) out.items.push({ part: "天井", cid: r.cid, r: m.r, a: a, it: o.c, k1106: 1 }); }
+    else if (o.c){ const a = Math.max(0, m.ca || m.area || 0); if (a > 0){ out.cutC[r.cid] = a; out.tc += a; out.items.push({ part: "天井", cid: r.cid, r: m.r, a: a, it: o.c }); } }
   });
   return out;
 }
+/* CAD-1106：部屋の壁（天井）が「そのまま（工事なし）」か（リフォームだけ） */
+function wcKeep1106(r, k){ if (S.mode !== "rf") return false; const e = (typeof roomFinOf === "function" ? roomFinOf(r) : null) || {}; return (e[k || "w"] || (k === "c" ? S.rfCeil : S.rfWall) || "none") === "none"; }
+/* CAD-1106：1画面で選んだ品の行。標準の色＝今のクロスの行のまま（何も足さない）。色・柄物＝差額、機能＝差額。壁がそのままの部屋の「一面だけ」＝その面の張り替え */
+function wcRows1106(cuts, rows, workP, cid){
+  const G = new Map();
+  cuts.items.filter(x => x.k1106 && (cid == null || x.cid === cid)).forEach(x => {
+    const it = x.it, pn = x.part === "天井" ? "天井クロス" : "壁クロス", add = (k, nm) => { const key = k + "|" + nm; if (!G.has(key)) G.set(key, { k: k, nm: nm, a: 0, rooms: [] }); const g = G.get(key); g.a += x.a; const rl = x.r ? roomLbl(x.r) : "部屋の外"; if (g.rooms.indexOf(rl) < 0) g.rooms.push(rl); };
+    if (x.own) add("cloth", "壁クロス 張替え（一面だけ）");
+    if (it.k1106 === "k1000") add("cl1000d1106", pn + " " + (x.part === "アクセント" ? "一面を" : "") + (it.colName || "色・柄物") + "にする（差額）");
+    else if (Array.isArray(it.func) && it.func.length){ const FL = { "汚れ": "汚れが拭ける", "キズ": "キズに強い", "におい": "においを減らす", "カビ": "カビに強い" }; add("clFnd1106", pn + " " + it.func.map(f => FL[f] || f).join("・") + "タイプにする（差額）"); }
+  });
+  G.forEach(g => { const w = workP(g.k), wh = cid == null ? g.rooms.join("・") + "　" : "";
+    rows.push({ name: g.nm, spec: `${wh}${fmt(g.a, 1)}㎡ × ${fmt(w.p)}円`, qty: "", cost: g.a * w.p, avg: w.avg, miss: !w.p, fix: { kind: "work", key: g.k }, q: g.a }); });
+}
 function wcRows831(cuts, rows, workP, cid){
   if (!cuts || !cuts.items.length) return;
+  wcRows1106(cuts, rows, workP, cid);
   const G = new Map();
-  cuts.items.filter(x => cid == null || x.cid === cid).forEach(x => { const k = [x.part, x.it.maker, x.it.name, x.it.colName || ""].join("|"); if (!G.has(k)) G.set(k, { part: x.part, it: x.it, a: 0, rooms: [] }); const g = G.get(k); g.a += x.a; g.rooms.push(x.r ? roomLbl(x.r) : "部屋の外"); });
+  cuts.items.filter(x => !x.k1106 && (cid == null || x.cid === cid)).forEach(x => { const k = [x.part, x.it.maker, x.it.name, x.it.colName || ""].join("|"); if (!G.has(k)) G.set(k, { part: x.part, it: x.it, a: 0, rooms: [] }); const g = G.get(k); g.a += x.a; g.rooms.push(x.r ? roomLbl(x.r) : "部屋の外"); });
   G.forEach(g => {
     if (g.it.g === "塗り壁" && g.it.wk){   /* CAD-841：塗り壁（珪藻土・聚楽・漆喰）は材工の単価で。下地調整も今までの決まり（付けない設定でなければ付ける） */
       const it2 = g.it, w2 = workP(it2.wk), nm2 = (g.part === "アクセント" ? "壁（この面）" : g.part) + " " + it2.name + (it2.colName ? "（" + it2.colName + "）" : ""), wh2 = cid == null ? g.rooms.join("・") + "　" : "";

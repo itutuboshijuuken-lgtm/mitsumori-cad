@@ -1009,6 +1009,7 @@
     } });
   }
   function kohoRow(bar, where, p, rm, wk, dotP, geo){
+    if (where === "wall" && window.KC1106 && KC1106.pend()){ var p1106 = p.slice(); setTimeout(function(){ closeAllBars(); window.__dot780 = null; KC1106.one(p1106); }, 0); return; }   /* CAD-1106：［一面だけ色を変える］の後に押した壁 */
     if (!window.KOHO || !p) return;
     window.__dot780 = { where: where, p: p.slice(), d: (dotP || p).slice(), geo: geo || null, t: Date.now() };   /* CAD-780：緑の点＝これから置く所 */
     if (geo){ var g0 = geo, dx0 = g0.b[0] - g0.a[0], dy0 = g0.b[1] - g0.a[1]; g0.t = ((p[0] - g0.a[0]) * dx0 + (p[1] - g0.a[1]) * dy0) / ((dx0 * dx0 + dy0 * dy0) || 1); }
@@ -1665,6 +1666,7 @@
   /* 床：部屋ぜんぶ（今の［床］）／一部分（平面図＝指で囲む、立体＝触った所を真ん中に大きさを選ぶ） */
   function finRoom(only){   /* CAD-847：部屋の［仕上げ］は、新築でもリフォームでも床・壁・天井が1画面に（翔伍「仕上げって床だけ？」）。CAD-1104：only＝"w"（壁だけ）／"c"（天井だけ） */
     var r = roomObj(roomCid); if (!r) return;
+    if ((only === "w" || only === "c") && window.KC1106){ KC1106.open(r, only); return; }   /* CAD-1106（翔伍 12/14）：［壁］［天井］は「1画面で決める」 */
     var back = function(){ setTimeout(function(){ finRoom(only); }, 0); }, wc = !!(window.WCAT828 && WCAT828.pick);
     var rows = [{ id: 0, title: "床", btns: [] }, { id: 1, title: "壁", btns: [] }, { id: 2, title: "天井", btns: [] }];
     if (isRf() && typeof roomFinSheet === "function") rows[0].btns.push({ t: "床ぜんぶ", sub: "張り替え・重ね張りなど", fn: function(){ $("modal").hidden = true; roomFinSheet(r); } });
