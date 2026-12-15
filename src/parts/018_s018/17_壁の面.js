@@ -701,7 +701,10 @@ function fxRows(work, sheet){
   if (sumLen("cshelf")) work("fxCShelf", "カウンター棚", sumLen("cshelf"), "m");
   const LN = {down: ["ダウンライト", "lt-down"], ceil: ["シーリングライト", "lt-ceil"], rail: ["ライティングレール", "lt-rail"]};
   (S.lights || []).forEach(l => {});
-  ["down", "ceil", "rail"].forEach(k => ["new", "swap", "remove"].forEach(a => { const n = (S.lights || []).filter(l => l.k === k && (l.act || "new") === a).length; if (n){ const key = {"down-new": "ltDownNew", "down-swap": "ltDownSwap", "down-remove": "ltDownDel", "ceil-new": "ltCeilNew", "ceil-swap": "ltCeilSwap", "ceil-remove": "ltCeilDel", "rail-new": "ltRailNew", "rail-swap": "ltRailSwap", "rail-remove": "ltRailDel"}[k + "-" + a]; work(...(window.el1109k ? el1109k(key, `${LTN[k]} ${LTA[a]}`) : [key, `${LTN[k]} ${LTA[a]}`]), n, "か所"); } }));   /* CAD-1109：新設は取付だけ（配線は別の行） */
+  const ltC46 = l => l.k !== "rail" && (l.act || "new") !== "remove" && l.cat705 && +l.cat705.teika > 0 && typeof tkRowObj379 === "function" && HB.__rows1074 && typeof cat705Tk === "function";   /* CAD-1146：商品を選んだ照明 */
+  (S.lights || []).filter(ltC46).forEach(l => HB.__rows1074.push(tkRowObj379(`${l.k === "down" ? "ダウンライト" : "シーリングライト"} ${l.cat705.label}`, Object.assign({}, cat705Tk(l), {grp: l.cat705.grp}), 1)));
+  { const nDL = (S.lights || []).filter(l => ltC46(l) && l.k === "down").length; if (nDL) work("ltDownSetW", "ダウンライト 取付（器具は商品の行）", nDL, "か所"); }
+  ["down", "ceil", "rail"].forEach(k => ["new", "swap", "remove"].forEach(a => { const n = (S.lights || []).filter(l => l.k === k && (l.act || "new") === a && !(k === "down" && ltC46(l))).length;   /* CAD-1146：商品を選んだダウンライトは上の2行（シーリングは取付の値段が器具別なので、そのまま数える） */ if (n){ const key = {"down-new": "ltDownNew", "down-swap": "ltDownSwap", "down-remove": "ltDownDel", "ceil-new": "ltCeilNew", "ceil-swap": "ltCeilSwap", "ceil-remove": "ltCeilDel", "rail-new": "ltRailNew", "rail-swap": "ltRailSwap", "rail-remove": "ltRailDel"}[k + "-" + a]; work(...(window.el1109k ? el1109k(key, `${LTN[k]} ${LTA[a]}`) : [key, `${LTN[k]} ${LTA[a]}`]), n, "か所"); } }));   /* CAD-1109：新設は取付だけ（配線は別の行） */
   if (sumLen("rod")) work("fxRod", "カーテンレール", sumLen("rod"), "m");
   if (cnt("alarm")) work("fxAlarm", "住宅用火災警報器", cnt("alarm"), "か所");
   if (cnt("hanger")) work("fxHanger", "室内物干し", cnt("hanger"), "か所");

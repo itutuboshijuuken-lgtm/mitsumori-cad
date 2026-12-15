@@ -379,6 +379,9 @@
     if (list === "tenken" && o.w > 0) B2.push(["大きさ", function(){ if (typeof openPad !== "function") return; openPad({ title: "幅（mm）", unit: "mm", value: o.w, done: function(w){ if (!w) return; var d0 = o.d || o.w; openPad({ title: "奥行（mm）", unit: "mm", value: d0, done: function(d){ edit(function(){ o.w = Math.round(w); if (d) o.d = Math.round(d); try { moveTenken(o, 0, 0); } catch(e){} }, "大きさを変えました"); } }); } }); }]);
     if (o.k === "stair" && typeof S !== "undefined" && Array.isArray(S.fl) && S.fl.length > (S.fi || 0) + 1) B2.unshift([(S.fi || 0) + 2 + "階へ", function(){ stairGo(h, 1); }]);   /* CAD-736 */
     if (o.k === "bath" && window.UBD734){ var uz2 = UBD734.zoneOf(o); if (uz2) B2.push(["入口（ドア）", function(){ ubBand(uz2); }]); }   /* CAD-734 */
+    var ek1146 = list === "lights" && (o.act || "new") !== "remove" ? ({ down: "ltdown", ceil: "ltceil" })[o.k] : list === "fx" ? ({ rod: "rod", rail: "tesuri" })[o.k] : null;   /* CAD-1146：照明・カーテンレール・手すりもカタログの品から */
+    if (ek1146 && window.CAT705 && CAT705.openEq){ B2.push([o.cat705 ? "商品✓" : "商品", function(){ closeBand(); CAT705.openEq(o, ek1146, function(sa){ edit(function(){}, "「" + (sa.cat705 ? sa.cat705.label : "") + "」にしました（見積は商品＋取付）"); }); }]);
+      if (o.cat705) B2.push(["商品を外す", function(){ edit(function(){ delete o.cat705; }, "商品を外しました（見積は単価表の材工に戻ります）"); }]); }
     if (list === "fx" && (o.k === "aircon" || o.k === "doorphone") && window.CAT705 && CAT705.openEq) B2.push([o.cat705 ? "機種✓" : "機種", function(){ closeBand();   /* CAD-1144：エアコン・テレビドアホンもカタログ（ネット価格）の機種から */
       CAT705.openEq(o, o.k, function(sa){ edit(function(){}, "「" + (sa.cat705 ? sa.cat705.label : "") + "」にしました（見積は商品＋取付工事）"); }); }]);
     if (list === "fx" && (o.k === "aircon" || o.k === "doorphone") && o.cat705) B2.push(["機種を外す", function(){ edit(function(){ delete o.cat705; }, "機種を外しました（見積は単価表の「" + (o.k === "aircon" ? "エアコン本体（標準取付込み）" : "テレビドアホン（材工）") + "」に戻ります）"); }]);

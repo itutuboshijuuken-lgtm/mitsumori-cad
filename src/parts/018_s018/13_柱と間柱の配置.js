@@ -980,7 +980,7 @@ function calc00(){
         if (e.kyusui > 0) work("wKyusui", "給水・給湯管 引き直し", e.kyusui, "m");
         if (e.haisui > 0) work("wHaisui", "排水管 引き直し", e.haisui, "m");
         if (e.kyuto > 0){ const tk855 = cat705Tk(e); if (tk855){ rows.push(tkRowObj379("給湯器 " + tk855.name, tk855, e.kyuto)); work("wKyutoKoji", "ガス給湯器 取替工事（撤去・取付・接続）", e.kyuto, "台"); } else work("wKyuto", "ガス給湯器 取替", e.kyuto, "台"); }   /* CAD-855：カタログで選んだら本体＋工事に分ける */
-        if (e.kanki > 0) work("wKanki", "換気扇 取替", e.kanki, "台");
+        if (e.kanki > 0){ const c46 = e.kanki705; if (c46 && +c46.teika > 0){ rows.push(tkRowObj379("換気扇 " + c46.label, {id: "cat705", price: c46.teika, maker: c46.maker, name: c46.label, from: false, net1141: c46.net1141 ? 1 : 0, grp: c46.grp}, e.kanki)); work("wKankiWork", "換気扇 取替工事（商品を選んだ分）", e.kanki, "台"); } else work("wKanki", "換気扇 取替", e.kanki, "台"); }   /* CAD-1146 */
         if (!panDone){ panDone = true; if (panSpec > 0) work("wSensou", "洗濯機パン・水栓 取付", Math.max(panPlan, panSpec), "か所"); }   // CAD-224: 図面分と寄せて1行（数量は図面と仕様の多い方）
         if (e.ana > 0) work("wAna", "配管の穴あけ・貫通", e.ana, "か所");
       }

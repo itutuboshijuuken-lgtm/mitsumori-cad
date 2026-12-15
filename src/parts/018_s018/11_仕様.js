@@ -547,6 +547,7 @@ function drawExtras(){
       const c848 = e.cat705 ? String(e.cat705.label || "") : (e.tk379 && tkEntry379(e.tk379) ? tkEntry379(e.tk379).maker + " " + tkEntry379(e.tk379).name : "");
       h += `<div style="margin:8px 0 2px"><button type="button" class="btn" data-cat741="${i}" style="min-height:46px;width:100%;text-align:left;padding:6px 12px">${c848 ? `<span style="display:block;font-size:11px;font-weight:700;color:var(--sub,#5B6673)">選んだ商品（押すと選び直す）</span>${esc(c848)}` : (e.k === "setsubi" ? "給湯器の商品を選ぶ（メーカー・シリーズ・号数）" : "商品を選ぶ（メーカー・シリーズ・大きさ）")}</button></div>`;
     } else h += tkSelHTML379(e, i);   /* CAD-379：種類（定価×掛率）の選択欄（対象カテゴリだけ出る） */
+    if (e.k === "setsubi" && e.kanki > 0 && window.CAT705 && CAT705.openEq) h += `<div style="margin:8px 0 2px"><button type="button" class="btn" data-kk1146="${i}" style="min-height:46px;width:100%;text-align:left;padding:6px 12px">${e.kanki705 ? `<span style="display:block;font-size:11px;font-weight:700;color:var(--sub,#5B6673)">選んだ換気扇（押すと選び直す）</span>${esc(e.kanki705.label || "")}` : "換気扇の商品を選ぶ（メーカー・種類）"}</button></div>`;   /* CAD-1146 */
     return h + `</div>`;
   }).join("");
   $("exList").querySelectorAll("[data-xw]").forEach(el => el.onchange = () => { if (el.value === "") return; S.extras[+el.dataset.xw].w = S.edges[+el.value].v / 1000; save(); drawExtras(); });
@@ -557,5 +558,7 @@ function drawExtras(){
   $("exList").querySelectorAll("[data-xi]").forEach(b => b.onclick = () => { const e = S.extras[+b.dataset.xi], f = EXT[e.k].f.find(x => x[0] === b.dataset.xf); openPad({title: `${EXT[e.k].n}：${f[1]}`, unit: f[2] || "", value: e[f[0]], done: v => { e[f[0]] = v || 0; save(); drawExtras(); }}); });
   $("exList").querySelectorAll("[data-ti]").forEach(b => b.onclick = () => { const e = S.extras[+b.dataset.ti], v = b.dataset.tv; e[b.dataset.tk] = v === "1" ? true : v === "0" ? false : v; save(); drawExtras(); });
   $("exList").querySelectorAll("[data-cat741]").forEach(b => b.onclick = () => { try { window.CAT705 && CAT705.openExtra(+b.dataset.cat741); } catch(x){} });   /* CAD-741 */
+  $("exList").querySelectorAll("[data-kk1146]").forEach(b => b.onclick = () => { const e = S.extras[+b.dataset.kk1146]; if (!e || !window.CAT705) return; const px = {k: "kanki", cat705: e.kanki705};   /* CAD-1146：換気扇は e.kanki705 に控える（給湯器の e.cat705 と分ける） */
+    CAT705.openEq(px, "kanki", sa => { if (sa.cat705) e.kanki705 = sa.cat705; save(); try { drawExtras(); } catch(x){} }); });
   $("exList").querySelectorAll("[data-tk379]").forEach(el => el.onchange = () => { const e = S.extras[+el.dataset.tk379]; if (el.value) e.tk379 = el.value; else delete e.tk379; save(); drawExtras(); });   /* CAD-379 */
 }

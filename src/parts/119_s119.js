@@ -84,7 +84,8 @@
        計算の間だけ種類の印を変え、終わったら必ず元に戻す。 */
     var sw = [];
     (S.fx || []).forEach(function(f){
-      if (f.k === "rod" && f.rd === "d"){ f.__k220 = f.k; f.k = "rodD220"; sw.push(f); }
+      if ((f.k === "rod" || f.k === "rail") && f.cat705 && +f.cat705.teika > 0){ f.__k220 = f.k; f.k = f.k + "C1146"; sw.push(f); }   /* CAD-1146：商品を選んだカーテンレール・手すりは、後で商品＋取付で拾う */
+      else if (f.k === "rod" && f.rd === "d"){ f.__k220 = f.k; f.k = "rodD220"; sw.push(f); }
       else if (f.k === "hanger" && f.hk === "wall"){ f.__k220 = f.k; f.k = "hangerw220"; sw.push(f); }
     });
     try { fxRows220base(work, sheet); }
@@ -127,7 +128,10 @@
       if (okD) work("fxDoorPhoneWork", "テレビドアホン 取付（機種を選んだ分）", okD, "か所");
       if (nD > 0) work("fxDoorPhone", "テレビドアホン", nD, "か所"); }
     if (cnt("panel")) work("fxPanel", "分電盤", cnt("panel"), "か所");
-    var rdD = F.filter(function(f){ return f.k === "rod" && f.rd === "d"; });
+    [["rod", "カーテンレール", "fxRodWork", "カーテンレール 取付（商品を選んだ分）"], ["rail", "手すり", "fxRailWork", "手すり 取付・下地（商品を選んだ分）"]].forEach(function(q){   /* CAD-1146 */
+      var C = F.filter(function(f){ return f.k === q[0] && f.cat705 && +f.cat705.teika > 0; }); if (!C.length) return;
+      var ok = C.filter(function(f){ return push44(f, q[1], f.len ? "（" + fmt(f.len) + "mm の所）" : ""); }).length; if (ok) work(q[2], q[3], ok, "本"); });
+    var rdD = F.filter(function(f){ return f.k === "rod" && f.rd === "d" && !(f.cat705 && +f.cat705.teika > 0); });
     if (rdD.length) work("fxRodD", "カーテンレール（ダブル）", rdD.reduce(function(a, f){ return a + f.len; }, 0) / 1000, "m");
     var hgW = F.filter(function(f){ return f.k === "hanger" && f.hk === "wall"; });
     if (hgW.length) work("fxHangerW", "室内物干し（壁付け）", hgW.length, "か所");
