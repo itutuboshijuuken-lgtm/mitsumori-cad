@@ -507,5 +507,6 @@
     _groups: function(){ try { var R = rowsOf(calc()).rows, g = {}; R.forEach(function(x){ var n = CATS[x.cat]; g[n] = g[n] || [n, 0, 0]; g[n][1]++; g[n][2] += Math.round(x.c); }); return CATS.map(function(n){ return g[n]; }).filter(Boolean); } catch(e){ return null; } },
     _rows: function(){ try { return rowsOf(calc()).rows.map(function(x){ return [CATS[x.cat], x.name, Math.round(x.c), x.place]; }); } catch(e){ return null; } },
     _tick: tick, _cats: CATS,
+    _rowsCost: function(){ try { return rowsOf(calc()).rows.filter(function(x){ return !x.off && !x.bt; }).map(function(x){ var f = x.r.fix || {}; return { k: x.key, cat: CATS[x.cat], name: x.name, place: x.place, qty: String(x.r.qty || ""), cost: +x.r.cost || 0, kind: f.kind || "", key: f.key || "", gy: x.gy }; }); } catch(e){ return null; } },   /* CAD-1139：工事台帳の予算に渡す（原価・行の鍵・工事の分け。外した行と別途は渡さない） */
     _rowsFull: function(){ try { return rowsOf(calc()).rows.filter(function(x){ return !x.off; }).map(function(x){ return { cat: CATS[x.cat], name: x.name, place: x.place, qty: String(x.r.qty || ""), spec: String(x.r.spec || ""), q: x.r.q }; }); } catch(e){ return null; } } };   /* CAD-1036：職種ごとの拾い出し（金額なし）に渡す */
 })();

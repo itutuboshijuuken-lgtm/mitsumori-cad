@@ -24,7 +24,7 @@ var TR = [
 ];
 function tradeOf(x){
   if (x.cat === "内装仕上げ"){ var n = x.name;
-    if (/フローリング|無垢|ヘリンボーン|框|巾木|見切|畳寄せ|床 下地|根太|合板/.test(n)) return "daiku";
+    if (/フローリング|無垢|ヘリンボーン|框|巾木|幅木|見切|畳寄せ|床 下地|根太|合板/.test(n)) return "daiku";   /* CAD-1139：「幅木」の字でも大工へ（前は「巾木」の字だけで、幅木の行がクロス・内装に入っていた） */
     if (/漆喰|珪藻土|聚楽|繊維壁|左官|モルタル/.test(n)) return "sakan";
     if (/塗装|塗り/.test(n)) return "toso";
     return "cross"; }
@@ -78,5 +78,5 @@ function open(t){
     + "#tr1037box .ls{overflow:auto;margin-top:8px;flex:1;border-top:1px solid #eef1f5}#tr1037box .pl{font-size:13px;font-weight:900;color:#1f2937;background:#f3f6fb;padding:5px 8px;margin-top:8px;border-radius:6px}#tr1037box .it{padding:6px 4px;border-bottom:1px solid #f1f5f9}#tr1037box .it .n{font-size:14px;font-weight:700;display:flex;gap:8px}#tr1037box .it .q{margin-left:auto;white-space:nowrap;color:#1f2937}#tr1037box .it .s{font-size:11.5px;color:#6b7280;margin-top:1px}"
     + "#tr1037box .ft{display:flex;gap:8px;margin-top:10px}#tr1037box .ft button{flex:1;min-height:48px;border-radius:11px;border:1.5px solid #d5dde8;background:#fff;font:inherit;font-weight:800;font-size:14px}#tr1037box .ft button.pri{background:#1f2937;border-color:#1f2937;color:#fff}";
   document.head.appendChild(c); })();
-window.TR1037 = {open: open, close: close, group: group, textOf: textOf, clean: clean};
+window.TR1037 = {open: open, close: close, group: group, textOf: textOf, clean: clean, tradeOf: tradeOf};   /* CAD-1139：tradeOf＝工事台帳の費目分け（KD1139）でも同じ職種の分け方を使う */
 })();
