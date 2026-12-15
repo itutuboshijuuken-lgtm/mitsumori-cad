@@ -453,7 +453,12 @@ function doorMikiri1120(bb){   /* 今の階の建具（間仕切りに付く・�
     let need = false, why = "";
     if (A.k !== B.k || A.p !== B.p){ need = true; why = "床が違う"; }
     else { const da = dirAt1120(ax, ay), db = dirAt1120(bx, by); if (da && db && da !== db){ need = true; why = "板の向きが変わる"; } }
-    out.push({x, y, ux, uy, w: w * (s.n || 1), need, why});
+    /* CAD-1125（翔伍 12/15「見切りも触って有る無し変えれる様に」「見切りか敷居有りにするかも」）：ドアごとに 自動／なし／見切り／敷居 を選べる。S.dsl1124[建具のid]＝{m, z（選んだ商品）} */
+    const ov = (S.dsl1124 || {})[s.id] || null, autoNeed = need, autoWhy = why; let shikii = false;
+    if (ov && ov.m === "none"){ need = false; why = "なし（選んだ）"; }
+    else if (ov && ov.m === "mikiri"){ need = true; why = "見切り（選んだ）"; }
+    else if (ov && ov.m === "shikii" && ov.z){ need = false; shikii = true; why = "敷居（選んだ）"; }
+    out.push({x, y, ux, uy, w: w * (s.n || 1), need, why, id: s.id, m: ov ? ov.m : "", z: ov && ov.z ? ov.z : null, shikii, autoNeed, autoWhy});
   });
   return out;
 }

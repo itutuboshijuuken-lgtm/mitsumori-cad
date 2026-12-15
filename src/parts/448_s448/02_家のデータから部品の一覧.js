@@ -413,7 +413,7 @@
         else if (ty === "chigai" || ty === "hiki") o.w1 = mid;                                                      /* 引違い：開くのは片側 */
         o.walk = (!ext && z0 <= 250 && v1 - v0 >= 1700 - Math.max(0, v0) && o.w1 - o.w0 >= 500) ? 1 : 0;
         o.out1091 = (ext && (ty === "door" || ty === "hiki") && /玄関|勝手口/.test(cat || "") && !gone && z0 <= 250 && v1 - v0 >= 1700 - Math.max(0, v0) && o.w1 - o.w0 >= 500) ? 1 : 0;   /* CAD-1091：玄関・勝手口は、歩いて外へ出られる（足あとは置かない。当たる壁だけ抜く） */                                /* 歩いて通れる開口（外へは出ない） */
-        if (o.walk && !t.ub) DSL1077.push({ id: id, a: w.a, ux: w.ux, uy: w.uy, th: w.th, s0: s0, s1: s1, t: (kata && raw.frame === "outset") ? o.n * (w.th / 2 + 26) : o.pb ? o.n * Math.max(w.th / 4, 18) : 0 });   /* CAD-1077：t＝扉が走る線（壁の芯から +t の向きへ。05 の tcn と同じ） */
+        if (o.walk && !t.ub) DSL1077.push({ id: id, sid: raw.id || id /* CAD-1125：建具そのもののid（S.dsl1124 の鍵） */, a: w.a, ux: w.ux, uy: w.uy, th: w.th, s0: s0, s1: s1, t: (kata && raw.frame === "outset") ? o.n * (w.th / 2 + 26) : o.pb ? o.n * Math.max(w.th / 4, 18) : 0 });   /* CAD-1077：t＝扉が走る線（壁の芯から +t の向きへ。05 の tcn と同じ） */
         if (ty !== "gap"){ M.n.doors++; unit("d:" + id, "door", { id: id, ty: ty, oya: /親子/.test(name) ? 1 : 0, a: w.a, ux: w.ux, uy: w.uy, th: w.th, s0: o.c0, s1: o.c1, z0: v0, z1: v1, n: o.n, hs: (fl & 2) ? 1 : 0, pk: o.pk, pb: o.pb || undefined, out: ((kata && raw.frame === "outset") || (t.ub && ty === "hiki")) ? 1 : 0, ext: ext, ub: t.ub ? 1 : 0, col: cc || undefined, shape: shp || undefined }); }
         M.doors.push({ id: id, ty: ty, x: w.a[0] + w.ux * (o.w0 + o.w1) / 2, y: w.a[1] + w.uy * (o.w0 + o.w1) / 2, ux: w.ux, uy: w.uy, half: w.th / 2, w: o.w1 - o.w0, nIn: nIn, walk: o.walk, ext: ext, entry: (ext && /玄関/.test(cat)) ? 1 : 0, zb: v0 });
       });
@@ -534,9 +534,16 @@
           if (!same20) mk20 = true;
           else if (window.dirAt1120 && (rd.fi == null || typeof S === "undefined" || rd.fi === (S.fi || 0))){ var da20 = window.dirAt1120(ax, ay), db20 = window.dirAt1120(bx, by); mk20 = !!(da20 && db20 && da20 !== db20); }
         }
-        if (mk20){ var mc0x = q.a[0] + q.ux * q.s0 + nx * (q.t - 15), mc0y = q.a[1] + q.uy * q.s0 + ny * (q.t - 15), mc1x = q.a[0] + q.ux * q.s1 + nx * (q.t + 15), mc1y = q.a[1] + q.uy * q.s1 + ny * (q.t + 15);
-          unit("t:mk1120:" + q.id, "thing", { id: "mk1120:" + q.id, list: "mk1120", k: "plain", hex: "#9c7a4e", x0: Math.min(mc0x, mc1x), y0: Math.min(mc0y, mc1y), x1: Math.max(mc0x, mc1x), y1: Math.max(mc0y, mc1y), tg: A.tg, zz: 7 }); }
-        if (same20) return;
+        /* CAD-1125：ドアごとに選んだ物（S.dsl1124）。なし＝帯を出さない／見切り＝選んだ商品の幅・色／敷居＝壁の厚みいっぱい。帯は触ると「ドアの下」を選び直せる */
+        var ov24 = null; try { ov24 = (typeof S !== "undefined" && S && S.dsl1124) ? S.dsl1124[q.sid] : null; } catch(e){ ov24 = null; }
+        if (ov24 && ov24.m === "none") mk20 = false; else if (ov24 && ov24.m === "mikiri") mk20 = true;
+        var sk24 = !!(ov24 && ov24.m === "shikii" && ov24.z && A.k !== "tatami" && B.k !== "tatami"), z24 = ov24 && ov24.z ? ov24.z : null, tg24 = { k: "thing", list: "mk1120", id: "mk1120:" + q.sid };
+        if (sk24){ var sw24 = h + 8, sh24 = colOf1124(z24.col, z24.label) || "#c9a77a", s0x = q.a[0] + q.ux * q.s0 - nx * sw24, s0y = q.a[1] + q.uy * q.s0 - ny * sw24, s1x = q.a[0] + q.ux * q.s1 + nx * sw24, s1y = q.a[1] + q.uy * q.s1 + ny * sw24;
+          unit("t:mk1120:" + q.id, "thing", { id: "mk1120:" + q.id, list: "mk1120", k: "plain", hex: sh24, x0: Math.min(s0x, s1x), y0: Math.min(s0y, s1y), x1: Math.max(s0x, s1x), y1: Math.max(s0y, s1y), tg: tg24, zz: 9 }); }
+        else if (mk20){ var mw24 = z24 ? Math.max(10, Math.min(60, Math.max(+z24.H || 0, +z24.D || 0) || 30)) / 2 : 15, mh24 = (z24 && colOf1124(z24.col, z24.label)) || "#9c7a4e";
+          var mc0x = q.a[0] + q.ux * q.s0 + nx * (q.t - mw24), mc0y = q.a[1] + q.uy * q.s0 + ny * (q.t - mw24), mc1x = q.a[0] + q.ux * q.s1 + nx * (q.t + mw24), mc1y = q.a[1] + q.uy * q.s1 + ny * (q.t + mw24);
+          unit("t:mk1120:" + q.id, "thing", { id: "mk1120:" + q.id, list: "mk1120", k: "plain", hex: mh24, x0: Math.min(mc0x, mc1x), y0: Math.min(mc0y, mc1y), x1: Math.max(mc0x, mc1x), y1: Math.max(mc0y, mc1y), tg: tg24, zz: 7 }); }
+        /* CAD-1125（翔伍 12/15「扉のしただけ色が明るいのは」）：同じ床でも、ドアの下は両側の床と同じ商品の色で張る（今までは部屋の下地の床＝カタログの色が付いていない床が見えて、明るく見えていた） */
         var e = Math.max(h, Math.abs(q.t)) + 2;
         [[A, -e, q.t], [B, q.t, e]].forEach(function(p, j){
           var src = p[0]; if (p[2] - p[1] < 1) return;

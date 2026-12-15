@@ -50,6 +50,36 @@
     last = null; closeBand();
     return r || { ok: false };
   }
+  /* CAD-1125（翔伍 12/15「見切りも触って有る無し変えれる様に」「見切りも種類いっぱいあるから選べる様に」「見切りか敷居有りにするかも」「ちゃんとカタログであるやつだけね」）：
+     ドア1か所ごとに 自動／なし／見切り（カタログの商品）／敷居（カタログにデータがある時だけ）。見積と立体の両方に出る */
+  function doorNear1124(h){ var best = null, bd = 700; try { (window.doorMikiri1120 ? doorMikiri1120(null) : []).forEach(function(d){ var dd = Math.hypot((h.x || 0) - d.x, (h.y || 0) - d.y); if (dd < bd){ bd = dd; best = d; } }); } catch(e){} return best; }
+  function foot1124(id, h){
+    if (typeof S === "undefined" || !S || !id) return;
+    if (h && h.floor != null && Array.isArray(S.fl) && S.fl.length > 1 && h.floor !== (S.fi || 0) && S.fl[h.floor]){ try { flSwitch(h.floor); } catch(e){} }   /* 触った階のデータで調べる */
+    var info = null; try { info = (window.doorMikiri1120 ? doorMikiri1120(null) : []).filter(function(d){ return d.id === id; })[0] || null; } catch(e){ info = null; }
+    var ov = (S.dsl1124 || {})[id] || null, kn = function(k){ return window.ZOU935 && ZOU935.kn ? ZOU935.kn(k) : k; };
+    var now = !info ? "畳の側は敷居（畳の設定で決まります）" : ov && ov.m === "none" ? "なし" : ov && ov.m === "shikii" && ov.z ? "敷居：" + ov.z.label : (ov && ov.m === "mikiri") || info.need ? "見切り：" + (ov && ov.z ? ov.z.label : "家じゅうの見切りと同じ") + (ov ? "" : "（自動・" + info.autoWhy + "）") : "なし（自動・床も板の向きも同じ）";
+    function setOv(v){ try { pushUndo(); } catch(e){} S.dsl1124 = S.dsl1124 || {}; if (v) S.dsl1124[id] = v; else delete S.dsl1124[id]; try { save(); } catch(e){} try { RITTAI.sync(); } catch(e){} }
+    function again(){ try { RITTAI.sync(); } catch(e){} foot1124(id, h); }
+    showBand(function(b){
+      var t = mk("div", "display:flex;gap:6px;align-items:center");
+      t.appendChild(mk("div", "flex:1 1 auto;font-size:14px;font-weight:800;color:var(--ink,#18202A)", "ドアの下"));
+      btn(t, "閉じる", GRY, closeBand); b.appendChild(t);
+      b.appendChild(mk("div", "font-size:12.5px;font-weight:700;color:var(--sub,#5B6673)", "今：" + now));
+      if (!info){ return; }
+      var r = mk("div", "display:flex;gap:6px;width:100%");
+      var cur = ov ? ov.m : "auto", ON = ";background:#2563B0;color:#fff;border-color:#2563B0";
+      btn(r, "自動", BTN + (cur === "auto" ? ON : ""), function(){ setOv(null); say("ドアの下は自動にしました（床が違う所・板の向きが変わる所だけ見切り）"); foot1124(id, h); });
+      btn(r, "なし", BTN + (cur === "none" ? ON : ""), function(){ setOv({ m: "none" }); say("このドアの下は見切りなしにしました"); foot1124(id, h); });
+      btn(r, kn("mikiri"), BTN + (cur === "mikiri" ? ON : ""), function(){ closeBand(); if (!window.ZOU935){ setOv({ m: "mikiri" }); return; }
+        ZOU935.open("mikiri", again, { auto: "家じゅうの見切りと同じ", set: function(v){ S.dsl1124 = S.dsl1124 || {}; S.dsl1124[id] = { m: "mikiri", z: v || null }; } }); });
+      if (window.ZOU935 && ZOU935.has && ZOU935.has("shikii")) btn(r, kn("shikii"), BTN + (cur === "shikii" ? ON : ""), function(){ closeBand();
+        ZOU935.open("shikii", again, { auto: false, set: function(v){ if (!v) return; S.dsl1124 = S.dsl1124 || {}; S.dsl1124[id] = { m: "shikii", z: v }; } }); });
+      b.appendChild(r);
+      b.appendChild(mk("div", "font-size:11.5px;line-height:1.45;color:var(--sub,#5B6673)", "自動＝床が違う所・板の向きが変わる所だけ見切り。見切り・敷居は、カタログにある商品から選びます（見積と立体に出ます）"));
+      if (window.ZOU935){ var r2 = mk("div", "display:flex;gap:6px;width:100%"); btn(r2, "家じゅうの見切りを選ぶ", GRY + ";flex:1 1 0", function(){ closeBand(); ZOU935.open("mikiri", again); }); b.appendChild(r2); }
+    });
+  }
   function cands(h, tray){   /* CAD-847：平面図と同じ並び（見出し：この〇〇に付ける［＋付ける］／この〇〇を直す）。［付ける］の並びは、押す＝青い印の所・引っぱる＝離した所 */
     var where = h.kind, nm = W(where);
     if (where === "wall" && !tray && isFinite(h.z) && window.ZOU935 && ZOU935.open){   /* CAD-1122：巾木の所（床から巾木の高さ＋30まで）を触ったら、巾木を選ぶ画面 */
@@ -81,6 +111,7 @@
       if (where === "ceil" && window.WCAT828 && WCAT828.pick){ nfx++; btn(fx, "仕上げ", GRY + ";flex:1 1 0", function(){ var pt = ptOf(h); closeBand(); ceilFin839(pt, h.name || ""); }); }   /* CAD-839：天井の仕上げ */
       if ((where === "wall" || where === "floor") && window.KAKU3 && KAKU3.fin){ nfx++; btn(fx, where === "wall" ? "この面の仕上げ" : "仕上げ", GRY + ";flex:1 1 0", function(){ var pt = ptOf(h); closeBand(); if (where === "wall") KAKU3.fin.wall(pt, { from3d: true }); else KAKU3.fin.floor3d(pt, h.name || ""); watchSync(); }); }   /* CAD-744 */
       if (where === "wall" && window.ZOU935 && ZOU935.open){ nfx++; btn(fx, "巾木", GRY + ";flex:1 1 0", function(){ closeBand(); ZOU935.open("habaki", function(){ try { RITTAI.sync(); } catch(e){} }); }); }   /* CAD-1122：巾木（種類・高さ・厚み・色をカタログの商品から） */
+      if (where === "floor"){ var dn24 = doorNear1124(h); if (dn24){ nfx++; btn(fx, "ドアの下", GRY + ";flex:1 1 0", function(){ foot1124(dn24.id, h); }); } }   /* CAD-1125：なしにしたドアでも、近くの床を触れば見切り・敷居を出せる */
       if (nfx){ b.appendChild(mk("div", "font-size:11px;font-weight:700;color:var(--sub,#5B6673)", "この" + nm + "を直す")); b.appendChild(fx); }
     });
   }
@@ -166,6 +197,7 @@
     if (why === "hold"){ if (h && (h.kind === "thing" || h.kind === "sash") && !moving && !(window.REN839 && REN839.on())) pick(h, "move"); return; }   /* CAD-911（Fable）：物の上で指を止めた＝つまむ → その物の［動かす］をそのまま開く（立体が、その指を引き継ぐ） */
     if (h && moving && (h.kind === "floor" || h.kind === "wall" || h.kind === "ceil")){ moveTo(h); return; }
     if (h && window.REN839 && REN839.on() && (h.kind === "wall" || h.kind === "ceil" || h.kind === "floor" || h.kind === "thing")){ if (REN839.tap(h, ptOf(h))) return; }   /* CAD-839：続けて貼っている間は、触った所へ同じ物を貼る */
+    if (h && h.kind === "thing" && h.list === "mk1120" && h.id){ foot1124(String(h.id).replace(/^mk1120:/, ""), h); return; }   /* CAD-1125：ドアの下の見切り・敷居を触った */
     if (h && (h.kind === "thing" || h.kind === "sash")){ pick(h); return; }   /* CAD-723：置いてある物・建具をタップ→その物の帯 */
     if (!h || (h.kind !== "wall" && h.kind !== "floor" && h.kind !== "ceil")){ try { RITTAI.mark(null); } catch(e){} say("壁・床・天井をタップしてください"); return; }
     if (h.floor != null && typeof S !== "undefined" && Array.isArray(S.fl) && S.fl.length > 1 && h.floor !== (S.fi || 0) && S.fl[h.floor]){ try { flSwitch(h.floor); } catch(e){} }   /* CAD-709：触った階に切り替えてから置く */

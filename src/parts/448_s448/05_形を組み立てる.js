@@ -204,10 +204,18 @@
     } else winFit(acc, fr, d, o, tag);
   }
 
+  function colOf1124(col, name){   /* CAD-1125：カタログの色・名前の言葉 → 立体の色（大まか）。分からない時は "" */
+    var s = String(col || "") + " " + String(name || "");
+    if (/アルミ|シルバー|ステンレス|ステン|SUS/.test(s)) return "#b9bdc1"; if (/真鍮|ゴールド|ブラス/.test(s)) return "#b8973f";
+    if (/ブラック|黒/.test(s)) return "#2b2b2b"; if (/白|ホワイト/.test(s)) return "#eeeae2";
+    if (/ダーク|ビター|ショコラ|ウォールナット|ウオールナット|ウォルナット/.test(s)) return "#4a3526"; if (/ミディアム|ブラウン|茶|チェリー/.test(s)) return "#8a5a3c";
+    if (/グレー|灰|グレージュ/.test(s)) return "#9ea2a6"; if (/ナチュラル|ライト|ベージュ|メープル|オーク|アッシュ|ペール|クリア|木目/.test(s)) return "#c9a77a";
+    return "";
+  }
   function hbSpec1122(){   /* CAD-1122（翔伍 12/15「巾木も立体で触れて変えれる様にしないとだよ。色とか幅とか高さとか」）：選んだ巾木（S.zou936.habaki）の高さ・厚み・色。選んでいない時は今まで通り 高さ60・厚み9・白 */
     var c = null; try { c = (typeof S !== "undefined" && S && S.zou936) ? S.zou936.habaki : null; } catch(e){ c = null; }
-    var H = c && +c.H > 0 ? Math.min(150, +c.H) : 60, D = c && +c.D > 0 ? Math.min(20, +c.D) : 9, col = String((c && c.col) || ""), hex = "";
-    if (/白|ホワイト|ｗ|^W/.test(col)) hex = ""; else if (/ダーク|ブラック|黒|ビター|ショコラ/.test(col)) hex = "#4a3526"; else if (/ミディアム|ブラウン|茶|チェリー|ウォールナット|ウオールナット/.test(col)) hex = "#8a5a3c"; else if (/グレー|灰|シルバー/.test(col)) hex = "#9ea2a6"; else if (col) hex = "#d6b98e";
+    var H = c && +c.H > 0 ? Math.min(150, +c.H) : 60, D = c && +c.D > 0 ? Math.min(20, +c.D) : 9, col = String((c && c.col) || ""), hex = col ? (colOf1124(col, c && c.label) || "#d6b98e") : "";
+    if (hex === "#eeeae2") hex = "";   /* 白は今まで通りの白い巾木 */
     return { H: H, D: D, ms: hex ? "fl:plain" + hex : "base" };   /* CAD-1123：巾木は1本物。床の板の柄（継ぎ目の縞）は使わない */
   }
   function nohb1116(fr, s0, s1, tt){   /* CAD-1116：壁の線 s0〜s1 のうち、部屋の側（tt）が巾木を回さない畳の範囲に入っていない所 */
