@@ -19,6 +19,7 @@
      じゅうちゃんが決まった group 名でファイルを足せば、アプリを直さなくても選ぶ画面に出る。まだカタログが無いメーカーは、前からの定価表（TEIKA379）を1行の品として並べる */
   var EQG848 = { ub: ["ユニットバス", "風呂"], kitchen: ["キッチン"], toilet: ["トイレ"], senmen: ["洗面化粧台"], tearai: ["手洗い器"], kyuto: ["給湯器"], sw: ["スイッチ・コンセント"] };   /* CAD-1074：sw＝図面のスイッチ・コンセント（S.fx）から選ぶ */
   Object.defineProperty(EQG848, "setsubi", { value: ["給湯器"], enumerable: false });   /* CAD-855：設備工事の「ガス給湯器 取替」から給湯器の商品を選ぶ（一覧には出さない別名） */
+  Object.defineProperty(EQG848, "hanger", { value: ["物干し"], enumerable: false });   /* CAD-1149：室内物干し */
   [["senpan", "洗濯機パン"], ["yukashu", "床下収納・点検口"], ["yukaten", "床下収納・点検口"], ["geta", "玄関収納"], ["mirror", "鏡"], ["paper", "トイレ小物"], ["towel", "トイレ小物"]].forEach(function(q){ Object.defineProperty(EQG848, q[0], { value: [q[1]], enumerable: false }); });   /* CAD-1147 */
   ["ltdown", "ltceil"].forEach(function(k){ Object.defineProperty(EQG848, k, { value: ["照明"], enumerable: false }); }); Object.defineProperty(EQG848, "rod", { value: ["カーテンレール"], enumerable: false }); Object.defineProperty(EQG848, "tesuri", { value: ["手すり"], enumerable: false }); Object.defineProperty(EQG848, "kanki", { value: ["換気扇"], enumerable: false });   /* CAD-1146：照明・カーテンレール・手すり・換気扇 */
   Object.defineProperty(EQG848, "aircon", { value: ["エアコン"], enumerable: false }); Object.defineProperty(EQG848, "doorphone", { value: ["インターホン"], enumerable: false });   /* CAD-1144：図面のエアコン・テレビドアホン（壁の物）から選ぶ */
@@ -227,6 +228,7 @@
       if (st.planOk && st.pk931 !== st.ent.file && (st.d.pick || []).some(function(p){ return p.id === "plan"; })){ st.pk931 = st.ent.file; st.dn740 = st.dn740 || {}; st.dn740.plan = 1; fix740(); }   /* CAD-931：形で決めたプランは「決めた事」に（選び直しは上から） */
       drawStep740(); return; }
     var d = st.d, P = priced(d), h = "<h3>" + (st.planOk ? "キッチンを選ぶ" : d.src1140 ? "メーカーのセット品を選ぶ" : "カタログから選ぶ") + "</h3>";
+    if (d.kit1148){ var Tk = total(d, st.sel, st.ad); h += "<p class='hint' style='margin:2px 0 6px'>長さ " + d.kit1148.L.toLocaleString("ja-JP") + "mm を、棒と受け金物で組んだ値段です" + (Tk && Tk.row ? "：" + esc(Tk.row.hinban || "") : "") + "（受けは" + "ピッチごと・棒は切って使う）</p>"; }   /* CAD-1149 */
     if (d.src1144 && st.sa && st.sa.k === "aircon"){ var jo44 = jo1144(st.sa); if (jo44 > 0) h += "<p class='hint' style='margin:2px 0 6px'>付けた部屋は約" + (Math.round(jo44 * 10) / 10) + "畳。合う機種を先に選んでいます。</p>"; }   /* CAD-1144 */
     if (d.src1140) h += "<p class='hint' style='margin:2px 0 6px'>この棚の幅（内々 " + shelfW1140(st.sa).toLocaleString("ja-JP") + "mm）から、間口「" + esc(vname(d, "size", st.sel.size)) + "」用を出しています。奥行はセットの決まった寸法です（カタログで確かめてください）。</p>";   /* CAD-1140 */
     if (st.L.length > 1 && (st.ent.group === "サッシ" || st.ent.group === "勝手口ドア")){   /* CAD-715：窓は「シリーズ」と「形」に分けて小分けに */
@@ -935,8 +937,10 @@
     ltdown: ltCut1146(/ダウンライト/), ltceil: ltCut1146(/シーリング/),
     rod: function(d, o){ var x = cut1146(d, "spec", function(id){ return /^(single|double)-(front|ceiling)$/.test(id); }); if (!x) return null;
       var L = rodLen1146(o); return cut1146(x, "size", function(id){ var mm = RODMM1146(id); return mm > 0 && mm >= L - 5; }); },
-    tesuri: function(d, o){ var L = Math.round(+(o && o.len) || 0); var x = cut1146(d, "cat", function(id){ return /^(set32|set|setv)$/.test(id); }); if (!x) return null;
-      return cut1146(x, "item", function(id){ return TES1146[id] && TES1146[id] >= L - 5; }); },
+    tesuri: function(d, o){ var L = Math.round(+(o && o.len) || 0); var x = L <= 805 ? cut1146(d, "cat", function(id){ return /^(set32|set|setv)$/.test(id); }) : null;
+      var y = x ? cut1146(x, "item", function(id){ return TES1146[id] && TES1146[id] >= L - 5; }) : null;
+      return y || kit1148(d, o); },   /* CAD-1149：セット品が無い長さは、棒と受け金物で組む */
+    hanger: hangerPrep1148,
     kanki: function(d){ return d; }
   };
   function jo1146(o){   /* 照明（点）を付けた部屋の畳。分からなければ 0 */
@@ -954,7 +958,8 @@
   var NONE1146 = {
     ltdown: "ダウンライトのカタログが、まだありません。", ltceil: "シーリングライトのカタログが、まだありません。",
     rod: "この長さ（{L}mm）のカーテンレールがカタログにありません（4mまで）。単価表の材工のままにしてください。",
-    tesuri: "この長さ（{L}mm）の手すりのセット品がありません（セット品は I型 600・800mm）。長い手すりは棒と受け金物の組み合わせなので、今は単価表の材工のままです。",
+    tesuri: "この長さ（{L}mm）の手すりを組める部材のカタログがありません。単価表の材工のままにしてください。",
+    hanger: "この付け方の室内物干しのカタログがありません。",
     kanki: "換気扇のカタログが、まだありません。"
   };
   /* ---------- CAD-1147（翔伍 12/15「続きお願い」）：洗濯機パン・床下収納と点検口・玄関収納・鏡・紙巻器とタオル掛けも、図面の物から ---------- */
@@ -990,10 +995,50 @@
       fix(d, sel); },
     mirror: function(d, o, sel){ var sz = pickById740(d, "size"); if (sz && sel.size == null && o && o.len > 0){ var best = null; (sz.values || []).forEach(function(v){ var m = String(v.id).match(/^(\d+)x(\d+)$/); if (!m) return; var e = Math.abs(+m[1] - o.len) + Math.abs(+m[2] - (+o.hgt || +m[2])); if (!best || e < best.e) best = { e: e, id: v.id }; }); if (best) sel.size = best.id; } fix(d, sel); }
   });
+  SEL1146.hanger = function(d, o, sel){ var sz = pickById740(d, "size"); if (sz && sel.size == null && (sz.values || []).some(function(v){ return v.id === "std"; })) sel.size = "std"; fix(d, sel); };   /* CAD-1149：ホスクリーンは標準の長さを先に（天井高2400前後） */
   Object.assign(NONE1146, { senpan: "洗濯機パンのカタログが、まだありません。", yukaten: "床下点検口のカタログが、まだありません。", yukashu: "床下収納庫のカタログが、まだありません。",
     geta: "この幅（{W}mm）に入る玄関収納がカタログにありません（幅740から）。今は単価表の造作のままです。", mirror: "鏡のカタログが、まだありません。", paper: "紙巻器のカタログが、まだありません。", towel: "タオル掛けのカタログが、まだありません。" });
   var SELADD1147 = function(d, sel, ad){ var a = (d.adds || []).filter(function(x){ return x.id === "box1147"; })[0]; if (!a || ad.box1147) return; var h = String(sel.hatch || ""), m = h.match(/(4560|6060|9060)/), pre = m ? m[1] : "4560";
     var v = (a.values || []).filter(function(x){ return String(x.id).indexOf(pre) === 0; })[0] || a.values[0]; if (v) ad.box1147 = v.id; };
+  /* ---------- CAD-1149（翔伍 12/15「全部お願い」）：長い手すりは、棒と受け金物を数えて組む／室内物干し ----------
+     ・まっすぐの手すり（長さ L）＝ 棒（長い棒で足りるだけ、余りはそれ以上のいちばん短い棒）＋ 両端のエンドブラケット2個
+       ＋ 途中の受け（壁付けブラケット。ピッチ以内ごと）＋ 棒のつなぎ（棒の本数−1）。色は棒の色、金物は色で値段が変わらない。
+     ・メーカーごとの部材の品（カタログの item の id）は KIT1148。数え方の結果（何を何個）は行の「品番」の欄に書いて、見積の行にも出す。 */
+  var KIT1148 = {
+    daiken: [{ id: "B", name: "ベーシック（丸棒φ35）", cat: "sys35", bars: { 4000: "barB4000", 2700: "barB2700" }, mid: "brY", end: "endb", join: "jointk", pitch: 900 },
+             { id: "G", name: "ゴム集成材（丸棒φ35）", cat: "sys35", bars: { 4000: "barG4000", 2700: "barG2700" }, mid: "brY", end: "endb", join: "jointk", pitch: 900 }],
+    lixil: [{ id: "round", name: "ラウンド（丸）", cat: "round", bars: { 4000: "bar400", 3000: "bar300", 2000: "bar200", 600: "bar060" }, mid: "wallbr", end: "endbr", join: "conn", pitch: 900 },
+            { id: "square", name: "スクエア（角）", cat: "square", bars: { 4000: "sbar400", 3000: "sbar300", 2000: "sbar200" }, mid: "swallbr", end: "sendbr", join: "sconn", pitch: 900 }],
+    panasonic: [{ id: "s900", name: "連続手すり 900mmピッチ", cat: "s900", bars: { 4000: "bar4000", 2700: "bar2700" }, mid: "kabe", end: "endb", join: "flex", pitch: 900 },
+                { id: "s1500", name: "連続手すり 1500mmピッチ", cat: "s1500", bars: { 4000: "bar4000", 2700: "bar2700" }, mid: "kabe", end: "endb", join: "flex", pitch: 1500 }]
+  };
+  function bars1148(L, lens){ lens = lens.slice().sort(function(a, b){ return a - b; }); var mx = lens[lens.length - 1], out = [];
+    var ge = function(x){ return lens.filter(function(l){ return l >= x; })[0] || mx; };
+    if (L <= mx){ out.push(ge(L)); return out; } var n = Math.floor(L / mx), rem = L - n * mx; for (var i = 0; i < n; i++) out.push(mx); if (rem > 30) out.push(ge(rem)); return out; }
+  function kit1148(d, o){
+    var K = KIT1148[String(d.maker || "").toLowerCase()], L = Math.round(+(o && o.len) || 0); if (!K || !(L > 0)) return null;
+    var cp = pickById740(d, "color"), cname = function(id){ var v = cp ? (cp.values || []).filter(function(x){ return x.id === id; })[0] : null; return v ? v.name : id; };
+    var price = function(cat, item, color){ var R = (d.base || []).filter(function(r){ return r.cat === cat && r.item === item; }); if (!R.length) return null; var r = R.filter(function(x){ return x.color === color; })[0] || R[0]; return +r.teika || 0; };
+    var V = [], rows = [], cols = {};
+    K.forEach(function(k){
+      var B = bars1148(L, Object.keys(k.bars).map(Number)), sup = Math.ceil(L / k.pitch) + 1, mid = Math.max(0, sup - 2), jn = Math.max(0, B.length - 1);
+      var colsK = {}; (d.base || []).forEach(function(r){ if (r.cat === k.cat && r.item === k.bars[B[0]] && r.color && r.color !== "NA") colsK[r.color] = 1; });
+      var ok = false;
+      Object.keys(colsK).forEach(function(c){
+        var t = 0, bad = false, add = function(cat, item, n, col){ if (!n) return; var pr = price(cat, item, col); if (pr == null) bad = true; else t += pr * n; };
+        B.forEach(function(bl){ add(k.cat, k.bars[bl], 1, c); }); add(k.cat, k.end, 2); add(k.cat, k.mid, mid); add(k.cat, k.join, jn);
+        if (bad || !(t > 0)) return; ok = true; cols[c] = 1;
+        var bs = {}; B.forEach(function(bl){ bs[bl] = (bs[bl] || 0) + 1; });
+        rows.push({ kitser1148: k.id, color: c, teika: t, kit1148: 1, hinban: Object.keys(bs).map(function(bl){ return "棒" + bl + "×" + bs[bl]; }).join("・") + "・端の受け×2" + (mid ? "・途中の受け×" + mid : "") + (jn ? "・つなぎ×" + jn : "") });
+      });
+      if (ok) V.push({ id: k.id, name: k.name });
+    });
+    if (!rows.length) return null;
+    return Object.assign({}, d, { src1146: d, kit1148: { L: L }, base: rows, adds: [],
+      pick: [{ id: "kitser1148", name: "種類", values: V }, { id: "color", name: "色", values: Object.keys(cols).map(function(c){ return { id: c, name: cname(c) }; }) }] });
+  }
+  function hangerPrep1148(d, o){ var wall = !!(o && o.hk === "wall"), t = JSON.stringify((d.pick || []).map(function(p){ return (p.values || []).map(function(v){ return v.name; }); })) + String(d.seriesName || "");
+    return (/壁付/.test(t) === wall) ? d : null; }
   function openEq1043(o, ek, done){
     $("mbox").innerHTML = "<h3>商品を選ぶ</h3><p class='hint'>読み込み中…</p>"; $("modal").hidden = false;
     var none = function(msg){ $("mbox").innerHTML = "<h3>商品を選ぶ</h3><p class='hint'>" + msg + "</p><div class='row'><button type='button' class='btn' id='c705x' style='width:100%;min-height:46px'>閉じる</button></div>"; $("c705x").onclick = function(){ $("modal").hidden = true; }; };
