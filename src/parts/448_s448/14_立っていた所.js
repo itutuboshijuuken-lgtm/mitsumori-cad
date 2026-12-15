@@ -177,7 +177,7 @@
         o = { kind: "wall", wall: tg.wall, side: tg.side < 0 ? -1 : 1, room: tg.room || null, u: Math.round((x - wu.a[0]) * wu.ux + (y - wu.a[1]) * wu.uy), z: z, x: x, y: y, lv: lvOf(MODEL, x - wu.uy * off, y + wu.ux * off), ch: rm ? rm.ch : MODEL.ch };
       } else if (tg.k === "floor" || tg.k === "step"){
         rm = (tg.room && roomById(tg.room)) || roomAt(MODEL, x, y);
-        o = { kind: "floor", room: rm ? rm.id : null, x: x, y: y, lv: lvOf(MODEL, x, y) };
+        o = { kind: "floor", room: rm ? rm.id : null, x: x, y: y, lv: lvOf(MODEL, x, y), step: tg.k === "step" ? 1 : 0 };   /* CAD-1127：step＝段（上がり框）を触った */
       } else if (tg.k === "ceil"){ rm = roomById(tg.room); o = { kind: "ceil", room: tg.room || null, x: x, y: y, ch: rm ? rm.ch : MODEL.ch }; }
       else if (tg.k === "thing"){ ti = (MODEL.ti && MODEL.ti[tg.id]) || {}; rm = roomAt(MODEL, x, y); o = { kind: "thing", list: tg.list, id: tg.id, i: fin(ti.i) ? ti.i : null, k: ti.k || null, room: rm ? rm.id : null, x: x, y: y, z: z }; }
       else if (tg.k === "sash"){ rm = roomOfFp() ? roomById(roomOfFp()) : null; o = { kind: "sash", id: tg.id, room: rm ? rm.id : null, x: x, y: y, z: z }; }

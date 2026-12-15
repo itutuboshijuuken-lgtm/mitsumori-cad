@@ -79,11 +79,31 @@
       if (window.ZOU935){ var r2 = mk("div", "display:flex;gap:6px;width:100%"); btn(r2, "家じゅうの見切りを選ぶ", GRY + ";flex:1 1 0", function(){ closeBand(); ZOU935.open("mikiri", again); }); b.appendChild(r2); }
     });
   }
+  /* CAD-1127：回り縁（あり／なし・種類）。あり／なしは仕様の天井タブの［回り縁］と同じ設定（S.rfMawari） */
+  function maw1127(h){
+    if (typeof S === "undefined" || !S) return;
+    var c = S.zou936 && S.zou936.mawaribuchi, on = !!S.rfMawari, ON = ";background:#2563B0;color:#fff;border-color:#2563B0";
+    function set(v){ try { pushUndo(); } catch(e){} S.rfMawari = v; try { save(); } catch(e){} try { RITTAI.sync(); } catch(e){} maw1127(h); }
+    showBand(function(b){
+      var t = mk("div", "display:flex;gap:6px;align-items:center");
+      t.appendChild(mk("div", "flex:1 1 auto;font-size:14px;font-weight:800;color:var(--ink,#18202A)", "回り縁"));
+      btn(t, "閉じる", GRY, closeBand); b.appendChild(t);
+      b.appendChild(mk("div", "font-size:12.5px;font-weight:700;color:var(--sub,#5B6673)", "今：" + (on ? "あり（" + (c && c.label ? c.label : "種類はまだ選んでいない・材工の値段") + "）" : "なし")));
+      var r = mk("div", "display:flex;gap:6px;width:100%");
+      btn(r, "なし", BTN + (!on ? ON : ""), function(){ set(false); });
+      btn(r, "あり", BTN + (on ? ON : ""), function(){ set(true); });
+      btn(r, "種類", BTN, function(){ closeBand(); if (!S.rfMawari){ S.rfMawari = true; } ZOU935.open("mawaribuchi", function(){ try { RITTAI.sync(); } catch(e){} }, { auto: "選ばない（材工の値段のまま）" }); });
+      b.appendChild(r);
+      b.appendChild(mk("div", "font-size:11.5px;line-height:1.45;color:var(--sub,#5B6673)", "家じゅうの天井に回します（ユニットバスは除く）。種類はカタログにある商品から選びます（見積と立体に出ます）"));
+    });
+  }
   function cands(h, tray){   /* CAD-847：平面図と同じ並び（見出し：この〇〇に付ける［＋付ける］／この〇〇を直す）。［付ける］の並びは、押す＝青い印の所・引っぱる＝離した所 */
     var where = h.kind, nm = W(where);
     if (where === "wall" && !tray && isFinite(h.z) && window.ZOU935 && ZOU935.open){   /* CAD-1122：巾木の所（床から巾木の高さ＋30まで）を触ったら、巾木を選ぶ画面 */
       var hb22 = 60; try { var c22 = S.zou936 && S.zou936.habaki; if (c22 && +c22.H > 0) hb22 = +c22.H; } catch(e){}
       if (h.z - (h.lv || 0) <= hb22 + 30){ closeBand(); say("巾木を選びます（家じゅうの巾木。メーカー → 種類・寸法 → 色）"); ZOU935.open("habaki", function(){ try { RITTAI.sync(); } catch(e){} }); return; }
+      var mw27 = 22; try { var c27 = S.zou936 && S.zou936.mawaribuchi; if (c27 && +c27.H > 0) mw27 = +c27.H; } catch(e){}
+      if (isFinite(h.ch) && h.ch - (h.z - (h.lv || 0)) <= mw27 + 40){ maw1127(h); return; }   /* CAD-1127：天井ぎわ（回り縁の所）を触った */
     }
     showBand(function(b){
       var t = mk("div", "display:flex;gap:6px;align-items:center");
@@ -110,6 +130,8 @@
       if (where === "ceil" && window.WCAT828 && WCAT828.pick){ nfx++; btn(fx, "仕上げ", GRY + ";flex:1 1 0", function(){ var pt = ptOf(h); closeBand(); ceilFin839(pt, h.name || ""); }); }   /* CAD-839：天井の仕上げ */
       if ((where === "wall" || where === "floor") && window.KAKU3 && KAKU3.fin){ nfx++; btn(fx, where === "wall" ? "この面の仕上げ" : "仕上げ", GRY + ";flex:1 1 0", function(){ var pt = ptOf(h); closeBand(); if (where === "wall") KAKU3.fin.wall(pt, { from3d: true }); else KAKU3.fin.floor3d(pt, h.name || ""); watchSync(); }); }   /* CAD-744 */
       if (where === "wall" && window.ZOU935 && ZOU935.open){ nfx++; btn(fx, "巾木", GRY + ";flex:1 1 0", function(){ closeBand(); ZOU935.open("habaki", function(){ try { RITTAI.sync(); } catch(e){} }); }); }   /* CAD-1122：巾木（種類・高さ・厚み・色をカタログの商品から） */
+      if (where === "floor" && h.step && window.ZOU935){ nfx++; btn(fx, "上がり框", GRY + ";flex:1 1 0", function(){ closeBand(); ZOU935.open("kamachi", function(){ try { RITTAI.sync(); } catch(e){} }); }); btn(fx, "玄関巾木", GRY + ";flex:1 1 0", function(){ closeBand(); ZOU935.open("genkanHaba", function(){ try { RITTAI.sync(); } catch(e){} }); }); }   /* CAD-1127：段を触った時は框・玄関巾木 */
+      if (where === "wall" && window.ZOU935){ nfx++; btn(fx, "回り縁", GRY + ";flex:1 1 0", function(){ maw1127(h); }); }
       if (where === "floor"){ var dn24 = doorNear1124(h); if (dn24){ nfx++; btn(fx, "ドアの下", GRY + ";flex:1 1 0", function(){ foot1124(dn24.id, h); }); } }   /* CAD-1125：なしにしたドアでも、近くの床を触れば見切り・敷居を出せる */
       if (nfx){ b.appendChild(mk("div", "font-size:11px;font-weight:700;color:var(--sub,#5B6673)", "この" + nm + "を直す")); b.appendChild(fx); }
     });

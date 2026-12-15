@@ -552,6 +552,10 @@ function calc00(){
     return z && z.fam.length ? z : null;
   }
   /* 材料の行：定尺（want 以上で一番短い物、無ければ一番長い物）で本数 → 梱に丸めて、定価×掛率 */
+  /* CAD-1127（翔伍 12/15「回り縁も種類増やさないとね」）：回り縁をカタログの商品から選んだ時は、材料（定尺・定価×掛率）＋取付手間。選んでいない時は今まで通り「回り縁（材工）」 */
+  function maw1127(Lm, why){ const c = S.zou936 && S.zou936.mawaribuchi, z = c && c.key && window.ZOU935 && ZOU935.byKey ? ZOU935.byKey("mawaribuchi", c.key) : null;
+      if (z && z.fam && z.fam.length){ const L = Lm * 1.1; zouMat936(z, L * 1000, "回り縁（材料）", `${why} ${fmt(Lm, 1)}m ＋10%余裕 ＝ ${fmt(L, 1)}m`, 99999); work("mawariWork", "回り縁 取付手間", Lm, "m", `${fmt(Lm, 1)}m × ${fmt(workP("mawariWork").p)}円`); return; }
+      work("mawari", "回り縁", Lm, "m", `${why} ${fmt(Lm, 1)}m × ${fmt(workP("mawari").p)}円`); }
   function zouMat936(z, totalMm, nm, why, want){
     const F = z.fam, o = F.find(x => x.L >= want) || F[F.length - 1], t = o.t, n = Math.max(1, Math.ceil(totalMm / o.L)), pk = t.pack || 1, packs = Math.ceil(n / pk), rate = tkRatePct379(t.maker, "造作材"), u = Math.round(t.packPrice * rate / 100);
     rows.push({name: `${nm} ${t.maker} ${z.label}`, spec: `${why} → ${t.hb} ${fmt(o.L)}×${n}本${pk > 1 ? `（${pk}本入り梱×${packs}）` : ""}・定価${fmt(t.packPrice)}円${pk > 1 ? "/梱" : "/本"}×掛率${fmt(rate, 1)}%${z.kari}`, qty: "", cost: u * packs, avg: false, fix: {kind: "teika379", maker: t.maker}, q: n});
@@ -1256,7 +1260,7 @@ if (ff === "tat"){ joistFrame(sc, 45, "床 高さ合わせ 根太（畳との厚
       if (sc.ff === "oki" && sc.rp && sc.rp.ok && sc.rp.ok.nf) return;   /* CAD-1124：置き床で「仕上げは張らない（板のまま）」 */
       if (sc.ff !== "none" && fa > 0.05) floorFin(fa, "", sc.ft); };   // CAD-192: 土間・浴室ゾーンの足元は仕上げから引く（zo と同じ考え）。CAD-198: 付随物側で払う床（ecu）も引く
     const scHabaki = sc => { if ((sc.rp ? (sc.rp.finNew && sc.rp.finKind !== "tatami") : sc.ff !== "none") || sc.fw !== "none"){ HB.__uchi958 = !!sc.uchi958; habakiMikiri(sc.perHab, 1, sc.hab, sc.nhb || 0); HB.__uchi958 = false; } };
-    const scMawari = sc => { if (sc.maw && sc.fc !== "none") work("mawari", "回り縁", sc.perHab / 1000, "m", `天井のまわり${sc.uchi958 ? "（内々）" : ""} ${fmt(sc.perHab / 1000, 1)}m × ${fmt(workP("mawari").p)}円`); };
+    const scMawari = sc => { if (sc.maw && sc.fc !== "none") maw1127(sc.perHab / 1000, `天井のまわり${sc.uchi958 ? "（内々）" : ""}`); };
     const scCloth = sc => {
 const WM221 = {paint: ["wallPaint", "壁 塗装"], diato: ["wallDiato", "壁 珪藻土（塗り）"], shikkui: ["wallShikkui", "壁 漆喰（塗り）"], juraku: ["wallJuraku", "壁 聚楽（塗り）"], seni: ["wallSeni", "壁 繊維壁（砂壁）"], ita: ["wallIta", "壁 板張り（羽目板）"], kesho: ["wallKesho", "壁 化粧合板"]};   /* CAD-221: 左官3種を壁の仕上げ材に追加（工事区分は従来の壁仕上げと同じ） */
 const wm = WM221[sc.wm] ? sc.wm : "", cm = sc.cm === "paint" ? "paint" : CPANEL959[sc.cm] ? sc.cm : "";
@@ -1828,7 +1832,7 @@ if (cut198 > 0){ const fo198 = Math.min(clOld, cut198); clOld -= fo198; clNew = 
     { const cq = (wm ? 0 : wA) + (cm ? 0 : cA); if (cq > 0) work("clothNew", "クロス（壁＋天井）", cq, "㎡"); }
     wcRows831(wc831, rows, workP, null);   /* CAD-831 */
     if (S.rfMawari){ try { const ms837 = roomStats(S.ch).filter(m => !/UB|浴室|ユニットバス|風呂/.test(roomLbl(m.r) || "")), L837 = ms837.reduce((a, m) => a + Math.max(0, (m.per || 0) - uchiDed958(m)), 0) / 1000;   /* CAD-958：内々 */   /* CAD-837：新築の回り縁（部屋ごとのまわりの長さ。ユニットバスは除く） */
-      if (L837 > 0) work("mawari", "回り縁", L837, "m", `天井のまわり（内々） ${fmt(L837, 1)}m（${ms837.length}部屋）× ${fmt(workP("mawari").p)}円`); } catch(e){} }
+      if (L837 > 0) maw1127(L837, `天井のまわり（内々・${ms837.length}部屋）`); } catch(e){} }
   }
   let ashPro = null; try { if (S.ashPro && window.ASH230P) ashPro = window.ASH230P(ashG, {Hk, R, kata, topGL, D, gableA: (ashG.full || S.gaiGable) ? gableA : 0}); } catch(e){}
   try { (window.KK1012 && KK1012.rows ? KK1012.rows() : []).forEach(r => work(r.key, r.name, r.qty, r.unit, r.spec)); } catch(e){}   /* CAD-1013：腰壁の笠木・カウンター・端の納め */
