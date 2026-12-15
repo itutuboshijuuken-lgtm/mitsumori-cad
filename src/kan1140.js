@@ -107,6 +107,7 @@ function finOf(rec){ return FIN[rec.fin] || FIN.c; }
 
 /* ---------- 寸法をおさめる（形がこわれない範囲） ---------- */
 function mx(q, v, ch, dp){ return typeof q[3] === "function" ? q[3](v, ch, dp) : q[3]; }
+function snapK(rec, ks){ var L = PS[rec.ty] || []; ks.forEach(function(k){ var q = L.filter(function(x){ return x[0] === k; })[0], st = q ? q[4] : 1; if (st > 1 && fin(rec.v[k])) rec.v[k] = Math.round(rec.v[k] / st) * st; }); }   /* CAD-1144：指で動かした寸法は、数字の刻み（10mm など）にそろえる＝きれいな数字 */
 function clampV(rec, ch, dp){
   var v = rec.v || (rec.v = {}), L = PS[rec.ty] || [];
   L.forEach(function(q){ if (!fin(v[q[0]])) v[q[0]] = q[5]; });
@@ -357,6 +358,7 @@ function svgLm(n){ var s = '<svg width="26" height="24" viewBox="0 0 26 24" aria
 var WOOD = '<path d="M4 7c6 2 12-2 18 0M4 12c6 2 12-2 18 0M4 17c6 2 12-2 18 0" stroke="#8A6239" stroke-width="1" fill="none"/>';
 function close(quiet){
   if (!P0) return; var p = P0; P0 = null; try { p.h.unmount(); } catch(e){} clearTimeout(p.tm3);
+  try { var R0 = rit(); if (R0 && R0.kan && R0.kan.hands) R0.kan.hands(null); } catch(e){}   /* CAD-1144：立体の矢印も消す */
   try { var R3 = rit(); if (R3 && R3.kan) R3.kan.refresh(); } catch(e){}
   if (!quiet && p.ctx === "3d" && p.autoNight) say("夜のままです（下の［夜］で昼に戻せます）");
   saveSoon(); redraw();
@@ -379,7 +381,7 @@ function open(id, ctx){
   var st = mk("div", "display:flex;flex-direction:column;gap:6px"); root.appendChild(st); P0.st = st;
   var nb = mk("div", "max-height:" + (ctx === "3d" ? "22vh" : "30vh") + ";overflow:auto;display:none"); root.appendChild(nb); P0.nb = nb;
   P0.h.mount(root); strip(); paint();
-  if (ctx === "3d"){ try { if (!RITTAI.kan.night()){ RITTAI.kan.night(true); P0.autoNight = true; say("夜にしました。矢印を動かすと、光がその場で変わります"); } RITTAI.kan.refresh(); } catch(e){} nightBtn(); }
+  if (ctx === "3d"){ try { if (!RITTAI.kan.night()){ RITTAI.kan.night(true); P0.autoNight = true; say("夜にしました。矢印を動かすと、光がその場で変わります"); } RITTAI.kan.refresh(); if (RITTAI.kan.hands) RITTAI.kan.hands(id); } catch(e){} nightBtn(); }   /* CAD-1144：立体にも矢印 */
   return true;
 }
 function nightBtn(){ if (!P0 || !P0.bn) return; var on = false; try { on = RITTAI.kan.night(); } catch(e){} P0.bn.dataset.kan1140 = on ? "on" : "off"; }
@@ -393,7 +395,7 @@ function paint(){
   var j = judge(r.G, rec); P0.pl.innerHTML = ""; j.pills.forEach(function(p){ P0.pl.appendChild(mk("span", "font-size:11.5px;font-weight:700;padding:3px 8px;border-radius:999px;" + PILL[p[1]], p[0])); });
   if (j.pills.some(function(p){ return p[1] !== "ok"; })) P0.pl.appendChild(mk("span", "flex:1 1 100%;font-size:11.5px;line-height:1.45;color:var(--sub,#5B6673)", j.hint));   /* 困った時だけ、どうするか */
   Object.keys(P0.inputs).forEach(function(k){ var o = P0.inputs[k], hi = mx(o.q, rec.v, r.ch, r.dp); o.inp.max = String(Math.max(o.q[2], hi)); if (+o.inp.value !== rec.v[k]) o.inp.value = rec.v[k]; o.vb.textContent = rec.v[k].toLocaleString("ja-JP") + (k === "t" ? "°" : " mm"); });
-  clearTimeout(P0.tm3); P0.tm3 = setTimeout(function(){ try { var R3 = rit(); if (R3 && R3.kan) R3.kan.refresh(); } catch(e){} }, dg ? 60 : 90);
+  var p3 = P0; if (!p3.tm3) p3.tm3 = setTimeout(function(){ p3.tm3 = 0; try { var R3 = rit(); if (R3 && R3.kan) R3.kan.refresh(); } catch(e){} }, dg ? 50 : 90);   /* CAD-1144：動かしている間も立体を作り直す（止めるまで待たない） */
 }
 function liveText(h, v){ return h.nm + " " + h.ks.map(function(k){ return (k === "t" ? v[k] + "°" : v[k].toLocaleString("ja-JP")); }).join("・") + (h.ks[0] === "t" ? "" : " mm"); }
 function canvasIO(cv){
@@ -410,7 +412,7 @@ function canvasIO(cv){
     if (!st.moved && Math.hypot(p[0] - st.p[0], p[1] - st.p[1]) < 5) return; st.moved = true; if (st.i < 0) return;
     var rec = byId(P0.id); if (!rec) return; if (!st.und){ undo(); st.und = 1; }
     var T = st.T, xm = T.vw.x0 + (p[0] - T.ox) / T.k, ym = T.vw.y1 - (p[1] - T.oy) / T.k, h = P0.hs[st.i] || null, o = h ? h.set(xm, ym, st.v0, st.G0) : {};
-    Object.keys(o).forEach(function(k){ rec.v[k] = Math.round(o[k]); }); clampV(rec, P0.r.ch, P0.r.dp);
+    Object.keys(o).forEach(function(k){ rec.v[k] = Math.round(o[k]); }); snapK(rec, Object.keys(o)); clampV(rec, P0.r.ch, P0.r.dp);
     P0.drag = { i: st.i, vw: T.vw, live: h ? liveText(h, rec.v) : "" };
     if (!raf) raf = requestAnimationFrame(function(){ raf = 0; paint(); });
     e.preventDefault();
@@ -425,6 +427,19 @@ function canvasIO(cv){
     strip(); paint();
   };
   cv.addEventListener("pointerup", end); cv.addEventListener("pointercancel", end);
+}
+var H3 = null;   /* CAD-1144：立体の矢印を動かしている間（はじめの寸法） */
+function hand3d(id, ph, i, X, Y){   /* 立体の矢印から：start（戻すの印）／move（断面の mm の所へ）／end（保存） */
+  var rec = byId(id); if (!rec) return false;
+  if (ph === "start"){ undo(); H3 = { id: id, v0: JSON.parse(JSON.stringify(rec.v)) }; return true; }
+  if (!H3 || H3.id !== id) return false;
+  if (ph === "end"){ H3 = null; if (P0){ P0.drag = null; paint(); } saveSoon(); try { var R3 = rit(); if (R3 && R3.kan) R3.kan.refresh(); } catch(e){} try { localStorage.setItem(HINT, "1"); } catch(e){} return true; }
+  var M = P0 && P0.id === id ? P0.M : mado(), r = resolve(rec, M, true); if (!r) return false;
+  var all = hands(rec, r.G), h = all.filter(function(q){ return q.ax !== "r"; })[i]; if (!h) return false;
+  var o = h.set(X, Y, H3.v0, r.G); Object.keys(o).forEach(function(k){ rec.v[k] = Math.round(o[k]); }); snapK(rec, Object.keys(o)); clampV(rec, r.ch, r.dp);
+  var lt = liveText(h, rec.v);
+  if (P0 && P0.id === id){ P0.drag = { i: all.indexOf(h), vw: (P0.drag && P0.drag.vw) || (P0.T && P0.T.vw) || null, live: lt }; paint(); }   /* 帯の絵も同じ矢印を黄色に・絵の大きさは動かしている間止める */ else { try { var R4 = rit(); if (R4 && R4.kan) R4.kan.refresh(); } catch(e){} }
+  return lt;
 }
 function change(fn){ var rec = P0 && byId(P0.id); if (!rec) return; undo(); fn(rec); saveSoon(); strip(); paint(); }
 function strip(){   /* 絵の見本で選ぶ所：左の［光］［幕板］で切り替え（断面の絵で LED・幕板をタップしても同じ） */
@@ -568,7 +583,7 @@ function put(C){
 }
 
 window.KAN1140 = { v: 2, isUb: isUbRoom, TY: TY, PS: PS, ORDER: ORDER, placeAt: placeAt, from3d: from3d, open: open, close: close, runs: runs, resolve: resolve, plan: plan, put: put, list: list, make: make,
-  geo: geo, samp: samp, judge: judge, isOpen: function(){ return !!P0; },
+  geo: geo, samp: samp, judge: judge, handsOf: function(rec, G){ return hands(rec, G).filter(function(h){ return h.ax !== "r"; }); }, hand3d: hand3d, isOpen: function(){ return !!P0; },
   _hs: function(){ if (!P0 || !P0.T) return null; var rc = P0.cv.getBoundingClientRect(); return P0.hs.map(function(h, i){ var p = (P0.T.hp && P0.T.hp[i]) || hp(h, P0.T, P0.r.G); return { nm: h.nm, ax: h.ax, x: rc.left + p[0], y: rc.top + p[1] }; }); },   /* 検査用：つかむ所の画面の点 */
   _v: function(){ var r = P0 && byId(P0.id); return r ? JSON.parse(JSON.stringify(r.v)) : null; } };
 })();

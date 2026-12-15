@@ -261,7 +261,7 @@
   }
   function renderNow(){
     if (!R || !V || !V.open) return;
-    var t0 = performance.now(); place(); selTag910(); if (SQ) sqDraw(); R.render(scene, cam); if (LP911 && LP911.on) lpDraw911();
+    var t0 = performance.now(); place(); selTag910(); if (SQ) sqDraw(); if (KH1144) try { kanHandsDraw1144(); } catch(e1144){} R.render(scene, cam); if (LP911 && LP911.on) lpDraw911();
     var t1 = performance.now(); last.renderMs = Math.round((t1 - t0) * 10) / 10;
     times.push(t1); while (times.length && t1 - times[0] > 1000) times.shift();
     if (isMoving) last.fps = times.length;

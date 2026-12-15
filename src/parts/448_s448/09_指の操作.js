@@ -39,6 +39,7 @@
     }
     cvs.addEventListener("pointerdown", function(e){
       if (SQ){ sqDown(e); e.preventDefault(); return; }   /* 指で引っ張って決める道具（Fable 701）の間 */
+      if (KH1144 && kanDown1144(e)){ e.preventDefault(); return; }   /* CAD-1144：間接照明の矢印をつかんだ（矢印の外は今までどおり） */
       ps[e.pointerId] = [e.clientX, e.clientY]; NPTR = ks().length; try { cvs.setPointerCapture(e.pointerId); } catch(x){}
       if (NPTR === 1) down = { id: e.pointerId, x: e.clientX, y: e.clientY, t: performance.now(), te: e.timeStamp > 0 ? e.timeStamp : 0, far: 0, multi: false }; else if (down) down.multi = true;
       clearTimeout(hold); hold = 0; if (NPTR === 1 && !POSE) hold = setTimeout(holdFire, selHit972(e.clientX, e.clientY) ? 0 : 450);   /* CAD-911：つまむ／CAD-972：選んである物は待たずに、すぐつまむ（平面の CAD-969 とそろえる） */
@@ -46,6 +47,7 @@
     });
     cvs.addEventListener("pointermove", function(e){
       if (SQ && SQ.ptr === e.pointerId){ sqMove(e); return; }
+      if (KH1144 && KH1144.ptr === e.pointerId){ kanMove1144(e); return; }   /* CAD-1144 */
       var p = ps[e.pointerId]; if (!p || !fp) return;
       var dx = e.clientX - p[0], dy = e.clientY - p[1]; p[0] = e.clientX; p[1] = e.clientY;
       if (down && down.id === e.pointerId) down.far = Math.max(down.far, Math.hypot(e.clientX - down.x, e.clientY - down.y));
@@ -68,7 +70,7 @@
       }
       ask();
     });
-    cvs.addEventListener("pointerup", up); cvs.addEventListener("pointercancel", up); cvs.addEventListener("pointerup", sqUp); cvs.addEventListener("pointercancel", sqUp);
+    cvs.addEventListener("pointerup", up); cvs.addEventListener("pointercancel", up); cvs.addEventListener("pointerup", sqUp); cvs.addEventListener("pointercancel", sqUp); cvs.addEventListener("pointerup", kanUp1144); cvs.addEventListener("pointercancel", kanUp1144);
     cvs.addEventListener("wheel", function(e){ if (!fp || POSE) return; var f = e.deltaY > 0 ? 1.06 : .94; if (VIEW === "top" && TV) TV.dist = clamp(TV.dist * f, TV.fit * .3, TV.fit * 1.4); else { fp.fov = clamp(fp.fov * f, 45, fovMax()); fovUser = true; FOVT = fp.fov; } ask(); e.preventDefault(); }, { passive: false });
   }
   function nearJoy(mid){   /* CAD-869：丸の少し外（40px）を触っても丸を触ったことにする（外れて床の欄が開かないように） */
