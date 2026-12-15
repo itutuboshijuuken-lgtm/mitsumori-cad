@@ -260,7 +260,8 @@
           if (vw && +vw.outW > 0) st.sa.w = +vw.outW; if (vh && +vh.outH > 0) st.sa.h = +vh.outH; })();   /* CAD-715：図面の窓をカタログの基本寸法（枠外）に合わせる */
         var pv726 = function(id){ var p0 = (st.d.pick || []).filter(function(x){ return x.id === id; })[0]; return p0 && (p0.values || []).filter(function(v){ return v.id === st.sel[id]; })[0]; };   /* CAD-727：立体の扉にデザインと色を出すための控え（Fable の頼み） */
         var dz726 = pv726("design"), cl726 = pv726("color");
-        st.sa.cat705 = { shape: (dz726 && dz726.shape) || "", colorName: (cl726 && cl726.name) || "", colorHex: (cl726 && colHex941(cl726)) || "", grp: st.ent.group || "", file: st.ent.file, maker: mkName(st.d.maker), label: label(st.d, st.ent, st.sel, st.ad), teika: T2.teika, sel: Object.assign({}, st.sel), adds: Object.assign({}, st.ad), year: st.d.year || "", src: st.d.src || "", hinban: T2.row.hinban || "" };
+        st.sa.cat705 = { shape: (dz726 && dz726.shape) || "", colorName: (cl726 && cl726.name) || "", colorHex: (cl726 && colHex941(cl726)) || "", grp: st.ent.group || "", file: st.ent.file, maker: mkName(st.d.maker), label: label(st.d, st.ent, st.sel, st.ad), teika: T2.teika, sel: Object.assign({}, st.sel), adds: Object.assign({}, st.ad), year: st.d.year || "", src: st.d.src || "", hinban: T2.row.hinban || "",
+          shikii: T2.row.shikii === true ? true : T2.row.shikii === false ? false : (/[＋+]\s*敷居\s*[）)]/.test(String(st.d.note || "")) ? true : null) };   /* CAD-1126（翔伍 12/15「ドアのセットで敷居があるやつだけ敷居あり」）：セットに敷居が入っているか（データの shikii、無ければカタログの注記「…＋敷居）」）。分からない時は null */
         if (st.exi != null && st.sel.size && ["1216", "1616", "1620"].indexOf(st.sel.size) >= 0) st.sa.size = st.sel.size;   /* CAD-741：浴室の基準サイズも合わせる */
         save(); if (typeof drawPlan === "function") drawPlan(); try { if (st.exi != null && typeof drawExtras === "function") drawExtras(); } catch(x){}
       } catch(e){ try { console.warn("[CAT705] 選ぶ", e); } catch(x){} }

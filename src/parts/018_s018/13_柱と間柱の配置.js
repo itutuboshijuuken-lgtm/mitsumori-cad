@@ -569,11 +569,9 @@ function calc00(){
     /* CAD-1120：見切りはドアごとに決めた所（床が違う・板の向きが変わる）の幅で数える。前は建具の幅の合計＋階ごとに1.82m を ×1.5 した大まかな本数だった */
     let dmk = null; try { dmk = doorMikiriAll1120(o && o.bb); } catch(e){ dmk = null; }
     /* CAD-1125：ドアごとに商品を選んだ見切り・敷居は、商品ごとに別の行。選んでいない見切りは今まで通り家じゅうの見切りで数える */
-    const zg1124 = {}, sg1124 = {};
-    if (dmk && window.ZOU935) dmk.forEach(d => { if (d.need && d.z && d.z.key && ZOU935.byKey("mikiri", d.z.key)){ const g = zg1124[d.z.key] = zg1124[d.z.key] || {z: ZOU935.byKey("mikiri", d.z.key), w: 0, n: 0}; g.w += d.w; g.n++; d.done1124 = 1; }
-      else if (d.shikii && d.z && d.z.key && ZOU935.byKey("shikii", d.z.key)){ const g = sg1124[d.z.key] = sg1124[d.z.key] || {z: ZOU935.byKey("shikii", d.z.key), n: 0, max: 0}; g.n++; g.max = Math.max(g.max, d.w); } });
+    const zg1124 = {};   /* 敷居はドアのセットの値段に入っているので、ここでは数えない（翔伍 12/15「敷居だけ別にっていうのはできない」） */
+    if (dmk && window.ZOU935) dmk.forEach(d => { if (d.need && d.z && d.z.key && ZOU935.byKey("mikiri", d.z.key)){ const g = zg1124[d.z.key] = zg1124[d.z.key] || {z: ZOU935.byKey("mikiri", d.z.key), w: 0, n: 0}; g.w += d.w; g.n++; d.done1124 = 1; } });
     Object.keys(zg1124).forEach(k => { const g = zg1124[k], n = Math.max(1, Math.ceil(g.w / 1800 * 1.1)); zouMat936(g.z, n * 1800, "見切り材（材料）", `ドアの下（ドアごとに選んだ見切り）${g.n}か所 ${fmt(g.w / 1000, 1)}m ${n}本分（1.8m換算・余裕込み）`, 1800); work("mikiriWork", "見切り材 取付手間（選んだ見切り）", n, "本", `${n}本（1.8m換算） × ${fmt(workP("mikiriWork").p)}円`); });
-    Object.keys(sg1124).forEach(k => { const g = sg1124[k], F = g.z.fam, o1 = F.find(x => x.L >= g.max) || F[F.length - 1]; zouMat936(g.z, g.n * o1.L, "敷居（材料）", `ドアの下の敷居 ${g.n}か所（1か所1本・ドアの幅 ${fmt(g.max)}mmまで）`, g.max); work("shikiiWork", "敷居 取付手間", g.n, "か所", `${g.n}か所 × ${fmt(workP("shikiiWork").p)}円`); });
     const mkW = dmk ? dmk.filter(d => d.need && !d.done1124).reduce((a, d) => a + d.w, 0) : 0;
     const mk = dmk ? (mkW > 0 ? Math.max(1, Math.ceil(mkW / 1800 * 1.1)) : 0) : (o ? Math.max(1, Math.ceil((doors + 1820 * nFloors * 0.5) / 1800 * 1.5)) : Math.max(3, Math.ceil((doors + 1820 * nFloors) / 1800 * 1.5)));
     const mkT1120 = dmk ? `ドアの下（床が違う・板の向きが変わる所）${fmt(mkW / 1000, 1)}m` : "出入口・床の切り替え用";

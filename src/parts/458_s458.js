@@ -58,7 +58,7 @@
     if (h && h.floor != null && Array.isArray(S.fl) && S.fl.length > 1 && h.floor !== (S.fi || 0) && S.fl[h.floor]){ try { flSwitch(h.floor); } catch(e){} }   /* 触った階のデータで調べる */
     var info = null; try { info = (window.doorMikiri1120 ? doorMikiri1120(null) : []).filter(function(d){ return d.id === id; })[0] || null; } catch(e){ info = null; }
     var ov = (S.dsl1124 || {})[id] || null, kn = function(k){ return window.ZOU935 && ZOU935.kn ? ZOU935.kn(k) : k; };
-    var now = !info ? "畳の側は敷居（畳の設定で決まります）" : ov && ov.m === "none" ? "なし" : ov && ov.m === "shikii" && ov.z ? "敷居：" + ov.z.label : (ov && ov.m === "mikiri") || info.need ? "見切り：" + (ov && ov.z ? ov.z.label : "家じゅうの見切りと同じ") + (ov ? "" : "（自動・" + info.autoWhy + "）") : "なし（自動・床も板の向きも同じ）";
+    var now = !info ? "畳の側は敷居（畳の設定で決まります）" : ov && ov.m === "none" ? "なし" : info.shikii ? "敷居（ドアのセットに入っている物）" + (ov ? "" : "・自動") : (ov && ov.m === "mikiri") || info.need ? "見切り：" + (ov && ov.z ? ov.z.label : "家じゅうの見切りと同じ") + (ov ? "" : "（自動・" + info.autoWhy + "）") : "なし（自動・床も板の向きも同じ）";
     function setOv(v){ try { pushUndo(); } catch(e){} S.dsl1124 = S.dsl1124 || {}; if (v) S.dsl1124[id] = v; else delete S.dsl1124[id]; try { save(); } catch(e){} try { RITTAI.sync(); } catch(e){} }
     function again(){ try { RITTAI.sync(); } catch(e){} foot1124(id, h); }
     showBand(function(b){
@@ -69,14 +69,13 @@
       if (!info){ return; }
       var r = mk("div", "display:flex;gap:6px;width:100%");
       var cur = ov ? ov.m : "auto", ON = ";background:#2563B0;color:#fff;border-color:#2563B0";
-      btn(r, "自動", BTN + (cur === "auto" ? ON : ""), function(){ setOv(null); say("ドアの下は自動にしました（床が違う所・板の向きが変わる所だけ見切り）"); foot1124(id, h); });
+      btn(r, "自動", BTN + (cur === "auto" ? ON : ""), function(){ setOv(null); say(info.inc ? "ドアの下は自動（ドアのセットの敷居）にしました" : "ドアの下は自動にしました（床が違う所・板の向きが変わる所だけ見切り）"); foot1124(id, h); });
       btn(r, "なし", BTN + (cur === "none" ? ON : ""), function(){ setOv({ m: "none" }); say("このドアの下は見切りなしにしました"); foot1124(id, h); });
       btn(r, kn("mikiri"), BTN + (cur === "mikiri" ? ON : ""), function(){ closeBand(); if (!window.ZOU935){ setOv({ m: "mikiri" }); return; }
         ZOU935.open("mikiri", again, { auto: "家じゅうの見切りと同じ", set: function(v){ S.dsl1124 = S.dsl1124 || {}; S.dsl1124[id] = { m: "mikiri", z: v || null }; } }); });
-      if (window.ZOU935 && ZOU935.has && ZOU935.has("shikii")) btn(r, kn("shikii"), BTN + (cur === "shikii" ? ON : ""), function(){ closeBand();
-        ZOU935.open("shikii", again, { auto: false, set: function(v){ if (!v) return; S.dsl1124 = S.dsl1124 || {}; S.dsl1124[id] = { m: "shikii", z: v }; } }); });
+      if (info.inc) btn(r, "敷居", BTN + (cur === "shikii" ? ON : ""), function(){ setOv({ m: "shikii" }); say("このドアの下は敷居にしました（ドアのセットに入っている敷居）"); foot1124(id, h); });   /* CAD-1126：敷居はドアのセットに入っている時だけ */
       b.appendChild(r);
-      b.appendChild(mk("div", "font-size:11.5px;line-height:1.45;color:var(--sub,#5B6673)", "自動＝床が違う所・板の向きが変わる所だけ見切り。見切り・敷居は、カタログにある商品から選びます（見積と立体に出ます）"));
+      b.appendChild(mk("div", "font-size:11.5px;line-height:1.45;color:var(--sub,#5B6673)", (info.inc ? "自動＝敷居（このドアのセットに入っています）。" : "自動＝床が違う所・板の向きが変わる所だけ見切り。敷居は、敷居が入っているドアのセットを選んだ時だけ選べます。") + "見切りはカタログにある商品から選びます（見積と立体に出ます）"));
       if (window.ZOU935){ var r2 = mk("div", "display:flex;gap:6px;width:100%"); btn(r2, "家じゅうの見切りを選ぶ", GRY + ";flex:1 1 0", function(){ closeBand(); ZOU935.open("mikiri", again); }); b.appendChild(r2); }
     });
   }

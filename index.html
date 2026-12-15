@@ -1411,7 +1411,6 @@ const WORK = [
   ["hgSocket", "ハンガーパイプ 壁付けソケット", "円/個", 0, 500],
   ["hgBase", "ハンガーパイプ ソケットの下地（合板t12・300×455を間柱に留める）", "円/か所", 0, 1500],
   ["hgWork", "ハンガーパイプ 取付手間", "円/か所", 0, 3000],
-  ["shikiiWork", "敷居 取付手間（ドア1か所）", "円/か所", 0, 3000],   /* CAD-1125：仮の値。翔伍に確かめる */
   ["shSode", "枕棚・中段の端 袖壁（造作・床から天井・下地＋ボード＋クロス）", "円/か所", 0, 28000],   /* CAD-1044 仮 */
   ["shTare", "枕棚の端 垂れ壁（造作・天井から棚の下まで・下地＋ボード＋クロス）", "円/か所", 0, 16000],   /* CAD-1044 仮 */
   ["okiAshi", "置き床 支持脚", "円/本", 0, 300],
@@ -5250,11 +5249,14 @@ function doorMikiri1120(bb){   /* 今の階の建具（間仕切りに付く・�
     if (A.k !== B.k || A.p !== B.p){ need = true; why = "床が違う"; }
     else { const da = dirAt1120(ax, ay), db = dirAt1120(bx, by); if (da && db && da !== db){ need = true; why = "板の向きが変わる"; } }
     /* CAD-1125（翔伍 12/15「見切りも触って有る無し変えれる様に」「見切りか敷居有りにするかも」）：ドアごとに 自動／なし／見切り／敷居 を選べる。S.dsl1124[建具のid]＝{m, z（選んだ商品）} */
-    const ov = (S.dsl1124 || {})[s.id] || null, autoNeed = need, autoWhy = why; let shikii = false;
+    /* CAD-1126：敷居は、ドアのセットに敷居が入っている物だけ（敷居だけ別に買って付けることはしない）。セットに入っている時は、自動＝敷居 */
+    const inc = !!(s.cat705 && s.cat705.shikii === true);
+    if (inc){ need = false; why = "敷居（ドアのセットに入っている）"; }
+    const ov = (S.dsl1124 || {})[s.id] || null, autoNeed = need, autoWhy = why; let shikii = inc && !ov;
     if (ov && ov.m === "none"){ need = false; why = "なし（選んだ）"; }
     else if (ov && ov.m === "mikiri"){ need = true; why = "見切り（選んだ）"; }
-    else if (ov && ov.m === "shikii" && ov.z){ need = false; shikii = true; why = "敷居（選んだ）"; }
-    out.push({x, y, ux, uy, w: w * (s.n || 1), need, why, id: s.id, m: ov ? ov.m : "", z: ov && ov.z ? ov.z : null, shikii, autoNeed, autoWhy});
+    else if (ov && ov.m === "shikii" && inc){ need = false; shikii = true; why = "敷居（ドアのセットに入っている）"; }
+    out.push({x, y, ux, uy, w: w * (s.n || 1), need, why, id: s.id, m: ov ? ov.m : "", z: ov && ov.z ? ov.z : null, shikii, inc, autoNeed, autoWhy});
   });
   return out;
 }
@@ -8984,11 +8986,9 @@ function calc00(){
     /* CAD-1120：見切りはドアごとに決めた所（床が違う・板の向きが変わる）の幅で数える。前は建具の幅の合計＋階ごとに1.82m を ×1.5 した大まかな本数だった */
     let dmk = null; try { dmk = doorMikiriAll1120(o && o.bb); } catch(e){ dmk = null; }
     /* CAD-1125：ドアごとに商品を選んだ見切り・敷居は、商品ごとに別の行。選んでいない見切りは今まで通り家じゅうの見切りで数える */
-    const zg1124 = {}, sg1124 = {};
-    if (dmk && window.ZOU935) dmk.forEach(d => { if (d.need && d.z && d.z.key && ZOU935.byKey("mikiri", d.z.key)){ const g = zg1124[d.z.key] = zg1124[d.z.key] || {z: ZOU935.byKey("mikiri", d.z.key), w: 0, n: 0}; g.w += d.w; g.n++; d.done1124 = 1; }
-      else if (d.shikii && d.z && d.z.key && ZOU935.byKey("shikii", d.z.key)){ const g = sg1124[d.z.key] = sg1124[d.z.key] || {z: ZOU935.byKey("shikii", d.z.key), n: 0, max: 0}; g.n++; g.max = Math.max(g.max, d.w); } });
+    const zg1124 = {};   /* 敷居はドアのセットの値段に入っているので、ここでは数えない（翔伍 12/15「敷居だけ別にっていうのはできない」） */
+    if (dmk && window.ZOU935) dmk.forEach(d => { if (d.need && d.z && d.z.key && ZOU935.byKey("mikiri", d.z.key)){ const g = zg1124[d.z.key] = zg1124[d.z.key] || {z: ZOU935.byKey("mikiri", d.z.key), w: 0, n: 0}; g.w += d.w; g.n++; d.done1124 = 1; } });
     Object.keys(zg1124).forEach(k => { const g = zg1124[k], n = Math.max(1, Math.ceil(g.w / 1800 * 1.1)); zouMat936(g.z, n * 1800, "見切り材（材料）", `ドアの下（ドアごとに選んだ見切り）${g.n}か所 ${fmt(g.w / 1000, 1)}m ${n}本分（1.8m換算・余裕込み）`, 1800); work("mikiriWork", "見切り材 取付手間（選んだ見切り）", n, "本", `${n}本（1.8m換算） × ${fmt(workP("mikiriWork").p)}円`); });
-    Object.keys(sg1124).forEach(k => { const g = sg1124[k], F = g.z.fam, o1 = F.find(x => x.L >= g.max) || F[F.length - 1]; zouMat936(g.z, g.n * o1.L, "敷居（材料）", `ドアの下の敷居 ${g.n}か所（1か所1本・ドアの幅 ${fmt(g.max)}mmまで）`, g.max); work("shikiiWork", "敷居 取付手間", g.n, "か所", `${g.n}か所 × ${fmt(workP("shikiiWork").p)}円`); });
     const mkW = dmk ? dmk.filter(d => d.need && !d.done1124).reduce((a, d) => a + d.w, 0) : 0;
     const mk = dmk ? (mkW > 0 ? Math.max(1, Math.ceil(mkW / 1800 * 1.1)) : 0) : (o ? Math.max(1, Math.ceil((doors + 1820 * nFloors * 0.5) / 1800 * 1.5)) : Math.max(3, Math.ceil((doors + 1820 * nFloors) / 1800 * 1.5)));
     const mkT1120 = dmk ? `ドアの下（床が違う・板の向きが変わる所）${fmt(mkW / 1000, 1)}m` : "出入口・床の切り替え用";
@@ -48417,7 +48417,7 @@ body #st2 #zRow button:is(#zUndoBtn,#zRedoBtn):disabled{opacity:.6}
         else if (ty === "chigai" || ty === "hiki") o.w1 = mid;                                                      /* 引違い：開くのは片側 */
         o.walk = (!ext && z0 <= 250 && v1 - v0 >= 1700 - Math.max(0, v0) && o.w1 - o.w0 >= 500) ? 1 : 0;
         o.out1091 = (ext && (ty === "door" || ty === "hiki") && /玄関|勝手口/.test(cat || "") && !gone && z0 <= 250 && v1 - v0 >= 1700 - Math.max(0, v0) && o.w1 - o.w0 >= 500) ? 1 : 0;   /* CAD-1091：玄関・勝手口は、歩いて外へ出られる（足あとは置かない。当たる壁だけ抜く） */                                /* 歩いて通れる開口（外へは出ない） */
-        if (o.walk && !t.ub) DSL1077.push({ id: id, sid: raw.id || id /* CAD-1125：建具そのもののid（S.dsl1124 の鍵） */, a: w.a, ux: w.ux, uy: w.uy, th: w.th, s0: s0, s1: s1, t: (kata && raw.frame === "outset") ? o.n * (w.th / 2 + 26) : o.pb ? o.n * Math.max(w.th / 4, 18) : 0 });   /* CAD-1077：t＝扉が走る線（壁の芯から +t の向きへ。05 の tcn と同じ） */
+        if (o.walk && !t.ub) DSL1077.push({ id: id, sid: raw.id || id /* CAD-1125：建具そのもののid（S.dsl1124 の鍵） */, shk: !!(raw.cat705 && raw.cat705.shikii === true), shx: (raw.cat705 && raw.cat705.colorHex) || "" /* CAD-1126：ドアのセットに敷居が入っているか・ドアの色 */, a: w.a, ux: w.ux, uy: w.uy, th: w.th, s0: s0, s1: s1, t: (kata && raw.frame === "outset") ? o.n * (w.th / 2 + 26) : o.pb ? o.n * Math.max(w.th / 4, 18) : 0 });   /* CAD-1077：t＝扉が走る線（壁の芯から +t の向きへ。05 の tcn と同じ） */
         if (ty !== "gap"){ M.n.doors++; unit("d:" + id, "door", { id: id, ty: ty, oya: /親子/.test(name) ? 1 : 0, a: w.a, ux: w.ux, uy: w.uy, th: w.th, s0: o.c0, s1: o.c1, z0: v0, z1: v1, n: o.n, hs: (fl & 2) ? 1 : 0, pk: o.pk, pb: o.pb || undefined, out: ((kata && raw.frame === "outset") || (t.ub && ty === "hiki")) ? 1 : 0, ext: ext, ub: t.ub ? 1 : 0, col: cc || undefined, shape: shp || undefined }); }
         M.doors.push({ id: id, ty: ty, x: w.a[0] + w.ux * (o.w0 + o.w1) / 2, y: w.a[1] + w.uy * (o.w0 + o.w1) / 2, ux: w.ux, uy: w.uy, half: w.th / 2, w: o.w1 - o.w0, nIn: nIn, walk: o.walk, ext: ext, entry: (ext && /玄関/.test(cat)) ? 1 : 0, zb: v0 });
       });
@@ -48540,9 +48540,10 @@ body #st2 #zRow button:is(#zUndoBtn,#zRedoBtn):disabled{opacity:.6}
         }
         /* CAD-1125：ドアごとに選んだ物（S.dsl1124）。なし＝帯を出さない／見切り＝選んだ商品の幅・色／敷居＝壁の厚みいっぱい。帯は触ると「ドアの下」を選び直せる */
         var ov24 = null; try { ov24 = (typeof S !== "undefined" && S && S.dsl1124) ? S.dsl1124[q.sid] : null; } catch(e){ ov24 = null; }
-        if (ov24 && ov24.m === "none") mk20 = false; else if (ov24 && ov24.m === "mikiri") mk20 = true;
-        var sk24 = !!(ov24 && ov24.m === "shikii" && ov24.z && A.k !== "tatami" && B.k !== "tatami"), z24 = ov24 && ov24.z ? ov24.z : null, tg24 = { k: "thing", list: "mk1120", id: "mk1120:" + q.sid };
-        if (sk24){ var sw24 = h + 8, sh24 = colOf1124(z24.col, z24.label) || "#c9a77a", s0x = q.a[0] + q.ux * q.s0 - nx * sw24, s0y = q.a[1] + q.uy * q.s0 - ny * sw24, s1x = q.a[0] + q.ux * q.s1 + nx * sw24, s1y = q.a[1] + q.uy * q.s1 + ny * sw24;
+        var sk24 = !!(q.shk && A.k !== "tatami" && B.k !== "tatami" && (!ov24 || ov24.m === "shikii")), z24 = ov24 && ov24.z ? ov24.z : null;   /* CAD-1126：敷居はドアのセットに入っている時だけ（自動＝敷居） */
+        if (sk24 || (ov24 && ov24.m === "none")) mk20 = false; else if (ov24 && ov24.m === "mikiri") mk20 = true;
+        var tg24 = { k: "thing", list: "mk1120", id: "mk1120:" + q.sid };
+        if (sk24){ var sw24 = h + 8, sh24 = (/^#[0-9a-f]{6}$/i.test(q.shx) ? q.shx : "") || "#c9a77a", s0x = q.a[0] + q.ux * q.s0 - nx * sw24, s0y = q.a[1] + q.uy * q.s0 - ny * sw24, s1x = q.a[0] + q.ux * q.s1 + nx * sw24, s1y = q.a[1] + q.uy * q.s1 + ny * sw24;
           unit("t:mk1120:" + q.id, "thing", { id: "mk1120:" + q.id, list: "mk1120", k: "plain", hex: sh24, x0: Math.min(s0x, s1x), y0: Math.min(s0y, s1y), x1: Math.max(s0x, s1x), y1: Math.max(s0y, s1y), tg: tg24, zz: 9 }); }
         else if (mk20){ var mw24 = z24 ? Math.max(10, Math.min(60, Math.max(+z24.H || 0, +z24.D || 0) || 30)) / 2 : 15, mh24 = (z24 && colOf1124(z24.col, z24.label)) || "#9c7a4e";
           var mc0x = q.a[0] + q.ux * q.s0 + nx * (q.t - mw24), mc0y = q.a[1] + q.uy * q.s0 + ny * (q.t - mw24), mc1x = q.a[0] + q.ux * q.s1 + nx * (q.t + mw24), mc1y = q.a[1] + q.uy * q.s1 + ny * (q.t + mw24);
@@ -58469,7 +58470,8 @@ body #st2 #zRow button:is(#zUndoBtn,#zRedoBtn):disabled{opacity:.6}
           if (vw && +vw.outW > 0) st.sa.w = +vw.outW; if (vh && +vh.outH > 0) st.sa.h = +vh.outH; })();   /* CAD-715：図面の窓をカタログの基本寸法（枠外）に合わせる */
         var pv726 = function(id){ var p0 = (st.d.pick || []).filter(function(x){ return x.id === id; })[0]; return p0 && (p0.values || []).filter(function(v){ return v.id === st.sel[id]; })[0]; };   /* CAD-727：立体の扉にデザインと色を出すための控え（Fable の頼み） */
         var dz726 = pv726("design"), cl726 = pv726("color");
-        st.sa.cat705 = { shape: (dz726 && dz726.shape) || "", colorName: (cl726 && cl726.name) || "", colorHex: (cl726 && colHex941(cl726)) || "", grp: st.ent.group || "", file: st.ent.file, maker: mkName(st.d.maker), label: label(st.d, st.ent, st.sel, st.ad), teika: T2.teika, sel: Object.assign({}, st.sel), adds: Object.assign({}, st.ad), year: st.d.year || "", src: st.d.src || "", hinban: T2.row.hinban || "" };
+        st.sa.cat705 = { shape: (dz726 && dz726.shape) || "", colorName: (cl726 && cl726.name) || "", colorHex: (cl726 && colHex941(cl726)) || "", grp: st.ent.group || "", file: st.ent.file, maker: mkName(st.d.maker), label: label(st.d, st.ent, st.sel, st.ad), teika: T2.teika, sel: Object.assign({}, st.sel), adds: Object.assign({}, st.ad), year: st.d.year || "", src: st.d.src || "", hinban: T2.row.hinban || "",
+          shikii: T2.row.shikii === true ? true : T2.row.shikii === false ? false : (/[＋+]\s*敷居\s*[）)]/.test(String(st.d.note || "")) ? true : null) };   /* CAD-1126（翔伍 12/15「ドアのセットで敷居があるやつだけ敷居あり」）：セットに敷居が入っているか（データの shikii、無ければカタログの注記「…＋敷居）」）。分からない時は null */
         if (st.exi != null && st.sel.size && ["1216", "1616", "1620"].indexOf(st.sel.size) >= 0) st.sa.size = st.sel.size;   /* CAD-741：浴室の基準サイズも合わせる */
         save(); if (typeof drawPlan === "function") drawPlan(); try { if (st.exi != null && typeof drawExtras === "function") drawExtras(); } catch(x){}
       } catch(e){ try { console.warn("[CAT705] 選ぶ", e); } catch(x){} }
@@ -59138,7 +59140,7 @@ body #st2 #zRow button:is(#zUndoBtn,#zRedoBtn):disabled{opacity:.6}
     if (h && h.floor != null && Array.isArray(S.fl) && S.fl.length > 1 && h.floor !== (S.fi || 0) && S.fl[h.floor]){ try { flSwitch(h.floor); } catch(e){} }   /* 触った階のデータで調べる */
     var info = null; try { info = (window.doorMikiri1120 ? doorMikiri1120(null) : []).filter(function(d){ return d.id === id; })[0] || null; } catch(e){ info = null; }
     var ov = (S.dsl1124 || {})[id] || null, kn = function(k){ return window.ZOU935 && ZOU935.kn ? ZOU935.kn(k) : k; };
-    var now = !info ? "畳の側は敷居（畳の設定で決まります）" : ov && ov.m === "none" ? "なし" : ov && ov.m === "shikii" && ov.z ? "敷居：" + ov.z.label : (ov && ov.m === "mikiri") || info.need ? "見切り：" + (ov && ov.z ? ov.z.label : "家じゅうの見切りと同じ") + (ov ? "" : "（自動・" + info.autoWhy + "）") : "なし（自動・床も板の向きも同じ）";
+    var now = !info ? "畳の側は敷居（畳の設定で決まります）" : ov && ov.m === "none" ? "なし" : info.shikii ? "敷居（ドアのセットに入っている物）" + (ov ? "" : "・自動") : (ov && ov.m === "mikiri") || info.need ? "見切り：" + (ov && ov.z ? ov.z.label : "家じゅうの見切りと同じ") + (ov ? "" : "（自動・" + info.autoWhy + "）") : "なし（自動・床も板の向きも同じ）";
     function setOv(v){ try { pushUndo(); } catch(e){} S.dsl1124 = S.dsl1124 || {}; if (v) S.dsl1124[id] = v; else delete S.dsl1124[id]; try { save(); } catch(e){} try { RITTAI.sync(); } catch(e){} }
     function again(){ try { RITTAI.sync(); } catch(e){} foot1124(id, h); }
     showBand(function(b){
@@ -59149,14 +59151,13 @@ body #st2 #zRow button:is(#zUndoBtn,#zRedoBtn):disabled{opacity:.6}
       if (!info){ return; }
       var r = mk("div", "display:flex;gap:6px;width:100%");
       var cur = ov ? ov.m : "auto", ON = ";background:#2563B0;color:#fff;border-color:#2563B0";
-      btn(r, "自動", BTN + (cur === "auto" ? ON : ""), function(){ setOv(null); say("ドアの下は自動にしました（床が違う所・板の向きが変わる所だけ見切り）"); foot1124(id, h); });
+      btn(r, "自動", BTN + (cur === "auto" ? ON : ""), function(){ setOv(null); say(info.inc ? "ドアの下は自動（ドアのセットの敷居）にしました" : "ドアの下は自動にしました（床が違う所・板の向きが変わる所だけ見切り）"); foot1124(id, h); });
       btn(r, "なし", BTN + (cur === "none" ? ON : ""), function(){ setOv({ m: "none" }); say("このドアの下は見切りなしにしました"); foot1124(id, h); });
       btn(r, kn("mikiri"), BTN + (cur === "mikiri" ? ON : ""), function(){ closeBand(); if (!window.ZOU935){ setOv({ m: "mikiri" }); return; }
         ZOU935.open("mikiri", again, { auto: "家じゅうの見切りと同じ", set: function(v){ S.dsl1124 = S.dsl1124 || {}; S.dsl1124[id] = { m: "mikiri", z: v || null }; } }); });
-      if (window.ZOU935 && ZOU935.has && ZOU935.has("shikii")) btn(r, kn("shikii"), BTN + (cur === "shikii" ? ON : ""), function(){ closeBand();
-        ZOU935.open("shikii", again, { auto: false, set: function(v){ if (!v) return; S.dsl1124 = S.dsl1124 || {}; S.dsl1124[id] = { m: "shikii", z: v }; } }); });
+      if (info.inc) btn(r, "敷居", BTN + (cur === "shikii" ? ON : ""), function(){ setOv({ m: "shikii" }); say("このドアの下は敷居にしました（ドアのセットに入っている敷居）"); foot1124(id, h); });   /* CAD-1126：敷居はドアのセットに入っている時だけ */
       b.appendChild(r);
-      b.appendChild(mk("div", "font-size:11.5px;line-height:1.45;color:var(--sub,#5B6673)", "自動＝床が違う所・板の向きが変わる所だけ見切り。見切り・敷居は、カタログにある商品から選びます（見積と立体に出ます）"));
+      b.appendChild(mk("div", "font-size:11.5px;line-height:1.45;color:var(--sub,#5B6673)", (info.inc ? "自動＝敷居（このドアのセットに入っています）。" : "自動＝床が違う所・板の向きが変わる所だけ見切り。敷居は、敷居が入っているドアのセットを選んだ時だけ選べます。") + "見切りはカタログにある商品から選びます（見積と立体に出ます）"));
       if (window.ZOU935){ var r2 = mk("div", "display:flex;gap:6px;width:100%"); btn(r2, "家じゅうの見切りを選ぶ", GRY + ";flex:1 1 0", function(){ closeBand(); ZOU935.open("mikiri", again); }); b.appendChild(r2); }
     });
   }
@@ -64235,10 +64236,9 @@ body.k2z #modal .mbox button[aria-pressed="true"]{
     return out(f, f.sc > 0 ? (kind === "genkanHaba" && LAST[mk] && words(LAST[mk]).some(function(w){ return words(f.col).indexOf(w) >= 0; }) && !(fe && words((fe.col || "") + " " + (fe.name || "")).length) ? "・色は框に合わせて「" + f.col + "」" : "・色は玄関の床に合わせて「" + f.col + "」") : (fe ? "・床の色に合う色が造作材のデータに無いので「" : "・床をまだ選んでいないので「") + f.col + "」で計算（仕様の［造作材］で選び直せます）");
   }
   /* CAD-936（翔伍 12/07「要ります」）：上り框・玄関巾木・巾木・見切りを、カタログの実際の商品から選び直す。メーカー → 形 → 色の順に小分け。いつでも「床に合わせて自動」に戻せる */
-  var KN = { kamachi: "上り框", genkanHaba: "玄関巾木", habaki: "巾木", mikiri: "見切り", shikii: "敷居" };   /* CAD-1125：敷居（カタログにデータがある時だけ選べる） */
+  var KN = { kamachi: "上り框", genkanHaba: "玄関巾木", habaki: "巾木", mikiri: "見切り" };
   /* CAD-1087：お客さんにも分かるように、何の材か（読み方・どこ・何のため）と、形の名前の意味を1行で */
   var KX1087 = { kamachi: "上り框（あがりかまち）：玄関の段差の角に付ける横の材。一番よく踏まれる所です。", genkanHaba: "玄関巾木（げんかんはばき）：玄関の段差の立ち上がり（框の下の面）に張る板。靴が当たっても傷まないようにします。", habaki: "巾木（はばき）：壁の一番下、床との境目に付ける細い板。掃除機や足が当たっても、壁が傷まないようにします。", mikiri: "見切り：床の材料が変わる所や、床の端に付ける細い材。継ぎ目をきれいにして、めくれを防ぎます。" };
-  KX1087.shikii = "敷居（しきい）：ドアや引き戸の下に入れる横の材。床が切り替わる所を1本で納めます。";
   function kx(kind){ return KX1087[kind] ? '<p class="hint" style="margin:0 0 6px;font-size:13px;line-height:1.5">' + e936(KX1087[kind]) + "</p>" : ""; }
   var DS1087 = [
     [/リフォーム/, { habaki: "背が高く、前の巾木の跡を隠せるリフォーム向け", kamachi: "今の框にかぶせて付けるリフォーム向け", "": "リフォーム向け" }],
@@ -67886,7 +67886,7 @@ window.AREA816 = { get: function(){
 <script id="upd855">
 /* CAD-855：新しい版へ自動で切り替える。公開のたびに、この番号と version.json の番号をそろえる */
 (function(){
-  var V = "CAD-1125", K = "cadUpd855";
+  var V = "CAD-1126", K = "cadUpd855";
   window.APP_VER = V;
   function num(v){ var m = String(v || "").match(/(\d+)/); return m ? +m[1] : 0; }
   function go(v){ try { if (typeof save === "function") save(); } catch(e){} try { sessionStorage.setItem(K, v); } catch(e){} var c = ""; try { c = new URLSearchParams(location.search).get("cat") || ""; } catch(e){} location.replace(location.pathname + "?v=" + encodeURIComponent(v) + (c ? "&cat=" + encodeURIComponent(c) : "") + location.hash); }
