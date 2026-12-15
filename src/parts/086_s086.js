@@ -183,7 +183,7 @@
       var d = r.det; if (!d) return;
       if (r.za){
         var cmp1124 = !!g1124;   /* CAD-1124：組み方で数える置き床 */
-        if (cmp1124) OK1124.rows(d.ok, {a: A, per: g1124.g.per, w: g1124.g.w, h: g1124.g.h, pre: "", za: true}, HB.__okA1124);
+        if (cmp1124) OK1124.rows(d.ok, {a: A, per: g1124.g.per, w: g1124.g.w, h: g1124.g.h, pre: "", za: true, fh: +d.h || 0, fk: d.fin || ""}, HB.__okA1124);   /* CAD-1130：fh・fk＝床の高さと仕上げ（合う型の束） */
         if (d.m === "oki" && d.okiT && d.okiT !== "std") work(OKIKEY[d.okiT], "座上げ 置き床（" + optLabel(OKIT, d.okiT) + "タイプ）", A, "㎡");
         if (d.m === "age" && d.fin !== "tatami") work("flAgeBase", "小上がり 下地・框（仕上げは別）", A, "㎡");
         if (d.m === "pura"){

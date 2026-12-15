@@ -1,5 +1,7 @@
 // @block ok1124
 /* ===== CAD-1124（翔伍 12/15）置き床の組み方 =====
+   CAD-1130（翔伍 12/15「高さ決めらせてできる組み合わせしか表示しない」「仕上がりの厚みも計算して」）：1枚の画面で ①仕上げ（厚み）②床の高さ ③その高さでできる組み方だけ。
+     出ない物は「何mmからできるか」を下に出す。束の高さの範囲はカタログ（data 枝の group「置き床」「鋼製束」「プラ束」）から。高さが決まると合う型を選び、見積は定価×掛率。ft＝畳の厚み
    「おき床の組み方も、色々用意して。今回はプラ束の上に垂木転がして針葉樹12しいて9ミリラワンしいてフロアタイル。まえはプラ束、針葉樹12 2枚で終わり。
      壁際は専用のものがあれば提案。基本は壁に垂木か、間柱を打つ。細かく設定できる様に。いろんな組み合わせに対応」
    「リフォームだけじゃなく新築もね。事務所のカーペットみたいなの引くやつも」（写真＝置き敷きのOAフロア：下地シート＋樹脂のパネル＋タイルカーペット）
@@ -33,7 +35,7 @@ var BD = {
   r55: {n: "ラワン合板5.5", s: "ラワン5.5", t: 5.5, cat: "ラワン合板", c: "#d39f7c"},
   r12: {n: "ラワン合板12", s: "ラワン12", t: 12, cat: "ラワン合板", c: "#d39f7c"}
 };
-var MAS = [["45x105", "45×105", "基本"], ["30x105", "30×105"], ["27x105", "27×105"], ["45x120", "45×120"], ["30x120", "30×120"], ["30x90", "30×90"]];   /* CAD-1128（翔伍 12/15「間柱は基本を45×105にして、他も選べる様に」） */
+var MAS = [["45x105", "45×105", "基本"], ["30x105", "30×105"], ["27x105", "27×105"]];   /* CAD-1128・1130（翔伍 12/15「間柱は基本を45×105」「105だけで良い」） */
 var KWN = {taru: "垂木を壁に打つ", ma: "間柱を壁に打つ", ashi: "脚で受ける（壁に打たない）", none: "受けなし", cut: "パネルを切って合わせる", stand: "切って補助脚を入れる"};
 var PRE = [
   {id: "taru", n: "垂木ころがし", d: "プラ束＋垂木＋合板12＋ラワン9", ok: {ts: "pura", tp: 910, ob: 0, nd: "45x45", np: 303, b1: "s12", b2: "r9", kw: "taru"}},
@@ -46,6 +48,64 @@ var PRE = [
 var FINN = {floorFin: "フロアタイル", flCF: "CF", flComp: "フローリング", flSheet: "フローリング", flMuku: "無垢板", flMuku30: "無垢板30", flHerring: "ヘリンボーン", flCarpet: "タイルカーペット", carpet: "タイルカーペット", tatami: "畳"};
 var FINT = {floorFin: 3, flCF: 2, flComp: 12, flSheet: 12, flMuku: 15, flMuku30: 30, flHerring: 12, flCarpet: 6.5, carpet: 6.5, tatami: 55};
 
+/* ---------- CAD-1130：仕上げの厚みと、束の高さの範囲（カタログ） ---------- */
+var TATA = [55, 30, 15];   /* 畳の厚み（翔伍 12/15） */
+var FINS = [["tatami", "畳"], ["flComp", "フローリング"], ["flMuku", "無垢板"], ["flCF", "CF"], ["floorFin", "フロアタイル"], ["flCarpet", "タイルカーペット"]];
+var FTX = {tatami: "55・30・15mm", flComp: "12mm", flMuku: "15・30mm", flCF: "約2mm", floorFin: "約3mm", flCarpet: "6.5mm"};
+var FSN = {tatami: "畳", flComp: "フローリング", flSheet: "フローリング", flMuku: "無垢板", flMuku30: "無垢板", flMuku12: "無垢板", floorFin: "フロアタイル", flCF: "CF", flCarpet: "カーペット", carpet: "カーペット", flHerring: "ヘリンボーン"};
+var OAH = [30, 40, 50, 75, 100], NUMK = /^(tp|ob|np|nf|h|oh|day|ft)$/;
+function T(v){ return String(Math.round((+v || 0) * 10) / 10); }
+function ftOf(b, fk){ if (b && b.nf) return 0; if (fk === "tatami") return +(b && b.ft) || 55; return FINT[fk] || 0; }
+/* 束の表 [名前, 下限, 上限, 定価, メーカー]。プラ束＝束の高さ、支持脚＝床高（土間から下の板の上まで）。枝が読めない時の控え（2026/12 フクビの価格表） */
+var POST0 = {pura: [["プラ木レン 0A型",31,40,560,"フクビ化学工業"],["プラ木レン 1A型",37,51,560,"フクビ化学工業"],["プラ木レン 2A型",46,63,750,"フクビ化学工業"],["プラ木レン 3A型",59,83,790,"フクビ化学工業"],["プラ木レン 4A型",74,102,890,"フクビ化学工業"],["プラ木レン 5A型",97,146,980,"フクビ化学工業"],["プラ木レン 6A型",124,175,1140,"フクビ化学工業"],["プラ木レン 7A型",147,215,1560,"フクビ化学工業"],["プラ木レン 8A型",194,275,1860,"フクビ化学工業"]], ashi: [["CP支持脚 0-50（超低床用）",50,67,860,"フクビ化学工業"],["CP支持脚 0-60（超低床用）",60,77,860,"フクビ化学工業"],["CP支持脚 5-60（汎用）",66,95,860,"フクビ化学工業"],["CP支持脚 15-60（汎用）",76,105,910,"フクビ化学工業"],["CPマルチ支持脚 M30-85（汎用）",91,145,930,"フクビ化学工業"],["CPマルチ支持脚 M30-110（汎用）",91,170,950,"フクビ化学工業"],["CPマルチ支持脚 M30-135（汎用）",91,195,1080,"フクビ化学工業"],["CPマルチ支持脚 M50-160（汎用）",111,240,1140,"フクビ化学工業"],["CPマルチ支持脚 M50-185（汎用）",111,265,1360,"フクビ化学工業"],["CP支持脚 50-215（汎用）",215,290,1500,"フクビ化学工業"],["CP支持脚 50-265（汎用）",265,340,1780,"フクビ化学工業"],["CP支持脚 50-315（汎用）",315,385,1780,"フクビ化学工業"],["CP支持脚 50-360（汎用）",360,425,1960,"フクビ化学工業"],["CP支持脚 100-355L（高床用）",398,465,2100,"フクビ化学工業"],["CP支持脚 100-397L（高床用）",440,507,2200,"フクビ化学工業"],["CP支持脚 100-439L（高床用）",482,549,2380,"フクビ化学工業"],["CP支持脚 100-481L（高床用）",524,591,2380,"フクビ化学工業"],["CP支持脚 100-523L（高床用）",566,633,2740,"フクビ化学工業"]], kou: []};
+var MKN = {fukuvi: "フクビ化学工業", bankyo: "万協フロアー"}, CK = "ok1130cat", PST = null, CATB = false;
+try { var c0 = JSON.parse(localStorage.getItem(CK) || "null"); if (c0 && c0.pura) PST = c0; } catch(e){}
+function posts(ts){ var L = PST && PST[ts]; return L && L.length ? L : (POST0[ts] || []); }
+function rngOf(r){ var a = +r.hMin, b = +r.hMax; if (a > 0 && b >= a) return [a, b]; var m = String(r.spec || "").match(/(\d+(?:\.\d+)?)\s*[〜~～]\s*(\d+(?:\.\d+)?)/); return m && +m[2] > +m[1] ? [+m[1], +m[2]] : null; }
+function loadPosts(){
+  if (CATB) return; CATB = true;
+  var base = window.CAT705_BASE || "https://raw.githubusercontent.com/itutuboshijuuken-lgtm/mitsumori-cad/data/data/catalog/";
+  var get = function(u){ return fetch(u, {cache: "no-cache"}).then(function(r){ if (!r.ok) throw new Error(r.status); return r.json(); }); };
+  get(base + "index.json").then(function(I){
+    var E = (Array.isArray(I) ? I : []).filter(function(e){ return e && e.file && /置き床|鋼製束|プラ束|床束/.test(String(e.group || "")); });
+    return Promise.all(E.map(function(e){ return get(base + e.file).then(function(x){ return {e: e, d: x}; }, function(){ return null; }); }));
+  }).then(function(D){
+    var P = {pura: [], ashi: [], kou: []};
+    (D || []).forEach(function(x){ if (!x || !x.d || !Array.isArray(x.d.base)) return;
+      var mk = x.d.makerName || x.e.makerName || MKN[String(x.d.maker || x.e.maker || "").toLowerCase()] || x.d.maker || "", grp = String(x.e.group || x.d.group || "");
+      x.d.base.forEach(function(r){ var rg = rngOf(r), nm = String(r.name || ""), g2 = String(r.group2 || ""), pr0 = +(r.teika || r.price) || 0; if (!rg || !(pr0 > 0)) return;
+        var k = /鋼製束|床束/.test(grp + g2 + nm) ? "kou" : (/プラ木レン/.test(nm) && !/遮音/.test(nm + g2)) || /プラ束/.test(grp + g2) ? "pura" : (/^CP支持脚/.test(g2) && /住宅/.test(g2)) ? "ashi" : "";
+        if (k) P[k].push([nm, rg[0], rg[1], pr0, mk]); }); });
+    ["pura", "ashi", "kou"].forEach(function(k){ P[k].sort(function(a, b){ return a[1] - b[1] || a[2] - b[2]; }); });
+    if (!(P.pura.length || P.ashi.length || P.kou.length)) return;
+    PST = P; try { localStorage.setItem(CK, JSON.stringify(P)); } catch(e){}
+    try { var sc = document.getElementById("ok1124s"); if (sc && sc.__paint) sc.__paint(); } catch(e2){}
+  }).catch(function(){});
+}
+/* できる床の高さ（土間から仕上げの上まで）。ex＝1つに決まる（束なし）・oa＝パネルの高さで決まる（＋カーペット）・base＝束の上に乗る物の厚み */
+function range(b, fk){
+  var L = lay(b, fk);
+  if (b.ts === "oa") return {lo: OAH[0] + L - b.oh, hi: OAH[OAH.length - 1] + L - b.oh, oa: L - b.oh};
+  if (b.ts === "none") return {lo: L, hi: L, ex: 1};
+  var P = posts(b.ts); if (!P.length) return null;
+  var base = b.ts === "ashi" ? L - BD[b.b1].t : L;
+  return {lo: base + P[0][1], hi: base + Math.max.apply(null, P.map(function(x){ return x[2]; })), base: base};
+}
+function postFor(b, fk, H){ var r = range(b, fk); if (!r || r.ex || r.oa != null || !(H > 0)) return null; var need = H - r.base, best = null;
+  posts(b.ts).forEach(function(p){ if (need >= p[1] - 0.01 && need <= p[2] + 0.01 && (!best || p[3] < best[3] || (p[3] === best[3] && p[2] < best[2]))) best = p; });
+  return best; }
+function fits(b, fk, H){
+  if (!(H > 0)) return true; var r = range(b, fk); if (!r) return false;
+  if (r.ex) return Math.abs(H - r.lo) <= 3;
+  if (r.oa != null) return OAH.some(function(v){ return Math.abs(v + r.oa - H) <= 10; });
+  return !!postFor(b, fk, H);
+}
+function rangeTxt(b, fk){ var r = range(b, fk); if (!r) return "カタログ待ち"; if (r.ex) return T(r.lo) + "mmで決まる"; if (r.oa != null) return "パネルで " + OAH.map(function(v){ return Math.round(v + r.oa); }).join("・") + "mm"; return T(Math.ceil(r.lo - 1e-9)) + "〜" + T(Math.floor(r.hi + 1e-9)) + "mm"; }
+function why(b, fk, H){ var r = range(b, fk); if (!r) return "束のカタログのデータ待ち"; if (r.ex) return "高さ" + T(r.lo) + "mmで決まる"; if (r.oa != null) return "パネルで " + OAH.map(function(v){ return Math.round(v + r.oa); }).join("・") + "mmのどれか";
+  return H < r.lo ? T(Math.ceil(r.lo - 1e-9)) + "mmからできる" : H > r.hi ? T(Math.floor(r.hi + 1e-9)) + "mmまでできる" : "合う型の束が無い"; }
+function rateOf(p){ try { return typeof tkRatePct379 === "function" ? (+tkRatePct379(p[4] || "", "置き床") || 100) : 100; } catch(e){ return 100; } }
+setTimeout(loadPosts, 4000);
+
 function clone(o){ return JSON.parse(JSON.stringify(o)); }
 function r1(v){ return Math.round(v * 10) / 10; }
 function F(v, d){ try { return fmt(v, d); } catch(e){ return String(d ? Math.round(v * 10) / 10 : Math.round(v)); } }
@@ -55,7 +115,7 @@ function norm(o){
   if (o) for (k in o) if (o[k] != null && k !== "p") b[k] = o[k];
   if (!TSN[b.ts]) b.ts = "pura";
   b.tp = [455, 606, 910].indexOf(+b.tp) >= 0 ? +b.tp : 910; b.np = +b.np === 455 ? 455 : 303; b.ob = [90, 105].indexOf(+b.ob) >= 0 ? +b.ob : 0;
-  b.h = Math.max(0, Math.round(+b.h || 0)); b.day = Math.max(0, +b.day || 0); b.nf = b.nf ? 1 : 0;
+  b.h = Math.max(0, Math.round(+b.h || 0)); b.day = Math.max(0, +b.day || 0); b.nf = b.nf ? 1 : 0; b.ft = TATA.indexOf(+b.ft) >= 0 ? +b.ft : 55;
   if (b.ts === "oa"){ b.ob = 0; b.nd = "none"; b.b1 = "none"; b.b2 = "none"; if (b.kw !== "stand") b.kw = "cut"; b.oh = [30, 40, 50, 75, 100].indexOf(+b.oh) >= 0 ? +b.oh : 50; b.nf = 0; }
   else {
     if (!/^\d+x\d+$/.test(String(b.nd))) b.nd = "none";
@@ -80,9 +140,10 @@ function name(o){
   return a.join("＋");
 }
 function short(o){ if (!o) return "支持脚＋PB20＋合板12（今までの計算）"; var b = norm(o), p = pre(b.p); return p ? p.n + "（" + (b.ts === "oa" ? "パネルの高さ" + b.oh : name(b)) + "）" : name(b); }
-function lay(b, finK){ if (b.ts === "oa") return b.oh + (finK && finK !== "none" ? 6.5 : 0); var nd = ndOf(b); return b.ob + (nd ? nd[1] : 0) + BD[b.b1].t + (b.b2 !== "none" ? BD[b.b2].t : 0) + (b.nf ? 0 : (FINT[finK] || 0)); }
-function minH(o, finK){ var b = norm(o), l = lay(b, finK); return Math.round(b.ts === "oa" || b.ts === "none" ? l : l + 25); }   /* 束が入る一番低い高さ（束は25mmから、と見ている） */
-function stdH(o, finK){ var b = norm(o), m = minH(b, finK); return b.ts === "oa" ? b.oh : b.ts === "none" ? m : Math.max(100, Math.ceil(m / 50) * 50); }
+function lay(b, finK){ if (b.ts === "oa") return b.oh + (finK && finK !== "none" ? 6.5 : 0); var nd = ndOf(b); return b.ob + (nd ? nd[1] : 0) + BD[b.b1].t + (b.b2 !== "none" ? BD[b.b2].t : 0) + ftOf(b, finK); }
+function minH(o, finK){ var b = norm(o), l = lay(b, finK), r = range(b, finK); return b.ts === "oa" || b.ts === "none" ? Math.round(l) : r ? Math.ceil(r.lo - 1e-9) : Math.round(l + 25); }   /* CAD-1130：束の一番低い型（カタログ）から */
+function maxH(o, finK){ var b = norm(o), r = range(b, finK); return b.ts === "oa" || b.ts === "none" ? Math.round(lay(b, finK)) : r ? Math.floor(r.hi + 1e-9) : 0; }
+function stdH(o, finK){ var b = norm(o), m = minH(b, finK), x = maxH(b, finK), s; if (b.ts === "oa") return b.oh; if (b.ts === "none") return m; s = Math.max(100, Math.ceil(m / 50) * 50); return x > 0 && s > x ? x : s; }
 function dayOf(o){ var b = norm(o); return b.day > 0 ? b.day : b.ts === "oa" ? 40 : 14; }   /* 今までの 0.07人工/㎡ ≒ 1日14㎡ */
 function nin(o, a){ return Math.round((+a || 0) / dayOf(o) * 100) / 100; }
 
@@ -133,7 +194,10 @@ function items(o, G){
     if (b.kw === "ashi" && !two && b.ts !== "none"){ var ex = cl(g.per / b.tp); nT += ex; how += "＋壁際" + ex + "本"; }
   } else if (b.kw === "ma"){ var ms = b.ma.split("x").map(Number);
     Lkw = {t: "lum", key: "mabashira", name: pr + "置き床 壁際の受け（間柱を壁に打つ）", a: ms[0], b: ms[1], needs: perN, sp: ms.join("×") + "・壁ぎわ " + perM + "m", pv: "壁際の間柱" + ms.join("×") + "：壁ぎわ " + perM + "m"}; }
-  if (nT > 0){
+  var fh = +(G && G.fh) || 0, fkG = (G && G.fk) || "", pp = nT > 0 && fh > 0 && b.ts !== "none" ? postFor(b, fkG, fh) : null;   /* CAD-1130 */
+  if (pp){ var rt = rateOf(pp), up = Math.round(pp[3] * rt / 100), un = b.ts === "pura" ? "個" : "本";
+    L.push({t: "cat", name: pr + "置き床 " + TSN[b.ts] + " " + pp[0], n: nT, unit: un, up: up, sp: nT + un + "（" + how + "・高さ" + T(pp[1]) + "〜" + T(pp[2]) + "の型）", tx: "定価" + F(pp[3]) + "円 × 掛率" + T(rt) + "%" + (pp[4] ? "・" + pp[4] : ""), pv: TSN[b.ts] + " " + pp[0] + "（" + T(pp[1]) + "〜" + T(pp[2]) + "mm）：" + nT + un});
+  } else if (nT > 0){
     if (b.ts === "pura") L.push({t: "work", key: "puraTsuka", name: pr + "置き床 プラ束", q: nT, unit: "本", sp: nT + "本（" + how + "）", pv: "プラ束：" + nT + "本"});
     else if (b.ts === "kou") L.push({t: "simple", cat: "鋼製束", name: pr + "置き床 鋼製束", n: nT, sp: nT + "本（" + how + "）", pv: "鋼製束：" + nT + "本"});
     else L.push({t: "work", key: "okiAshi", name: pr + "置き床 支持脚", q: nT, unit: "本", sp: nT + "本（" + how + "）", pv: "支持脚：" + nT + "本"});
@@ -151,6 +215,7 @@ function rows(o, G, A){
   items(o, G).forEach(function(it){
     if (it.t === "lum") A.lum(it.key, it.name, it.a, it.b, it.needs, it.sp, false);
     else if (it.t === "sheet") A.sheet(it.cat, it.tk, it.name, it.w, it.l, it.n, it.sp);
+    else if (it.t === "cat") A.rows.push({name: it.name, spec: it.sp + " × " + A.fmt(it.up) + "円（" + it.tx + "）", qty: it.n + it.unit, cost: it.n * it.up, avg: false});
     else if (it.t === "work") A.work(it.key, it.name, it.q, it.unit, it.sp + " × " + A.fmt(A.workP(it.key).p) + "円");
     else if (it.t === "simple"){ var p = A.simplePrice(it.cat); A.rows.push(Object.assign({name: it.name, spec: it.sp, qty: it.n + "本"}, A.ap(p, it.n), {fix: {kind: "simple", cat: it.cat, name: it.cat}})); }
   });
@@ -174,7 +239,7 @@ function notes(o, opt){
   if (b.h > 0){
     var lh = lay(b, fk), th = b.h - lh;
     if (b.ts === "none"){ if (Math.abs(th) > 3) w.push("束なしの時、床の高さは " + F(lh) + "mm になります（決めた高さは" + F(b.h) + "mm）。"); }
-    else if (th < 25) w.push("この高さだと束が入りません（根太と板だけで" + F(lh) + "mm）。高さを上げるか、根太を低くするか、束なしにしてください。");
+    else if (!fits(b, fk, b.h)) w.push("この高さ（" + T(b.h) + "mm）では組めません（" + why(b, fk, b.h) + "）。高さか組み方を変えてください。");
   }
   if (!b.nf && (fk === "floorFin" || fk === "flCF") && (top === "s12" || top === "pb20" || top === "k24" || top === "k28")) t.push("フロアタイル・CFは下の板の節や継ぎ目が出やすいので、上の板はラワンが安心です。");
   if (b.kw === "ma" && b.h > 0 && b.ts !== "none"){ var mh0 = +b.ma.split("x")[1], ud = b.h - (lay(b, fk) - b.ob - (nd ? nd[1] : 0));   /* CAD-1128：板の下から土間までが間柱より低い時 */
@@ -209,7 +274,7 @@ function svg(o, opt){
     wy = top + ph / 2; wt = KWN[b.kw];
   } else {
     var nd = ndOf(b), B1 = BD[b.b1], B2 = b.b2 !== "none" ? BD[b.b2] : null;
-    var hF = finN ? 3.6 : 0, hB2 = B2 ? Math.max(4, B2.t * 0.42) : 0, hB1 = Math.max(4.6, B1.t * 0.42), hN = nd ? nd[1] * 0.36 : 0, wN = nd ? nd[0] * 0.36 : 0, hO = b.ob * 0.3;
+    var hF = finN ? Math.max(3.6, ftOf(b, fk) * 0.36) : 0, hB2 = B2 ? Math.max(4, B2.t * 0.42) : 0, hB1 = Math.max(4.6, B1.t * 0.42), hN = nd ? nd[1] * 0.36 : 0, wN = nd ? nd[0] * 0.36 : 0, hO = b.ob * 0.3;
     var tH = b.h > 0 ? b.h - lay(b, fk) : null, hT = b.ts === "none" ? 0 : tH != null ? Math.max(10, Math.min(44, tH * 0.36)) : 30;
     var yT = yS - hT, yO = yT - hO, yN = yO - hN, yB1 = yN - hB1, yB2 = yB1 - hB2, yF = yB2 - hF, lw = 0, gx = 0;
     /* 壁際の受け */
@@ -242,7 +307,7 @@ function svg(o, opt){
     if (kind !== "none") labs.push({y: yT + hT / 2 + 2, t: kind === "ashi" ? "支持脚（1㎡に約7本）" : TSN[kind] + " @" + b.tp + (tH != null ? "・高さ約" + F(Math.max(0, tH)) : "")});
     g += R(x0, yB1, x1 - x0, hB1, B1.c); labs.push({y: yB1 + hB1 / 2, t: B1.n + (B2 ? "（下）" : "")});
     if (B2){ g += R(x0, yB2, x1 - x0, hB2, B2.c); labs.push({y: yB2 + hB2 / 2, t: B2.n + "（上）"}); }
-    if (finN){ g += R(x0, yF, x1 - x0, hF, finC, "#6b7280"); labs.push({y: yF + hF / 2, t: finN}); }
+    if (finN){ g += R(x0, yF, x1 - x0, hF, finC, "#6b7280"); labs.push({y: yF + hF / 2, t: finN.replace(/\d+$/, "") + "（" + T(ftOf(b, fk)) + "mm）"}); }
     else if (b.nf) labs.push({y: yB2 - 3, t: "仕上げは張らない"});
   }
   /* 右の名前（重ねない） */
@@ -275,72 +340,123 @@ var CSS = "#ok1124s{position:fixed;inset:0;z-index:2147483120;background:rgba(17
   "#ok1124s .ft{display:flex;gap:8px;padding:8px 12px calc(10px + env(safe-area-inset-bottom));border-top:1px solid #e5e7eb}" +
   "html body #ok1124s .ft button{min-height:48px;border-radius:12px;font-size:15px;font-weight:800;border:1.5px solid #cbd5e1;background:#fff;color:#111;flex:1;box-shadow:none}" +
   "html body #ok1124s .ft button.pri{background:#2563B0;border-color:#2563B0;color:#fff;flex:2.2}";
+var CSS2 = "#ok1124s .g5{display:grid;grid-template-columns:repeat(5,1fr);gap:6px}" +
+  "#ok1124s .hid{font-size:12.5px;color:#4b5563;background:#f3f4f6;border:1px solid #e5e7eb;border-radius:10px;padding:7px 10px;margin-top:8px;line-height:1.65}#ok1124s .hid b{display:block;color:#111;font-size:12.5px}" +
+  "html body #ok1124s button.o small.rg{color:#0b3d82;font-weight:800}html body #ok1124s button.o.on small.rg{color:#0b3d82}";
 function close(){ var e = document.getElementById("ok1124s"); if (e) e.remove(); }
-function open(o, opt, cb){
-  opt = opt || {}; close();
+function open(o, opt, cb){   /* CAD-1130：1枚の画面 ①仕上げ（厚み）②床の高さ ③その高さでできる組み方だけ（出ない物は下に理由） */
+  opt = opt || {}; close(); loadPosts();
   if (!document.getElementById("ok1124css")){ var st = document.createElement("style"); st.id = "ok1124css"; st.textContent = CSS; document.head.appendChild(st); }
-  var cur = norm(o || def()), more = cur.p === "c" || !!opt.more, root = document.createElement("div"); root.id = "ok1124s";
-  if (opt.noH) cur.h = 0; else if (opt.h > 0 && !(cur.h > 0)) cur.h = opt.h;
-  root.innerHTML = '<div class="bx"><div class="hd">置き床の組み方<small>' + (opt.title ? String(opt.title).replace(/</g, "&lt;") : "") + '</small></div><div class="pic"></div><div class="cap"></div><div class="sc"></div>' +
+  if (!document.getElementById("ok1130css")){ var st2 = document.createElement("style"); st2.id = "ok1130css"; st2.textContent = CSS2; document.head.appendChild(st2); }
+  var cur = norm(o || def()), more = cur.p === "c" || !!opt.more, pick = !!opt.finPick, fin = opt.finK || "", msg = "", root = document.createElement("div"); root.id = "ok1124s";
+  if (pick && !(FINT[fin] > 0)) fin = "floorFin";
+  if (pick && cur.ts === "oa") fin = "flCarpet";
+  if (opt.h > 0 && !(cur.h > 0)) cur.h = opt.h;
+  root.innerHTML = '<div class="bx"><div class="hd">置き床<small>' + (opt.title ? String(opt.title).replace(/</g, "&lt;") : "") + '</small></div><div class="pic"></div><div class="cap"></div><div class="sc"></div>' +
     '<div class="ft"><button type="button" data-can>やめる</button><button type="button" class="pri" data-ok>この組み方に決める</button></div></div>';
   document.body.appendChild(root);
   var q = function(s){ return root.querySelector(s); };
+  var fkFor = function(b){ return b.ts === "oa" ? (pick || fin !== "none" ? "flCarpet" : "none") : fin; };   /* OAフロアの上はタイルカーペット */
+  var presetOf = function(p){ var b = Object.assign(clone(p.ok), {h: cur.h, nf: cur.nf, ft: cur.ft, ma: cur.ma}); if (p.ok.oh) b.oh = p.ok.oh; return norm(b); };
+  var lbl = function(b){ var p = pre(b.p); return p ? p.n : name(b); };
   var chips = function(key, list, cls){ return '<div class="' + (cls || "g3") + '">' + list.map(function(x){ return '<button type="button" class="o' + (String(cur[key]) === String(x[0]) ? " on" : "") + '" data-k="' + key + '" data-v="' + x[0] + '">' + x[1] + (x[2] ? "<small>" + x[2] + "</small>" : "") + "</button>"; }).join("") + "</div>"; };
   var numChip = function(key, list, unit, zero){ var std = list.some(function(v){ return v === cur[key]; });
     return '<div class="g3">' + list.map(function(v){ return '<button type="button" class="o' + (cur[key] === v ? " on" : "") + '" data-k="' + key + '" data-v="' + v + '">' + (v === 0 ? zero : F(v) + unit) + "</button>"; }).join("") +
       '<button type="button" class="o' + (std ? "" : " on") + '" data-pad="' + key + '">' + (std ? "数字で入れる" : F(cur[key]) + unit) + "</button></div>"; };
   function paint(){
     cur = norm(cur);
-    var fk = cur.ts === "oa" && opt.finK !== "none" ? "flCarpet" : (opt.finK || ""), oa = cur.ts === "oa", h = "", nt = notes(cur, {finK: opt.finK});
+    var H = cur.h > 0 ? cur.h : 0, fk = fkFor(cur);
+    if (H && !fits(cur, fk, H)){   /* 高さ・仕上げを変えて今の組み方が組めなくなった時は、組める物に替えて理由を出す */
+      var alt = null; PRE.some(function(p){ var b = presetOf(p); if (fits(b, fkFor(b), H)){ alt = {p: p, b: b}; return true; } return false; });
+      if (alt){ msg = "「" + lbl(cur) + "」は高さ" + T(H) + "mmでは組めないので（" + why(cur, fk, H) + "）、「" + alt.p.n + "」にしました。"; cur = alt.b; if (pick && cur.ts === "oa") fin = "flCarpet"; fk = fkFor(cur); }
+    }
+    var oa = cur.ts === "oa", r = range(cur, fk);
+    if (oa && H && r) cur.oh = OAH.reduce(function(m, v){ return Math.abs(v + r.oa - H) < Math.abs(m + r.oa - H) ? v : m; }, cur.oh);   /* OAフロアはパネルの高さを自動で */
+    var L = lay(cur, fk), ftv = ftOf(cur, fk), pp = H && r && !oa && cur.ts !== "none" ? postFor(cur, fk, H) : null, nt = notes(cur, {finK: fk}), h = "";
     q(".pic").innerHTML = svg(cur, {finK: fk});
-    var lh = lay(cur, fk);
-    q(".cap").textContent = oa ? "床が上がる高さ：約" + F(lh) + "mm（パネル" + cur.oh + (fk && fk !== "none" ? "＋カーペット" : "") + "）" :
-      cur.ts === "none" ? "床の高さ：約" + F(lh) + "mm（根太と板" + (cur.nf || !FINT[fk] ? "" : "と仕上げ") + "）" :
-      cur.h > 0 ? "土間から仕上げの上まで " + F(cur.h) + "mm ＝ 根太と板 " + F(lh) + "mm ＋ 束 約" + F(Math.max(0, cur.h - lh)) + "mm" : "根太と板で " + F(lh) + "mm ＋ 束の高さ" + (opt.noH ? "（床の高さは、このあと決めます）" : "（床の高さは「細かく決める」で決められます）");
-    h += '<div class="lab">よく使う組み方 <small>押すと上の絵が変わります</small></div><div class="g">' + PRE.map(function(p){ return '<button type="button" class="o' + (cur.p === p.id ? " on" : "") + '" data-pre="' + p.id + '">' + p.n + "<small>" + p.d + "</small></button>"; }).join("") + "</div>";
+    q(".cap").textContent = oa ? "床が上がる高さ：約" + T(L) + "mm（パネル" + cur.oh + (ftv ? "＋カーペット" : "") + "）" :
+      cur.ts === "none" ? "床の高さは " + T(L) + "mm で決まります（根太と板" + (ftv ? "と仕上げ" : "") + "）" :
+      !r ? TSN[cur.ts] + "のカタログのデータ待ち（高さの範囲が出せません）" :
+      H ? "高さ" + T(H) + " ＝ 仕上げ" + T(ftv) + "＋" + (cur.ts === "ashi" ? "板" + T(L - ftv - BD[cur.b1].t) + "＋床高" + T(H - r.base) : (cur.ob ? "大引と" : "") + (ndOf(cur) ? "根太と" : "") + "板" + T(L - ftv) + "＋束" + T(H - L)) + (pp ? "（" + pp[0] + "）" : "") :
+      "この組み方でできる高さ：" + rangeTxt(cur, fk) + "（仕上げ" + T(ftv) + "mmこみ）";
+    /* ① 仕上げ */
+    if (pick){
+      h += '<div class="lab">① 仕上げ <small>厚みも高さに入ります</small></div><div class="g3">' + FINS.map(function(f){ var on = f[0] === "flMuku" ? /^flMuku/.test(fin) : fin === f[0];
+        return '<button type="button" class="o' + (on ? " on" : "") + '" data-fin="' + f[0] + '">' + f[1] + "<small>" + FTX[f[0]] + "</small></button>"; }).join("") + "</div>";
+      if (/^flMuku/.test(fin)) h += '<div class="lab">無垢板の厚み</div><div class="g3">' + [["flMuku", "15mm", "基本"], ["flMuku30", "30mm"]].map(function(x){ return '<button type="button" class="o' + (fin === x[0] ? " on" : "") + '" data-fin="' + x[0] + '">' + x[1] + (x[2] ? "<small>" + x[2] + "</small>" : "") + "</button>"; }).join("") + "</div>";
+    } else {
+      h += '<div class="lab">① 仕上げ <small>' + (FSN[fin] || FINN[fin] ? (FSN[fin] || FINN[fin]) + " " + T(ftOf({ft: cur.ft}, fin)) + "mm（部屋で選んだ物）" : "なし") + "</small></div>";
+      if (opt.nfRow) h += chips("nf", [[0, "張る", "部屋で選んだ床"], [1, "張らない", "板のまま"]], "g");
+    }
+    if (fk === "tatami" && !cur.nf) h += '<div class="lab">畳の厚み</div>' + chips("ft", TATA.map(function(v, i){ return [v, v + "mm", i ? "" : "基本"]; }));
+    /* ② 床の高さ */
+    var L4 = [0, 100, 150, 200], on4 = L4.indexOf(cur.h) >= 0;
+    h += '<div class="lab">② 床の高さ <small>' + (opt.za ? "下の床" : "土間") + 'から仕上げの上まで</small></div><div class="g5">' + L4.map(function(v){ return '<button type="button" class="o' + (cur.h === v ? " on" : "") + '" data-k="h" data-v="' + v + '">' + (v ? v : "あとで") + "</button>"; }).join("") +
+      '<button type="button" class="o' + (on4 ? "" : " on") + '" data-pad="h">' + (on4 ? "数字で" : T(cur.h)) + "</button></div>";
+    if (msg) h += '<div class="tip">💡 ' + msg + "</div>";
+    /* ③ 組み方（高さを決めたら、できる物だけ） */
+    var ok3 = [], ng3 = [];
+    PRE.forEach(function(p){ var b = presetOf(p), f = fkFor(b); (fits(b, f, H) ? ok3 : ng3).push({p: p, b: b, f: f}); });
+    var fx = !ftv ? "仕上げなし" : (FSN[fk] || "仕上げ") + T(ftv);
+    h += '<div class="lab">' + (H ? "③ 高さ" + T(H) + "・" + fx + "でできる組み方（" + ok3.length + "）" : "③ 組み方 <small>できる高さつき</small>") + "</div>";
+    if (ok3.length) h += '<div class="g">' + ok3.map(function(x){ return '<button type="button" class="o' + (cur.p === x.p.id ? " on" : "") + '" data-pre="' + x.p.id + '">' + x.p.n + "<small>" + x.p.d + '</small><small class="rg">' + rangeTxt(x.b, x.f) + "</small></button>"; }).join("") + "</div>";
+    else h += '<div class="wr">⚠ 高さ' + T(H) + "mmでできる組み方がありません。高さを変えてください。</div>";
+    if (H && ng3.length) h += '<div class="hid"><b>高さ' + T(H) + "mmではできない物（しまっています）</b>" + ng3.map(function(x){ return x.p.n + "：" + why(x.b, x.f, H); }).join("<br>") + "</div>";
     nt.w.forEach(function(x){ h += '<div class="wr">⚠ ' + x + "</div>"; });
-    h += '<button type="button" class="tg" data-tg>' + (more ? "▲ 細かい所をしまう" : "▼ 細かく決める（束・根太・板・壁際・高さ・手間）") + "</button>";
+    h += '<button type="button" class="tg" data-tg>' + (more ? "▲ 細かい所をしまう" : "▼ 細かく決める（束・根太・板・壁際・手間）") + "</button>";
     if (more){
+      var hid = [], fc = function(key, list, cls){   /* 高さを決めた時は、入らない物をしまう（下に理由） */
+        if (!H) return chips(key, list, cls);
+        return chips(key, list.filter(function(x){ if (String(cur[key]) === String(x[0])) return true;
+          var t = clone(cur); t[key] = NUMK.test(key) ? +x[0] : x[0]; t = norm(t); var f = fkFor(t), ok = key === "oh" ? Math.abs(lay(t, f) - H) <= 10 : fits(t, f, H);
+          if (!ok) hid.push(String(x[1]) + "（" + (key === "oh" ? "高さ" + T(lay(t, f)) + "mmになる" : why(t, f, H)) + "）"); return ok; }), cls); };
       if (oa){
-        h += '<div class="lab">パネルの高さ <small>床下に通す配線の量で決める</small></div>' + chips("oh", [[30, "30mm"], [40, "40mm"], [50, "50mm", "よく使う"], [75, "75mm"], [100, "100mm"]]);
+        h += '<div class="lab">パネルの高さ <small>床下に通す配線の量で決める</small></div>' + fc("oh", [[30, "30mm"], [40, "40mm"], [50, "50mm", "よく使う"], [75, "75mm"], [100, "100mm"]]);
         h += '<div class="lab">壁際</div>' + chips("kw", [["cut", "切って合わせる"], ["stand", "切って補助脚", "端がしっかりする"]], "g");
       } else {
-        h += '<div class="lab">支える物</div>' + chips("ts", [["pura", "プラ束"], ["kou", "鋼製束"], ["ashi", "支持脚", "二重床用"], ["none", "束なし", "土間にじか置き"]], "g");
+        var kouN = posts("kou").length;
+        h += '<div class="lab">支える物</div>' + fc("ts", [["pura", "プラ束"], ["kou", "鋼製束", kouN ? "" : "カタログ待ち"], ["ashi", "支持脚", "二重床用"], ["none", "束なし", "土間にじか置き"]].filter(function(x){ return x[0] !== "kou" || kouN || cur.ts === "kou"; }), "g");
         if (cur.ts !== "ashi" && cur.ts !== "none") h += '<div class="lab">束の間隔</div>' + chips("tp", [[455, "455"], [606, "606"], [910, "910"]]);
         if (cur.ts !== "ashi"){
-          h += '<div class="lab">大引</div>' + chips("ob", [[0, "なし"], [90, "90角"], [105, "105角"]]);
-          h += '<div class="lab">根太（垂木）<small>幅×高さ</small></div>' + chips("nd", [["none", "なし"], ["45x45", "45×45"], ["45x60", "45×60"], ["36x45", "36×45"], ["30x40", "30×40"]]);
+          h += '<div class="lab">大引</div>' + fc("ob", [[0, "なし"], [90, "90角"], [105, "105角"]]);
+          h += '<div class="lab">根太（垂木）<small>幅×高さ</small></div>' + fc("nd", [["none", "なし"], ["45x45", "45×45"], ["45x60", "45×60"], ["36x45", "36×45"], ["30x40", "30×40"]]);
           if (cur.nd !== "none") h += '<div class="lab">根太の間隔</div>' + chips("np", [[303, "303"], [455, "455"]]);
         }
-        h += '<div class="lab">下の板</div>' + chips("b1", [["s12", "針葉樹合板12"], ["k24", "合板24"], ["k28", "合板28"], ["pb20", "PB20", "パーティクルボード"]], "g");
-        h += '<div class="lab">上の板 <small>2枚目</small></div>' + chips("b2", [["none", "なし"], ["s12", "針葉樹合板12"], ["r9", "ラワン9"], ["r55", "ラワン5.5"], ["r12", "ラワン12"]]);
+        h += '<div class="lab">下の板</div>' + fc("b1", [["s12", "針葉樹合板12"], ["k24", "合板24"], ["k28", "合板28"], ["pb20", "PB20", "パーティクルボード"]], "g");
+        h += '<div class="lab">上の板 <small>2枚目</small></div>' + fc("b2", [["none", "なし"], ["s12", "針葉樹合板12"], ["r9", "ラワン9"], ["r55", "ラワン5.5"], ["r12", "ラワン12"]]);
         h += '<div class="lab">壁際</div>' + chips("kw", [["taru", "垂木を壁に打つ", (ndOf(cur) ? "上の垂木と同じ " : "") + (ndOf(cur) || [45, 45]).join("×")], ["ma", "間柱を壁に打つ", cur.ma.replace("x", "×")], ["ashi", "脚で受ける", "壁に打てない時"], ["none", "受けなし"]].filter(function(x){ return !(cur.ts === "none" && x[0] === "ashi"); }), "g");
         if (cur.kw === "ma") h += '<div class="lab">間柱の大きさ</div>' + chips("ma", MAS);
-        if (opt.nfRow) h += '<div class="lab">仕上げ</div>' + chips("nf", [[0, "張る", "部屋で選んだ床"], [1, "張らない", "板のまま"]], "g");
-        if (cur.ts !== "none" && !opt.noH) h += '<div class="lab">床の高さ <small>土間から仕上げの上まで</small></div>' + numChip("h", [0, 100, 150, 200], "mm", "決めない");
       }
       h += '<div class="lab">大工の手間 <small>1人が1日で組める広さ</small></div>' + numChip("day", oa ? [0, 30, 60] : [0, 10, 20], "㎡", "初期（" + (oa ? 40 : 14) + "㎡）");
+      if (hid.length) h += '<div class="hid"><b>高さ' + T(H) + "mmで入らないので、しまった物</b>" + hid.join("<br>") + "</div>";
     }
     nt.t.forEach(function(x){ h += '<div class="tip">💡 ' + x + "</div>"; });
-    if (opt.area > 0){ var it = items(cur, {a: opt.area, per: opt.per, w: opt.w, h: opt.hh});
+    if (opt.area > 0){ var it = items(cur, {a: opt.area, per: opt.per, w: opt.w, h: opt.hh, fh: H, fk: fk});
       h += '<div class="mat"><b>この広さ（' + F(opt.area, 1) + "㎡）で使う材料の目安</b>" + it.map(function(x){ return "・" + x.pv; }).join("<br>") + "<br>・大工の手間：約" + F(nin(cur, opt.area), 1) + "日分（1日" + dayOf(cur) + "㎡）</div>"; }
     var sc = q(".sc"), st0 = sc.scrollTop; sc.innerHTML = h; sc.scrollTop = st0;
   }
+  root.__paint = paint;
+  var cancel = function(){ close(); try { if (opt.cancel) opt.cancel(); } catch(e){} };
   root.addEventListener("click", function(ev){
-    var t = ev.target; if (t === root){ close(); return; }
+    var t = ev.target; if (t === root){ cancel(); return; }
     var b = t.closest ? t.closest("button") : null; if (!b) return;
-    if (b.hasAttribute("data-can")){ close(); return; }
+    msg = "";
+    if (b.hasAttribute("data-can")){ cancel(); return; }
     if (b.hasAttribute("data-ok")){
-      var out = norm(cur); close();
-      try { var d0 = clone(out); d0.h = 0; S.ok1124 = d0; } catch(e){}
-      try { if (cb) cb(out); } catch(e2){ console.warn("OK1124", e2); }
+      var out = norm(cur), f9 = fkFor(out); close();
+      try { var d0 = clone(out); d0.h = 0; S.ok1124 = d0; if (pick) S.okFin1130 = f9; } catch(e){}
+      try { if (cb) cb(out, {fin: pick ? f9 : fin}); } catch(e2){ console.warn("OK1124", e2); }
       return;
     }
     if (b.hasAttribute("data-tg")){ more = !more; paint(); return; }
-    if (b.dataset.pre){ var p = pre(b.dataset.pre), keep = {h: cur.h, day: 0, nf: cur.nf, oh: cur.oh}; cur = Object.assign(clone(p.ok), {h: keep.h, nf: keep.nf}); if (p.ok.oh) cur.oh = p.ok.oh; paint(); return; }
-    if (b.dataset.k){ var k = b.dataset.k, v = b.dataset.v; cur[k] = /^(tp|ob|np|nf|h|oh|day)$/.test(k) ? +v : v; paint(); return; }
+    if (b.dataset.fin){ fin = b.dataset.fin;
+      if (cur.ts === "oa" && fin !== "flCarpet"){ var a2 = null; PRE.some(function(p){ if (p.id === "oa") return false; var bb = presetOf(p); if (fits(bb, fin, cur.h)){ a2 = {p: p, b: bb}; return true; } return false; });
+        if (!a2) a2 = {p: PRE[0], b: presetOf(PRE[0])}; cur = a2.b; msg = "OAフロアはタイルカーペットの時だけなので、「" + a2.p.n + "」にしました。"; }
+      paint(); return; }
+    if (b.dataset.pre){ var p = pre(b.dataset.pre); cur = presetOf(p); if (p.id === "oa" && pick && fin !== "flCarpet"){ fin = "flCarpet"; msg = "OAフロアの上は、タイルカーペットにしました。"; } paint(); return; }
+    if (b.dataset.k){ var k = b.dataset.k, v = b.dataset.v; cur[k] = NUMK.test(k) ? +v : v; paint(); return; }
     if (b.dataset.pad){ var key = b.dataset.pad, isH = key === "h";
-      try { openPad({title: isH ? "床の高さ（土間から仕上げの上まで）" : "1人が1日で組める広さ", unit: isH ? "mm" : "㎡", std: false, value: cur[key] || "", done: function(x){ if (x > 0 && x <= (isH ? 2000 : 500)){ cur[key] = isH ? Math.round(x) : Math.round(x * 10) / 10; paint(); } }}); } catch(e3){}
+      try { openPad({title: isH ? "床の高さ（仕上げの上まで）" : "1人が1日で組める広さ", unit: isH ? "mm" : "㎡", std: false, value: cur[key] || "", done: function(x){ if (x > 0 && x <= (isH ? 2000 : 500)){ cur[key] = isH ? Math.round(x) : Math.round(x * 10) / 10; paint(); } }}); } catch(e3){}
       return; }
   });
   paint();
@@ -352,13 +468,13 @@ function zaFix(det){ var o = det.ok; if (!o) return; o = det.ok = norm(o); det.o
   if (o.ts === "oa"){ if (det.fin !== "carpet" && det.fin !== "flCarpet" && det.fin !== "none") det.fin = "flCarpet"; det.h = o.oh; o.h = 0; return; }
   if (o.h > 0) det.h = o.h;
   var mn = minH(o, det.fin);   /* あり得ない高さ（束が入らない）にしない。束なしは、根太と板の厚みがそのまま高さ */
-  if (o.ts === "none") det.h = mn; else if (!(+det.h >= mn)) det.h = stdH(o, det.fin);
+  var mx = maxH(o, det.fin); if (o.ts === "none") det.h = mn; else if (!(+det.h >= mn) || (mx > 0 && +det.h > mx)) det.h = stdH(o, det.fin);   /* CAD-1130：高い方も束の型の上限まで */
   o.h = 0;   /* 座上げの高さは det.h が持つ（2か所に持たない） */
 }
 function zaSet(det, id){ var p = pre(id); if (!p) return; var o = norm(p.ok); if (det.ok && det.ok.day) o.day = det.ok.day; det.ok = o; try { var d0 = clone(o); d0.h = 0; S.ok1124 = d0; } catch(e){} zaFix(det); }
-function zaOpen(det, opt, done, before){
-  opt = Object.assign({za: true, finK: det.fin || "none", h: det.h || 0}, opt || {});
-  open(det.ok || def(), opt, function(o){ if (before) before(); det.ok = o; zaFix(det); if (done) done(o); });
+function zaOpen(det, opt, done, before){   /* CAD-1130：仕上げもこの画面で選ぶ（det.fin に戻す） */
+  opt = Object.assign({za: true, finPick: true, finK: det.fin || "floorFin", h: det.h || 0}, opt || {});
+  open(det.ok || def(), opt, function(o, ex){ if (before) before(); if (ex && ex.fin && ex.fin !== "none") det.fin = ex.fin; det.ok = o; zaFix(det); if (done) done(o); });
 }
 function zaOn(det){ return !!(det && det.m === "oki" && det.ok && (!det.okiT || det.okiT === "std")); }
 /* 同じ中身で、となり合う置き床の記録（L字の部屋は四角いくつかに分かれて入る）を1つにまとめる。壁際の長さは、合わせた形のまわり（記録どうしの境は数えない） */
@@ -366,7 +482,7 @@ function zaGroups(recs){
   var L = (recs || []).filter(function(r){ return r && r.za && zaOn(r.det) && r.x1 > r.x0 && r.y1 > r.y0; }), par = L.map(function(_, i){ return i; }), M = new Map(), S2 = [], G = {}, i, j;
   var find = function(k){ while (par[k] !== k){ par[k] = par[par[k]]; k = par[k]; } return k; };
   var K = L.map(function(r){ var d = r.det, o = norm(d.ok), rm = "x"; try { var q = roomAt((r.x0 + r.x1) / 2, (r.y0 + r.y1) / 2); if (q) rm = q.cid; } catch(e){}   /* 部屋が違えば別（間の壁の両側に受けが要る） */
-    return JSON.stringify([rm, sig(o), o.ma, o.tp, o.np, o.day, o.oh, d.fin, d.cf, d.flsub, d.under, d.h]); });
+    return JSON.stringify([rm, sig(o), o.ma, o.ft, o.tp, o.np, o.day, o.oh, d.fin, d.cf, d.flsub, d.under, d.h]); });
   var sh = function(a, b){ var T = 60;   /* 部屋を四角に分けた時、切れ目に50mmのすき間が残る事がある */
     if (Math.abs(a.x1 - b.x0) < T || Math.abs(b.x1 - a.x0) < T) return Math.max(0, Math.min(a.y1, b.y1) - Math.max(a.y0, b.y0));
     if (Math.abs(a.y1 - b.y0) < T || Math.abs(b.y1 - a.y0) < T) return Math.max(0, Math.min(a.x1, b.x1) - Math.max(a.x0, b.x0));
@@ -380,6 +496,6 @@ function zaGroups(recs){
   return M;
 }
 
-window.OK1124 = {PRE: PRE, def: def, norm: norm, match: match, name: name, short: short, lay: lay, minH: minH, stdH: stdH, items: items, rows: rows, nin: nin, dayOf: dayOf, notes: notes, svg: svg, open: open, close: close,
+window.OK1124 = {PRE: PRE, FINS: FINS, maxH: maxH, range: range, fits: fits, why: why, postFor: postFor, posts: posts, rangeTxt: rangeTxt, ftOf: ftOf, def: def, norm: norm, match: match, name: name, short: short, lay: lay, minH: minH, stdH: stdH, items: items, rows: rows, nin: nin, dayOf: dayOf, notes: notes, svg: svg, open: open, close: close,
   qopts: qopts, zaSet: zaSet, zaOpen: zaOpen, zaFix: zaFix, zaOn: zaOn, zaGroups: zaGroups};
 })();

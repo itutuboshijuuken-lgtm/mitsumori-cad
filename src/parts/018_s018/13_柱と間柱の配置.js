@@ -600,8 +600,8 @@ function calc00(){
       else { work("mikiri", "見切り材（材料）", mk, "本", `${mkT1120} ${mk}本（余裕込み）× ${fmt(workP("mikiri").p)}円`); work("mikiriWork", "見切り材 取付手間", mk, "本", `${mk}本 × ${fmt(workP("mikiriWork").p)}円`); } }
   }
   HB.__okA1124 = {lum, sheet, rows, work, workP, simplePrice, ap, fmt};   /* CAD-1124：置き床の組み方（src/ok1124.js）が見積の行を作る時の道具。座上げ（086）もこれを使う */
-  function okiRows(a, perim, ok1124, dim1124){
-    if (ok1124 && window.OK1124){ OK1124.rows(ok1124, {a, per: perim, w: dim1124 ? dim1124[0] : 0, h: dim1124 ? dim1124[1] : 0}, HB.__okA1124); return; }   /* CAD-1124：組み方を決めた置き床。決めていない今までの記録は下の今までの計算 */
+  function okiRows(a, perim, ok1124, dim1124, fk1130){
+    if (ok1124 && window.OK1124){ OK1124.rows(ok1124, {a, per: perim, w: dim1124 ? dim1124[0] : 0, h: dim1124 ? dim1124[1] : 0, fh: +ok1124.h || 0, fk: fk1130 || S.flType || "floorFin"}, HB.__okA1124); return; }   /* CAD-1130：fh・fk＝床の高さと仕上げ（合う型の束） */   /* CAD-1124：組み方を決めた置き床。決めていない今までの記録は下の今までの計算 */
     const nA = Math.ceil(a * 7 * 1.1), nB = Math.ceil(a / 1.092 * 1.05);
     work("okiAshi", "置き床 支持脚", nA, "本", `${nA}本（1㎡7本＋10%） × ${fmt(workP("okiAshi").p)}円`);
     work("okiBan", "置き床 床板 PB20", nB, "枚", `${nB}枚（600×1820・5%増し） × ${fmt(workP("okiBan").p)}円`);
@@ -1237,7 +1237,7 @@ function calc00(){
         { const p = simplePrice("鋼製束"); rows.push({name: "鋼製束", spec: "910間隔", qty: `${JR.posts}本`, ...ap(p, JR.posts), fix: {kind: "simple", cat: "鋼製束", name: "鋼製束"}}); }
         sheet("構造用合板", 28, "床合板 28mm", 910, 1820, Math.ceil(a0 / 1.6562 * 1.05), `床 ${fmt(a0, 1)}㎡`);
       }
-      if (ff === "oki") okiRows(a0, sc.perOki, (sc.rp && sc.rp.ok) || (sc.label == null ? S.ok1124 : null) || null, sc.dim && sc.dim[0] > 0 ? [sc.dim[0] - (+S.pil || 105), sc.dim[1] - (+S.pil || 105)] : null);   /* CAD-1124 */
+      if (ff === "oki") okiRows(a0, sc.perOki, (sc.rp && sc.rp.ok) || (sc.label == null ? S.ok1124 : null) || null, sc.dim && sc.dim[0] > 0 ? [sc.dim[0] - (+S.pil || 105), sc.dim[1] - (+S.pil || 105)] : null, sc.rp ? (sc.rp.fa === "tatami" ? "tatami" : sc.rp.ft) : "");   /* CAD-1124・1130 */
       if (ff === "base") sheet("構造用合板", S.rfFloorBaseT || 12, `床 下地合板 ${S.rfFloorBaseT || 12}mm（上張り）`, 910, 1820, Math.ceil(a0 / 1.6562 * 1.05), `床 ${fmt(a0, 1)}㎡`);
 
 if (ff === "joist"){ const js = jsB840(); joistFrame(sc, js, "床根太"); sheet("構造用合板", 12, "床 下地合板 12mm（根太の上）", 910, 1820, Math.ceil(a0 / 1.6562 * 1.05), `床 ${fmt(a0, 1)}㎡`); }

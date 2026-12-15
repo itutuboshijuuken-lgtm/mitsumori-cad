@@ -311,23 +311,14 @@
   function ok1124(){ try { return window.OK1124 ? OK1124.def() : null; } catch(e){ return null; } }
   function okiStd1124(fin){ var o = ok1124(); return o ? OK1124.stdH(o, fin || "floorFin") : 100; }
   function okiStdTx1124(){ var a = okiStd1124("floorFin"), b = okiStd1124("tatami"); return "FL+" + a + (b > a ? "〜" + b : ""); }   /* 標準の高さは、上の仕上げの厚みで変わる（薄い物〜畳） */
-  function oki888(){
-    var o23 = ok1124(), oa23 = !!(o23 && o23.ts === "oa");
-    var h = "<h3>置き床</h3>" +
-      (o23 ? "<button type='button' class='btn sub' data-ok1124='1' style='width:100%;min-height:54px;margin:0 0 8px;text-align:left;padding:6px 12px;line-height:1.35'><small style='display:block;color:#555;font-weight:600'>組み方（押すと、絵を見ながら変えられます）</small><b>" + esc(OK1124.short(o23)) + "　▸</b></button>" : "") +
-      (oa23 ? "<button type='button' class='btn fl888std' data-oa1124='1'>OAフロア（高さ" + o23.oh + "）＋タイルカーペットで置く</button>"
-        : "<button type='button' class='btn fl888std' data-std888='1'>高さは標準でいい（" + okiStdTx1124() + "）</button>" +
-          "<p class='hint' style='margin:0 0 8px'>こだわる人は、上の仕上げから選んでください。最後に高さを決めます。</p>" +
-          "<div class='fl888grid'>" + OKI_FINS1124.map(function(f){ return picBtn(f[0], f[1], "", "data-agefin888='" + f[0] + "'"); }).join("") + "</div>") +
-      foot(home888);
-    sheet(h); wireFoot(home888);
-    var bo23 = mbox().querySelector("[data-ok1124]");
-    if (bo23) bo23.onclick = function(){ closeModal(); OK1124.open(o23, { title: "これから置く置き床", za: true, finK: "", noH: true }, function(){ try { save(); } catch(e){} });   /* 高さは、この後の［高さ］の段で決める */
-      var tm23 = setInterval(function(){ if (!document.getElementById("ok1124s")){ clearInterval(tm23); oki888(); var m23 = modal(); if (m23) m23.hidden = false; } }, 150); };
-    var ba23 = mbox().querySelector("[data-oa1124]");
-    if (ba23){ ba23.onclick = function(){ decide({ fk: "flOki", fin: "flCarpet", h: o23.oh }); }; return; }
-    mbox().querySelector("[data-std888]").onclick = function(){ okiFin893(); };
-    mbox().querySelectorAll("[data-agefin888]").forEach(function(b){ b.onclick = function(){ height888("flOki", b.getAttribute("data-agefin888"), oki888); }; });
+  function oki888(){   /* CAD-1130（翔伍 12/15「高さ決めらせてできる組み合わせしか表示しない」「仕上がりの厚みも計算して」）：置き床は1枚の画面（①仕上げと厚み ②床の高さ ③その高さでできる組み方）。決めたら置く段へ。やめる＝前の画面 */
+    closeModal();
+    var f0 = S.okFin1130 || "floorFin";
+    OK1124.open(ok1124(), { title: "これから置く置き床", za: true, finPick: true, finK: f0, cancel: home888 }, function(o, ex){
+      try { save(); } catch(e){}
+      var f = (ex && ex.fin) || f0, hh = o.ts === "oa" ? o.oh : (o.h > 0 ? o.h : OK1124.stdH(o, f));
+      decide({ fk: "flOki", fin: f, h: hh });
+    });
   }
   /* CAD-893：置き床の［標準］は高さだけ FL+100 に決めて、上の仕上げは必ず聞く */
   function okiFin893(){
