@@ -371,7 +371,7 @@ function open(o, opt, cb){   /* CAD-1130：1枚の画面 ①仕上げ（厚み�
       if (alt){ msg = "「" + lbl(cur) + "」は高さ" + T(H) + "mmでは組めないので（" + why(cur, fk, H) + "）、「" + alt.p.n + "」にしました。"; cur = alt.b; if (pick && cur.ts === "oa") fin = "flCarpet"; fk = fkFor(cur); }
     }
     var oa = cur.ts === "oa", r = range(cur, fk);
-    if (oa && H && r) cur.oh = OAH.reduce(function(m, v){ return Math.abs(v + r.oa - H) < Math.abs(m + r.oa - H) ? v : m; }, cur.oh);   /* OAフロアはパネルの高さを自動で */
+    if (oa && H && r) cur.oh = OAH.indexOf(H) >= 0 ? H : OAH.reduce(function(m, v){ return Math.abs(v + r.oa - H) < Math.abs(m + r.oa - H) ? v : m; }, cur.oh);   /* OAフロアはパネルの高さを自動で（50・75・100 を押したら、そのパネル＝OA50 など） */
     var L = lay(cur, fk), ftv = ftOf(cur, fk), pp = H && r && !oa && cur.ts !== "none" ? postFor(cur, fk, H) : null, nt = notes(cur, {finK: fk}), h = "";
     q(".pic").innerHTML = svg(cur, {finK: fk});
     q(".cap").textContent = oa ? "床が上がる高さ：約" + T(L) + "mm（パネル" + cur.oh + (ftv ? "＋カーペット" : "") + "）" :
@@ -390,7 +390,7 @@ function open(o, opt, cb){   /* CAD-1130：1枚の画面 ①仕上げ（厚み�
     }
     if (fk === "tatami" && !cur.nf) h += '<div class="lab">畳の厚み</div>' + chips("ft", TATA.map(function(v, i){ return [v, v + "mm", i ? "" : "基本"]; }));
     /* ② 床の高さ */
-    var L4 = [0, 100, 150, 200], on4 = L4.indexOf(cur.h) >= 0;
+    var L4 = /^(flCarpet|carpet)$/.test(fk) ? [0, 50, 75, 100] : [0, 100, 150, 200], on4 = L4.indexOf(cur.h) >= 0;   /* CAD-1135（翔伍 12/15「そうしよう」）：タイルカーペット（OAフロア）は低い床なので 50・75・100 */
     h += '<div class="lab">② 床の高さ <small>' + (opt.za ? "下の床" : "土間") + 'から仕上げの上まで</small></div><div class="g5">' + L4.map(function(v){ return '<button type="button" class="o' + (cur.h === v ? " on" : "") + '" data-k="h" data-v="' + v + '">' + (v ? v : "あとで") + "</button>"; }).join("") +
       '<button type="button" class="o' + (on4 ? "" : " on") + '" data-pad="h">' + (on4 ? "数字で" : T(cur.h)) + "</button></div>";
     if (msg) h += '<div class="tip">💡 ' + msg + "</div>";
