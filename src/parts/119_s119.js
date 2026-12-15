@@ -38,6 +38,8 @@
   FKPRE.mirror = {w: [300, 450, 600], h: [900, 1200, 1300, 1500]};
   FKPRE.eco = {w: [910, 1820, 2730], h: [900, 1200, 2100]};
   ["mirror", "eco"].forEach(function(k){ if (AREA.indexOf(k) < 0) AREA.push(k); });
+  /* CAD-1132（翔伍 12/15「キッチンパネル貼るとかも今できる？できないならしないと」）：キッチンパネル＝壁の一部分に貼る物 */
+  FK.kpanel = ["キッチンパネル", "area"]; FKDEF.kpanel = {len: 2550, z: 850, hgt: 1550}; FKPRE.kpanel = {w: [1820, 2550, 2730], h: [900, 1450, 1550]}; if (AREA.indexOf("kpanel") < 0) AREA.push("kpanel"); FKCOL.kpanel = "#6B7F8C";
   var COL220 = {aircon: "#3E5A73", paper: "#4A6B8A", towel: "#3E6B7A", mirror: "#5B7A8C", tvwall: "#1F2833", picrail: "#8A6A12",
     roll: "#6E5A8C", blind: "#5A6E8C", duct: "#B07A12", spot: "#C2571A", pendant: "#A85B12",
     tv: "#2A5A8C", lan: "#2A7A5B", usb: "#7A5B2A", sensor: "#8C2A5B", dimmer: "#5B2A8C",

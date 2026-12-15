@@ -228,7 +228,7 @@
     return true;
   }
 
-  var AREAM = { tile: "tileW839", eco: "ecoR839",   /* CAD-839：翔伍「エコカラットしょぼすぎ」→ 方眼の絵をやめ、本物の写真から作った凹凸の石目（wtRelief）。タイルも石目のタイル（wtStone） */
+  var AREAM = { kpanel: "kpanel1131", tile: "tileW839", eco: "ecoR839",   /* CAD-839：翔伍「エコカラットしょぼすぎ」→ 方眼の絵をやめ、本物の写真から作った凹凸の石目（wtRelief）。タイルも石目のタイル（wtStone） */
     board: "wood", waist: "wood", niche: "mark", shikkui: "shikkui", accent: "accent", under: "under", demo: "ghost" };
   var TKH = { kitchen: [0, 850], senmen: [0, 800], wc: [0, 420], bath: [0, 520], tearai: [650, 820], geta: [0, 900], senpan: [0, 60], makura: [1820, 1845], chudan: [850, 875], pillar: [0, -1], counter: [700, 735], stair: [0, 200], floor: [0, 6], yukaten: [0, 6], yukashu: [0, 6], dansa: [0, 6], ceil: [-1, -1], acout: [-1, -1] };
   /* CAD-839：翔伍「点検口ダサいしなにかわからない」→ 灰色の板をやめ、本物の点検口の見た目に。

@@ -658,6 +658,24 @@ function fxRows(work, sheet){
   if (sumLen("curtbox")) work("fxCurtBox", "カーテンボックス", sumLen("curtbox"), "m");
   if (areaM("shikkui")) work("fxShikkui", "漆喰", areaM("shikkui"), "㎡");
   if (areaM("waist")) work("fxWaist", "腰壁", areaM("waist"), "㎡");
+  /* CAD-1132（翔伍 12/15「キッチンパネル」「小口がでるところは見切りも拾わないといけない」「ジョイントは見切り入れるのか、コーキングなのか」）：
+     板（3×8＝910×2420、縦張りと横張りで枚数の少ない方）で割り付けて買う枚数。小口が出る端（壁の角・カウンター・天井に当たらない所）は見切り。
+     板の継ぎ目はジョイナー（見切り）かコーキングか（貼った物ごとに選ぶ）。カウンター・壁の角（入隅）・天井との取り合いはコーキング */
+  { const KP = F.filter(f => f.k === "kpanel" && f.len > 0 && f.hgt > 0); if (KP.length){
+      const ch = +(S.ch || 2400), PW = 910, PL = 2420; let sheets = 0, area = 0, mk = 0, jt = 0, jc = 0, ck = 0; const txt = [];
+      KP.forEach(f => { const W = +f.len, H = +f.hgt; let wl = 0; try { if (f.w >= 100){ const q = S.parts2D[f.w - 100]; wl = Math.hypot(q.x2 - q.x1, q.y2 - q.y1); } else wl = +((S.edges || [])[f.w] || {}).v || 0; } catch(e){ wl = 0; }
+        const v = Math.ceil(W / PW) * Math.ceil(H / PL), hz = Math.ceil(W / PL) * Math.ceil(H / PW), vert = v <= hz, n = Math.min(v, hz);
+        const cols = vert ? Math.ceil(W / PW) : Math.ceil(W / PL), rws = vert ? Math.ceil(H / PL) : Math.ceil(H / PW), joint = (cols - 1) * H + (rws - 1) * W;
+        const atL = f.u <= 60, atR = wl > 0 && f.u + W >= wl - 60, bot = f.z >= 780 && f.z <= 950, flr = f.z <= 5, top = f.z + H >= ch - 20;
+        const open = (atL ? 0 : H) + (atR ? 0 : H) + (bot || flr ? 0 : W) + (top ? 0 : W), cau = (atL ? H : 0) + (atR ? H : 0) + (bot || flr ? W : 0) + (top ? W : 0);
+        sheets += n; area += W * H / 1e6; mk += open; ck += cau; if (f.kpj === "caulk") jc += joint; else jt += joint;
+        txt.push(`${fmt(W)}×${fmt(H)}（${vert ? "縦張り" : "横張り"}${n}枚）`); });
+      const pk = S.kPanelG === "high" ? "kPanelH" : S.kPanelG === "mid" ? "kPanelM" : "kPanel";
+      const qa = area * 1.1; work(pk, "キッチンパネル（壁）", qa, "㎡", `${txt.join("・")} → 3×8（910×2420）を${sheets}枚買う／貼る面積 ${fmt(area, 1)}㎡＋10% ＝ ${fmt(qa, 1)}㎡ × ${fmt(workP(pk).p)}円（材工。カタログが届いたら板の枚数×定価と張り手間に分ける）`);
+      if (mk > 0) work("kpMikiri", "キッチンパネル 見切り（小口が出る端）", mk / 1000, "m", `壁の角・カウンター・天井に当たらない端 ${fmt(mk / 1000, 1)}m × ${fmt(workP("kpMikiri").p)}円`);
+      if (jt > 0) work("kpJoint", "キッチンパネル 継ぎ目（ジョイナー）", jt / 1000, "m", `板の継ぎ目 ${fmt(jt / 1000, 1)}m × ${fmt(workP("kpJoint").p)}円`);
+      if (jc + ck > 0) work("kpCaulk", "キッチンパネル コーキング", (jc + ck) / 1000, "m", `${jc > 0 ? `継ぎ目 ${fmt(jc / 1000, 1)}m ＋ ` : ""}カウンター・壁の角・天井との取り合い ${fmt(ck / 1000, 1)}m × ${fmt(workP("kpCaulk").p)}円`);
+  } }
   if (sumLen("counter")) work("fxCounter", "カウンター", sumLen("counter"), "m");
   if (sumLen("cshelf")) work("fxCShelf", "カウンター棚", sumLen("cshelf"), "m");
   const LN = {down: ["ダウンライト", "lt-down"], ceil: ["シーリングライト", "lt-ceil"], rail: ["ライティングレール", "lt-rail"]};

@@ -1393,7 +1393,7 @@
      ・壁：この面ぜんぶ＝アクセントクロス（柄）／一部分＝板張り・タイル・エコカラット・漆喰・腰壁（幅・高さ・下端を選ぶ／数字でも）。記録は今の壁の物（S.fx の面の物）と同じ＝見積・立体もそのまま
      ・床：部屋ぜんぶ（今の［床］と同じ）／一部分＝指で四角に囲む（立体は触った所を真ん中に大きさを選ぶ）。記録は今の床の範囲（S.tatami、HB.__pushFloor）と同じ
      ・天井の一部分は記録の仕組みがまだ無いので、あとで */
-  var FINW744 = ["accent", "board", "tile", "eco", "shikkui", "waist"];
+  var FINW744 = ["accent", "board", "tile", "eco", "shikkui", "waist", "kpanel"];
   var FLK744 = [["flComp", "フローリング"], ["flCF", "クッションフロア"], ["floorFin", "フロアタイル"], ["flOki", "置き床"], ["tatami", "畳"], ["flDoma", "土間"], ["flMuku", "無垢板15ミリ"], ["flMuku30", "無垢板30ミリ"], ["flHerring", "ヘリンボーン"], ["flCarpet", "タイルカーペット"], ["flAge", "小上がり"]];   /* 翔伍：床は全部の種類が一部分になり得る（綾羅木の畳など） */
   var PRE744 = { board: { w: [910, 1820, 2730], h: [600, 900, 1200, 2000] }, tile: { w: [600, 910, 1200, 1820], h: [600, 900, 1200, 2000] }, eco: { w: [455, 910, 1820, 2730], h: [900, 1200, 2000, 2400] }, shikkui: { w: [910, 1820, 2730], h: [900, 1200, 2100] }, waist: { w: [910, 1820, 2730], h: [600, 900, 1200] } };
   var DEF744 = { board: [1820, 900, 0], tile: [1200, 900, 900], eco: [1820, 1200, 900], shikkui: [1820, 2100, 0], waist: [1820, 900, 0] };
@@ -1498,15 +1498,17 @@
     { k: "tile", t: "タイル", g: "内装タイル", fx: "tile", sw: "tileW839", rng: ["tv", "face", "waist", "rect"] },
     { k: "board", t: "板張り", g: "羽目板", fx: "board", sw: "wood", rng: ["face", "waist", "tv", "rect"] },
     { k: "waist", t: "腰壁", g: "腰壁パネル", fx: "waist", sw: "wood", rng: ["waist", "rect"] },
+    { k: "kpanel", t: "キッチンパネル", fx: "kpanel", sw: "kpanel1131", rng: ["kitchen", "rect"] },   /* CAD-1132：カタログが届くまでは色だけ（g を付ければカタログの商品が出る） */
     { k: "plaster", t: "塗り壁", fx: "shikkui", sw: "shikkui", rng: ["face", "waist", "rect"] }
   ];
-  var RNG841 = { face: ["この面ぜんぶ", "窓・ドアはよけて貼ります"], waist: ["腰の高さまで", "床から900"], tv: ["テレビの後ろ", "幅1,820×高さ1,200（床から900〜2,100）"], rect: ["指で四角を引く", "立体で、引っ張って大きさを決める"] };
+  var RNG841 = { kitchen: ["キッチンの後ろ", "カウンターの上（床から850）〜天井まで、この面の幅いっぱい。あとで指で直せます"], face: ["この面ぜんぶ", "窓・ドアはよけて貼ります"], waist: ["腰の高さまで", "床から900"], tv: ["テレビの後ろ", "幅1,820×高さ1,200（床から900〜2,100）"], rect: ["指で四角を引く", "立体で、引っ張って大きさを決める"] };
   var PL841 = [
     { name: "珪藻土", k841: "diato", wk: "wallDiato", cols: [["ベージュ", "#e6d9c2"], ["ホワイト", "#efe9dc"], ["ライトグレー", "#dcd9d2"]] },
     { name: "聚楽", k841: "juraku", wk: "wallJuraku", cols: [["黄土", "#d6c3a0"], ["白茶", "#e2d5bb"], ["うぐいす", "#c9c49a"]] },
     { name: "漆喰", k841: "shikkui", wk: "wallShikkui", cols: [["白", "#f2f0ea"], ["生成り", "#ece5d6"]] }
   ];
   var ROUGH841 = [["gray", "グレー系"], ["dark", "ダーク系"], ["tile", "タイル調"], ["pattern", "柄物"], ["wood", "木目調"]];
+  var KP1131 = [["ホワイト", "#f4f3ef", "cloth"], ["ベージュ", "#e8dfcf", "cloth"], ["グレー", "#bfc2c4", "cloth"], ["石目", "#ddd8cf", "wtStone"], ["木目", "#c9a77a", "wtWood"]];   /* CAD-1132：キッチンパネルの色（商品はカタログが届いたら） */
   var W841 = null, EL841 = null;
   function e841(t){ return esc744(t); }
   function sw841(mk){ try { return window.RITTAI && RITTAI.swatch ? RITTAI.swatch(mk, 120) : null; } catch(e){ return null; } }
@@ -1536,6 +1538,7 @@
     if (c.rng === "rect" && c.rect){ f2.u = Math.round(c.rect.u0); f2.len = Math.round(c.rect.w); f2.z = Math.round(c.rect.z0); f2.hgt = Math.round(c.rect.h); }
     else if (sp){
       if (c.rng === "waist"){ f2.u = Math.round(sp.s0); f2.len = Math.round(sp.s1 - sp.s0); f2.z = 0; f2.hgt = 900; }
+      else if (c.rng === "kitchen"){ var ch31 = +(S.ch || 2400); f2.u = Math.round(sp.s0); f2.len = Math.round(sp.s1 - sp.s0); f2.z = 850; f2.hgt = Math.max(300, Math.round(ch31 - 850)); }   /* CAD-1132 */
       else { var L = Math.min(1820, sp.s1 - sp.s0), u = Math.max(sp.s0, Math.min(sp.s1 - L, sp.c - L / 2)); f2.u = Math.round(u); f2.len = Math.round(L); f2.z = 900; f2.hgt = 1200; }
     }
     if (c.cat) f2.cat = cat841(c.cat);
@@ -1588,13 +1591,14 @@
     EL841.classList.toggle("min", !!W841.hid);
     if (W841.hid){ EL841.innerHTML = '<div class="mn841"><span>' + (W841.cand ? e841(label841(W841.cand)) : "壁の仕上げ") + '</span><button type="button" data-a="show">出す ▲</button></div>'; return; }
     if (st === "kind"){
-      h += head841("この壁を何にする？", false) + '<div class="bd841"><div class="g841">' + WK841.map(function(x){ return tile841('data-a="kind" data-k="' + x.k + '"', sw841(x.sw), x.t, x.k === "cloth" ? "面ぜんぶ" : x.k === "plaster" ? "珪藻土・聚楽・漆喰" : "カタログから", false); }).join("") + '</div><button type="button" class="ln841" data-a="off">この面の貼った物を外す（元の壁に戻す）</button></div>';
+      h += head841("この壁を何にする？", false) + '<div class="bd841"><div class="g841">' + WK841.map(function(x){ return tile841('data-a="kind" data-k="' + x.k + '"', sw841(x.sw), x.t, x.k === "cloth" ? "面ぜんぶ" : x.k === "plaster" ? "珪藻土・聚楽・漆喰" : x.k === "kpanel" ? "色を選ぶ（商品はあとで）" : "カタログから", false); }).join("") + '</div><button type="button" class="ln841" data-a="off">この面の貼った物を外す（元の壁に戻す）</button></div>';
     } else if (st === "rng"){
       h += head841(kd.t + "：どこまで貼る？", true) + '<div class="bd841">' + kd.rng.filter(function(r){ return r !== "rect" || W841.from3d; }).map(function(r, i){ return '<button type="button" class="rg841' + (i === 0 ? " def" : "") + '" data-a="rng" data-r="' + r + '"><b>' + RNG841[r][0] + "</b><small>" + RNG841[r][1] + "</small></button>"; }).join("") + "</div>";
     } else {
       h += head841(kd.t + (W841.rng !== "face" ? "（" + RNG841[W841.rng][0] + "）" : "") + "：商品と色", true) + '<div class="bd841">';
       var cur = W841.cand, isOn = function(c){ return !!cur && JSON.stringify(cur) === JSON.stringify(c); };
       if (kd.k === "cloth"){ h += '<div class="sb841">色・柄だけ決める（商品はあとで）</div><div class="g841 s5">' + ROUGH841.map(function(r){ var c = { kind: "cloth", rng: "face", pat: r[0] }; return tile841('data-a="pat" data-p="' + r[0] + '"', sw841({ dark: "accD", gray: "accent", tile: "accT", pattern: "accP", wood: "accW" }[r[0]]), r[1], "", isOn(c)); }).join("") + "</div>"; }
+      if (kd.k === "kpanel"){ h += '<div class="sb841">色・柄だけ決める（商品はカタログが届いたら選べます）</div><div class="g841 s5">' + KP1131.map(function(r, i){ var on = !!(W841.cand && W841.cand.cat && W841.cand.cat.colName === r[0]); return tile841('data-a="kp" data-i="' + i + '"', swTx841(r[2], r[1]), r[0], "", on); }).join("") + "</div>"; }
       if (kd.k === "plaster"){
         h += '<div class="g841">' + PL841.map(function(pl, i){ var c0 = W841.cand && W841.cand.cat && W841.cand.cat.k841 === pl.k841;
           var hx0 = c0 ? W841.cand.cat.hex : pl.cols[0][1];
@@ -1634,6 +1638,7 @@
     if (a === "mk"){ W841.mk = b.dataset.m || ""; draw841(); return; }
     var base = { kind: W841.kind, rng: W841.rng }; if (W841.rng === "rect" && W841.rect) base.rect = W841.rect;
     if (a === "pat"){ try841(Object.assign(base, { pat: b.dataset.p })); return; }
+    if (a === "kp"){ var kp = KP1131[+b.dataset.i]; try841(Object.assign(base, { cat: { g: "キッチンパネル", maker: "", name: "キッチンパネル", colName: kp[0], hex: kp[1], tx: kp[2], price: 0 } })); return; }   /* CAD-1132 */
     if (a === "pl"){ var pl = PL841[+b.dataset.i], cc = pl.cols[+b.dataset.j]; try841(Object.assign(base, { cat: { g: "塗り壁", maker: "", name: pl.name, colName: cc[0], hex: cc[1], tx: "wtPlaster", price: 0, wk: pl.wk, k841: pl.k841 } })); return; }
     if (a === "tsuke"){ try { pushUndo(); } catch(x){} if (S.tsuke841 === false) delete S.tsuke841; else S.tsuke841 = false; try { save(); } catch(x){} if (W841.cand) try841(W841.cand); else draw841(); return; }
     if (a === "it" || a === "v"){ var t = W841.items[+b.dataset.i], vs = kd.k === "cloth" ? WCAT828.PAL.map(function(p){ return { name: p[0], hex: p[1] }; }) : (WCAT828.vars ? WCAT828.vars(t) : []), v = a === "v" ? vs[+b.dataset.j] : vs[0];

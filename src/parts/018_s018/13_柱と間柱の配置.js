@@ -1012,7 +1012,7 @@ function calc00(){
         if (e.setsubi) work("kSetsubi", pre + "給排水・ガス接続", n2, "台");
         if (e.duct) work("kDuct", "レンジフード ダクト接続", n2, "か所");
         if (e.kbase) work("kBase", "吊戸・パネル用 壁下地補強", n2, "か所");
-        if (e.panel){ const pa = e.w / 1000 * 0.9 * n2 * 1.1; const pk = S.kPanelG === "high" ? "kPanelH" : S.kPanelG === "mid" ? "kPanelM" : "kPanel"; work(pk, "キッチンパネル（壁）", pa, "㎡", `間口${fmt(e.w)}×高さ900＋10% ＝ ${fmt(pa, 1)}㎡ × ${fmt(workP(pk).p)}円・グレード${S.kPanelG === "high" ? "高級" : S.kPanelG === "mid" ? "中級" : "標準"}`); }
+        if (e.panel && !(S.fx || []).some(f => f && f.k === "kpanel")){ const pa = e.w / 1000 * 0.9 * n2 * 1.1;   /* CAD-1132：壁に貼ったキッチンパネルがある時は、そちらで数える（2重にしない） */ const pk = S.kPanelG === "high" ? "kPanelH" : S.kPanelG === "mid" ? "kPanelM" : "kPanel"; work(pk, "キッチンパネル（壁）", pa, "㎡", `間口${fmt(e.w)}×高さ900＋10% ＝ ${fmt(pa, 1)}㎡ × ${fmt(workP(pk).p)}円・グレード${S.kPanelG === "high" ? "高級" : S.kPanelG === "mid" ? "中級" : "標準"}`); }
         if (e.ih) work("kIH", "IH用 200V専用回路", n2, "か所");
         if (e.dish) work("kDish", pre + "食洗機（ビルトイン）", n2, "台");
         if (e.floor){ const fa = e.w / 1000 * 1.8 * n2; floorFin(fa, "キッチン "); }
