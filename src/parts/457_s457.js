@@ -837,6 +837,8 @@
     var none = function(msg){ $("mbox").innerHTML = "<h3>商品を選ぶ</h3><p class='hint'>" + msg + "</p><div class='row'><button type='button' class='btn' id='c705x' style='width:100%;min-height:46px'>閉じる</button></div>"; $("c705x").onclick = function(){ $("modal").hidden = true; }; };
     loadIndex().then(function(){
       var L = list({ k: ek }).filter(function(e){ return e.file && !/^tk379:/.test(e.file); });
+      /* CAD-1138（翔伍 12/15「はい」）：スイッチは「1か所の一式」の形（選ぶ段に ren＝連数 がある）に直ったカタログだけ出す。直っていない物は、じゅうちゃんの直しが届いたら自動で出る */
+      return (ek === "sw" ? Promise.all(L.map(function(e){ return loadFile(e.file).then(function(d){ return (d.pick || []).some(function(p){ return p.id === "ren"; }) ? e : null; }, function(){ return null; }); })).then(function(R){ return R.filter(Boolean); }) : Promise.resolve(L)).then(function(L2){ L = L2;
       if (!L.length){ none("この設備のカタログは、まだありません。"); return; }
       var cur = o.cat705 || null, ent = (cur && L.filter(function(x){ return x.file === cur.file; })[0]) || L.filter(function(x){ return x.tags && x.tags.grade === "中級"; })[0] || L[0];
       return loadFile(ent.file).then(function(d){
@@ -844,6 +846,7 @@
         (d.adds || []).forEach(function(a){ if (st.ad[a.id] == null) st.ad[a.id] = addDefault(a); });
         if (ek === "ub" && st.sel.size == null && o.ubSize && (d.pick || []).some(function(p){ return p.id === "size" && (p.values || []).some(function(v){ return v.id === o.ubSize; }); })) st.sel.size = o.ubSize;   /* 浴室の大きさ（図面の浴室の広さから） */
         fix(d, st.sel); draw();
+      });
       });
     }).catch(function(x){ try { console.warn("[CAT705] 設備", x); } catch(y){} none("カタログを読み込めませんでした（電波を確かめてください）。"); });
   }

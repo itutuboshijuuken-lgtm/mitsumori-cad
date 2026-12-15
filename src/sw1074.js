@@ -8,7 +8,7 @@
   if (window.SW1074) return;
   /* 12/11 時点のカタログは部品ごとの値段・色見本の色なしで「1か所の一式」を選べないので、ボタンは隠しておく。
      じゅうちゃんの直し（jyuu/指示/1211-スイッチのカタログを1か所の一式に.md）が入ったら READY を true にする */
-  var READY = false;
+  var READY = true;   /* CAD-1138（翔伍 12/15「はい」）：直った3件（コスモワイド21・J・WIDE・WIDE i）が届いたので出す。直っていないアドバンス・NK は 457 の openEq で出さない */
   function ok(o){ return !!(READY && o && (o.k === "switch" || o.k === "outlet") && window.CAT705 && typeof CAT705.openEq === "function"); }
   function pick(o, cb){
     if (!ok(o)) return;
