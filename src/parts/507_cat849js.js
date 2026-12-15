@@ -130,7 +130,7 @@
     var h = H(); if (!h) return null; var sp = (d.pick || []).filter(function(p){ return p.id === "size" || p.id === "width"; })[0], c = V.sz && SZ1082[V.g] ? V.sz : "", mn = null;
     (d.base || []).forEach(function(r){ var t = +r.teika || 0; if (!(t > 0)) return; if (c && sp && !szHit1082(r[sp.id], c)) return; if (mn === null || t < mn) mn = t; });
     if (mn === null) return -1;
-    return custOf(mn * h.rate(mk(e)) / 100, { fix: { kind: "teika379", maker: mk(e) } });
+    return custOf(mn * h.rateD(d, mk(e)) / 100, { fix: { kind: "teika379", maker: mk(e) } });
   }
   /* CAD-1084（翔伍 12/12「ここでも何が違うか説明できないの？」→ 案の1〜3）：
      ① シリーズのカードに「売り」の1行（tags.fam）とグレード。1タイプの物（クリナップ）も同じ形のカードにそろえる
@@ -205,8 +205,8 @@
       if (d.stdSel){ (d.base || []).forEach(function(r){ var ok = true; for (var k in d.stdSel){ if (String(r[k]) !== String(d.stdSel[k])){ ok = false; break; } } if (ok){ var t2 = +r.teika || 0; if (t2 > 0){ mn = t2; stdHit = true; } } }); }
       if (mn === null){ (d.base || []).forEach(function(r){ var t = +r.teika || 0; if (t > 0 && (mn === null || t < mn)) mn = t; }); }
       if (mn === null) return;
-      var c = custOf(mn * h.rate(mk(e)) / 100, { fix: { kind: "teika379", maker: mk(e) } });
-      var el = body && body.querySelector('[data-pf="' + (window.CSS && CSS.escape ? CSS.escape(e.file) : e.file) + '"]'); if (el) el.innerHTML = man(c) + "〜<small>お客さんへ（商品）</small>" + (stdHit && d.stdLabel ? "<small>標準：" + esc(d.stdLabel) + "</small>" : "");
+      var c = custOf(mn * h.rateD(d, mk(e)) / 100, { fix: { kind: "teika379", maker: mk(e) } });
+      var el = body && body.querySelector('[data-pf="' + (window.CSS && CSS.escape ? CSS.escape(e.file) : e.file) + '"]'); if (el) el.innerHTML = man(c) + "〜<small>お客さんへ（商品）" + (h.isNet(d) ? "・ネット価格から" : "") + "</small>" + (stdHit && d.stdLabel ? "<small>標準：" + esc(d.stdLabel) + "</small>" : "");
     }).catch(function(){}); });
   }
   function detail(L){
@@ -229,25 +229,27 @@
           return '<button type="button" data-p="' + esc(p.id) + '" data-v="' + esc(v.id) + '" aria-pressed="' + (V.sel[p.id] === v.id) + '"' + (hx ? ' style="padding-left:6px"' : (im903b(v) ? ' style="border-radius:12px;padding:6px 8px"' : "")) + ">" + (hx ? '<span style="display:inline-block;width:22px;height:22px;border-radius:6px;border:1px solid #CBD3DC;background:' + hx + ';vertical-align:middle;margin-right:6px"></span>' : "") + im903b(v) + esc(String(v.name)) + "</button>"; }).join("") + "</div>"; });
       var RR = h.rowsFor(d, V.sel), mat = RR.length > 1 && RR.some(function(r){ return r.name || r.hinban; });
       if (mat){   /* CAD-850：材料（床・壁・天井など）は、品ごとの一覧（お客さんに出す値段は 1㎡・1枚あたりの材料だけ） */
-        var mkm = mk(e), rtm = h.rate(mkm, e.group);
-        x += '<div style="font-size:12px;font-weight:700;color:var(--sub,#5B6673);margin:6px 2px">' + RR.length + "品・お客さんに出す値段（材料だけ。張る手間は別）</div>";
-        RR.slice(0, 80).forEach(function(r){ var per = +r.perPrice || 0, base = per || (+r.teika || 0), unit = per ? (r.perUnit || "") : (r.unit || ""), c = base ? custOf(base * rtm / 100, { fix: { kind: "mat" } }) : 0;
-          x += '<div class="it" style="cursor:default">' + (r.colHex ? '<span style="flex:0 0 auto;width:30px;height:30px;border-radius:6px;border:1px solid #D5DCE4;background:' + esc(r.colHex) + '"></span>' : "") + '<span class="n">' + esc(r.name || r.hinban || "") + "<small>" + esc([r.hinban, r.sizeW && r.sizeH ? r.sizeW + "×" + r.sizeH : "", r.teika ? "定価 " + yen(r.teika) + "円/" + (r.unit || "") : ""].filter(Boolean).join("・")) + '</small></span><span class="p">' + (c ? yen(c) + "円<small>/" + esc(unit) + "</small>" : "") + "</span></div>"; });
+        var mkm = mk(e), rtm = h.rateD(d, mkm, e.group), nt41 = h.isNet(d);
+        x += nt41 ? '<div style="margin:6px 0;padding:8px 10px;border-radius:10px;background:#FFF4D6;color:#7A5200;font-size:12.5px;font-weight:700;line-height:1.5">ネット価格（参考）：メーカーの定価が無い（オープン価格）ので、通販の何店かの本体の値段の真ん中を税抜にした値段です。' + (d.checked ? esc(d.checked) + "に調べた値段。" : "") + "値段はよく変わります</div>" : "";   /* CAD-1142 */
+        x += '<div style="font-size:12px;font-weight:700;color:var(--sub,#5B6673);margin:6px 2px">' + RR.length + (nt41 ? "品・お客さんに出す値段（商品だけ。取付の工事は別）</div>" : "品・お客さんに出す値段（材料だけ。張る手間は別）</div>");
+        RR.slice(0, 80).forEach(function(r){ var per = +r.perPrice || 0, base = per || (+r.teika || 0), unit = per ? (r.perUnit || "") : (r.unit || ""), c = base ? custOf(base * rtm / 100, nt41 ? { fix: { kind: "teika379", maker: mkm } } : { fix: { kind: "mat" } }) : 0;   /* CAD-1142：ネット価格の物（エアコンなど）は設備の利益率 */
+          x += '<div class="it" style="cursor:default">' + (r.colHex ? '<span style="flex:0 0 auto;width:30px;height:30px;border-radius:6px;border:1px solid #D5DCE4;background:' + esc(r.colHex) + '"></span>' : "") + '<span class="n">' + esc(r.name || r.hinban || "") + "<small>" + esc([r.hinban, r.sizeW && r.sizeH ? r.sizeW + "×" + r.sizeH : "", r.teika ? (r.net1141 ? "ネット価格（参考）" + yen(r.teika) + "円" : "定価 " + yen(r.teika) + "円/" + (r.unit || "")) : ""].filter(Boolean).join("・")) + '</small></span><span class="p">' + (c ? yen(c) + "円<small>/" + esc(unit) + "</small>" : "") + "</span></div>"; });
         x += '<div class="bt"><button type="button" data-k="web" class="m">' + (d.catalogUrl ? "メーカーのカタログで見る" : "メーカーのページで見る") + "</button></div>";
         x += '<p class="nt">出典：' + esc(d.src || "") + (d.year ? "（" + esc(d.year) + "）" : "") + "</p>";
         body.innerHTML = x; V.d = d; V.e = e; return;
       }
-      var T = h.total(d, V.sel, V.ad), mkn = mk(e), rt = h.rate(mkn, e.group), eqk = h.eqOf(e.group), W = (WK[eqk] || []).map(function(w){ return [w[1], workCost(w[0]), w[0]]; }).filter(function(w){ return w[1] > 0; });
+      var T = h.total(d, V.sel, V.ad), mkn = mk(e), rt = h.rateD(d, mkn, e.group), eqk = h.eqOf(e.group), W = (WK[eqk] || []).map(function(w){ return [w[1], workCost(w[0]), w[0]]; }).filter(function(w){ return w[1] > 0; });
       if (T){
         var buy = T.teika * rt / 100, cP = custOf(buy, { fix: { kind: "teika379", maker: mkn } }), wC = 0, wS = "";
         W.forEach(function(w){ var c = custOf(w[1], { fix: { kind: "work", key: w[2] } }); wC += c; wS += '<div class="wk"><span>・' + esc(w[0]) + "</span><span>" + yen(c) + "円</span></div>"; });
         var co850 = ""; try { co850 = (typeof coInfo === "function" && coInfo().name) || ""; } catch(z){} var off850 = T.teika > 0 ? Math.round((1 - cP / T.teika) * 100) : 0;
+        if (h.isNet(d)) x += '<div style="margin:6px 0;padding:8px 10px;border-radius:10px;background:#FFF4D6;color:#7A5200;font-size:12.5px;font-weight:700;line-height:1.5">ネット価格（参考）' + yen(T.teika) + '円：メーカーの定価が無い（オープン価格）ので、通販の何店かの本体の値段の真ん中を税抜にした値段です。' + (d.checked ? esc(d.checked) + "に調べた値段。" : "") + "値段はよく変わります</div>";   /* CAD-1142 */
         x += '<div class="pb">' + (off850 > 0 ? '<div style="font-size:13px;font-weight:800;color:var(--sub,#5B6673)">メーカー定価 ' + yen(T.teika) + '円</div><div style="font-size:15px;font-weight:900;margin:2px 0 6px">→ ' + esc(co850 || "当社") + "なら " + yen(cP) + '円 <span style="display:inline-block;padding:1px 8px;border-radius:999px;background:#C62828;color:#fff;font-size:13px">定価の' + off850 + "%引き</span></div>" : "")   /* CAD-850：お客さんに「定価よりこれだけ安い」とそのまま言える */
           + '<div class="r"><span>商品</span><span>' + yen(cP) + "円</span></div>"
           + (W.length ? '<div class="r"><span>工事代（取り替えの目安）</span><span>' + yen(wC) + "円</span></div>" + wS : "")
           + '<div class="r tot"><span>' + (W.length ? "合計の目安" : "お客さんに出す値段") + "</span><span>" + yen(cP + wC) + "円</span></div>"
           + '<div style="font-size:11.5px;font-weight:700;color:var(--sub,#5B6673);margin-top:4px">税抜・利益率込み（見積と同じ計算）。工事代は単価表の値段です</div>'
-          + (MEM.cost ? '<div class="cost">定価 ' + yen(T.teika) + "円 × 掛率 " + rt + "%（" + esc(mkn) + "）＝ 仕入れ " + yen(buy) + "円" + (W.length ? "<br>工事の原価 " + yen(W.reduce(function(a, w){ return a + w[1]; }, 0)) + "円" : "") + "</div>" : "") + "</div>";
+          + (MEM.cost ? '<div class="cost">' + (h.isNet(d) ? "ネット価格（参考）" + yen(T.teika) + "円（掛率なし）" : "定価 " + yen(T.teika) + "円 × 掛率 " + rt + "%（" + esc(mkn) + "）＝ 仕入れ " + yen(buy) + "円") + (W.length ? "<br>工事の原価 " + yen(W.reduce(function(a, w){ return a + w[1]; }, 0)) + "円" : "") + "</div>" : "") + "</div>";
       } else x += '<div class="pb">この組み合わせの値段は、カタログにありません。</div>';
       var AD = (d.adds || []).filter(function(a){ return !a.always && !Array.isArray(a.match) && (a.values || []).length; });
       if (AD.length){ x += "<details" + (V.opn ? " open" : "") + "><summary>オプション（" + AD.length + "）</summary>";

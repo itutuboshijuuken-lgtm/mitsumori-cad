@@ -63,10 +63,11 @@ try { if (!localStorage.getItem("kake879")){   /* CAD-879：ウベモクの見�
   Object.keys(G).forEach(k => { if (!(KAKE379.byg[k] > 0)) KAKE379.byg[k] = G[k]; }); saveKake379(); localStorage.setItem("kake879", "1"); } } catch (e) {}
 try { if (!localStorage.getItem("kake874")){ if (!KAKE379.by["日立"]) KAKE379.by["日立"] = 23.5; saveKake379(); localStorage.setItem("kake874", "1"); } } catch (e) {}   /* CAD-874：日立（エコキュート）は定価の23.5%（4/12 の内訳書） */   /* CAD-873：翔伍が三和から買う掛率（定価の30〜32%）。初期の65%のままなら31%に */
 function tkEntry379(id){ return TEIKA379.find(t => t.id === id) || null; }
-function cat705Tk(e){ const c = e && e.cat705; return (c && c.teika > 0) ? {id: "cat705", price: c.teika, maker: c.maker, name: c.label, from: false} : null; }   /* CAD-848：設備をカタログから選んだ時は、その定価を使う */
+function cat705Tk(e){ const c = e && e.cat705; return (c && c.teika > 0) ? {id: "cat705", price: c.teika, maker: c.maker, name: c.label, from: false, net1141: c.net1141 ? 1 : 0} : null; }   /* CAD-848：設備をカタログから選んだ時は、その定価を使う */
 function tkRatePct379(maker, grp){ const g = grp && KAKE379.byg ? KAKE379.byg[maker + "|" + grp] : 0; if (g > 0) return g; const b = KAKE379.by[maker]; return (b > 0 ? b : KAKE379.all); }   /* CAD-879：メーカー×種類（例 LIXIL|内窓）の掛率があればそれを使う */
 function tkUnit379(t){ return Math.round(t.price * tkRatePct379(t.maker, t.grp || t.group) / 100); }
 function tkRowObj379(name, t, n2){
+  if (t && t.net1141) return {name, spec: `${n2}台 × ${fmt(t.price)}円（ネット価格・参考。通販の値段なので掛率なし・${t.maker}）`, qty: "", cost: t.price * n2, avg: false, fix: {kind: "teika379", maker: t.maker}, q: n2};   /* CAD-1142 */
   const u = tkUnit379(t);
   return {name, spec: `${n2}台 × ${fmt(u)}円（定価${fmt(t.price)}円${t.from ? "〜" : ""} × 掛率${fmt(tkRatePct379(t.maker, t.grp || t.group), 1)}%・${t.maker}${t.grp ? "・" + t.grp : ""}）`, qty: "", cost: u * n2, avg: false, fix: {kind: "teika379", maker: t.maker}, q: n2};
 }
