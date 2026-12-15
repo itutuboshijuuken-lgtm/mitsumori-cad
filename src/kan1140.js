@@ -1,0 +1,459 @@
+// @block kan1140
+/* ===== CAD-1141：間接照明の造作（Opus 12/15）=====
+   翔伍 12/15「間接照明の造作パターンもつくらないとね。天井壁床」
+   　　　　　「深さと、ライトの種類と、置く場所で、ライトの照らしぐあいが変わる様子がわかるやつ」
+   　　　　　「それを動かして調整できる様にして、それを立体図でも夜にしてこんな感じってわかりやすく、壁の高さ変えたり、懐かえたり、ライト自体の置く場所変えたりで。照らし方かわるやん？それをイメージできるように本格的に」
+   ・形（7つ）：天井＝折り上げ（下がり天井のコーブ）・窓の上の箱／壁＝天井際の幕板・壁の途中の棚／床＝足元の幕板・段差の下・浮かせ家具
+     （壁際の溝・ニッチは、立体の天井・壁に穴をあける仕組みが要るので次の回）
+   ・記録：S.kan1140（階ごと＝FLOOR_KEYS）＝[{id, ty, room, wall, side, s0, s1, A, B, n, v:{寸法}, led, lm, k, dim, fin, on, cat}]
+     壁（wall の id・面の側 side・壁の上の範囲 s0〜s1）で持つ。壁が動いても付いて行く。壁が無くなった時は A・B・n（平面図の mm）で描く
+   ・置き方：平面図［置く］→照明→間接照明→付けたい壁をタップ／立体で壁・天井・床をタップ→帯の［間接照明］。形を選ぶと壁の端から端まで付く
+   ・決め方：帯の断面の絵（12/15 の試作と同じ計算）と数字。立体は自動で夜になり、照らし方がその場で変わる
+   ・光の計算（目安）：LED を線の光として、断面の中で光が当たる所・幕板でさえぎられる所・遠くほど弱い（1/距離）・斜めに当たるほど弱い、を出す。
+     立体（parts/448_s448/16y）は、この計算を天井・壁・床・造作の面に「光の膜」として貼る。跳ね返りは部屋ぜんたいのほのかな明るさで足す
+   ・見積：■ 間接照明（造作の手間・材料・幕板の仕上げ・LED・電源・取付・配線・調光）。電気の配線（el1109）とは別の行（二重にしない）
+   ・LED の品：じゅうちゃんのカタログ（data 枝 group "間接照明"・指示 jyuu/指示/1215-間接照明のLED.md）が届いたら選べる。今は仮の3種類
+   口：KAN1140.placeAt(p)（平面図）・from3d(h, pt)（立体の帯）・open(id, "3d"|"plan")・runs()（立体が読む）・plan(g)（平面図の記号）・put(C)（見積） */
+(function(){
+"use strict";
+if (window.KAN1140) return;
+try { if (typeof FLOOR_KEYS !== "undefined" && FLOOR_KEYS.indexOf("kan1140") < 0) FLOOR_KEYS.push("kan1140"); } catch(e){}
+
+/* ---------- 形と寸法（[鍵, 名前, 最小, 最大（数か関数）, 刻み, はじめ]）---------- */
+var TY = {
+  cove: { n: "折り上げ（下がり天井）", w: "ceil", d: "下がり天井の上にLED。天井を照らす", day: 3, mat: 3500 },
+  curt: { n: "窓の上の箱", w: "ceil", d: "窓の上の箱にLED。天井を照らす", day: 4, mat: 2200 },
+  corn: { n: "天井際の幕板", w: "wall", d: "天井際の幕板の裏にLED。壁を照らす", day: 6, mat: 1500 },
+  bal: { n: "壁の途中の棚", w: "wall", d: "壁の途中の幕板の裏にLED。上と下を照らす", day: 6, mat: 1500 },
+  foot: { n: "足元の幕板", w: "floor", d: "足元の箱の下にLED。床を照らす", day: 6, mat: 1500 },
+  step: { n: "段差の下", w: "floor", d: "段（小上がり）の鼻先の下にLED。床を照らす", day: 2, mat: 6000 },
+  flt: { n: "浮かせ家具の下", w: "floor", d: "浮かせた家具の下にLED。床と壁を照らす", day: 8, mat: 800 }
+};
+var ORDER = ["cove", "curt", "corn", "bal", "foot", "step", "flt"];
+var PS = {
+  cove: [["D", "懐（LEDから上の天井まで）", 50, function(v, ch){ return Math.min(400, ch - 1400); }, 10, 250], ["B", "幕板の高さ", 0, function(v){ return v.D - 20; }, 5, 30],
+    ["p", "LEDの位置（幕板から奥へ）", 20, function(v){ return Math.min(300, v.W - 100) - 30; }, 10, 100], ["t", "LEDの向き（部屋側へ傾ける）", 0, 60, 5, 30], ["W", "下がり天井の幅（壁から）", 400, 1500, 50, 600]],
+  curt: [["G", "懐（天井までのすき間）", 50, 400, 10, 200], ["B", "幕板の高さ", 40, 250, 10, 100], ["D", "箱の奥行き（壁から幕板）", 100, 300, 10, 150],
+    ["p", "LEDの位置（壁から）", 10, function(v){ return v.D - 20; }, 5, 80], ["t", "LEDの向き（部屋側へ傾ける）", 0, 45, 5, 10]],
+  corn: [["D", "懐（壁から幕板まで）", 50, 400, 10, 250], ["B", "幕板の高さ", 30, 300, 10, 150], ["p", "LEDの位置（壁から）", 10, function(v){ return v.D - 25; }, 5, 180], ["t", "LEDの向き（壁側へ傾ける）", 0, 45, 5, 10]],
+  bal: [["h", "高さ（床から幕板の真ん中）", 900, function(v, ch){ return ch - v.B / 2 - 60; }, 10, 1900], ["D", "懐（壁から幕板まで）", 60, 300, 10, 120], ["B", "幕板の高さ", 60, 300, 10, 150],
+    ["p", "LEDの位置（壁から）", 10, function(v){ return v.D - 20; }, 5, 30], ["t", "LEDの向き（上が0°・部屋側へ）", 0, 180, 5, 30]],
+  foot: [["H", "高さ（床から箱の上）", 150, 900, 10, 300], ["D", "懐（壁から幕板まで）", 60, 300, 10, 120], ["B", "幕板の高さ", 20, function(v){ return v.H - 48; }, 5, 60],
+    ["p", "LEDの位置（壁から）", 10, function(v){ return v.D - 20; }, 5, 40], ["t", "LEDの向き（部屋側へ傾ける）", 0, 45, 5, 15]],
+  step: [["H", "段の高さ", 150, 500, 10, 350], ["W", "段の奥行き（壁から）", 400, function(v, ch, dp){ return Math.max(500, Math.min(2400, dp - 300)); }, 50, 900], ["D", "懐（蹴込みの引っ込み）", 60, 300, 10, 120],
+    ["B", "幕板の高さ（鼻先の下がり）", 0, function(v){ return v.H - 70; }, 5, 40], ["p", "LEDの位置（幕板から奥へ）", 10, function(v){ return v.D - 30; }, 10, 40], ["t", "LEDの向き（部屋側へ傾ける）", 0, 45, 5, 15]],
+  flt: [["H", "家具の下の高さ（床から）", 100, 600, 10, 250], ["C", "家具の高さ", 200, 900, 10, 450], ["D", "家具の奥行き", 250, 650, 10, 450],
+    ["p", "LEDの位置（家具の前から奥へ）", 20, function(v){ return v.D - 20; }, 10, 60], ["t", "LEDの向き（部屋側へ傾ける）", 0, 45, 5, 0]]
+};
+/* LED（仮の3種類）：m＝光の広がりの強さ（cos の何乗）。値段は 12/15 に調べた目安（マックスレイ IN-D テープ 1m 6,500円 など） */
+var LT = { tape: { n: "テープ（広い・約120°）", s: "テープライト", m: 1, key: "kanL1140tape" }, line: { n: "ライン（ふつう・約75°）", s: "ライン照明", m: 3, key: "kanL1140line" }, narrow: { n: "狭角（遠くへ・約40°）", s: "狭角ライン", m: 10, key: "kanL1140narrow" } };
+var LM = [[400, "ひかえめ"], [800, "ふつう"], [1200, "明るい"]];
+var KC = [[2700, "電球色", "#FFA858", [255, 168, 88]], [3500, "温白色", "#FFCC94", [255, 204, 148]], [5000, "昼白色", "#F2F4FF", [232, 240, 255]]];
+var FIN = { c: ["クロス巻き（白）", "#F3F1EC", .85, "kanF1140c"], w: ["化粧板（木目）", "#B08356", .45, "kanF1140w"], b: ["黒", "#2B2B2B", .06, "kanF1140b"] };
+var DAY = 25000;
+try { WORK.push(
+  ["kanT1140cove", "間接照明 造作の手間 折り上げ・下がり天井（大工）（仮）", "円/m", 0, Math.round(DAY / TY.cove.day)],
+  ["kanT1140curt", "間接照明 造作の手間 窓の上の箱（大工）（仮）", "円/m", 0, Math.round(DAY / TY.curt.day)],
+  ["kanT1140corn", "間接照明 造作の手間 天井際の幕板（大工）（仮）", "円/m", 0, Math.round(DAY / TY.corn.day)],
+  ["kanT1140bal", "間接照明 造作の手間 壁の途中の棚（大工）（仮）", "円/m", 0, Math.round(DAY / TY.bal.day)],
+  ["kanT1140foot", "間接照明 造作の手間 足元の幕板（大工）（仮）", "円/m", 0, Math.round(DAY / TY.foot.day)],
+  ["kanT1140step", "間接照明 造作の手間 段差（小上がり）（大工）（仮）", "円/m", 0, Math.round(DAY / TY.step.day)],
+  ["kanT1140flt", "間接照明 造作の手間 浮かせ家具の下のLEDの溝（大工）（仮）", "円/m", 0, Math.round(DAY / TY.flt.day)],
+  ["kanM1140cove", "間接照明 造作の材料（下地・ボード・幕板）折り上げ（仮）", "円/m", 0, TY.cove.mat],
+  ["kanM1140curt", "間接照明 造作の材料（下地・幕板）窓の上の箱（仮）", "円/m", 0, TY.curt.mat],
+  ["kanM1140corn", "間接照明 造作の材料（下地・幕板）天井際の幕板（仮）", "円/m", 0, TY.corn.mat],
+  ["kanM1140bal", "間接照明 造作の材料（下地・幕板）壁の途中の棚（仮）", "円/m", 0, TY.bal.mat],
+  ["kanM1140foot", "間接照明 造作の材料（下地・幕板）足元の幕板（仮）", "円/m", 0, TY.foot.mat],
+  ["kanM1140step", "間接照明 造作の材料（床組・合板・框）段差（仮）", "円/m", 0, TY.step.mat],
+  ["kanM1140flt", "間接照明 造作の材料（LEDの溝・見切り）浮かせ家具の下（仮）", "円/m", 0, TY.flt.mat],
+  ["kanF1140c", "間接照明 幕板の仕上げ クロス巻き（仮）", "円/m", 0, 1500],
+  ["kanF1140w", "間接照明 幕板の仕上げ 化粧板（木目）（仮）", "円/m", 0, 3000],
+  ["kanF1140b", "間接照明 幕板の仕上げ 黒（塗装）（仮）", "円/m", 0, 2500],
+  ["kanL1140tape", "間接照明 LED テープライト（仮）", "円/m", 0, 6500],
+  ["kanL1140line", "間接照明 LED ライン照明（仮）", "円/m", 0, 18000],
+  ["kanL1140narrow", "間接照明 LED 狭角ライン（仮）", "円/m", 0, 22000],
+  ["kanP1140", "間接照明 電源（直流電源装置）（仮）", "円/台", 0, 15000],
+  ["kanE1140", "電気 間接照明 取付・結線（仮）", "円/か所", 0, 5000],
+  ["kanW1140", "電気 間接照明への配線 VVF1.6-2C（仮）", "円/m", 0, 400],
+  ["kanD1140", "電気 間接照明の調光スイッチ（仮）", "円/か所", 0, 9000]
+); } catch(e){}
+
+/* ---------- 小物 ---------- */
+(function(){ if (document.getElementById("kan1140css")) return; var c = document.createElement("style"); c.id = "kan1140css";
+  var on = "{background-color:#EEF4FC!important;border-color:#2563B0!important;color:#2563B0!important}", hl = "{border-color:#2563B0!important}", ny = "{background-color:#F5C518!important;border-color:#E0A800!important;color:#1a1a1a!important}";
+  var Q = function(a){ return ["#rittaiRoot #kan1140panel", "#rittaiRoot #kan1140pick", "html body #kan1140sheet"].map(function(p){ return p + " button" + a; }).join(","); };   /* 白の見た目（body.simple822 #rittaiRoot button の !important）より強く */
+  c.textContent = Q("[data-on='1']") + on + Q("[data-hl='1']") + hl + "html body #rittaiRoot button[data-kan1140='on']" + ny;
+  document.head.appendChild(c); })();
+function arr(a){ return Array.isArray(a) ? a : []; }
+function fin(v){ return typeof v === "number" && isFinite(v); }
+function cl(v, a, b){ return v < a ? a : v > b ? b : v; }
+function say(t){ try { toast(t); } catch(e){} }
+function mk(tag, css, txt){ var d = document.createElement(tag); if (css) d.style.cssText = css; if (txt != null) d.textContent = txt; return d; }
+function yen(n){ return Math.round(n).toLocaleString("ja-JP"); }
+function mado(){ try { return (window.MADO && MADO.read) ? MADO.read() : null; } catch(e){ return null; } }
+function rit(){ var r = window.RITTAI; return (r && r.isOpen && r.isOpen()) ? r : null; }
+function list(){ try { if (!Array.isArray(S.kan1140)) S.kan1140 = []; return S.kan1140; } catch(e){ return []; } }
+function byId(id){ return list().filter(function(r){ return r && r.id === id; })[0] || null; }
+function undo(){ try { if (typeof pushUndo === "function") pushUndo(); if (typeof undoUi === "function") undoUi(); } catch(e){} }   /* undoUi：［戻す］を押せるように */
+var svT = 0;
+function saveSoon(){ clearTimeout(svT); svT = setTimeout(function(){ try { save(); } catch(e){} }, 400); }
+function redraw(){ try { if (window.ZUMEN && ZUMEN.redraw) ZUMEN.redraw(); } catch(e){} }
+function inPoly(x, y, P){ var c = false; for (var i = 0, j = P.length - 1; i < P.length; j = i++){ var a = P[i], b = P[j]; if ((a[1] > y) !== (b[1] > y) && x < (b[0] - a[0]) * (y - a[1]) / (b[1] - a[1]) + a[0]) c = !c; } return c; }
+function areaM2(P){ var s = 0; for (var i = 0, j = P.length - 1; i < P.length; j = i++) s += (P[j][0] + P[i][0]) * (P[j][1] - P[i][1]); return Math.abs(s) / 2 / 1e6; }
+function kOf(rec){ return KC.filter(function(c){ return c[0] === rec.k; })[0] || KC[0]; }
+function lmOf(rec){ var c = rec.cat; if (c){ if (c.lmPerM > 0) return c.lmPerM; if (c.lm > 0 && c.len > 0) return c.lm / c.len * 1000; } return rec.lm > 0 ? rec.lm : 800; }
+function mOf(rec){ var c = rec.cat; if (c && c.deg > 5 && c.deg < 175){ var h = Math.cos(c.deg / 2 * Math.PI / 180); return cl(Math.log(.5) / Math.log(h), .6, 30); } return (LT[rec.led] || LT.tape).m; }
+function finOf(rec){ return FIN[rec.fin] || FIN.c; }
+
+/* ---------- 寸法をおさめる（形がこわれない範囲） ---------- */
+function mx(q, v, ch, dp){ return typeof q[3] === "function" ? q[3](v, ch, dp) : q[3]; }
+function clampV(rec, ch, dp){
+  var v = rec.v || (rec.v = {}), L = PS[rec.ty] || [];
+  L.forEach(function(q){ if (!fin(v[q[0]])) v[q[0]] = q[5]; });
+  for (var k = 0; k < 2; k++) L.forEach(function(q){ var hi = mx(q, v, ch, dp); v[q[0]] = Math.round(cl(v[q[0]], q[2], Math.max(q[2], hi))); });
+  if (rec.ty === "step") v.W = Math.max(v.W, v.D + 100);
+  return v;
+}
+
+/* ---------- 断面の形（壁の面＝X 0、部屋は X＋、床＝Y 0、天井＝ch。dp＝向かいの壁まで） ---------- */
+function geo(rec, ch, dp){
+  var v = rec.v, S0 = [], P = [], G = { S: S0, P: P, ty: rec.ty, ch: ch, dp: dp }, r = (+v.t || 0) * Math.PI / 180, sn = Math.sin(r), cs = Math.cos(r);
+  var Z = function(x0, y0, x1, y1, nx, ny, role, m){ if (Math.hypot(x1 - x0, y1 - y0) > .5) S0.push({ a: [x0, y0], b: [x1, y1], n: [nx, ny], role: role, m: !!m }); };
+  var D, B, W, x, y0, y1;
+  if (rec.ty === "cove"){
+    W = v.W; var Lp = Math.min(300, W - 100), Xb = W - Lp, Yt = ch - v.D, Ys = Yt - 60; B = v.B;
+    P.push([[0, Ys], [W, Ys], [W, Yt + B], [W - 20, Yt + B], [W - 20, Yt], [Xb, Yt], [Xb, ch], [0, ch]]);
+    Z(Xb, ch, dp, ch, 0, -1, "ceil", 1); Z(Xb, Yt, Xb, ch, 1, 0, "zo"); Z(Xb, Yt, W - 20, Yt, 0, 1, "zo"); Z(W - 20, Yt, W - 20, Yt + B, -1, 0, "zo"); Z(W - 20, Yt + B, W, Yt + B, 0, 1, "zo");
+    Z(W, Ys, W, Yt + B, 1, 0, "zo"); Z(0, Ys, W, Ys, 0, -1, "zo"); Z(0, 0, 0, Ys, 1, 0, "wall"); Z(0, 0, dp, 0, 0, 1, "floor"); Z(dp, 0, dp, ch, -1, 0, "far");
+    G.L = { x: W - 20 - v.p, y: Yt + 8, ax: sn, ay: cs }; G.ms = function(x){ return x >= W ? x - W : -1; };
+    G.vw = { x0: -80, x1: W + 260, y0: Ys - 120, y1: ch + 60 }; G.top = true; G.foot = W;
+  } else if (rec.ty === "curt"){
+    D = v.D; B = v.B; var Yb = ch - v.G - B;
+    P.push([[0, Yb - 18], [D + 20, Yb - 18], [D + 20, Yb + B], [D, Yb + B], [D, Yb], [0, Yb]]);
+    Z(0, Yb, 0, ch, 1, 0, "wall"); Z(0, Yb, D, Yb, 0, 1, "zo"); Z(D, Yb, D, Yb + B, -1, 0, "zo"); Z(D, Yb + B, D + 20, Yb + B, 0, 1, "zo"); Z(D + 20, Yb - 18, D + 20, Yb + B, 1, 0, "zo");
+    Z(0, Yb - 18, D + 20, Yb - 18, 0, -1, "zo"); Z(0, 0, 0, Yb - 18, 1, 0, "wall"); Z(0, ch, dp, ch, 0, -1, "ceil", 1); Z(0, 0, dp, 0, 0, 1, "floor"); Z(dp, 0, dp, ch, -1, 0, "far");
+    G.L = { x: v.p, y: Yb + 8, ax: sn, ay: cs }; G.ms = function(x){ return x >= D + 20 ? x - D - 20 : -1; };
+    G.vw = { x0: -80, x1: D + 320, y0: Yb - 140, y1: ch + 60 }; G.top = true; G.foot = D + 20;
+  } else if (rec.ty === "corn"){
+    D = v.D; B = v.B;
+    P.push([[D, ch - B], [D + 20, ch - B], [D + 20, ch], [D, ch]]);
+    Z(0, 0, 0, ch, 1, 0, "wall", 1); Z(0, ch, D, ch, 0, -1, "ceil"); Z(D, ch - B, D, ch, -1, 0, "zo"); Z(D, ch - B, D + 20, ch - B, 0, -1, "zo"); Z(D + 20, ch - B, D + 20, ch, 1, 0, "zo");
+    Z(D + 20, ch, dp, ch, 0, -1, "ceil"); Z(0, 0, dp, 0, 0, 1, "floor"); Z(dp, 0, dp, ch, -1, 0, "far");
+    G.L = { x: v.p, y: ch - 12, ax: -sn, ay: -cs }; G.ms = function(x, y){ return y <= ch - B ? ch - B - y : -1; };
+    G.vw = { x0: -60, x1: D + 240, y0: ch - B - 280, y1: ch + 60 }; G.top = true; G.foot = D + 20;
+  } else if (rec.ty === "bal"){
+    D = v.D; B = v.B; y0 = v.h - B / 2; y1 = v.h + B / 2;
+    P.push([[D, y0], [D + 20, y0], [D + 20, y1], [D, y1]]);
+    Z(0, 0, 0, ch, 1, 0, "wall", 1); Z(D, y0, D, y1, -1, 0, "zo"); Z(D, y1, D + 20, y1, 0, 1, "zo"); Z(D, y0, D + 20, y0, 0, -1, "zo"); Z(D + 20, y0, D + 20, y1, 1, 0, "zo");
+    Z(0, ch, dp, ch, 0, -1, "ceil"); Z(0, 0, dp, 0, 0, 1, "floor"); Z(dp, 0, dp, ch, -1, 0, "far");
+    G.L = { x: v.p, y: v.h, ax: sn, ay: cs }; G.ms = function(x, y){ return y > y1 ? y - y1 : y < y0 ? y0 - y : -1; };
+    G.vw = { x0: -60, x1: D + 280, y0: y0 - 320, y1: y1 + 320 }; G.top = false; G.foot = D + 20;
+  } else if (rec.ty === "foot"){
+    D = v.D; B = v.B; var Ht = v.H, yb = Ht - 18;
+    P.push([[0, yb], [D, yb], [D, yb - B], [D + 20, yb - B], [D + 20, Ht], [0, Ht]]);
+    Z(0, 0, 0, yb, 1, 0, "wall"); Z(0, yb, D, yb, 0, -1, "zo"); Z(D, yb - B, D, yb, -1, 0, "zo"); Z(D, yb - B, D + 20, yb - B, 0, -1, "zo"); Z(D + 20, yb - B, D + 20, Ht, 1, 0, "zo");
+    Z(0, Ht, D + 20, Ht, 0, 1, "zo"); Z(0, Ht, 0, ch, 1, 0, "wall"); Z(0, 0, dp, 0, 0, 1, "floor", 1); Z(0, ch, dp, ch, 0, -1, "ceil"); Z(dp, 0, dp, ch, -1, 0, "far");
+    G.L = { x: v.p, y: yb - 8, ax: sn, ay: -cs }; G.ms = function(x){ return x >= D + 20 ? x - D - 20 : -1; };
+    G.vw = { x0: -60, x1: D + 460, y0: -40, y1: Ht + 140 }; G.top = false; G.foot = D + 20;
+  } else if (rec.ty === "step"){
+    var Sh = v.H, u = Sh - 30; W = v.W; D = v.D; B = v.B;
+    P.push([[0, 0], [W - D, 0], [W - D, u], [W - 20, u], [W - 20, u - B], [W, u - B], [W, Sh], [0, Sh]]);
+    Z(W - D, 0, dp, 0, 0, 1, "floor", 1); Z(W - D, 0, W - D, u, 1, 0, "zo"); Z(W - D, u, W - 20, u, 0, -1, "zo"); Z(W - 20, u - B, W - 20, u, -1, 0, "zo"); Z(W - 20, u - B, W, u - B, 0, -1, "zo");
+    Z(W, u - B, W, Sh, 1, 0, "zo"); Z(0, Sh, W, Sh, 0, 1, "zo"); Z(0, Sh, 0, ch, 1, 0, "wall"); Z(0, ch, dp, ch, 0, -1, "ceil"); Z(dp, 0, dp, ch, -1, 0, "far");
+    G.L = { x: W - 20 - v.p, y: u - 8, ax: sn, ay: -cs }; G.ms = function(x){ return x >= W ? x - W : -1; };
+    G.vw = { x0: W - D - 120, x1: W + 360, y0: -40, y1: Sh + 100 }; G.top = false; G.foot = W;
+  } else {
+    var Hb = v.H, Hc = v.C; D = v.D;
+    P.push([[0, Hb], [D, Hb], [D, Hb + Hc], [0, Hb + Hc]]);
+    Z(0, 0, 0, Hb, 1, 0, "wall"); Z(0, Hb, D, Hb, 0, -1, "zo"); Z(D, Hb, D, Hb + Hc, 1, 0, "zo"); Z(0, Hb + Hc, D, Hb + Hc, 0, 1, "zo"); Z(0, Hb + Hc, 0, ch, 1, 0, "wall");
+    Z(0, 0, dp, 0, 0, 1, "floor", 1); Z(0, ch, dp, ch, 0, -1, "ceil"); Z(dp, 0, dp, ch, -1, 0, "far");
+    G.L = { x: D - v.p, y: Hb - 8, ax: sn, ay: -cs }; G.ms = function(x){ return x >= D ? x - D : -1; };
+    G.vw = { x0: -60, x1: D + 460, y0: -40, y1: Hb + Hc + 100 }; G.top = false; G.foot = D;
+  }
+  return G;
+}
+
+/* ---------- 光の計算（12/15 の試作と同じ：線の光・1/距離・斜めほど弱い・さえぎり） ---------- */
+function hit(G, x0, y0, x1, y1, skip){ var dx = x1 - x0, dy = y1 - y0, S0 = G.S;
+  for (var j = 0; j < S0.length; j++){ if (j === skip) continue; var s = S0[j], ex = s.b[0] - s.a[0], ey = s.b[1] - s.a[1], d = dx * ey - dy * ex; if (Math.abs(d) < 1e-9) continue;
+    var ax = s.a[0] - x0, ay = s.a[1] - y0, t = (ax * ey - ay * ex) / d, u = (ax * dy - ay * dx) / d; if (t > 1e-4 && t < 1 - 1e-4 && u >= -1e-6 && u <= 1 + 1e-6) return true; }
+  return false; }
+function first(G, x0, y0, x1, y1){ var dx = x1 - x0, dy = y1 - y0, b = 1; G.S.forEach(function(s){ var ex = s.b[0] - s.a[0], ey = s.b[1] - s.a[1], d = dx * ey - dy * ex; if (Math.abs(d) < 1e-9) return;
+  var ax = s.a[0] - x0, ay = s.a[1] - y0, t = (ax * ey - ay * ex) / d, u = (ax * dy - ay * dx) / d; if (t > 1e-4 && t < b && u >= 0 && u <= 1) b = t; }); return b; }
+var INTG = {};
+function intg(m){ var k = Math.round(m * 100); if (INTG[k]) return INTG[k]; var s = 0; for (var i = -89.5; i < 90; i += 1) s += Math.pow(Math.cos(i * Math.PI / 180), m); return (INTG[k] = s * Math.PI / 180); }
+function irr(G, x, y, nx, ny, j, m){ var L = G.L, dx = x - L.x, dy = y - L.y, r = Math.hypot(dx, dy); if (r < 2) return 0;
+  var ux = dx / r, uy = dy / r, c = ux * L.ax + uy * L.ay; if (c <= 0) return 0; var inc = -(ux * nx + uy * ny); if (inc <= 0) return 0;
+  if (hit(G, L.x, L.y, x + nx * .5, y + ny * .5, j)) return 0; return Math.pow(c, m) * inc / r; }
+function samp(G, m){ var K = 1 / intg(m); G.m = m; G.S.forEach(function(s, j){ var len = Math.hypot(s.b[0] - s.a[0], s.b[1] - s.a[1]), n = Math.max(2, Math.min(1200, Math.ceil(len / 5))); s.pts = [];
+  for (var i = 0; i <= n; i++){ var f = i / n, x = s.a[0] + (s.b[0] - s.a[0]) * f, y = s.a[1] + (s.b[1] - s.a[1]) * f; s.pts.push([x, y, irr(G, x, y, s.n[0], s.n[1], j, m) * K]); } }); return G; }
+function rays(G, m){ var L = G.L, o = [], b0 = Math.atan2(L.ay, L.ax); for (var i = -88; i <= 88; i += 2){ var a = b0 + i * Math.PI / 180, dx = Math.cos(a), dy = Math.sin(a), best = 12000;
+  G.S.forEach(function(s){ var ex = s.b[0] - s.a[0], ey = s.b[1] - s.a[1], d = dx * ey - dy * ex; if (Math.abs(d) < 1e-9) return; var ax = s.a[0] - L.x, ay = s.a[1] - L.y, t = (ax * ey - ay * ex) / d, u = (ax * dy - ay * dx) / d; if (t > .5 && t < best && u >= 0 && u <= 1) best = t; });
+  o.push([L.x + dx * best, L.y + dy * best, Math.pow(Math.cos(i * Math.PI / 180), m)]); } return o; }
+var tone = function(e, g){ return Math.pow(1 - Math.exp(-e * 2500 * (g || 1)), .55); };
+function stats(G, g){ var mx0 = 0, rc = 0, e0 = 0, n0 = 0, e3 = 0, n3 = 0; G.S.forEach(function(s){ if (!s.m) return; s.pts.forEach(function(p){ var q = G.ms(p[0], p[1]); if (q < 0 || q > 4000) return; var b = tone(p[2], g); if (b > mx0) mx0 = b; if (b >= .3 && q > rc) rc = q;
+  if (q <= 40){ e0 += p[2]; n0++; } if (q >= 280 && q <= 320){ e3 += p[2]; n3++; } }); }); e0 /= (n0 || 1); e3 /= (n3 || 1); return { mx: mx0, rc: rc, rr: e3 > 0 ? e0 / e3 : Infinity, e3: e3 }; }
+function seen(G){ var L = G.L, st = -1, se = -1, end = Math.min(4500, G.dp - 200); for (var x = 800; x <= end; x += 100){ if (st < 0 && !hit(G, x, 1500, L.x, L.y, -1)) st = x; if (se < 0 && x >= 1500 && !hit(G, x, 1100, L.x, L.y, -1)) se = x; } return { st: st, se: se }; }
+var HB = { cove: "光の近くだけ強く光ります。懐を深くすると、なだらかに", curt: "光の近くだけ強く光ります。懐（すき間）を広げると、なだらかに", corn: "壁の上だけ強く光ります。懐を広げてLEDを壁から離すと、なだらかに",
+  bal: "幕板の近くだけ強く光ります。LEDを壁から離すと、なだらかに", foot: "光の近くだけ強く光ります。箱を高くすると、なだらかに", step: "光の近くだけ強く光ります。段を高くするか、LEDを奥へ", flt: "光の近くだけ強く光ります。家具を高く浮かせると、なだらかに" };
+function judge(G, rec){ var st = stats(G, lmOf(rec) / 800), sn = seen(G), w = { ceil: "天井", wall: "壁", floor: "床" }[TY[rec.ty].w === "wall" ? "wall" : rec.ty === "cove" || rec.ty === "curt" ? "ceil" : "floor"], pills = [], h = [];
+  if (st.mx < .3){ pills.push(["ほとんど光らない", "ng"]); h.push("幕板が光をふさいでいます。幕板を低く（短く）するか、LEDを奥へ"); }
+  else { pills.push([w + "が明るい範囲 約" + Math.round(st.rc / 10) + "cm", "ok"]); var m = st.rr <= 4 ? ["なだらか", "ok"] : st.rr <= 8 ? ["少し帯が出る", "w"] : ["帯が強い", "ng"]; pills.push(["ムラ：" + m[0], m[1]]);
+    if (st.e3 === 0) h.push("幕板で光が途中で切れます。幕板を低く（短く）するか、LEDを奥へ"); else if (st.rr > 4) h.push(HB[rec.ty]);
+    if (st.e3 > 0 && st.rc < 300) h.push("光の届く範囲がせまいです。向きを照らす面へ傾けるか、狭角に"); }
+  pills.push(sn.st > 0 ? ["LED：立つと見える", "ng"] : sn.se > 0 ? ["LED：座ると見える", "w"] : ["LED：見えない", "ok"]);
+  if (sn.st > 0 || sn.se > 0) h.push(rec.ty === "corn" ? "LEDが見えます。幕板を長くするか、LEDを壁側へ" : "LEDが見えます。幕板を高くするか、LEDを奥へ");
+  if (!h.length) h.push("いい納まりです。光がなだらかに広がり、LEDも見えません");
+  return { pills: pills, hint: h.join("／"), seen: sn, st: st }; }
+
+/* ---------- 壁の面に付ける（立体・平面図・見積が同じ所から読む） ---------- */
+function wallOf(M, id){ return M ? arr(M.walls).filter(function(w){ return w.id === id; })[0] || null : null; }
+function roomOf(M, id){ return M ? arr(M.rooms).filter(function(r){ return r.id === id; })[0] || null : null; }
+function roomAtPt(M, p){ var got = null; arr(M && M.rooms).forEach(function(r){ if (!got && Array.isArray(r.poly) && r.poly.length > 2 && inPoly(p[0], p[1], r.poly) && !arr(r.holes).some(function(h){ return h.length > 2 && inPoly(p[0], p[1], h); })) got = r; }); return got; }
+function faceNear(M, p, roomId, wallId){   /* その部屋の壁の面で、p にいちばん近い所 */
+  var best = null;
+  arr(M && M.faces).forEach(function(f){
+    if (roomId && f.room !== roomId) return; if (wallId && f.wall !== wallId) return; var w = wallOf(M, f.wall); if (!w || !(w.len > 0)) return;
+    var th = +w.th || 120, ux = w.ux, uy = w.uy, nx = -uy * f.side, ny = ux * f.side, s = cl((p[0] - w.a[0]) * ux + (p[1] - w.a[1]) * uy, f.s0, f.s1);
+    var q = [w.a[0] + ux * s + nx * th / 2, w.a[1] + uy * s + ny * th / 2], d = Math.hypot(p[0] - q[0], p[1] - q[1]);
+    if (!best || d < best.d) best = { f: f, w: w, d: d };
+  });
+  return best;
+}
+function resolve(rec, M, lite){
+  if (!rec || !TY[rec.ty]) return null;
+  var w = wallOf(M, rec.wall), A, B, n;
+  if (w && w.len > 0){
+    var th = +w.th || 120, sd = rec.side === -1 ? -1 : 1, s0 = cl(+rec.s0 || 0, 0, w.len), s1 = cl(fin(+rec.s1) ? +rec.s1 : w.len, 0, w.len); if (s1 - s0 < 300) return null;
+    var ea = Math.min(60, (s1 - s0) / 4), nx = -w.uy * sd, ny = w.ux * sd;
+    A = [w.a[0] + w.ux * (s0 + ea) + nx * th / 2, w.a[1] + w.uy * (s0 + ea) + ny * th / 2]; B = [w.a[0] + w.ux * (s1 - ea) + nx * th / 2, w.a[1] + w.uy * (s1 - ea) + ny * th / 2]; n = [nx, ny];
+  } else if (Array.isArray(rec.A) && Array.isArray(rec.B) && Array.isArray(rec.n)){ A = rec.A; B = rec.B; n = rec.n; }
+  else return null;
+  var len = Math.hypot(B[0] - A[0], B[1] - A[1]); if (len < 200) return null;
+  var e = [(B[0] - A[0]) / len, (B[1] - A[1]) / len], room = roomOf(M, rec.room), ch = (room && room.ch > 1500) ? room.ch : (M && M.ch > 1500 ? M.ch : 2400), dp = 3600, u0 = -600, u1 = len + 600, area = 13;
+  if (room && Array.isArray(room.poly) && room.poly.length > 2){
+    var dm = 0, a0 = 0, a1 = len; room.poly.forEach(function(p){ var dx = p[0] - A[0], dy = p[1] - A[1], d = dx * n[0] + dy * n[1], u = dx * e[0] + dy * e[1]; if (d > dm) dm = d; if (u < a0) a0 = u; if (u > a1) a1 = u; });
+    dp = cl(dm - 60, 700, 9000); u0 = Math.max(-1500, a0 + 60); u1 = Math.min(len + 1500, a1 - 60); area = Math.max(1, areaM2(room.poly));
+  }
+  clampV(rec, ch, dp);
+  var G = geo(rec, ch, dp); if (!lite) samp(G, mOf(rec));
+  var kc = kOf(rec);
+  return { id: rec.id, ty: rec.ty, on: rec.on !== 0, rec: rec, A: A, B: B, e: e, n: n, len: len, dp: dp, ch: ch, u0: u0, u1: u1, room: rec.room, area: area,
+    flux: lmOf(rec) * len / 1000, gain: lmOf(rec) / 600, hex: kc[2], rgb: kc[3], fin: finOf(rec)[1], alb: finOf(rec)[2], top: G.top, G: G };
+}
+function runs(){ var M = mado(), out = []; list().forEach(function(rec){ try { var r = resolve(rec, M); if (r && r.on) out.push(r); } catch(e){ try { console.warn("CAD-1141", e); } catch(x){} } }); return out; }
+function make(ty, roomId, p, M, wallId){
+  M = M || mado(); var fc = faceNear(M, p, roomId, wallId) || faceNear(M, p, roomId) || faceNear(M, p, null); if (!fc){ say("付ける壁が見つかりませんでした"); return null; }
+  var f = fc.f, w = fc.w, rec = { id: "kan" + Date.now().toString(36) + Math.floor(Math.random() * 1e3), ty: ty, room: f.room || roomId || null, wall: w.id, side: f.side === -1 ? -1 : 1, s0: Math.round(f.s0), s1: Math.round(f.s1),
+    v: {}, led: ty === "corn" || ty === "bal" ? "line" : "tape", lm: 800, k: 2700, dim: 0, fin: ty === "step" || ty === "flt" ? "w" : "c", on: 1 };
+  var r = resolve(rec, M, true); if (!r){ say("この壁は短すぎて付けられません"); return null; }
+  rec.A = r.A.map(Math.round); rec.B = r.B.map(Math.round); rec.n = r.n.slice();
+  undo(); list().push(rec); saveSoon(); redraw();
+  return rec;
+}
+function near(M, p, roomId){   /* p の近く（400 以内）に付いている間接照明 */
+  return list().map(function(rec){ var r = resolve(rec, M, true); if (!r || (roomId && rec.room !== roomId)) return null; var dx = p[0] - r.A[0], dy = p[1] - r.A[1], u = cl(dx * r.e[0] + dy * r.e[1], 0, r.len), d = Math.hypot(p[0] - (r.A[0] + r.e[0] * u), p[1] - (r.A[1] + r.e[1] * u)); return d < 400 + r.G.foot ? { rec: rec, d: d } : null; })
+    .filter(Boolean).sort(function(a, b){ return a.d - b.d; }).map(function(x){ return x.rec; });
+}
+
+/* ---------- 断面の絵（夜） ---------- */
+function drawSec(cv, r, H){
+  var G = r.G, m = G.m || mOf(r.rec), LC = r.rgb, lc = LC.join(","), g = r.gain, W = Math.round(cv.getBoundingClientRect().width) || 340, dpr = window.devicePixelRatio || 1, cx = cv.getContext("2d");
+  cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr); cx.setTransform(dpr, 0, 0, dpr, 0, 0); cx.fillStyle = "#0a0c11"; cx.fillRect(0, 0, W, H);
+  var vw = G.vw, k = Math.min(W / (vw.x1 - vw.x0), H / (vw.y1 - vw.y0)), ox = (W - (vw.x1 - vw.x0) * k) / 2, oy = (H - (vw.y1 - vw.y0) * k) / 2, X = function(x){ return ox + (x - vw.x0) * k; }, Y = function(y){ return oy + (vw.y1 - y) * k; };
+  var L = G.L, Lx = X(L.x), Ly = Y(L.y);
+  cx.globalCompositeOperation = "lighter"; cx.lineWidth = 1; rays(G, m).forEach(function(q){ cx.strokeStyle = "rgba(" + lc + "," + (.09 * q[2]).toFixed(3) + ")"; cx.beginPath(); cx.moveTo(Lx, Ly); cx.lineTo(X(q[0]), Y(q[1])); cx.stroke(); });
+  cx.globalCompositeOperation = "source-over";
+  /* 部屋の壁・天井・床（造作でない所）は、細い帯で */
+  cx.fillStyle = "#1a1e26"; cx.strokeStyle = "#3b4250";
+  [[-400, 0, 0, G.ch + 300], [-400, G.ch, G.dp + 400, G.ch + 300], [-400, -300, G.dp + 400, 0]].forEach(function(b){ cx.fillRect(X(b[0]), Y(b[3]), (b[2] - b[0]) * k, (b[3] - b[1]) * k); });
+  cx.fillStyle = r.fin; G.P.forEach(function(p){ cx.beginPath(); p.forEach(function(q, i){ if (i) cx.lineTo(X(q[0]), Y(q[1])); else cx.moveTo(X(q[0]), Y(q[1])); }); cx.closePath(); cx.globalAlpha = .28; cx.fill(); cx.globalAlpha = 1; cx.stroke(); });
+  var gl = Math.max(8, Math.min(22, k * 120));
+  G.S.forEach(function(s){ var p = s.pts, nx = s.n[0], ny = -s.n[1], i0 = 0; if (!p) return;
+    for (var i = 1; i < p.length; i++){ var ax = X(p[i0][0]), ay = Y(p[i0][1]), bx = X(p[i][0]), by = Y(p[i][1]); if (Math.hypot(bx - ax, by - ay) < 2 && i < p.length - 1) continue;
+      var e = 0; for (var j = i0; j <= i; j++) e += p[j][2]; e /= (i - i0 + 1); i0 = i;
+      if (Math.max(ax, bx) < -30 || Math.min(ax, bx) > W + 30 || Math.max(ay, by) < -30 || Math.min(ay, by) > H + 30) continue;
+      var v = tone(e, g); cx.strokeStyle = "rgb(" + LC.map(function(c){ return Math.min(255, Math.round(26 + c * v * .9)); }).join(",") + ")"; cx.lineWidth = 3; cx.beginPath(); cx.moveTo(ax + nx * 1.5, ay + ny * 1.5); cx.lineTo(bx + nx * 1.5, by + ny * 1.5); cx.stroke();
+      if (v > .05){ var gg = cx.createLinearGradient(ax, ay, ax + nx * gl, ay + ny * gl); gg.addColorStop(0, "rgba(" + lc + "," + (v * .42).toFixed(3) + ")"); gg.addColorStop(1, "rgba(" + lc + ",0)");
+        cx.globalCompositeOperation = "lighter"; cx.fillStyle = gg; cx.beginPath(); cx.moveTo(ax, ay); cx.lineTo(bx, by); cx.lineTo(bx + nx * gl, by + ny * gl); cx.lineTo(ax + nx * gl, ay + ny * gl); cx.closePath(); cx.fill(); cx.globalCompositeOperation = "source-over"; } } });
+  var rg = cx.createRadialGradient(Lx, Ly, 0, Lx, Ly, 12); rg.addColorStop(0, "rgba(" + lc + ",.9)"); rg.addColorStop(1, "rgba(" + lc + ",0)"); cx.fillStyle = rg; cx.beginPath(); cx.arc(Lx, Ly, 12, 0, 7); cx.fill();
+  cx.fillStyle = "#fff"; cx.beginPath(); cx.arc(Lx, Ly, 2.2, 0, 7); cx.fill();
+  var sn = seen(G), ex = sn.st > 0 ? sn.st : sn.se, ey = sn.st > 0 ? 1500 : 1100;   /* LEDが見える時だけ、見える目線を赤い点線で */
+  if (ex > 0){ cx.setLineDash([4, 4]); cx.strokeStyle = "#ff6b6b"; cx.lineWidth = 1.2; cx.beginPath(); cx.moveTo(X(ex), Y(ey)); cx.lineTo(Lx, Ly); cx.stroke(); cx.setLineDash([]); }
+}
+
+/* ---------- 帯（決める画面） ---------- */
+var CHIP = "flex:0 0 auto;min-height:36px;padding:0 10px;border-radius:9px;border:1px solid var(--line,#DCE3EB);background:#fff;font:inherit;font-size:12.5px;font-weight:700;color:var(--ink,#18202A)";
+var CHON = ";border-color:var(--ai,#2563B0);background:#EEF4FC;color:var(--ai,#2563B0)";
+var GRY = "flex:0 0 auto;min-height:40px;padding:0 12px;border-radius:10px;border:1px solid var(--line,#DCE3EB);background:#fff;font:inherit;font-size:13px;font-weight:800;color:var(--ink,#18202A)";
+var PILL = { ok: "background:#E8F5EE;color:#0F6E56", w: "background:#FDF3E1;color:#854F0B", ng: "background:#FCEBEB;color:#A32D2D" };
+var P0 = null;
+function host(ctx){
+  if (ctx === "3d" && rit() && RITTAI.bar){ var nd = null; return { mount: function(n){ nd = n; RITTAI.bar(n); }, unmount: function(){ try { if (nd && nd.isConnected) RITTAI.bar(null); } catch(e){} nd = null; } }; }   /* ほかの帯に替わっていたら外さない */
+  return { mount: function(n){ var w = document.getElementById("kan1140sheet"); if (!w){ w = mk("div", "position:fixed;left:0;right:0;bottom:0;z-index:2147482995;max-height:80vh;overflow:auto;background:#fff;border-top:1px solid var(--line,#DCE3EB);box-shadow:0 -4px 16px rgba(0,0,0,.12);padding-bottom:env(safe-area-inset-bottom,0px)"); w.id = "kan1140sheet"; document.body.appendChild(w); } w.innerHTML = ""; w.appendChild(n); },
+    unmount: function(){ var w = document.getElementById("kan1140sheet"); if (w) w.remove(); } };
+}
+function chips(box, label, items, cur, fn){
+  if (label) box.appendChild(mk("div", "font-size:12px;font-weight:700;color:var(--sub,#5B6673);margin:6px 0 4px", label));
+  var row = mk("div", "display:flex;gap:6px;flex-wrap:wrap"); items.forEach(function(it){ var b = mk("button", CHIP + (it[0] === cur ? CHON : ""), it[1]); b.type = "button"; if (it[0] === cur) b.dataset.on = "1"; b.onclick = function(){ fn(it[0]); }; row.appendChild(b); }); box.appendChild(row); return row;
+}
+function close(quiet){
+  if (!P0) return; var p = P0; P0 = null; try { p.h.unmount(); } catch(e){} clearTimeout(p.tm3);
+  try { var R3 = rit(); if (R3 && R3.kan) R3.kan.refresh(); } catch(e){}
+  if (!quiet && p.ctx === "3d" && p.autoNight) say("夜のままです（左上の［夜］で昼に戻せます）");
+  saveSoon(); redraw();
+}
+function open(id, ctx){
+  var rec = byId(id); if (!rec) return false;
+  if (P0) close(true);
+  ctx = ctx === "3d" && rit() ? "3d" : "plan";
+  var M = mado(), r = resolve(rec, M); if (!r){ say("この間接照明の壁が見つかりません"); return false; }
+  var root = mk("div", "display:flex;flex-direction:column;gap:6px;padding:8px 10px;background:#fff;color:var(--ink,#18202A);font-size:13px"); root.id = "kan1140panel";
+  P0 = { id: id, ctx: ctx, tab: "dim", h: host(ctx), el: root, M: M, r: r, inputs: {} };
+  var top = mk("div", "display:flex;gap:6px;align-items:center"), room = roomOf(M, rec.room);
+  top.appendChild(mk("div", "flex:1 1 auto;min-width:0;font-size:14px;font-weight:800;white-space:nowrap;overflow:hidden;text-overflow:ellipsis", "間接照明：" + TY[rec.ty].n + (room && (room.disp || room.name) ? "（" + (room.disp || room.name) + "）" : "")));
+  if (ctx === "3d"){ var bn = mk("button", GRY, "夜"); bn.type = "button"; P0.bn = bn; bn.onclick = function(){ try { RITTAI.kan.night(!RITTAI.kan.night()); } catch(e){} nightBtn(); }; top.appendChild(bn); }
+  else { var b3 = mk("button", GRY, "立体（夜）で見る"); b3.type = "button"; b3.onclick = function(){ to3d(rec); }; top.appendChild(b3); }
+  var bc = mk("button", GRY, "閉じる"); bc.type = "button"; bc.onclick = function(){ close(); }; top.appendChild(bc); root.appendChild(top);
+  /* 断面の絵（左）と、わかった事（右）を横に並べる：立体を大きく見せるため、帯は低く */
+  var mid = mk("div", "display:flex;gap:8px;align-items:stretch"), H0 = ctx === "3d" ? 112 : 170;
+  var cv = mk("canvas", "display:block;flex:1.25 1 0;min-width:0;width:100%;height:" + H0 + "px;border-radius:10px;background:#0a0c11"); mid.appendChild(cv); P0.cv = cv; P0.cvH = H0;
+  var rc = mk("div", "flex:1 1 0;min-width:0;display:flex;flex-direction:column;gap:4px;max-height:" + H0 + "px;overflow:hidden");
+  var pl = mk("div", "display:flex;gap:4px;flex-wrap:wrap"), hn = mk("div", "font-size:11.5px;line-height:1.45;color:var(--sub,#5B6673)"); rc.appendChild(pl); rc.appendChild(hn); mid.appendChild(rc); root.appendChild(mid); P0.pl = pl; P0.hn = hn;
+  var tabs = mk("div", "display:flex;gap:4px;padding:3px;border-radius:10px;background:#F0F3F7"); [["dim", "寸法"], ["led", "ライト"], ["fin", "仕上げ"]].forEach(function(t){ var b = mk("button", "flex:1 1 0;min-height:34px;border:0;border-radius:8px;font:inherit;font-size:13px;font-weight:800;background:transparent;color:var(--sub,#5B6673)", t[1]); b.type = "button"; b.dataset.t = t[0]; b.onclick = function(){ P0.tab = t[0]; body(); }; tabs.appendChild(b); });
+  root.appendChild(tabs); P0.tabs = tabs;
+  var bd = mk("div", "max-height:" + (ctx === "3d" ? "22vh" : "34vh") + ";overflow:auto;padding:0 2px 4px"); root.appendChild(bd); P0.bd = bd;
+  P0.h.mount(root); body(); paint();
+  if (ctx === "3d"){ try { if (!RITTAI.kan.night()){ RITTAI.kan.night(true); P0.autoNight = true; say("夜にしました。間接照明の光を見ながら決められます"); } RITTAI.kan.refresh(); } catch(e){} nightBtn(); }
+  return true;
+}
+function nightBtn(){ if (!P0 || !P0.bn) return; var on = false; try { on = RITTAI.kan.night(); } catch(e){} P0.bn.dataset.kan1140 = on ? "on" : "off"; }
+function paint(){
+  if (!P0) return; if (P0.ctx === "plan"){ clearTimeout(P0.tmP); P0.tmP = setTimeout(redraw, 150); }   /* 平面図の記号も、その場で */ var rec = byId(P0.id); if (!rec){ close(true); return; }
+  var r = resolve(rec, P0.M); if (!r) return; P0.r = r;
+  try { drawSec(P0.cv, r, P0.cvH); } catch(e){ try { console.warn("CAD-1141 絵", e); } catch(x){} }
+  var j = judge(r.G, rec); P0.pl.innerHTML = ""; j.pills.forEach(function(p){ P0.pl.appendChild(mk("span", "font-size:11.5px;font-weight:700;padding:3px 8px;border-radius:999px;" + PILL[p[1]], p[0])); }); P0.hn.textContent = j.hint;
+  Object.keys(P0.inputs).forEach(function(k){ var o = P0.inputs[k], hi = mx(o.q, rec.v, r.ch, r.dp); o.inp.max = String(Math.max(o.q[2], hi)); if (+o.inp.value !== rec.v[k]) o.inp.value = rec.v[k]; o.vb.textContent = rec.v[k].toLocaleString("ja-JP") + (k === "t" ? "°" : " mm"); });
+  clearTimeout(P0.tm3); P0.tm3 = setTimeout(function(){ try { var R3 = rit(); if (R3 && R3.kan) R3.kan.refresh(); } catch(e){} }, 90);
+}
+function change(fn, keepUndo){ var rec = P0 && byId(P0.id); if (!rec) return; if (!keepUndo) undo(); fn(rec); saveSoon(); paint(); }
+function body(){
+  if (!P0) return; var rec = byId(P0.id), bd = P0.bd; if (!rec) return; bd.innerHTML = ""; P0.inputs = {};
+  Array.prototype.forEach.call(P0.tabs.children, function(b){ var on = b.dataset.t === P0.tab; b.dataset.on = on ? "1" : "0"; b.style.background = on ? "#fff" : "transparent"; b.style.color = on ? "var(--ai,#2563B0)" : "var(--sub,#5B6673)"; b.style.boxShadow = on ? "0 1px 3px rgba(0,0,0,.12)" : "none"; });
+  if (P0.tab === "dim"){
+    (PS[rec.ty] || []).forEach(function(q){
+      var row = mk("div", "margin:6px 0"), lb = mk("div", "display:flex;justify-content:space-between;align-items:center;gap:6px;font-size:12.5px;font-weight:700;color:var(--sub,#5B6673)");
+      lb.appendChild(mk("span", "", q[1])); var vb = mk("button", "min-height:30px;padding:0 8px;border-radius:8px;border:1px solid var(--line,#DCE3EB);background:#fff;font:inherit;font-size:13px;font-weight:800;color:var(--ink,#18202A)"); vb.type = "button"; lb.appendChild(vb);
+      var inp = document.createElement("input"); inp.type = "range"; inp.min = String(q[2]); inp.step = String(q[4]); inp.style.cssText = "width:100%;margin:4px 0 0"; inp.setAttribute("aria-label", q[1]);
+      inp.addEventListener("pointerdown", function(){ undo(); }); inp.addEventListener("input", function(){ var r0 = byId(P0.id); if (!r0) return; r0.v[q[0]] = +inp.value; saveSoon(); paint(); });
+      vb.onclick = function(){ var r0 = byId(P0.id); if (!r0) return; var s = prompt(q[1] + "（" + (q[0] === "t" ? "度" : "mm") + "）", String(r0.v[q[0]])); if (s == null) return; var n = parseFloat(String(s).replace(/[^\d.\-]/g, "")); if (!isFinite(n)) return; change(function(x){ x.v[q[0]] = n; }); };
+      row.appendChild(lb); row.appendChild(inp); bd.appendChild(row); P0.inputs[q[0]] = { inp: inp, vb: vb, q: q };
+    });
+    var r = P0.r; if (r) bd.appendChild(mk("div", "font-size:12px;color:var(--sub,#5B6673);margin-top:4px", "長さ " + Math.round(r.len).toLocaleString("ja-JP") + " mm（壁の端から端）"));
+  } else if (P0.tab === "led"){
+    chips(bd, "ライトの種類" + (rec.cat ? "（今：" + (rec.cat.maker || "") + " " + (rec.cat.hinban || "") + "）" : "（仮。カタログが届いたら実物の品に）"), Object.keys(LT).map(function(k){ return [k, LT[k].n]; }).concat([["cat", "カタログから選ぶ"]]), rec.cat ? "cat" : rec.led,
+      function(v){ if (v === "cat"){ catPick(); return; } change(function(x){ x.led = v; delete x.cat; }); body(); });
+    if (!rec.cat) chips(bd, "明るさ（1mあたり）", LM.map(function(c){ return [c[0], c[1] + " " + c[0] + "lm"]; }), rec.lm, function(v){ change(function(x){ x.lm = v; }); body(); });
+    chips(bd, "光の色", KC.map(function(c){ return [c[0], c[1]]; }), rec.k, function(v){ change(function(x){ x.k = v; }); body(); });
+    chips(bd, "明るさを変える（調光）", [[0, "なし"], [1, "あり（調光スイッチ）"]], rec.dim ? 1 : 0, function(v){ change(function(x){ x.dim = v; }); body(); });
+  } else {
+    chips(bd, TY[rec.ty].w === "floor" && rec.ty !== "foot" ? "仕上げ（段・家具の見える面）" : "幕板の仕上げ", Object.keys(FIN).map(function(k){ return [k, FIN[k][0]]; }), rec.fin || "c", function(v){ change(function(x){ x.fin = v; }); body(); });
+    chips(bd, "この間接照明", [[1, "あり"], [0, "なし（見積から外す）"]], rec.on === 0 ? 0 : 1, function(v){ change(function(x){ x.on = v; }); body(); });
+    var del = mk("button", GRY + ";margin-top:10px;color:#B91C1C;border-color:#F2C4C4", "この間接照明を消す"); del.type = "button";
+    del.onclick = function(){ if (!confirm("この間接照明を消しますか？（戻すで戻せます）")) return; undo(); var L = list(), i = L.indexOf(rec); if (i >= 0) L.splice(i, 1); saveSoon(); close(true); say("間接照明を消しました（戻すで戻せます）"); };
+    bd.appendChild(del);
+  }
+}
+function catPick(){   /* じゅうちゃんのカタログ（group "間接照明"）から品を選ぶ */
+  var C = window.CAT705; if (!C || !C.loadIndex){ say("カタログを読めませんでした"); return; }
+  C.loadIndex().then(function(ix){
+    var fs = arr(ix).filter(function(e){ return e && e.group === "間接照明"; });
+    if (!fs.length){ say("間接照明のカタログは、まだ届いていません（今は仮の3種類で計算しています）"); return; }
+    return Promise.all(fs.map(function(e){ return C.loadFile(e.file).then(function(j){ return { e: e, j: j }; }).catch(function(){ return null; }); })).then(function(L){
+      if (!P0) return; var bd = P0.bd; bd.innerHTML = ""; bd.appendChild(mk("div", "font-size:12px;font-weight:800;color:var(--sub,#5B6673);margin:4px 0", "カタログの間接照明（押すと決まります）"));
+      L.filter(Boolean).forEach(function(o){ var j = o.j || {}, pk = arr(j.pick), cn = function(id, v){ var p = pk.filter(function(q){ return q.id === id; })[0], q = p && arr(p.values).filter(function(x){ return x.id === v; })[0]; return q || {}; };
+        bd.appendChild(mk("div", "font-size:12.5px;font-weight:800;margin:8px 0 4px", (j.makerName || j.maker || "") + "　" + (j.seriesName || j.series || "")));
+        var row = mk("div", "display:flex;gap:6px;flex-wrap:wrap");
+        arr(j.base).filter(function(b){ return b && (b.part || "器具") === "器具" && b.teika > 0 && (b.len > 0 || b.perM > 0); }).slice(0, 60).forEach(function(b){
+          var ct = cn("colorTemp", b.colorTemp), bm = cn("beam", b.beam), t = (ct.name || "") + " " + (bm.name || "") + " " + (b.len ? "L" + b.len : "1m") + "・" + yen(b.teika) + "円";
+          var bb = mk("button", CHIP, t); bb.type = "button";
+          bb.onclick = function(){ change(function(x){ x.cat = { file: o.e.file, maker: j.makerName || j.maker || "", mk: j.maker || "", hinban: b.hinban, teika: b.teika, len: b.len || 0, perM: b.perM || 0, lm: b.lm || 0, lmPerM: b.lmPerM || 0, deg: bm.deg || b.deg || 0, psu: b.psu || "", maxRun: b.maxRun || 0 }; if (ct.k) x.k = ct.k >= 4500 ? 5000 : ct.k >= 3200 ? 3500 : 2700; }); body(); };
+          row.appendChild(bb); });
+        bd.appendChild(row); });
+    });
+  }).catch(function(){ say("カタログを読めませんでした"); });
+}
+function to3d(rec){
+  var R3 = window.RITTAI; if (!R3 || !R3.open){ say("立体を開けませんでした"); return; }
+  close(true); try { if (window.ZUMEN && ZUMEN.isOpen && ZUMEN.isOpen() && typeof ZUMEN.close === "function"){} } catch(e){}
+  Promise.resolve(R3.open()).then(function(res){ if (res && res.ok === false) return; try { if (rec.room) R3.jump(rec.room); } catch(e){} try { R3.kan.night(true); R3.kan.refresh(); } catch(e){} setTimeout(function(){ open(rec.id, "3d"); }, 300); });
+}
+
+/* ---------- 形を選ぶ（新しく付ける・付いている物を直す） ---------- */
+function chooser(ctx, where, roomId, p, M, wallId){
+  var h = host(ctx), root = mk("div", "display:flex;flex-direction:column;gap:6px;padding:8px 10px;background:#fff;color:var(--ink,#18202A)"), room = roomOf(M, roomId); root.id = "kan1140pick";
+  var top = mk("div", "display:flex;gap:6px;align-items:center"); top.appendChild(mk("div", "flex:1 1 auto;font-size:14px;font-weight:800", (room && (room.disp || room.name) ? (room.disp || room.name) + "の" : "") + "間接照明"));
+  var bc = mk("button", GRY, "閉じる"); bc.type = "button"; bc.onclick = function(){ h.unmount(); }; top.appendChild(bc); root.appendChild(top);
+  var ex = near(M, p, roomId);
+  if (ex.length){ root.appendChild(mk("div", "font-size:12px;font-weight:700;color:var(--sub,#5B6673)", "付いている物を直す")); var r0 = mk("div", "display:flex;gap:6px;flex-wrap:wrap");
+    ex.slice(0, 3).forEach(function(rec){ var b = mk("button", CHIP + CHON, TY[rec.ty].n + (rec.on === 0 ? "（なし）" : "")); b.type = "button"; b.dataset.on = "1"; b.onclick = function(){ h.unmount(); open(rec.id, ctx); }; r0.appendChild(b); }); root.appendChild(r0); }
+  root.appendChild(mk("div", "font-size:12px;font-weight:700;color:var(--sub,#5B6673)", "新しく付ける（形を選ぶと、この壁の端から端まで付きます）"));
+  var grid = mk("div", "display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px");
+  var order = ORDER.slice().sort(function(a, b){ return (TY[b].w === where) - (TY[a].w === where); });
+  order.forEach(function(k){ var b = mk("button", "min-height:52px;padding:6px 8px;border-radius:10px;border:1px solid " + (TY[k].w === where ? "var(--ai,#2563B0)" : "var(--line,#DCE3EB)") + ";background:#fff;font:inherit;text-align:left;color:var(--ink,#18202A)"); b.type = "button";
+    if (TY[k].w === where) b.dataset.hl = "1"; b.appendChild(mk("div", "font-size:13px;font-weight:800", TY[k].n)); b.appendChild(mk("div", "font-size:11px;color:var(--sub,#5B6673);line-height:1.35", TY[k].d));
+    b.onclick = function(){ var rec = make(k, roomId, p, M, wallId); h.unmount(); if (rec){ say(TY[k].n + "を付けました。下の帯で寸法・ライトを決めます"); open(rec.id, ctx); } }; grid.appendChild(b); });
+  root.appendChild(grid); h.mount(root);
+}
+function placeAt(p){   /* 平面図［置く］→間接照明→タップ */
+  var M = mado(); if (!M || !M.ok){ say("図面を読めませんでした"); return { ok: false, why: "msg" }; }
+  var room = roomAtPt(M, p), fc = faceNear(M, p, room ? room.id : null); if (!fc || fc.d > 1500){ say("付けたい部屋の壁の近くをタップしてください"); return { ok: false, why: "msg" }; }
+  chooser("plan", "", fc.f.room || (room && room.id), p, M);
+  return { ok: false, why: "msg" };
+}
+function from3d(h, pt){   /* 立体で壁・天井・床をタップ→帯の［間接照明］ */
+  var M = mado(); if (!M || !M.ok || !h){ say("家のデータを読めませんでした"); return false; }
+  var p = pt || [h.x, h.y], room = h.room || ((roomAtPt(M, p) || {}).id) || null;
+  chooser("3d", h.kind, room, p, M, h.kind === "wall" ? h.wall : null); return true;
+}
+
+/* ---------- 平面図の記号：造作の外形（天井に付く物は破線）と LED の線（一点鎖線） ---------- */
+function plan(g){
+  if (!g) return; var L = list(); if (!L.length) return; var M = mado(), NS = "http://www.w3.org/2000/svg", gg = document.createElementNS(NS, "g"); gg.setAttribute("class", "zsym kan1140"); g.appendChild(gg);
+  var E = function(tag, at){ var e = document.createElementNS(NS, tag); for (var k in at) e.setAttribute(k, at[k]); gg.appendChild(e); return e; };
+  L.forEach(function(rec){ var r = null; try { r = resolve(rec, M, true); } catch(e){} if (!r) return;
+    var P = function(x, u){ return [r.A[0] + r.e[0] * u + r.n[0] * x, r.A[1] + r.e[1] * u + r.n[1] * x]; }, f = r.G.foot, a = P(0, 0), b = P(0, r.len), c = P(f, r.len), d = P(f, 0), lx = r.G.L.x, la = P(lx, 0), lb = P(lx, r.len);
+    E("path", { d: "M" + [a, b, c, d].map(function(q){ return q[0].toFixed(1) + " " + q[1].toFixed(1); }).join("L") + "Z", fill: rec.on === 0 ? "none" : "rgba(245,197,24,.10)", stroke: "#5B6673", "stroke-width": ".8", "stroke-dasharray": r.top ? "6 4" : "none" });
+    if (rec.on !== 0) E("line", { x1: la[0].toFixed(1), y1: la[1].toFixed(1), x2: lb[0].toFixed(1), y2: lb[1].toFixed(1), stroke: "#D08A00", "stroke-width": "1.4", "stroke-dasharray": "10 3 2 3" });
+  });
+}
+
+/* ---------- 見積：■ 間接照明 ---------- */
+function put(C){
+  if (!C || !Array.isArray(C.rows)) return; var L = list().filter(function(r){ return r && r.on !== 0; }); if (!L.length) return;
+  var M = mado(), q = {}, nm = {}, sp = {}, out = [];
+  var addQ = function(key, v, label, note){ if (!(v > 0)) return; q[key] = (q[key] || 0) + v; if (label) nm[key] = label; if (note){ sp[key] = sp[key] || []; if (sp[key].indexOf(note) < 0) sp[key].push(note); } };
+  var cat = [];
+  L.forEach(function(rec){ var r = resolve(rec, M, true); var m = r ? r.len / 1000 : (+rec.len || 0) / 1000; if (!(m > 0)) return; var T0 = TY[rec.ty];
+    addQ("kanT1140" + rec.ty, m, null, T0.n); addQ("kanM1140" + rec.ty, m, null, T0.n); addQ(finOf(rec)[3], m, null, T0.n);
+    if (rec.cat && rec.cat.teika > 0){ var c = rec.cat, per = c.perM > 0 ? c.perM : c.teika / Math.max(.1, c.len / 1000), rate = 65; try { if (typeof tkRatePct379 === "function") rate = tkRatePct379(c.mk || c.maker, "照明") || 65; } catch(e){} cat.push({ c: c, m: m, per: per, rate: rate }); }
+    else addQ((LT[rec.led] || LT.tape).key, m, null, (LT[rec.led] || LT.tape).s + " " + lmOf(rec) + "lm/m");
+    if (!(rec.cat && rec.cat.psu === "内蔵")) addQ("kanP1140", Math.max(1, Math.ceil(m * 1000 / ((rec.cat && rec.cat.maxRun) || 5000))), null, "LED " + (rec.cat && rec.cat.maxRun ? rec.cat.maxRun / 1000 : 5) + "mごとに1台");
+    addQ("kanE1140", 1); addQ("kanW1140", 6, null, "1か所6m（スイッチ・電源まで。仮）"); if (rec.dim) addQ("kanD1140", 1);
+  });
+  var add = function(key, unit){ var v = q[key]; if (!(v > 0)) return; var w = workP(key), qq = unit === "m" ? Math.round(v * 100) / 100 : v, name = ""; try { name = (WORK.filter(function(x){ return x[0] === key; })[0] || [])[1] || key; } catch(e){ name = key; }
+    out.push({ name: name.replace(/（仮）$/, ""), spec: qq + unit + " × " + yen(w.p) + "円" + (sp[key] ? "（" + sp[key].join("・") + "）" : ""), qty: "", cost: qq * w.p, avg: w.avg, miss: !w.p, fix: { kind: "work", key: key }, q: qq }); };
+  ORDER.forEach(function(k){ add("kanT1140" + k, "m"); });
+  ORDER.forEach(function(k){ add("kanM1140" + k, "m"); });
+  ["kanF1140c", "kanF1140w", "kanF1140b", "kanL1140tape", "kanL1140line", "kanL1140narrow"].forEach(function(k){ add(k, "m"); });
+  cat.forEach(function(o){ var cost = o.m * o.per * o.rate / 100; out.push({ name: "間接照明 LED " + (o.c.maker || "") + " " + (o.c.hinban || ""), spec: (Math.round(o.m * 100) / 100) + "m × 定価" + yen(o.per) + "円/m × 掛率" + o.rate + "%", qty: "", cost: cost, avg: cost, miss: false, q: o.m }); });
+  add("kanP1140", "台"); add("kanE1140", "か所"); add("kanW1140", "m"); add("kanD1140", "か所");
+  if (!out.length) return;
+  var at = -1; C.rows.forEach(function(r, i){ if (at < 0 && r && r.grp && /諸経費|交通費|近隣/.test(r.grp)) at = i; }); if (at < 0) at = C.rows.length;
+  Array.prototype.splice.apply(C.rows, [at, 0, { grp: "■ 間接照明" }].concat(out));
+  C.genka = (C.genka || 0) + out.reduce(function(a, r){ return a + (r.cost || 0); }, 0);   /* 諸経費（％）の元にも入れる */
+}
+
+window.KAN1140 = { v: 1, TY: TY, PS: PS, ORDER: ORDER, placeAt: placeAt, from3d: from3d, open: open, close: close, runs: runs, resolve: resolve, plan: plan, put: put, list: list, make: make,
+  geo: geo, samp: samp, judge: judge, isOpen: function(){ return !!P0; } };
+})();

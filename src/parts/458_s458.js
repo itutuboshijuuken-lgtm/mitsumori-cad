@@ -163,6 +163,7 @@
       if (where === "wall" && window.ZOU935 && ZOU935.open){ nfx++; btn(fx, "巾木", GRY + ";flex:1 1 0", function(){ hbRoom1128(h); }); }   /* CAD-1122：巾木（種類・高さ・厚み・色をカタログの商品から） */
       if (where === "floor" && h.step && window.ZOU935){ nfx++; btn(fx, "上がり框", GRY + ";flex:1 1 0", function(){ closeBand(); ZOU935.open("kamachi", function(){ try { RITTAI.sync(); } catch(e){} }); }); btn(fx, "玄関巾木", GRY + ";flex:1 1 0", function(){ closeBand(); ZOU935.open("genkanHaba", function(){ try { RITTAI.sync(); } catch(e){} }); }); }   /* CAD-1127：段を触った時は框・玄関巾木 */
       if (where === "wall" && window.ZOU935){ nfx++; btn(fx, "回り縁", GRY + ";flex:1 1 0", function(){ maw1127(h); }); }
+      if (window.KAN1140 && KAN1140.from3d){ nfx++; btn(fx, "間接照明", GRY + ";flex:1 1 0", function(){ var pt = ptOf(h); closeBand(); KAN1140.from3d(h, pt); }); }   /* CAD-1141：間接照明（形を選ぶ→断面の絵で寸法・ライト。立体は夜に） */
       if (where === "floor"){ var dn24 = doorNear1124(h); if (dn24){ nfx++; btn(fx, "ドアの下", GRY + ";flex:1 1 0", function(){ foot1124(dn24.id, h); }); } }   /* CAD-1125：なしにしたドアでも、近くの床を触れば見切り・敷居を出せる */
       if (nfx){ b.appendChild(mk("div", "font-size:11px;font-weight:700;color:var(--sub,#5B6673)", "この" + nm + "を直す")); b.appendChild(fx); }
     });

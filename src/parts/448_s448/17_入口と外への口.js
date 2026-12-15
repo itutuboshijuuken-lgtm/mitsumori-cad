@@ -148,6 +148,7 @@
       at: function(cx, cy){ var ry = sotoRay(cx, cy), f = ry ? sotoFaceAt(ry) : null; return f ? { id: f.face.id, u: f.u, z: f.z } : null; },   /* 検査用：その点の外の面 */
       tap: function(cx, cy){ return sotoTap(cx, cy); } },
     outside: outInfo,   /* 検査用（CAD-688）：外まわり（地面・基礎・塀など）の外形 */
+    kan: { refresh: function(){ return kanBuild1140(); }, night: function(on){ if (on !== undefined) kanNightSet1140(on, false); return KN1140.on; }, state: function(){ return { on: KN1140.on, n: KN1140.g ? KN1140.g.children.length : 0, bounce: Math.round(KN1140.bounce * 1000) / 1000 }; } },   /* CAD-1141：間接照明の作り直し・［夜］ */
     /* 床の高さ（CAD-687） */
     level: function(x, y){ return MODEL ? lvOf(MODEL, x, y) : null; },                        /* その点の床の高さ（FL＝0、mm） */
     step: function(v){ if (v !== undefined){ setDh(v); renderNow(); } return dhGet(); },    /* 土間の下がり（mm）。数を渡すと替える */

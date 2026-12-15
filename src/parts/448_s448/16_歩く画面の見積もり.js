@@ -40,6 +40,7 @@
   function afterModel(){ est919Soon(); if (SQ) try { sqSync(); } catch(e){ warn("引っ張って決める道具の取り直しで、うまくいきませんでした", e); } try { selSync910(); } catch(e){ warn("触った物の枠の取り直しで、うまくいきませんでした", e); }   /* 家が変わった後：足あと・扉・小さい図面を作り直す */
     NODES = MODEL ? MODEL.nodes : []; DOORS = []; hereNode = -1;
     try { outBuild(); } catch(e){ warn("外まわりを作れませんでした", e); }
+    try { kanBuild1140(); } catch(e){ warn("間接照明を作れませんでした", e); }   /* CAD-1141 */
     Object.keys(UNITS).forEach(function(k){ var o = UNITS[k].obj; if (o && o.userData.door) DOORS.push(o.userData.door); });
     if (VIEW === "top"){ if (MODEL) topFit(); ceilShow(false); }
     if (!MODEL){ footBuild(); mapDraw(); joyShow(); }

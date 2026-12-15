@@ -166,6 +166,7 @@
     if (!sun || !hemi) return;
     var L = QUAL !== "hq" ? LIT.lt : CEILON ? LIT.eye : LIT.top;
     hemi.intensity = L[0]; sun.intensity = L[1]; if (fill){ fill.intensity = L[2]; fill.visible = L[2] > 0; }   /* 使わない時は光の数に入れない（「軽い」は今までと同じ重さ） */
+    try { kanNight1140(); } catch(e){ warn("夜の明かりで、うまくいきませんでした", e); }   /* CAD-1141：［夜］ */
   }
   function envSet(m, mk){   /* 材料ごとに、映り込みの絵と強さを持たせる（three の版に左右されない形） */
     if (!m || !m.isMeshStandardMaterial) return;

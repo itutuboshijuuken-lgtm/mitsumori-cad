@@ -811,7 +811,7 @@
 
   /* ===== 5c0. 置く：何を置くか（大きいボタン。選んだら閉じる） ===== */
   var PUTS = [
-    ["照明", [["lt", "down", "ダウンライト（DL）"], ["lt", "ceil", "シーリング（CL）"], ["lt", "rail", "ライティングレール"], ["fx", "pendant", "ペンダントライト"], ["fx", "spot", "スポットライト"], ["fx", "duct", "ダクトレール"], ["fx", "indirect", "間接照明"], ["fx", "sconce", "壁付け照明"]]],
+    ["照明", [["lt", "down", "ダウンライト（DL）"], ["lt", "ceil", "シーリング（CL）"], ["lt", "rail", "ライティングレール"], ["fx", "pendant", "ペンダントライト"], ["fx", "spot", "スポットライト"], ["fx", "duct", "ダクトレール"], ["kan", "kan", "間接照明"], ["fx", "sconce", "壁付け照明"]]],
     ["電気", [["fx", "aircon", "エアコン（室内機）"], ["fx", "outlet", "コンセント"], ["fx", "usb", "USBコンセント"], ["fx", "switch", "スイッチ"], ["fx", "dimmer", "調光スイッチ"], ["fx", "sensor", "人感センサー"], ["fx", "tv", "テレビ端子"], ["fx", "lan", "LAN端子"], ["fx", "doorphone", "テレビドアホン"], ["fx", "panel", "分電盤"], ["fx", "alarm", "火災警報器"], ["tk", "acout", "エアコン用コンセント（天井）"]]],
     ["壁の仕上げ", [["fx", "accent", "アクセントクロス"], ["fx", "board", "板張り"], ["fx", "tile", "タイル仕上げ"], ["fx", "eco", "エコカラット"], ["fx", "kpanel", "キッチンパネル"], ["fx", "shikkui", "漆喰"], ["fx", "waist", "腰壁"], ["fx", "under", "下地補強"], ["fx", "demo", "壁の一部を剥がす"]]],
     ["造作", [["fx", "niche", "ニッチ"], ["fx", "kuri", "くりぬき"], ["fx", "counter", "カウンター"], ["fx", "cshelf", "カウンター棚"], ["fx", "shelf", "可動棚"], ["fx", "pipe", "ハンガーパイプ"], ["fx", "mirror", "姿見"], ["tk", "makura", "枕棚"], ["tk", "chudan", "中段棚"]]],
@@ -945,7 +945,8 @@
     return true;
   }
   function pick2put(){
-    if (dotPlace()) return;   /* CAD-780：緑の点がある時は、まずそこに置く（そのあとは続けて置ける） */
+    if (dotPlace()) return;
+    if (spec.put === "kan"){ say("間接照明：付けたい壁の近く（部屋の中）をタップしてください。形を選ぶと、その壁の端から端まで付きます"); return; }   /* CAD-1141 */   /* CAD-780：緑の点がある時は、まずそこに置く（そのあとは続けて置ける） */
     var where = (!spec.put || spec.put === "fx") ? (fxType(spec.k) === "wall" ? "貼りたい壁の面をタップ" : "置きたい壁をタップ") : "置きたい所をタップ";
     say(spec.label + "：" + where + "してください（続けて置けます。置いた物はつかんで動かせます" + (!spec.put ? "・ドアはタップで向きが変わります" : "") + "）");
   }
@@ -1020,7 +1021,7 @@
       var t = tapP; tapP = null;
       if (e.type !== "pointerup" || Date.now() - t.t > 500) return;
       var p = toPlan(e); if (!p) return;
-      var r = !spec.put ? place(p) : spec.put === "lt" ? placeLt(p) : spec.put === "fx" ? placeFx(p) : placeTk(p);
+      var r = !spec.put ? place(p) : spec.put === "lt" ? placeLt(p) : spec.put === "fx" ? placeFx(p) : spec.put === "kan" ? kanAt1140(p) : placeTk(p);
       if (!r.ok && r.why !== "clash" && r.why !== "msg" && window.WHY724) say((spec.label || "") + "は置けません：" + WHY724(r.why));   /* CAD-725：置けない時は必ず理由 */
       if (r.ok || r.why !== "far") setTimeout(function(){ try { var z = zumen(); if (z) z.select(t.sel); } catch(x){} }, 0);
     }
@@ -1130,6 +1131,7 @@
     if (okMsg) say(okMsg);
     return { ok: true, r: r };
   }
+  function kanAt1140(p){ try { return window.KAN1140 ? KAN1140.placeAt(p) : { ok: false, why: "msg" }; } catch(e){ warn("間接照明", e); return { ok: false, why: "msg" }; } }   /* CAD-1141：間接照明は、形を選ぶ帯を出す（記録は S.kan1140） */
   function placeLt(p){
     if (!appOk()) return { ok: false };
     return wr([{ op: "add", list: "lights", k: spec.k, x: p[0], y: p[1] }]);
@@ -1446,7 +1448,7 @@
     clashOf: function(id){ return clashOf(id); },
     clashMsg: clashMsg, fxWhyAt: fxWhyAt,
     acc829: function(p, pat){ return acc829(p, pat); },
-    placeAt: function(x, y){ if (!A || tool !== "put" || !spec) return { ok: false }; var p = [x, y]; return !spec.put ? place(p) : spec.put === "lt" ? placeLt(p) : spec.put === "fx" ? placeFx(p) : placeTk(p); },
+    placeAt: function(x, y){ if (!A || tool !== "put" || !spec) return { ok: false }; var p = [x, y]; return !spec.put ? place(p) : spec.put === "lt" ? placeLt(p) : spec.put === "fx" ? placeFx(p) : spec.put === "kan" ? kanAt1140(p) : placeTk(p); },
     moveSash: function(i, wallId, pos, host){ return moveTo(i, { wall: wallId, pos: pos, host: host }); }, flip: function(i){ return flipAt(i); },
     eraCands: function(x, y){ return cands59([x, y]).map(function(c){ return { t: c.t, i: c.i, name: name59(c) }; }); },   /* CAD-1092：検査用 */
     tapAt: function(x, y){ if (!A || tool !== "era") return { ok: false }; var pk = cands59([x, y])[0]; return pk ? delThing(pk) : { ok: false, why: "nothing" }; }

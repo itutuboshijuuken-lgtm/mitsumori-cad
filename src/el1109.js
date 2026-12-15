@@ -273,6 +273,7 @@ function put(C){
     add("eR1109", "電気 リフォームの通線の手間（今の壁・床下・天井裏に通す）", R.rw, "か所", R.rw + "か所"); }
   if (!out.length) return;
   /* 見積の画面は「上の見出し」で工事を分けるので、電気の行のすぐ後ろに入れる（最後に足すと諸経費の見出しの下に入ってしまう）。階が2つ以上の時は、最後に自分の見出しを付けて足す */
+  C.genka = (C.genka || 0) + out.reduce(function(a, r){ return a + (r.cost || 0); }, 0);   /* CAD-1141：諸経費（％）の元にも入れる（今までは入っていなかった） */
   if (Array.isArray(S.fl) && S.fl.length > 1){ C.rows.push({ grp: "■ 電気の配線（全部の階）" }); out.forEach(function(r){ C.rows.push(r); }); return; }
   var EK = /^(eT1109|eW1109|tConsent|fxSwitch|ltDown|ltCeil|ltRail|fxSconce|acOutlet|fxUsb|fxSensor|fxDimmer|ePanel|eKae|eHik|eIsetsu|eLight|eTekkyo|fxPanel|denkiHik478)/, at = -1;
   C.rows.forEach(function(r, i){ if (r && !r.grp && r.fix && EK.test(String(r.fix.key || ""))) at = i; });

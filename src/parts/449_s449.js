@@ -378,7 +378,8 @@
         FP2.segs(q.k, Math.min.apply(null, xs), Math.min.apply(null, ys), Math.max.apply(null, xs), Math.max.apply(null, ys), 1).forEach(function(sg){ d2 += "M" + sg[0].toFixed(1) + " " + sg[1].toFixed(1) + "L" + sg[2].toFixed(1) + " " + sg[3].toFixed(1); });
         if (d2) line(S("g", { "clip-path": "url(#" + id + ")" }, gFl789), d2, FP2.color, .5); }); }
     } catch(eF2){ warn("床の柄", eF2); }   /* CAD-789：床の柄（壁・記号の下） */
-    try { if (window.ZSYM) window.ZSYM.fill(gSym, L); } catch(eS){ warn("記号", eS); }   /* CAD-669：設備・電気の記号の段（壁と文字の下、選んだ部屋の色の上） */
+    try { if (window.ZSYM) window.ZSYM.fill(gSym, L); } catch(eS){ warn("記号", eS); }
+    try { if (window.KAN1140) window.KAN1140.plan(gSym); } catch(eK){ warn("間接照明の記号", eK); }   /* CAD-1141：間接照明（造作の外形・LED の一点鎖線） */   /* CAD-669：設備・電気の記号の段（壁と文字の下、選んだ部屋の色の上） */
     L.chains.forEach(function(c){ dC += "M" + c[0].toFixed(1) + " " + c[1].toFixed(1) + "L" + c[2].toFixed(1) + " " + c[3].toFixed(1); });
     line(g, dC, SUB, .6, [10, 3, 2, 3]);
     L.walls.forEach(function(w){ dW[w.st] += pts(w.p); });
