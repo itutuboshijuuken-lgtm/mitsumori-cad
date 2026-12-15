@@ -1175,7 +1175,9 @@
     if (nw.w.form === "open"){ say("壁の無い辺には付けられません"); return { ok: false, why: "open" }; }
     var typ = fxType(spec.k), c = { op: "add", list: "fx", k: spec.k, wall: nw.w.id };
     if (nw.w.t === "p") c.side = sideOf(nw.w, p);
-    if (typ === "wall"){ var rm829 = roomOfFace829(nw, p); if (rm829 != null) c.room = "r" + rm829; }   /* CAD-829：アクセントは、触った側の部屋の面だけ（壁が部屋をまたいでも、隣の部屋まで貼らない） */
+    var rf47 = roomOfFace829(nw, p);   /* CAD-1148：ユニットバスの中の壁は、手すり・タオル掛けだけ（メーカーのパネルなので、コンセント・スイッチ・クロスなどは付かない） */
+    if (rf47 != null && window.isUbRoom1147 && isUbRoom1147("r" + rf47) && !/^(rail|towel)$/.test(spec.k)){ var m47 = "ユニットバスの中の壁はメーカーのパネルなので、" + (spec.label || "これ") + "は付けられません。手すり・タオル掛けだけ付けられます（コンセント・スイッチは脱衣所の側の壁に）"; say("⚠ " + m47); return { ok: false, why: "msg", msg: m47 }; }
+    if (typ === "wall"){ var rm829 = rf47; if (rm829 != null) c.room = "r" + rm829; }   /* CAD-829：アクセントは、触った側の部屋の面だけ（壁が部屋をまたいでも、隣の部屋まで貼らない） */
     if (typ === "pt"){ c.u = Math.round(nw.t * nw.L); if (FXZ[spec.k] != null) c.z = FXZ[spec.k]; }
     if (spec.k === "aircon") c.z = acZ762(nw.w, c.u);   /* CAD-762：天井から80下げた所に本体の上。窓・ドアの上なら枠にかからない高さ */
     else if (typ !== "wall") c.at = { u: Math.round(nw.t * nw.L) };   /* 線・面の物：今の決まりの長さで、タップした所が真ん中 */

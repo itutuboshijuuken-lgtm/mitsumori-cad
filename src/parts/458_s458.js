@@ -129,8 +129,8 @@
     });
   }
   function cands(h, tray){   /* CAD-847：平面図と同じ並び（見出し：この〇〇に付ける［＋付ける］／この〇〇を直す）。［付ける］の並びは、押す＝青い印の所・引っぱる＝離した所 */
-    var where = h.kind, nm = W(where);
-    if (where === "wall" && !tray && isFinite(h.z) && window.ZOU935 && ZOU935.open){   /* CAD-1122：巾木の所（床から巾木の高さ＋30まで）を触ったら、巾木を選ぶ画面 */
+    var where = h.kind, nm = W(where), ub47 = !!(h.room && window.isUbRoom1147 && isUbRoom1147(h.room));   /* CAD-1148：ユニットバスの中（翔伍 12/15「風呂でもできてしまうよ」） */
+    if (where === "wall" && !tray && !ub47 && isFinite(h.z) && window.ZOU935 && ZOU935.open){   /* CAD-1122：巾木の所（床から巾木の高さ＋30まで）を触ったら、巾木を選ぶ画面 */
       var hb22 = 60; try { var c22 = S.zou936 && S.zou936.habaki; if (c22 && +c22.H > 0) hb22 = +c22.H; } catch(e){}
       if (h.z - (h.lv || 0) <= hb22 + 30){ hbRoom1128(h); return; }   /* CAD-1129：巾木を触った＝この部屋の巾木 */
       var mw27 = 22; try { var c27 = S.zou936 && S.zou936.mawaribuchi; if (c27 && +c27.H > 0) mw27 = +c27.H; } catch(e){}
@@ -143,6 +143,7 @@
       if (where === "wall"){ var why734 = ""; try { why734 = KAKU2.fxWhyAt ? KAKU2.fxWhyAt(ptOf(h)) : ""; } catch(e){} if (why734) b.appendChild(mk("div", "font-size:12.5px;line-height:1.45;color:#B91C1C;font-weight:700;background:#FDECEC;border-radius:8px;padding:6px 8px", why734)); }
       try { var vw = RITTAI.view(); if (where === "floor" && h.room && vw && vw !== "eye"){ var r0 = mk("div", "display:flex;gap:6px"); btn(r0, "ここへ降りる（部屋の中を見る）", BTN.replace("flex:1 1 0", "flex:1 1 auto") + ";background:#2563B0;color:#fff", function(){ closeBand(); try { RITTAI.view("eye"); setTimeout(function(){ try { RITTAI.jump(h.room); } catch(e){} }, 850); } catch(e){} }); b.appendChild(r0); } } catch(e){}   /* CAD-727 */
       var top = window.KOHO ? KOHO.cands({ where: where, room: h.name || "", mode: isRf() ? "rf" : "zo" }) : [];
+      if (ub47) top = top.filter(function(it){ return it[0] === "fx" ? /^(rail|towel)$/.test(it[1]) : !(it[0] === "tk" && it[1] === "floor"); });   /* CAD-1148：ユニットバスの中に付く物だけ */
       if (tray){
         b.appendChild(mk("div", "font-size:11px;font-weight:700;color:var(--sub,#5B6673)", (function(){ var mc = window.RITTAI && RITTAI.myCol ? RITTAI.myCol() : null; return "押すと" + (mc ? mc.n : "青い") + "印の所に付きます。引っぱると、離した所に付きます"; })()));
         var r = mk("div", ""); r.className = "p847tray";
@@ -157,6 +158,7 @@
       }
       b.appendChild(mk("div", "font-size:11px;font-weight:700;color:var(--sub,#5B6673)", "この" + nm + "に付ける"));
       var pb = document.createElement("button"); pb.type = "button"; pb.className = "p847put"; var mc869 = window.RITTAI && RITTAI.myCol ? RITTAI.myCol() : null; pb.innerHTML = '＋ 付ける<span style="font-size:11.5px;font-weight:700;color:' + (mc869 ? mc869.c : "#2563B0") + ';margin-left:6px">■ ' + (mc869 ? mc869.n + "の" : "青い") + '印の所</span>'; pb.onclick = function(){ cands(h, true); }; b.appendChild(pb);
+      if (ub47){ b.appendChild(mk("div", "font-size:12px;line-height:1.45;color:var(--sub,#5B6673);background:#F3F5F8;border-radius:8px;padding:6px 8px", "ユニットバスの中は、メーカーのパネル（壁・天井・床）です。仕上げ・巾木・回り縁・間接照明は付けられません（手すり・タオル掛けは［＋付ける］から）")); return; }   /* CAD-1148：直す物（仕上げ・巾木・回り縁・間接照明）は出さず、理由を出す */
       var fx = mk("div", "display:flex;gap:6px;align-items:center;width:100%"), nfx = 0;
       if (where === "ceil" && window.WCAT828 && WCAT828.pick){ nfx++; btn(fx, "仕上げ", GRY + ";flex:1 1 0", function(){ var pt = ptOf(h); closeBand(); ceilFin839(pt, h.name || ""); }); }   /* CAD-839：天井の仕上げ */
       if ((where === "wall" || where === "floor") && window.KAKU3 && KAKU3.fin){ nfx++; btn(fx, where === "wall" ? "この面の仕上げ" : "仕上げ", GRY + ";flex:1 1 0", function(){ var pt = ptOf(h); closeBand(); if (where === "wall") KAKU3.fin.wall(pt, { from3d: true }); else KAKU3.fin.floor3d(pt, h.name || ""); watchSync(); }); }   /* CAD-744 */

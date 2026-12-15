@@ -10,7 +10,7 @@
   "use strict";
   if (window.KOHO) return;
   var KIND = [
-    ["wc", /トイレ|便所|ＷＣ|WC/i], ["bath", /浴室|風呂|バス/], ["senmen", /洗面|脱衣|ランドリー/], ["kitchen", /キッチン|台所|ＤＫ|DK|ダイニング/i],
+    ["wc", /トイレ|便所|ＷＣ|WC/i], ["bath", /浴室|風呂|バス|UB|ＵＢ|ユニットバス/i], ["senmen", /洗面|脱衣|ランドリー/], ["kitchen", /キッチン|台所|ＤＫ|DK|ダイニング/i],
     ["genkan", /玄関|土間|ポーチ/], ["storage", /収納|クローゼット|押入|納戸|物入|ＷＩＣ|WIC|パントリー/i], ["hall", /廊下|ホール|階段/],
     ["washitsu", /和室|座敷/], ["living", /リビング|居間|ＬＤＫ|LDK|ＬＤ|LD/i], ["bed", /寝室|洋室|子供|子ども|主寝室|書斎|個室/]
   ];
@@ -18,7 +18,7 @@
   /* 表：部屋の種類ごとに、壁・床・天井で多い順 */
   var T = {
     wall: {
-      wc: ["fx:paper", "fx:towel", "fx:rail"], bath: ["fx:rail", "fx:towel", "fx:outlet"], senmen: ["fx:outlet", "fx:towel", "fx:mirror"],
+      wc: ["fx:paper", "fx:towel", "fx:rail"], bath: ["fx:rail", "fx:towel"] /* CAD-1148：浴室の中にコンセント・姿見は付かない */, senmen: ["fx:outlet", "fx:towel", "fx:mirror"],
       kitchen: ["fx:outlet", "fx:switch", "fx:cshelf"], genkan: ["fx:switch", "fx:doorphone", "fx:rail"], storage: ["fx:pipe", "fx:shelf", "tk:makura"],
       hall: ["fx:switch", "fx:outlet", "fx:rail"], washitsu: ["fx:outlet", "fx:switch", "fx:picrail"], living: ["fx:outlet", "fx:switch", "fx:tv"],
       bed: ["fx:outlet", "fx:switch", "fx:lan"], other: ["fx:outlet", "fx:switch", "fx:rail"]
@@ -68,7 +68,7 @@
     /* CAD-1105（翔伍 12/14「キッチンとか何個もつくもんではないから、キッチン置かれた後は優先して標示しなくていい」）：
        1つしか付かない物は、もう置いてあれば先に出さない（［ほか］からは選べる）。家に1つ＝キッチン・階段・分電盤・ドアホン・床下点検口／部屋に1つ＝便器・浴槽・洗面台・洗濯機パン・下駄箱・手洗い・床下収納 */
     L = L.filter(function(id){ return !have1105(id, ctx.room); });
-    if (L.length < 3){ (w === "wall" ? ["fx:outlet", "fx:switch", "fx:rail"] : up ? ["lt:down", "lt:ceil", "tk:ceil", "tk:pillar"] : ["lt:down", "lt:ceil", "lt:rail", "tk:pillar"]).forEach(function(id){ if (L.indexOf(id) < 0 && !have1105(id, ctx.room)) L.push(id); }); }
+    if (L.length < 3 && !(k === "bath" && w === "wall")){ (w === "wall" ? ["fx:outlet", "fx:switch", "fx:rail"] : up ? ["lt:down", "lt:ceil", "tk:ceil", "tk:pillar"] : ["lt:down", "lt:ceil", "lt:rail", "tk:pillar"]).forEach(function(id){ if (L.indexOf(id) < 0 && !have1105(id, ctx.room)) L.push(id); }); }
     return L.map(find).filter(function(it){ return it && okMode(it, ctx.mode); }).slice(0, 3);
   }
   /* その他：壁＝壁に付く物（fx と 枕棚・中段棚）、床・天井＝照明と設備（tk）。新築ではリフォームだけの物を出さない */
