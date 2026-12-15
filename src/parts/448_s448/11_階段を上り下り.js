@@ -213,7 +213,7 @@
     LOOPACT = act; mv();
     if (act){ renderNow(); LOOP = requestAnimationFrame(loop); } else renderNow();
   }
-  function onMove(){ sotoSync(); doorsAim(); var r = roomOfFp(); if (r && r !== fpRoom){ fpRoom = r; chips(); if (!fovUser) FOVT = fovFor(roomById(r)); } mapDraw(); }
+  function onMove(){ sotoSync(); doorsAim(); var r = roomOfFp(); if (r && r !== fpRoom){ fpRoom = r; chips(); if (!fovUser) FOVT = fovFor(roomById(r)); } try { nlChk1151(); } catch(e){} mapDraw(); }   /* CAD-1151：夜は、入った部屋の器具に光を割り当て直す・外に出たら器具の光を止める */
   function arrive(i){
     if (!fp || !MODEL) return;
     hereNode = (typeof i === "number" && i >= 0) ? i : nodeNear();
@@ -221,7 +221,7 @@
     var r = roomOfFp(); if (r) fpRoom = r; fpPid = MODEL.pid;
     var rm = roomById(fpRoom); if (rm) fp.y = Math.min(EYE, rm.ch - 200) * K;
     if (!fovUser){ FOVT = fovFor(rm); if (!LOOP) fp.fov = FOVT; }
-    sotoSync(); footBuild(); doorsAim(); chips(); mapDraw(); posSave(); kick(); ask();
+    sotoSync(); try { nlChk1151(); } catch(e){} footBuild(); doorsAim(); chips(); mapDraw(); posSave(); kick(); ask();   /* CAD-1151 */
   }
   function jumpTo(x, y, yaw, node){
     if (!fp || !MODEL) return;

@@ -135,7 +135,7 @@
     return tris;
   }
   /* --- 選んだ面の色（塗りつぶし・縦の線・軒の帯）。選び直すたびに、ここだけ作り直す --- */
-  function sotoMat(col, op){ var k = col + ":" + op; if (!SOTO.mats) SOTO.mats = Object.create(null); return SOTO.mats[k] || (SOTO.mats[k] = new T.MeshBasicMaterial({ color: col, transparent: true, opacity: op, depthWrite: false, side: T.DoubleSide, fog: false })); }
+  function sotoMat(col, op){ var k = col + ":" + op; if (!SOTO.mats) SOTO.mats = Object.create(null); if (SOTO.mats[k]) return SOTO.mats[k]; var m = SOTO.mats[k] = new T.MeshBasicMaterial({ color: col, transparent: true, opacity: op, depthWrite: false, side: T.DoubleSide, fog: false }); if (KN1140.on){ m.userData.c1151 = m.color.getHex(); m.color.multiplyScalar(.35); } return m; }   /* CAD-1151：夜は暗く */
   function sotoQuad(P, f, u0, u1, z0, z1, off){
     if (u1 - u0 < 1 || z1 - z0 < 1) return;
     var ax = f.a[0] + f.n[0] * off, ay = f.a[1] + f.n[1] * off, x0 = (ax + f.ux * u0) * K, y0 = (ay + f.uy * u0) * K, x1 = (ax + f.ux * u1) * K, y1 = (ay + f.uy * u1) * K;

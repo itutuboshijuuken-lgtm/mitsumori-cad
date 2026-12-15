@@ -50859,7 +50859,7 @@ body #st2 #zRow button:is(#zUndoBtn,#zRedoBtn):disabled{opacity:.6}
     LOOPACT = act; mv();
     if (act){ renderNow(); LOOP = requestAnimationFrame(loop); } else renderNow();
   }
-  function onMove(){ sotoSync(); doorsAim(); var r = roomOfFp(); if (r && r !== fpRoom){ fpRoom = r; chips(); if (!fovUser) FOVT = fovFor(roomById(r)); } mapDraw(); }
+  function onMove(){ sotoSync(); doorsAim(); var r = roomOfFp(); if (r && r !== fpRoom){ fpRoom = r; chips(); if (!fovUser) FOVT = fovFor(roomById(r)); } try { nlChk1151(); } catch(e){} mapDraw(); }   /* CAD-1151：夜は、入った部屋の器具に光を割り当て直す・外に出たら器具の光を止める */
   function arrive(i){
     if (!fp || !MODEL) return;
     hereNode = (typeof i === "number" && i >= 0) ? i : nodeNear();
@@ -50867,7 +50867,7 @@ body #st2 #zRow button:is(#zUndoBtn,#zRedoBtn):disabled{opacity:.6}
     var r = roomOfFp(); if (r) fpRoom = r; fpPid = MODEL.pid;
     var rm = roomById(fpRoom); if (rm) fp.y = Math.min(EYE, rm.ch - 200) * K;
     if (!fovUser){ FOVT = fovFor(rm); if (!LOOP) fp.fov = FOVT; }
-    sotoSync(); footBuild(); doorsAim(); chips(); mapDraw(); posSave(); kick(); ask();
+    sotoSync(); try { nlChk1151(); } catch(e){} footBuild(); doorsAim(); chips(); mapDraw(); posSave(); kick(); ask();   /* CAD-1151 */
   }
   function jumpTo(x, y, yaw, node){
     if (!fp || !MODEL) return;
@@ -51684,11 +51684,12 @@ body #st2 #zRow button:is(#zUndoBtn,#zRedoBtn):disabled{opacity:.6}
     });
     partsAll.push(acc); var ntri = 0;
     partsAll.forEach(function(ac){ var m = ac.mesh(); if (!m) return; m.traverse(function(o){ if (o.isMesh){ o.castShadow = false; o.renderOrder = 9; } }); ntri += m.userData.tris || 0; G.add(m); });   /* 家の後に描く（壁に隠れる所は、描く手間がかからない）。形は、地面・家のまわり・塀の辺ごとに分ける（視界の外は描かない） */
-    var sky = new T.Mesh(new T.SphereGeometry(150, 40, 20), new T.MeshBasicMaterial({ map: skyTex(), side: T.BackSide, depthWrite: false, fog: false })); sky.material.toneMapped = false; sky.position.set(cx * K, gl * K, cy * K); sky.renderOrder = 10;   /* 空は、不透明な物のいちばん最後（窓の中など、見えている所だけ塗る） */ sky.frustumCulled = false; sky.name = "sky"; G.add(sky);
+    var sky = new T.Mesh(new T.SphereGeometry(150, 40, 20), new T.MeshBasicMaterial({ map: skyTex(), side: T.BackSide, depthWrite: false, fog: false })); sky.material.toneMapped = false; sky.userData.sky1151 = 1; sky.position.set(cx * K, gl * K, cy * K); sky.renderOrder = 10;   /* 空は、不透明な物のいちばん最後（窓の中など、見えている所だけ塗る） */ sky.frustumCulled = false; sky.name = "sky"; G.add(sky);
     G.userData.tris = ntri; G.userData.gl = gl;
     try { G.userData.tris += sotoRoof(G, M); } catch(e){ try { console.warn("[CAD-973]", e); } catch(x){} }   /* CAD-1091：外の見え方の時は、いつも屋根をのせる（sotoRoof） */
     try { G.userData.tris += sotoSkins(G); } catch(e){ warn("2階の外壁を作れませんでした", e); }   /* CAD-1091：階の間・2階の外壁（皮） */   /* CAD-973：屋根と、外壁の上（妻の三角・軒の帯） */
     OUTG = G; scene.add(G);
+    if (KN1140.on) try { nlOut1151(true); } catch(e){}   /* CAD-1151：夜の間に外を作り直しても、空は夜の色 */
     if (KTD980) try { kt980(); } catch(e){}   /* CAD-980：屋根・基礎の見せ方を工程に合わせる */
   }
   function outVis(){
@@ -51732,7 +51733,9 @@ body #st2 #zRow button:is(#zUndoBtn,#zRedoBtn):disabled{opacity:.6}
       if (tg.k === "face"){
         wu = wallD(tg.wall); if (!wu) break;
         rm = tg.room ? roomById(tg.room) : null; off = (tg.side < 0 ? -1 : 1) * (wu.th / 2 + 60);
-        o = { kind: "wall", wall: tg.wall, side: tg.side < 0 ? -1 : 1, room: tg.room || null, u: Math.round((x - wu.a[0]) * wu.ux + (y - wu.a[1]) * wu.uy), z: z, x: x, y: y, lv: lvOf(MODEL, x - wu.uy * off, y + wu.ux * off), ch: rm ? rm.ch : MODEL.ch };
+        var rmid1151 = tg.room || null, dxz1151 = Math.hypot(ray.ray.direction.x, ray.ray.direction.z);   /* CAD-1151（翔伍 12/15 LDKの壁で「UBの間接照明」）：触った面の部屋は、見ている側の部屋。光の筋を15cm戻った所の部屋が札とちがう時は、そちらにする */
+        if (dxz1151 > .05){ var rq1151 = roomAt(MODEL, x - ray.ray.direction.x / dxz1151 * 150, y - ray.ray.direction.z / dxz1151 * 150); if (rq1151 && rq1151.id !== rmid1151){ rmid1151 = rq1151.id; rm = rq1151; } }
+        o = { kind: "wall", wall: tg.wall, side: tg.side < 0 ? -1 : 1, room: rmid1151, u: Math.round((x - wu.a[0]) * wu.ux + (y - wu.a[1]) * wu.uy), z: z, x: x, y: y, lv: lvOf(MODEL, x - wu.uy * off, y + wu.ux * off), ch: rm ? rm.ch : MODEL.ch };
       } else if (tg.k === "floor" || tg.k === "step"){
         rm = (tg.room && roomById(tg.room)) || roomAt(MODEL, x, y);
         o = { kind: "floor", room: rm ? rm.id : null, x: x, y: y, lv: lvOf(MODEL, x, y), step: tg.k === "step" ? 1 : 0 };   /* CAD-1127：step＝段（上がり框）を触った */
@@ -52584,7 +52587,7 @@ body #st2 #zRow button:is(#zUndoBtn,#zRedoBtn):disabled{opacity:.6}
      ・［夜］（下のボタンの列）：空と日ざしを落とし、間接照明の明るさから跳ね返りの光（部屋ぜんたいのほのかな明るさ）を足す。間接照明の帯を開くと自動で夜。
      ・天井を消している時（上から）は、天井に付く物と天井の光は出さない。工程のつまみが仕上げ（8）より前の時は出さない。
      つなぎ：08 の lightSet の最後で kanNight1140()、16 の afterModel で kanBuild1140()、17 の口 RITTAI.kan。保存キーは増やさない（記録は S.kan1140＝外の部材） */
-  var KN1140 = { g: null, on: false, bounce: 0, mats: Object.create(null), bg: 0xe9eef2, envOff: false };
+  var KN1140 = { g: null, on: false, bounce: 0, mats: Object.create(null), bg: 0xe9eef2, envOff: false, dimK: 1, dimO: 1 };   /* CAD-1151：dimK＝間接照明・dimO＝ほかの照明のつまみ（0〜1） */
   function kanGrp1140(){ if (!KN1140.g && scene){ KN1140.g = new T.Group(); KN1140.g.name = "kan1140"; scene.add(KN1140.g); } return KN1140.g; }
   function kanClear1140(){
     var g = KN1140.g; if (!g) return;
@@ -52595,7 +52598,7 @@ body #st2 #zRow button:is(#zUndoBtn,#zRedoBtn):disabled{opacity:.6}
     var pts = s.pts; if (!pts || pts.length < 2) return null;
     var slen = Math.hypot(s.b[0] - s.a[0], s.b[1] - s.a[1]), rows = Math.max(8, Math.min(128, Math.ceil(slen / 25))), cols = (u1 - u0) > 2400 ? 64 : 40, ns = pts.length;
     var c = document.createElement("canvas"); c.width = cols; c.height = rows; var cx = c.getContext("2d"), id = cx.createImageData(cols, rows), d = id.data;
-    var G3 = 1300 * (r.gain || 1), Lx = r.G.L.x, Ly = r.G.L.y, len = r.len, best = 0;
+    var G3 = 1300 * (r.gain || 1) * (KN1140.dimK == null ? 1 : KN1140.dimK), Lx = r.G.L.x, Ly = r.G.L.y, len = r.len, best = 0;
     for (var i = 0; i < rows; i++){
       var j0 = Math.floor(i * (ns - 1) / rows), j1 = Math.max(j0 + 1, Math.floor((i + 1) * (ns - 1) / rows)), e = 0, k = 0;
       for (var j = j0; j <= j1 && j < ns; j++){ e += pts[j][2]; k++; }
@@ -52625,7 +52628,7 @@ body #st2 #zRow button:is(#zUndoBtn,#zRedoBtn):disabled{opacity:.6}
     });
     var sl = new T.Shape(), Lx = G.L.x, Ly = G.L.y; sl.moveTo(Lx - 5, Ly - 4); sl.lineTo(Lx + 5, Ly - 4); sl.lineTo(Lx + 5, Ly + 4); sl.lineTo(Lx - 5, Ly + 4);   /* LED の線 */
     var lg = new T.ExtrudeGeometry(sl, { depth: len, bevelEnabled: false, steps: 1, curveSegments: 1 }); lg.applyMatrix4(mtx());
-    var led = new T.Mesh(lg, new T.MeshBasicMaterial({ color: KN1140.on ? new T.Color(r.hex).multiplyScalar(5) : new T.Color(0xcfd3d6) })); led.userData.kan = r.id; led.userData.top1140 = top; g.add(led);
+    var led = new T.Mesh(lg, new T.MeshBasicMaterial({ color: KN1140.on && !(KN1140.dimK < .02) ? new T.Color(r.hex).multiplyScalar(5 * Math.max(.2, KN1140.dimK == null ? 1 : KN1140.dimK)) : new T.Color(0xcfd3d6) })); led.userData.kan = r.id; led.userData.top1140 = top; g.add(led);
     if (!KN1140.on) return;
     G.S.forEach(function(s){   /* 光の膜（夜だけ） */
       var rm = s.role !== "zo", u0 = rm ? r.u0 : 0, u1 = rm ? r.u1 : len; if (!(u1 - u0 > 50)) return;
@@ -52648,7 +52651,8 @@ body #st2 #zRow button:is(#zUndoBtn,#zRedoBtn):disabled{opacity:.6}
     var fx = 0, ar = 0, rs = Object.create(null);
     L.forEach(function(r){ try { kanRun1140(r, g); fx += r.flux * .55; if (!rs[r.room]){ rs[r.room] = 1; ar += r.area || 0; } } catch(e){ warn("間接照明を作れませんでした", e); } });
     if (KH1144) kanHandsSync1144(L.filter(function(q){ return q.id === KH1144.id; })[0] || null);   /* CAD-1144：寸法が変わったら、立体の矢印も付け直す */
-    KN1140.bounce = ar > 0 ? Math.min(.5, fx / ar * .0007) : 0;   /* 跳ね返り：光の量（lm）× 壁・天井の白さ ÷ 部屋の広さ */
+    KN1140.bounce = ar > 0 ? Math.min(.5, fx / ar * .0007) : 0;
+    if (KN1140.on) try { nlAssign1151(); } catch(e){ warn("夜の明かりを割り当てられませんでした", e); }   /* CAD-1151：家が変わったら、器具の光も割り当て直す */   /* 跳ね返り：光の量（lm）× 壁・天井の白さ ÷ 部屋の広さ */
     kanVis1140(); if (KN1140.on) lightSet(); if (R) R.shadowMap.needsUpdate = true; ask();
     return g.children.length;
   }
@@ -52659,16 +52663,18 @@ body #st2 #zRow button:is(#zUndoBtn,#zRedoBtn):disabled{opacity:.6}
       if (scene.background && scene.background.isColor) scene.background.setHex(KN1140.bg);
       if (R) R.toneMappingExposure = EXPO;
       if (KN1140.envOff){ KN1140.envOff = false; sun.castShadow = QUAL === "hq"; Object.keys(MATS).forEach(function(k){ try { envSet(MATS[k], k); } catch(e){} }); if (R) R.shadowMap.needsUpdate = true; }
+      try { nlNight1151(false); } catch(e){ warn("夜の明かりを消せませんでした", e); }   /* CAD-1151 */
       return;
     }
-    hemi.intensity = .045 + KN1140.bounce; if (R) R.toneMappingExposure = EXPO * 1.25;   /* 夜は目が暗さに慣れた明るさ */ sun.intensity = 0; sun.castShadow = false; if (fill){ fill.intensity = 0; fill.visible = false; }
+    try { nlNight1151(true); } catch(e){ warn("夜の明かりをつけられませんでした", e); }   /* CAD-1151：器具の光・外の色・つまみ */
+    hemi.intensity = .045 + KN1140.bounce * (KN1140.dimK == null ? 1 : KN1140.dimK) + NL1151.bounce; if (R) R.toneMappingExposure = EXPO * 1.25;   /* 夜は目が暗さに慣れた明るさ */ sun.intensity = 0; sun.castShadow = false; if (fill){ fill.intensity = 0; fill.visible = false; }
     if (scene.background && scene.background.isColor) scene.background.setHex(0x0b1018);
     KN1140.envOff = true; Object.keys(MATS).forEach(function(k){ var m = MATS[k]; if (m && m.isMeshStandardMaterial && m.envMap) m.envMapIntensity = .02; });   /* つやに映る「昼の部屋の絵」は夜は消す */
   }
   function kanNightSet1140(on, user){
     on = !!on; if (on === KN1140.on){ kanBtnSync1140(); return on; }
     KN1140.on = on; kanBuild1140(); lightSet(); kanBtnSync1140();
-    if (user) say(on ? "夜にしました（間接照明の光を見られます）" : "昼にもどしました", 1800);
+    if (user) say(on ? "夜にしました（照明と間接照明の光を見られます。下のつまみで明るさを変えられます）" : "昼にもどしました", 2200);
     ask(); return on;
   }
   function kanAt1142(sx, sy, h){   /* CAD-1143：立体で間接照明（造作・LED）を触ったか。壁・天井・床の当たりより手前なら、その id */
@@ -52764,6 +52770,132 @@ body #st2 #zRow button:is(#zUndoBtn,#zRedoBtn):disabled{opacity:.6}
     window.KAN1140.hand3d(KH1144.id, "move", d.i, X, Y); if (e.preventDefault) e.preventDefault();
   }
   function kanUp1144(e){ if (!KH1144 || KH1144.ptr !== e.pointerId) return; KH1144.ptr = null; var d = KH1144.drag; KH1144.drag = null; try { V.cvs.releasePointerCapture(e.pointerId); } catch(x){} if (d && window.KAN1140) window.KAN1140.hand3d(KH1144.id, "end"); if (d && d.moved) try { localStorage.setItem("kan1144hint", "1"); } catch(x){} ask(); }
+  /* ===== CAD-1151：夜を本物に近づける（Opus 12/15）=====
+     翔伍 12/15「外は明るいし、電気ついてるのに暗いし。実際の感じに近づけないと。調光もできるとか、間接照明のときは調光じゃなくても他のライトも仮に調光できるとか」
+     ・外：空の球（14 の sky1151）を夜空の色に。外の面の色（16z の sotoMat）も暗く。窓ガラスのつやは 16y で夜は消している
+     ・器具の光：図面の照明（MODEL の lights＝down・ceil・rail ／ fx＝pendant・spot・sconce・duct）の所に本物の光を置く。
+       ダウンライト＝真下の SpotLight（30°・ぼかし .5）、シーリング＝下向きの広い SpotLight（80°）、ペンダント＝下向きの SpotLight（60°）、
+       レール・ダクトレール・壁のスポット＝細い SpotLight（長い物は長さに沿って2〜3個）、壁付け照明＝PointLight。
+       シーリングとペンダントを点の光（PointLight）にしないわけ：点の光は上にも同じだけ出るので、すぐ上の天井だけが白く飛ぶ（本物は器具が上をさえぎる）
+     ・光の数は決まった数（Spot 12＋Point 6・影なし）を、夜に初めてなった時に1回だけ作る（数が変わると、全部の材料の作り直しが起きて重い）。
+       今いる部屋の器具を先に、近い順に割り当てる。余った光は強さ0。歩いて部屋が変わったら割り当て直す（11 の onMove）。昼は全部0
+     ・明るさ：lm（カタログに無い間は ダウンライト600・シーリング3500・ペンダント800・スポット500・壁付け400）を光度（cd）にして LMK1151 を掛ける。
+       6畳をシーリング3500lmで照らして「普通に明るい夜の部屋」になる所に合わせた。
+     ・照り返し：床や壁に当たって戻る光で、天井と壁の上の方がほんのり明るくなる。今いる部屋の真ん中の床から上向きの広い SpotLight を1つ（Spot の最後の1つ）。
+       強さは部屋の器具の lm の合計の45%。床は照らさない（上向きの光なので、床が二重に明るくならない）。ほかの所の暗がりは、ほのかな明るさ（hemi）を少しだけ
+     ・影を作らない光は壁を通り抜けるので：光の届く距離を器具の部屋の大きさまでにする（となりの部屋・外の地面まで明るくしない）。
+       家の外に出ている間は器具の光を止める（器具の光る面は光ったまま＝窓から見える）
+     ・色：電球色2700K（ダウンライト・ペンダントなど）。シーリングは昼白色5000K
+     ・調光：夜だけ、立体の下（絵に被らない所）に細い行［間接照明 ━●━］［ほかの照明 ━●━］（0〜100%）。間接照明の帯を開いた時も、同じ行が帯のすぐ上に来る。
+       ほかの照明は試し（器具が調光でなくても暗くして見られる。見積は変わらない）。調光なしの間接照明があるのに100%未満にしたら「調光なし（試し）」 */
+  var NL1151 = { made: false, sp: [], pt: [], fx: [], flux: 0, area: 0, bounce: 0, row: null, raf: 0, asg: false };
+  var LMK1151 = .028, NSP1151 = 12, NPT1151 = 6;
+  var KEL1151 = { 2700: 0xffc690, 3500: 0xffdcb8, 5000: 0xfff4ea };
+  var LFX1151 = { pendant: 1, spot: 1, sconce: 1, duct: 1 };
+  function nlArea1151(P){ var s = 0; if (!Array.isArray(P)) return 0; for (var i = 0, j = P.length - 1; i < P.length; j = i++) s += (P[j][0] + P[i][0]) * (P[j][1] - P[i][1]); return Math.abs(s) / 2 / 1e6; }
+  function nlFix1151(){   /* 夜に光る器具の一覧（図面の mm）。sp＝下向きの光（Spot）か */
+    var out = []; if (!MODEL) return out;
+    var rid = function(x, y){ try { var r = roomAt(MODEL, x, y); return r ? r.id : null; } catch(e){ return null; } };
+    MODEL.units.forEach(function(u){
+      var d = u.d; if (!d || d.state === "remove") return;
+      if (d.list === "lights"){
+        if (!fin(d.x) || !fin(d.y)) return; var ch = d.ch || MODEL.ch || 2400, rm = rid(d.x, d.y);
+        if (d.k === "rail"){ var L = d.len || 1500, hz = d.dir !== "v", n = L > 2400 ? 3 : 2;
+          for (var i = 0; i < n; i++){ var s = -L / 2 + L * (i + .5) / n, x = d.x + (hz ? s : 0), y = d.y + (hz ? 0 : s); out.push({ sp: 1, x: x, y: y, z: ch - 140, tx: x, ty: y, tz: 0, ang: 24, pen: .6, lm: 500, kel: 2700, room: rm }); }
+          return; }
+        var cl = d.k === "ceil";
+        out.push({ sp: 1, x: d.x, y: d.y, z: ch - (cl ? 90 : 25), tx: d.x, ty: d.y, tz: 0, ang: cl ? 88 : 30, pen: cl ? .9 : .5, lm: cl ? 3500 : 600, kel: cl ? 5000 : 2700, room: rm });
+      } else if (d.list === "fx" && LFX1151[d.k] && d.a && fin(d.u) && fin(d.ux) && fin(d.uy)){
+        var sd = d.side === -1 ? -1 : 1, nx = -d.uy * sd, ny = d.ux * sd, f = (+d.th || 120) / 2, top = d.top || MODEL.ch || 2400, z = fin(d.z) && d.z > 0 ? d.z : top - 600;
+        var P = function(uu, off){ return [d.a[0] + d.ux * uu + nx * (f + off), d.a[1] + d.uy * uu + ny * (f + off)]; };
+        if (d.k === "duct"){ var L2 = d.len || 1500, n2 = L2 > 2400 ? 3 : 2;
+          for (var j = 0; j < n2; j++){ var q = P(d.u + L2 * (j + .5) / n2, 300); out.push({ sp: 1, x: q[0], y: q[1], z: top - 160, tx: q[0], ty: q[1], tz: 0, ang: 24, pen: .6, lm: 500, kel: 2700, room: rid(q[0], q[1]) }); }
+          return; }
+        var c = P(d.u, d.k === "pendant" ? 150 : d.k === "sconce" ? 90 : 130), rm2 = rid(c[0], c[1]);
+        if (d.k === "pendant") out.push({ sp: 1, x: c[0], y: c[1], z: z - 90, tx: c[0], ty: c[1], tz: 0, ang: 60, pen: .8, lm: 800, kel: 2700, room: rm2 });
+        else if (d.k === "sconce") out.push({ sp: 0, x: c[0], y: c[1], z: z, lm: 400, kel: 2700, room: rm2 });
+        else { var t2 = P(d.u, 1300); out.push({ sp: 1, x: c[0], y: c[1], z: z - 60, tx: t2[0], ty: t2[1], tz: 0, ang: 20, pen: .5, lm: 500, kel: 2700, room: rm2 }); }
+      }
+    });
+    return out;
+  }
+  function nlMake1151(){   /* 光を決まった数だけ作る（1回だけ。強さ0で待たせる） */
+    if (NL1151.made || !scene || !T) return; NL1151.made = true;
+    for (var i = 0; i < NSP1151; i++){ var s = new T.SpotLight(0xffffff, 0, 0, Math.PI / 6, .5, 2); s.castShadow = false; s.name = "nl1151s" + i; scene.add(s); scene.add(s.target); NL1151.sp.push(s); }
+    for (var j = 0; j < NPT1151; j++){ var p = new T.PointLight(0xffffff, 0, 0, 2); p.castShadow = false; p.name = "nl1151p" + j; scene.add(p); NL1151.pt.push(p); }
+  }
+  function nlAssign1151(){   /* 今いる部屋の器具を先に、近い順に光を割り当てる */
+    if (!NL1151.made) return; NL1151.asg = true;
+    var F = nlFix1151(), here = fp ? [fp.x / K, fp.z / K] : null, rm = fpRoom || null; NL1151.rm = rm;
+    NL1151.fx = F;
+    var key = function(f){ return (rm && f.room === rm ? 0 : 1e7) + (here ? Math.hypot(f.x - here[0], f.y - here[1]) : 0); };
+    var S1 = F.filter(function(f){ return f.sp; }).sort(function(a, b){ return key(a) - key(b); }), P1 = F.filter(function(f){ return !f.sp; }).sort(function(a, b){ return key(a) - key(b); });
+    var nb = NSP1151 - 1;   /* いちばん最後の Spot は照り返し用 */
+    var reach = function(f, z){ var q = null; try { MODEL.rooms.forEach(function(r){ if (r.id === f.room) q = r; }); } catch(e){} if (!q || !Array.isArray(q.poly)) return 0; var m = 0; q.poly.forEach(function(p){ m = Math.max(m, Math.hypot(p[0] - f.x, p[1] - f.y)); }); return Math.hypot(m, z) * (f.room === rm ? 1.6 : 1.25) * K; };   /* 光の届く距離（その部屋の遠い角まで＋少し） */
+    NL1151.sp.forEach(function(s, i){ var f = i < nb ? (S1[i] || null) : null; s.userData.f = f;
+      if (f){ s.distance = reach(f, f.z); s.position.set(f.x * K, f.z * K, f.y * K); s.target.position.set(f.tx * K, f.tz * K, f.ty * K); s.target.updateMatrixWorld(); s.angle = f.ang * Math.PI / 180; s.penumbra = f.pen; s.color.setHex(KEL1151[f.kel] || KEL1151[2700]); } });
+    NL1151.pt.forEach(function(p, i){ var f = P1[i] || null; p.userData.f = f; if (f){ p.distance = reach(f, Math.max(f.z, 2400 - f.z)); p.position.set(f.x * K, f.z * K, f.y * K); p.color.setHex(KEL1151[f.kel] || KEL1151[2700]); } });
+    var fl = 0, kw = 0, kc = 0; F.forEach(function(f){ if (rm && f.room === rm){ fl += f.lm; kw += f.lm * f.kel; } }); if (fl > 0) kc = kw / fl;
+    var ar = 0, cen = null; try { MODEL.rooms.forEach(function(q){ if (q.id !== rm || !Array.isArray(q.poly)) return; ar = nlArea1151(q.poly); var sx = 0, sy = 0; q.poly.forEach(function(p){ sx += p[0]; sy += p[1]; }); cen = [sx / q.poly.length, sy / q.poly.length]; if (!inRoom(cen[0], cen[1], q)) cen = here; }); } catch(e){}
+    var bs = NL1151.sp[nb]; if (bs){ bs.userData.b = cen && fl > 0 ? { lm: fl } : null;   /* 照り返し：部屋の真ん中の床から上へ */
+      if (cen){ var lv = 0; try { lv = lvOf(MODEL, cen[0], cen[1]) || 0; } catch(e){} bs.distance = reach({ x: cen[0], y: cen[1], room: rm }, 3000) / 1.6 * 1.4; bs.position.set(cen[0] * K, (lv + 20) * K, cen[1] * K); bs.target.position.set(cen[0] * K, (lv + 3000) * K, cen[1] * K); bs.target.updateMatrixWorld(); }
+      bs.angle = 89 * Math.PI / 180; bs.penumbra = 1; bs.color.setHex(kc > 4200 ? KEL1151[5000] : kc > 3100 ? KEL1151[3500] : KEL1151[2700]); }
+    NL1151.flux = fl; NL1151.area = ar; NL1151.n = { spot: Math.min(S1.length, nb), point: Math.min(P1.length, NPT1151), all: F.length };
+    nlApply1151();
+  }
+  function nlCd1151(f){ var th = f.ang * Math.PI / 180, om = 2 * Math.PI * (1 - Math.cos(th)); return f.lm / Math.max(.3, om) * LMK1151; }   /* lm → 光度（下向きの円すいに入る分） */
+  function nlApply1151(){   /* 強さ（つまみ）・器具の光る面・昼の「光の輪」 */
+    var on = !!KN1140.on, dm = KN1140.dimO == null ? 1 : KN1140.dimO, lit = on && !(typeof SOTO !== "undefined" && SOTO && SOTO.out);   /* 外に出ている間は、器具の光を止める */
+    NL1151.sp.forEach(function(s){ var f = s.userData.f, b = s.userData.b; s.intensity = lit && f ? nlCd1151(f) * dm : lit && b ? b.lm * .45 / (2 * Math.PI) * LMK1151 * dm : 0; });
+    NL1151.pt.forEach(function(p){ var f = p.userData.f; p.intensity = lit && f ? f.lm / (4 * Math.PI) * LMK1151 * dm : 0; });
+    NL1151.bounce = lit && NL1151.area > 0 ? Math.min(.2, NL1151.flux * dm / NL1151.area * .00015) : 0;   /* 隅のほのかな明るさ：6畳に3500lm で約 .05（照り返しは上の Spot） */
+    var lm = MATS.lamp; if (lm){ if (lm.userData.c1151 == null) lm.userData.c1151 = lm.color.getHex();
+      if (on && dm > .02){ lm.color.setHex(0xfff0dc); lm.color.multiplyScalar(1 + 3 * dm); } else if (on) lm.color.setHex(0x8d9399); else lm.color.setHex(lm.userData.c1151); }   /* 夜は器具の光る面を明るく（消した時は灰色） */
+    if (MATS.pool) MATS.pool.visible = !on && QUAL === "hq";   /* 昼の「光の輪」は、夜は本物の光で */
+  }
+  function nlOut1151(on){   /* 外：空と外の面の色 */
+    try { if (OUTG) OUTG.traverse(function(o){ if (o.userData && o.userData.sky1151 && o.material && o.material.color) o.material.color.setHex(on ? 0x0d1424 : 0xffffff); }); } catch(e){}
+    try { if (SOTO && SOTO.mats) Object.keys(SOTO.mats).forEach(function(k){ var m = SOTO.mats[k]; if (!m || !m.color) return; if (m.userData.c1151 == null) m.userData.c1151 = m.color.getHex(); m.color.setHex(m.userData.c1151); if (on) m.color.multiplyScalar(.35); }); } catch(e){}
+  }
+  function nlNoDim1151(){ try { return (window.KAN1140 && KAN1140.list ? KAN1140.list() : []).some(function(r){ return r && r.on !== 0 && !r.dim; }); } catch(e){ return false; } }
+  function nlRow1151(){   /* 夜だけの細い行：［間接照明 ━●━］［ほかの照明 ━●━］。立体の下のボタンの列（V.bot）のすぐ上＝絵に被らない。帯を開くと帯のすぐ上 */
+    if (!V || !V.box || !V.bot) return null; var w = NL1151.row;
+    if (w && w.parentNode === V.box) return w;
+    w = NL1151.row = el("div", "display:none;flex-wrap:wrap;align-items:center;column-gap:12px;row-gap:0;padding:5px 10px 4px;background:var(--panel,#fff);border-top:1px solid var(--line,#DCE3EB);font-size:12px;font-weight:700;color:var(--ink,#1b2430);flex:0 0 auto");
+    w.id = "rittaiDim1151";
+    var mkS = function(label){ var box = el("label", "flex:1 1 140px;min-width:0;display:flex;align-items:center;gap:6px;min-height:34px"), r = document.createElement("input");
+      r.type = "range"; r.min = "0"; r.max = "100"; r.step = "1"; r.value = "100"; r.setAttribute("aria-label", label + "の明るさ"); r.style.cssText = "flex:1 1 auto;min-width:50px;margin:0;accent-color:#E0A800;touch-action:pan-x";
+      var v = el("span", "flex:0 0 auto;min-width:36px;text-align:right;color:var(--sub,#5B6673);font-variant-numeric:tabular-nums", "100%");
+      box.appendChild(el("span", "flex:0 0 auto;white-space:nowrap", label)); box.appendChild(r); box.appendChild(v); w.appendChild(box); return { r: r, v: v }; };
+    NL1151.uk = mkS("間接照明"); NL1151.uo = mkS("ほかの照明");
+    NL1151.note = el("div", "flex:1 1 100%;display:none;font-size:10.5px;font-weight:700;color:#9A6B00;line-height:1.3;padding:0 0 1px", "調光なし（試し）：間接照明に調光が付いていないので、本当はこの明るさにできません"); w.appendChild(NL1151.note);
+    NL1151.uk.r.addEventListener("input", function(){ KN1140.dimK = +NL1151.uk.r.value / 100; nlRowSync1151(); if (!NL1151.raf) NL1151.raf = requestAnimationFrame(function(){ NL1151.raf = 0; try { kanBuild1140(); } catch(e){} }); });
+    NL1151.uo.r.addEventListener("input", function(){ KN1140.dimO = +NL1151.uo.r.value / 100; nlRowSync1151(); nlApply1151(); lightSet(); ask(); });
+    try { V.box.insertBefore(w, V.bot); } catch(e){ return null; }
+    return w;
+  }
+  function nlRowSync1151(){
+    if (!NL1151.uk) return; var k = KN1140.dimK == null ? 1 : KN1140.dimK, o = KN1140.dimO == null ? 1 : KN1140.dimO;
+    NL1151.uk.r.value = String(Math.round(k * 100)); NL1151.uk.v.textContent = Math.round(k * 100) + "%";
+    NL1151.uo.r.value = String(Math.round(o * 100)); NL1151.uo.v.textContent = Math.round(o * 100) + "%";
+    var nd = k < .995 && nlNoDim1151(); NL1151.note.style.display = nd ? "block" : "none";
+  }
+  function nlNight1151(on){   /* 16y の kanNight1140 から：夜・昼を切り替えた時と、明るさを決め直す時 */
+    if (on){ nlMake1151(); if (!NL1151.asg) nlAssign1151(); }
+    nlApply1151(); nlOut1151(on);
+    var w = nlRow1151(); if (w){ var want = on ? "flex" : "none"; if (w.style.display !== want){ w.style.display = want; if (V && V.open && R){ try { resize(); } catch(e){} } } if (on) nlRowSync1151(); }
+  }
+  function nlChk1151(){   /* 11 の onMove・arrive：歩いて部屋が変わった・家の外に出た／入った時だけ、割り当て直す */
+    if (!KN1140.on || !NL1151.made) return;
+    var o = !!(typeof SOTO !== "undefined" && SOTO && SOTO.out), rm = fpRoom || null;
+    if (o === !!NL1151.out && (o || rm === NL1151.rm)) return;
+    NL1151.out = o; try { if (o) nlApply1151(); else nlAssign1151(); lightSet(); ask(); } catch(e){ warn("夜の明かりを割り当て直せませんでした", e); }
+  }
+  function nlState1151(){ return { made: NL1151.made, n: NL1151.n || null, on: NL1151.sp.filter(function(s){ return s.intensity > 0; }).length + NL1151.pt.filter(function(p){ return p.intensity > 0; }).length, bounce: Math.round(NL1151.bounce * 1000) / 1000, dimK: KN1140.dimK, dimO: KN1140.dimO, row: !!(NL1151.row && NL1151.row.style.display !== "none"), hemi: hemi ? Math.round(hemi.intensity * 1000) / 1000 : null, sun: sun ? sun.intensity : null, expo: R ? Math.round(R.toneMappingExposure * 100) / 100 : null, out: !!(typeof SOTO !== "undefined" && SOTO && SOTO.out) }; }
+  function nlDim1151(k, o){   /* 17 の口 RITTAI.kan.dim（検査・ほかの所から）：0〜1 */
+    if (fin(k)) KN1140.dimK = Math.max(0, Math.min(1, k)); if (fin(o)) KN1140.dimO = Math.max(0, Math.min(1, o));
+    nlRowSync1151(); nlApply1151(); if (fin(k)) { try { kanBuild1140(); } catch(e){} } lightSet(); ask(); return nlState1151();
+  }
   /* ===== CAD-1091：外に出る（外を歩く）と、外の面（外の工事で、面を押して選ぶ）。Fable 12/14 =====
      翔伍 12/14「外壁って正直平面図とかいらない。立体で外から見た感じで、ここを工事するって選べた方が一番わかりやすい」
      　　　　　「後に外構もこのアプリに入れていきたいから、外を歩くは必須」
@@ -52901,7 +53033,7 @@ body #st2 #zRow button:is(#zUndoBtn,#zRedoBtn):disabled{opacity:.6}
     return tris;
   }
   /* --- 選んだ面の色（塗りつぶし・縦の線・軒の帯）。選び直すたびに、ここだけ作り直す --- */
-  function sotoMat(col, op){ var k = col + ":" + op; if (!SOTO.mats) SOTO.mats = Object.create(null); return SOTO.mats[k] || (SOTO.mats[k] = new T.MeshBasicMaterial({ color: col, transparent: true, opacity: op, depthWrite: false, side: T.DoubleSide, fog: false })); }
+  function sotoMat(col, op){ var k = col + ":" + op; if (!SOTO.mats) SOTO.mats = Object.create(null); if (SOTO.mats[k]) return SOTO.mats[k]; var m = SOTO.mats[k] = new T.MeshBasicMaterial({ color: col, transparent: true, opacity: op, depthWrite: false, side: T.DoubleSide, fog: false }); if (KN1140.on){ m.userData.c1151 = m.color.getHex(); m.color.multiplyScalar(.35); } return m; }   /* CAD-1151：夜は暗く */
   function sotoQuad(P, f, u0, u1, z0, z1, off){
     if (u1 - u0 < 1 || z1 - z0 < 1) return;
     var ax = f.a[0] + f.n[0] * off, ay = f.a[1] + f.n[1] * off, x0 = (ax + f.ux * u0) * K, y0 = (ay + f.uy * u0) * K, x1 = (ax + f.ux * u1) * K, y1 = (ay + f.uy * u1) * K;
@@ -53102,7 +53234,7 @@ body #st2 #zRow button:is(#zUndoBtn,#zRedoBtn):disabled{opacity:.6}
       at: function(cx, cy){ var ry = sotoRay(cx, cy), f = ry ? sotoFaceAt(ry) : null; return f ? { id: f.face.id, u: f.u, z: f.z } : null; },   /* 検査用：その点の外の面 */
       tap: function(cx, cy){ return sotoTap(cx, cy); } },
     outside: outInfo,   /* 検査用（CAD-688）：外まわり（地面・基礎・塀など）の外形 */
-    kan: { hands: function(id){ return kanHandsOn1144(id || null); }, at: function(sx, sy, h){ return kanAt1142(sx, sy, h); }, refresh: function(){ return kanBuild1140(); }, night: function(on){ if (on !== undefined) kanNightSet1140(on, false); return KN1140.on; }, state: function(){ return { on: KN1140.on, n: KN1140.g ? KN1140.g.children.length : 0, bounce: Math.round(KN1140.bounce * 1000) / 1000, hs: KH1144 ? KH1144.sp.map(function(q){ return q ? [Math.round(q[0]), Math.round(q[1])] : null; }) : null, drag: KH1144 && KH1144.drag ? KH1144.drag.i : -1 }; } },   /* CAD-1141：間接照明の作り直し・［夜］ */
+    kan: { dim: function(k, o){ return nlDim1151(k, o); }, lights: function(){ return nlState1151(); }, hands: function(id){ return kanHandsOn1144(id || null); }, at: function(sx, sy, h){ return kanAt1142(sx, sy, h); }, refresh: function(){ return kanBuild1140(); }, night: function(on){ if (on !== undefined) kanNightSet1140(on, false); return KN1140.on; }, state: function(){ return { on: KN1140.on, n: KN1140.g ? KN1140.g.children.length : 0, bounce: Math.round(KN1140.bounce * 1000) / 1000, hs: KH1144 ? KH1144.sp.map(function(q){ return q ? [Math.round(q[0]), Math.round(q[1])] : null; }) : null, drag: KH1144 && KH1144.drag ? KH1144.drag.i : -1 }; } },   /* CAD-1141：間接照明の作り直し・［夜］ */
     /* 床の高さ（CAD-687） */
     level: function(x, y){ return MODEL ? lvOf(MODEL, x, y) : null; },                        /* その点の床の高さ（FL＝0、mm） */
     step: function(v){ if (v !== undefined){ setDh(v); renderNow(); } return dhGet(); },    /* 土間の下がり（mm）。数を渡すと替える */
@@ -68555,7 +68687,7 @@ window.AREA816 = { get: function(){
 <script id="upd855">
 /* CAD-855：新しい版へ自動で切り替える。公開のたびに、この番号と version.json の番号をそろえる */
 (function(){
-  var V = "CAD-1150", K = "cadUpd855";
+  var V = "CAD-1151", K = "cadUpd855";
   window.APP_VER = V;
   function num(v){ var m = String(v || "").match(/(\d+)/); return m ? +m[1] : 0; }
   function go(v){ try { if (typeof save === "function") save(); } catch(e){} try { sessionStorage.setItem(K, v); } catch(e){} var c = ""; try { c = new URLSearchParams(location.search).get("cat") || ""; } catch(e){} location.replace(location.pathname + "?v=" + encodeURIComponent(v) + (c ? "&cat=" + encodeURIComponent(c) : "") + location.hash); }

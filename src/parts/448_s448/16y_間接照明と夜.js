@@ -7,7 +7,7 @@
      ・［夜］（下のボタンの列）：空と日ざしを落とし、間接照明の明るさから跳ね返りの光（部屋ぜんたいのほのかな明るさ）を足す。間接照明の帯を開くと自動で夜。
      ・天井を消している時（上から）は、天井に付く物と天井の光は出さない。工程のつまみが仕上げ（8）より前の時は出さない。
      つなぎ：08 の lightSet の最後で kanNight1140()、16 の afterModel で kanBuild1140()、17 の口 RITTAI.kan。保存キーは増やさない（記録は S.kan1140＝外の部材） */
-  var KN1140 = { g: null, on: false, bounce: 0, mats: Object.create(null), bg: 0xe9eef2, envOff: false };
+  var KN1140 = { g: null, on: false, bounce: 0, mats: Object.create(null), bg: 0xe9eef2, envOff: false, dimK: 1, dimO: 1 };   /* CAD-1151：dimK＝間接照明・dimO＝ほかの照明のつまみ（0〜1） */
   function kanGrp1140(){ if (!KN1140.g && scene){ KN1140.g = new T.Group(); KN1140.g.name = "kan1140"; scene.add(KN1140.g); } return KN1140.g; }
   function kanClear1140(){
     var g = KN1140.g; if (!g) return;
@@ -18,7 +18,7 @@
     var pts = s.pts; if (!pts || pts.length < 2) return null;
     var slen = Math.hypot(s.b[0] - s.a[0], s.b[1] - s.a[1]), rows = Math.max(8, Math.min(128, Math.ceil(slen / 25))), cols = (u1 - u0) > 2400 ? 64 : 40, ns = pts.length;
     var c = document.createElement("canvas"); c.width = cols; c.height = rows; var cx = c.getContext("2d"), id = cx.createImageData(cols, rows), d = id.data;
-    var G3 = 1300 * (r.gain || 1), Lx = r.G.L.x, Ly = r.G.L.y, len = r.len, best = 0;
+    var G3 = 1300 * (r.gain || 1) * (KN1140.dimK == null ? 1 : KN1140.dimK), Lx = r.G.L.x, Ly = r.G.L.y, len = r.len, best = 0;
     for (var i = 0; i < rows; i++){
       var j0 = Math.floor(i * (ns - 1) / rows), j1 = Math.max(j0 + 1, Math.floor((i + 1) * (ns - 1) / rows)), e = 0, k = 0;
       for (var j = j0; j <= j1 && j < ns; j++){ e += pts[j][2]; k++; }
@@ -48,7 +48,7 @@
     });
     var sl = new T.Shape(), Lx = G.L.x, Ly = G.L.y; sl.moveTo(Lx - 5, Ly - 4); sl.lineTo(Lx + 5, Ly - 4); sl.lineTo(Lx + 5, Ly + 4); sl.lineTo(Lx - 5, Ly + 4);   /* LED の線 */
     var lg = new T.ExtrudeGeometry(sl, { depth: len, bevelEnabled: false, steps: 1, curveSegments: 1 }); lg.applyMatrix4(mtx());
-    var led = new T.Mesh(lg, new T.MeshBasicMaterial({ color: KN1140.on ? new T.Color(r.hex).multiplyScalar(5) : new T.Color(0xcfd3d6) })); led.userData.kan = r.id; led.userData.top1140 = top; g.add(led);
+    var led = new T.Mesh(lg, new T.MeshBasicMaterial({ color: KN1140.on && !(KN1140.dimK < .02) ? new T.Color(r.hex).multiplyScalar(5 * Math.max(.2, KN1140.dimK == null ? 1 : KN1140.dimK)) : new T.Color(0xcfd3d6) })); led.userData.kan = r.id; led.userData.top1140 = top; g.add(led);
     if (!KN1140.on) return;
     G.S.forEach(function(s){   /* 光の膜（夜だけ） */
       var rm = s.role !== "zo", u0 = rm ? r.u0 : 0, u1 = rm ? r.u1 : len; if (!(u1 - u0 > 50)) return;
@@ -71,7 +71,8 @@
     var fx = 0, ar = 0, rs = Object.create(null);
     L.forEach(function(r){ try { kanRun1140(r, g); fx += r.flux * .55; if (!rs[r.room]){ rs[r.room] = 1; ar += r.area || 0; } } catch(e){ warn("間接照明を作れませんでした", e); } });
     if (KH1144) kanHandsSync1144(L.filter(function(q){ return q.id === KH1144.id; })[0] || null);   /* CAD-1144：寸法が変わったら、立体の矢印も付け直す */
-    KN1140.bounce = ar > 0 ? Math.min(.5, fx / ar * .0007) : 0;   /* 跳ね返り：光の量（lm）× 壁・天井の白さ ÷ 部屋の広さ */
+    KN1140.bounce = ar > 0 ? Math.min(.5, fx / ar * .0007) : 0;
+    if (KN1140.on) try { nlAssign1151(); } catch(e){ warn("夜の明かりを割り当てられませんでした", e); }   /* CAD-1151：家が変わったら、器具の光も割り当て直す */   /* 跳ね返り：光の量（lm）× 壁・天井の白さ ÷ 部屋の広さ */
     kanVis1140(); if (KN1140.on) lightSet(); if (R) R.shadowMap.needsUpdate = true; ask();
     return g.children.length;
   }
@@ -82,16 +83,18 @@
       if (scene.background && scene.background.isColor) scene.background.setHex(KN1140.bg);
       if (R) R.toneMappingExposure = EXPO;
       if (KN1140.envOff){ KN1140.envOff = false; sun.castShadow = QUAL === "hq"; Object.keys(MATS).forEach(function(k){ try { envSet(MATS[k], k); } catch(e){} }); if (R) R.shadowMap.needsUpdate = true; }
+      try { nlNight1151(false); } catch(e){ warn("夜の明かりを消せませんでした", e); }   /* CAD-1151 */
       return;
     }
-    hemi.intensity = .045 + KN1140.bounce; if (R) R.toneMappingExposure = EXPO * 1.25;   /* 夜は目が暗さに慣れた明るさ */ sun.intensity = 0; sun.castShadow = false; if (fill){ fill.intensity = 0; fill.visible = false; }
+    try { nlNight1151(true); } catch(e){ warn("夜の明かりをつけられませんでした", e); }   /* CAD-1151：器具の光・外の色・つまみ */
+    hemi.intensity = .045 + KN1140.bounce * (KN1140.dimK == null ? 1 : KN1140.dimK) + NL1151.bounce; if (R) R.toneMappingExposure = EXPO * 1.25;   /* 夜は目が暗さに慣れた明るさ */ sun.intensity = 0; sun.castShadow = false; if (fill){ fill.intensity = 0; fill.visible = false; }
     if (scene.background && scene.background.isColor) scene.background.setHex(0x0b1018);
     KN1140.envOff = true; Object.keys(MATS).forEach(function(k){ var m = MATS[k]; if (m && m.isMeshStandardMaterial && m.envMap) m.envMapIntensity = .02; });   /* つやに映る「昼の部屋の絵」は夜は消す */
   }
   function kanNightSet1140(on, user){
     on = !!on; if (on === KN1140.on){ kanBtnSync1140(); return on; }
     KN1140.on = on; kanBuild1140(); lightSet(); kanBtnSync1140();
-    if (user) say(on ? "夜にしました（間接照明の光を見られます）" : "昼にもどしました", 1800);
+    if (user) say(on ? "夜にしました（照明と間接照明の光を見られます。下のつまみで明るさを変えられます）" : "昼にもどしました", 2200);
     ask(); return on;
   }
   function kanAt1142(sx, sy, h){   /* CAD-1143：立体で間接照明（造作・LED）を触ったか。壁・天井・床の当たりより手前なら、その id */

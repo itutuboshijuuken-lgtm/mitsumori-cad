@@ -126,11 +126,12 @@
     });
     partsAll.push(acc); var ntri = 0;
     partsAll.forEach(function(ac){ var m = ac.mesh(); if (!m) return; m.traverse(function(o){ if (o.isMesh){ o.castShadow = false; o.renderOrder = 9; } }); ntri += m.userData.tris || 0; G.add(m); });   /* 家の後に描く（壁に隠れる所は、描く手間がかからない）。形は、地面・家のまわり・塀の辺ごとに分ける（視界の外は描かない） */
-    var sky = new T.Mesh(new T.SphereGeometry(150, 40, 20), new T.MeshBasicMaterial({ map: skyTex(), side: T.BackSide, depthWrite: false, fog: false })); sky.material.toneMapped = false; sky.position.set(cx * K, gl * K, cy * K); sky.renderOrder = 10;   /* 空は、不透明な物のいちばん最後（窓の中など、見えている所だけ塗る） */ sky.frustumCulled = false; sky.name = "sky"; G.add(sky);
+    var sky = new T.Mesh(new T.SphereGeometry(150, 40, 20), new T.MeshBasicMaterial({ map: skyTex(), side: T.BackSide, depthWrite: false, fog: false })); sky.material.toneMapped = false; sky.userData.sky1151 = 1; sky.position.set(cx * K, gl * K, cy * K); sky.renderOrder = 10;   /* 空は、不透明な物のいちばん最後（窓の中など、見えている所だけ塗る） */ sky.frustumCulled = false; sky.name = "sky"; G.add(sky);
     G.userData.tris = ntri; G.userData.gl = gl;
     try { G.userData.tris += sotoRoof(G, M); } catch(e){ try { console.warn("[CAD-973]", e); } catch(x){} }   /* CAD-1091：外の見え方の時は、いつも屋根をのせる（sotoRoof） */
     try { G.userData.tris += sotoSkins(G); } catch(e){ warn("2階の外壁を作れませんでした", e); }   /* CAD-1091：階の間・2階の外壁（皮） */   /* CAD-973：屋根と、外壁の上（妻の三角・軒の帯） */
     OUTG = G; scene.add(G);
+    if (KN1140.on) try { nlOut1151(true); } catch(e){}   /* CAD-1151：夜の間に外を作り直しても、空は夜の色 */
     if (KTD980) try { kt980(); } catch(e){}   /* CAD-980：屋根・基礎の見せ方を工程に合わせる */
   }
   function outVis(){
@@ -174,7 +175,9 @@
       if (tg.k === "face"){
         wu = wallD(tg.wall); if (!wu) break;
         rm = tg.room ? roomById(tg.room) : null; off = (tg.side < 0 ? -1 : 1) * (wu.th / 2 + 60);
-        o = { kind: "wall", wall: tg.wall, side: tg.side < 0 ? -1 : 1, room: tg.room || null, u: Math.round((x - wu.a[0]) * wu.ux + (y - wu.a[1]) * wu.uy), z: z, x: x, y: y, lv: lvOf(MODEL, x - wu.uy * off, y + wu.ux * off), ch: rm ? rm.ch : MODEL.ch };
+        var rmid1151 = tg.room || null, dxz1151 = Math.hypot(ray.ray.direction.x, ray.ray.direction.z);   /* CAD-1151（翔伍 12/15 LDKの壁で「UBの間接照明」）：触った面の部屋は、見ている側の部屋。光の筋を15cm戻った所の部屋が札とちがう時は、そちらにする */
+        if (dxz1151 > .05){ var rq1151 = roomAt(MODEL, x - ray.ray.direction.x / dxz1151 * 150, y - ray.ray.direction.z / dxz1151 * 150); if (rq1151 && rq1151.id !== rmid1151){ rmid1151 = rq1151.id; rm = rq1151; } }
+        o = { kind: "wall", wall: tg.wall, side: tg.side < 0 ? -1 : 1, room: rmid1151, u: Math.round((x - wu.a[0]) * wu.ux + (y - wu.a[1]) * wu.uy), z: z, x: x, y: y, lv: lvOf(MODEL, x - wu.uy * off, y + wu.ux * off), ch: rm ? rm.ch : MODEL.ch };
       } else if (tg.k === "floor" || tg.k === "step"){
         rm = (tg.room && roomById(tg.room)) || roomAt(MODEL, x, y);
         o = { kind: "floor", room: rm ? rm.id : null, x: x, y: y, lv: lvOf(MODEL, x, y), step: tg.k === "step" ? 1 : 0 };   /* CAD-1127：step＝段（上がり框）を触った */
