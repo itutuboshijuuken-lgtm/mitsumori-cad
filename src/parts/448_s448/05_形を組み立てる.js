@@ -178,7 +178,7 @@
       var zc = Math.min(zb - 200, Math.max(za + 200, z0 + (z1 - z0) * .5)); fbox(acc, fr, mid - 9, mid + 9, inS > 0 ? 28 : -44, inS > 0 ? 44 : -28, zc - 34, zc + 34, "steel", tag);
     }
     [[1, exP], [-1, exM]].forEach(function(q){   /* 額縁：室内側だけ */
-      if (q[1]) return;
+      if (q[1] || o.cw) return;   /* CAD-1136：クロス巻きの窓は額縁を描かない */
       var sd = q[0], cw = 26, t0 = sd > 0 ? h : -h - 12, t1 = sd > 0 ? h + 12 : -h, zl = z0 > 60 ? z0 - cw : z0;
       fbox(acc, fr, s0 - cw, s0, t0, t1, zl, z1 + cw, "casing", tag); fbox(acc, fr, s1, s1 + cw, t0, t1, zl, z1 + cw, "casing", tag); fbox(acc, fr, s0, s1, t0, t1, z1, z1 + cw, "casing", tag);
       if (z0 > 60) fbox(acc, fr, s0, s1, sd > 0 ? h : -h - 24, sd > 0 ? h + 24 : -h, z0 - cw, z0, "casing", tag);   /* 膳板 */

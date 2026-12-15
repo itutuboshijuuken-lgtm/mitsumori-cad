@@ -1501,7 +1501,7 @@
     { k: "kpanel", t: "キッチンパネル", fx: "kpanel", sw: "kpanel1131", rng: ["kitchen", "rect"] },   /* CAD-1132：カタログが届くまでは色だけ（g を付ければカタログの商品が出る） */
     { k: "plaster", t: "塗り壁", fx: "shikkui", sw: "shikkui", rng: ["face", "waist", "rect"] }
   ];
-  var RNG841 = { kitchen: ["キッチンの後ろ", "カウンターの上（床から850）〜天井まで、この面の幅いっぱい。あとで指で直せます"], face: ["この面ぜんぶ", "窓・ドアはよけて貼ります"], waist: ["腰の高さまで", "床から900"], tv: ["テレビの後ろ", "幅1,820×高さ1,200（床から900〜2,100）"], rect: ["指で四角を引く", "立体で、引っ張って大きさを決める"] };
+  var RNG841 = { kitchen: ["キッチンの後ろ", "カウンターの上（床から850）〜吊戸棚の下（無ければ天井）まで、キッチンの幅。あとで指で直せます"], face: ["この面ぜんぶ", "窓・ドアはよけて貼ります"], waist: ["腰の高さまで", "床から900"], tv: ["テレビの後ろ", "幅1,820×高さ1,200（床から900〜2,100）"], rect: ["指で四角を引く", "立体で、引っ張って大きさを決める"] };
   var PL841 = [
     { name: "珪藻土", k841: "diato", wk: "wallDiato", cols: [["ベージュ", "#e6d9c2"], ["ホワイト", "#efe9dc"], ["ライトグレー", "#dcd9d2"]] },
     { name: "聚楽", k841: "juraku", wk: "wallJuraku", cols: [["黄土", "#d6c3a0"], ["白茶", "#e2d5bb"], ["うぐいす", "#c9c49a"]] },
@@ -1522,7 +1522,7 @@
   function faceSpan841(f, p){   /* 貼った物の壁と、触った部屋の面の始まり・終わり（壁の芯の上の位置） */
     try { var md = MADO.read(), th = (md.things || []).filter(function(t){ return t.list === "fx" && t.id === f.nid; })[0], ww = th && (md.walls || []).filter(function(w){ return w.id === th.wall; })[0]; if (!ww) return null;
       var c = (p[0] - ww.a[0]) * ww.ux + (p[1] - ww.a[1]) * ww.uy, fc = (md.faces || []).filter(function(q){ return q.wall === th.wall && q.side === th.side && q.s0 - 1 <= c && c <= q.s1 + 1; })[0];
-      var s0 = fc ? fc.s0 : 0, s1 = fc ? fc.s1 : ww.len, tr = 60; return { c: c, s0: s0 + tr, s1: s1 - tr, len: ww.len }; } catch(e){ return null; }
+      var s0 = fc ? fc.s0 : 0, s1 = fc ? fc.s1 : ww.len, tr = 60; return { c: c, s0: s0 + tr, s1: s1 - tr, len: ww.len, ww: ww }; } catch(e){ return null; }
   }
   function apply841(c, p){   /* c＝{ kind, rng, cat|pat, rect } をこの面に貼る。うまくいったら true */
     var K2 = window.KAKU2;
@@ -1538,7 +1538,11 @@
     if (c.rng === "rect" && c.rect){ f2.u = Math.round(c.rect.u0); f2.len = Math.round(c.rect.w); f2.z = Math.round(c.rect.z0); f2.hgt = Math.round(c.rect.h); }
     else if (sp){
       if (c.rng === "waist"){ f2.u = Math.round(sp.s0); f2.len = Math.round(sp.s1 - sp.s0); f2.z = 0; f2.hgt = 900; }
-      else if (c.rng === "kitchen"){ var ch31 = +(S.ch || 2400); f2.u = Math.round(sp.s0); f2.len = Math.round(sp.s1 - sp.s0); f2.z = 850; f2.hgt = Math.max(300, Math.round(ch31 - 850)); }   /* CAD-1132 */
+      else if (c.rng === "kitchen"){ var ch31 = +(S.ch || 2400), u31 = sp.s0, v31 = sp.s1, top31 = ch31;
+        /* CAD-1136：壁付けキッチンがこの壁の前にあれば、キッチンの幅で、上は吊戸棚の下（立体の吊戸と同じ 床から min(1500, 天井−900)）まで */
+        try { var w31 = sp.ww, kt = (S.tenken || []).filter(function(o){ return o && o.k === "kitchen" && o.state !== "remove"; }).map(function(o){ var dx = o.x - w31.a[0], dy = o.y - w31.a[1]; return { o: o, u: dx * w31.ux + dy * w31.uy, d: Math.abs(-dx * w31.uy + dy * w31.ux) }; }).filter(function(q){ return q.d < (Math.max(+q.o.d || 650, 650) / 2 + 500) && q.u > sp.s0 - 300 && q.u < sp.s1 + 300; }).sort(function(a, b){ return a.d - b.d; })[0];
+          if (kt){ var kw = Math.max(+kt.o.w || 0, 900); u31 = Math.max(sp.s0, kt.u - kw / 2); v31 = Math.min(sp.s1, kt.u + kw / 2); if (!(kt.o.kf === "island" || kt.o.kf === "peni")) top31 = Math.min(1500, ch31 - 900); } } catch(e){}
+        f2.u = Math.round(u31); f2.len = Math.round(v31 - u31); f2.z = 850; f2.hgt = Math.max(300, Math.round(top31 - 850)); }   /* CAD-1132 */
       else { var L = Math.min(1820, sp.s1 - sp.s0), u = Math.max(sp.s0, Math.min(sp.s1 - L, sp.c - L / 2)); f2.u = Math.round(u); f2.len = Math.round(L); f2.z = 900; f2.hgt = 1200; }
     }
     if (c.cat) f2.cat = cat841(c.cat);

@@ -95,7 +95,8 @@
     P.forEach((p, i) => { const n = P[(i + 1) % P.length], w = n && lin(p[0], p[1], n[0], n[1], {h: 75}); if (w) walls.push(w); });
     const sillOf = s => { if (s.sill === 0) return false; if (s.sill) return true; const t = String(s.name || "") + String(s.cat || "");
       if (/上吊り/.test(t) || s.frame === "outset") return false;
-      if (/引|襖|障子|折れ戸|掃き出し|玄関|勝手口/.test(t)) return true;
+      if (/折れ戸/.test(t)) return false;   /* CAD-1136（翔伍 12/15「折れ戸、畳寄せも数えよう」）：折れ戸は敷居なし＝畳寄せを数える */
+      if (/引|襖|障子|掃き出し|玄関|勝手口/.test(t)) return true;
       return false; };
     (S.sashes || []).forEach(s => {
       if (!s || s.fl2 || s.fl === 2 || !/室内ドア|クローゼット|掃き出し|玄関|勝手口|襖|障子|開口/.test(String(s.cat || "") + String(s.name || ""))) return;   /* 床まである開口だけ（腰窓などは下が壁） */

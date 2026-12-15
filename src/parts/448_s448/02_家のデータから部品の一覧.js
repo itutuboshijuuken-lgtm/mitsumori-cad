@@ -389,7 +389,7 @@
         if (!gone && ops.concat(xop).some(function(o){ return !o.gone && o.s0 < s1 - 1 && o.s1 > s0 + 1 && o.z0 < z1 - 1 && o.z1 > z0 + 1; })){ M.note.push("開口が重なっている（後の1つは抜かない）：" + (t.id || t.i)); return; }
         if (!gone && !t.ub) M.n.ops++;
         var id = t.id || ("sashes#" + t.i), cat = String(t.kind || ""), name = String(t.name || ""), raw = (t.raw && typeof t.raw === "object") ? t.raw : {}, ty = tyOf(cat, name), fl = t.flip || 0, ext = w.t === "e" ? 1 : 0, mid = (s0 + s1) / 2;
-        var o = { id: id, cat: cat, s0: s0, s1: s1, z0: z0, z1: z1, flip: fl, gone: gone, ty: ty, c0: s0, c1: s1, w0: s0, w1: s1, n: t.ub ? t.ub : ((fl & 1) ? -nIn : nIn), pk: 0, walk: 0 };   /* c0・c1＝壁を抜く範囲／w0・w1＝歩いて通れる範囲 */
+        var o = { id: id, cat: cat, s0: s0, s1: s1, z0: z0, z1: z1, flip: fl, gone: gone, ty: ty, c0: s0, c1: s1, w0: s0, w1: s1, n: t.ub ? t.ub : ((fl & 1) ? -nIn : nIn), pk: 0, walk: 0 , cw: raw.waku1135 === "cloth" ? 1 : 0 };   /* CAD-1136：クロス巻きの窓は額縁なし */   /* c0・c1＝壁を抜く範囲／w0・w1＝歩いて通れる範囲 */
         var v0 = z0, v1 = z1;   /* 立体での下端・上端（CAD-687：床の高さに合わせる）。図面が読む z0・z1 は今までどおり */
         var cc = (ty !== "win" && !t.ub) ? dcolKey(raw.cat705) : null, shp = (ty !== "win" && ty !== "gap" && !t.ub && raw.cat705 && typeof raw.cat705 === "object" && typeof raw.cat705.shape === "string" && DSHAPE[raw.cat705.shape]) ? raw.cat705.shape : null;
         if (cc) o.col = cc;
