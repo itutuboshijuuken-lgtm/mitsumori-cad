@@ -473,6 +473,22 @@ function doorMikiriAll1120(bb){   /* 見積用：外周が同じ2階建（2階�
   return one(Q.a).concat(one(Q.b));
 }
 window.doorMikiri1120 = doorMikiri1120; window.dirAt1120 = dirAt1120;
+/* CAD-1129（翔伍 12/15「巾木さわってからもできるといいな。その際はその部屋だけになるように」）：部屋ごとの巾木 S.hb1128["階:r部屋id"]＝{m:"none"|"on", z（選んだ商品）}。
+   見積用に、決めてある部屋の巾木の長さ（まわり内々 − 出入口 − 巾木を回さない畳の所）を返す。外周が同じ2階建は1階・2階のデータに入れ替えて数える */
+function hbRooms1128(){
+  const H = S.hb1128 || {}; if (!Object.keys(H).length) return [];
+  const one = fi => { try { return roomStats(S.ch).map(m => { const k = fi + ":r" + m.cid, o = H[k]; if (!o) return null;
+      const nh = (typeof noHaba1116 === "function" && m.bb) ? noHaba1116(m.bb) : 0, L = Math.max(0, (m.per || 0) - (typeof uchiDed958 === "function" ? uchiDed958(m) : 0) - (m.cut || 0) - nh);
+      return {k, fi, cid: m.cid, name: (typeof roomLbl === "function" ? roomLbl(m.r) : "") || "", L, o}; }).filter(Boolean); } catch(e){ console.warn("CAD-1129", e); return []; } };
+  const Q = window.__pure765;
+  if (Q && Q.a && Q.b){
+    const sw = (D, fi) => { const sv = {t: S.tatami, p: S.parts2D, z: S.zones, s: S.sashes, n: S.roomNames}; S.tatami = D.tatami || []; S.parts2D = D.parts2D || []; S.zones = D.zones || []; S.sashes = D.sashes || []; S.roomNames = D.roomNames || [];
+      try { return one(fi); } finally { S.tatami = sv.t; S.parts2D = sv.p; S.zones = sv.z; S.sashes = sv.s; S.roomNames = sv.n; } };
+    return sw(Q.a, 0).concat(sw(Q.b, 1));
+  }
+  return one(window.__fl1111 ? window.__fl1111.i : (S.fi || 0));
+}
+window.hbRooms1128 = hbRooms1128;
 function noHaba1116(bb){   /* CAD-1117（翔伍 12/15「畳寄せの上に巾木回すかもえらべるように。綾羅木は回さない」）：巾木を回さない畳の壁ぎわの長さ（mm）。巾木の見積から引く。外周が同じ2階建は2階の畳も足す */
   if (!HB.__tatEdges1116) return 0;
   let m = 0;
