@@ -69,6 +69,8 @@
     ["fxPipe", "ハンガーパイプ（下地・材工）", "円/m", 0, 6000],
     ["fxCoat", "コート掛け（下地・材工）", "円/か所", 0, 10000],
     ["fxDoorPhone", "テレビドアホン（材工）", "円/か所", 0, 45000],
+    ["fxDoorPhoneWork", "テレビドアホン 取付（機種を選んだ時・配線つなぎ込み）", "円/か所", 0, 12000],   /* CAD-1144 仮 */
+    ["eAirconWork", "エアコン 標準取付工事（機種を選んだ時）", "円/台", 0, 18000],   /* CAD-1144 仮 */
     ["fxPanel", "分電盤（材工）", "円/か所", 0, 60000],
     ["fxRodD", "カーテンレール ダブル（材工）", "円/m", 0, 5000],
     ["fxHangerW", "室内物干し 壁付け型（材工）", "円/か所", 0, 15000]
@@ -95,8 +97,13 @@
     if (cnt("towel")) work("fxTowel", "タオル掛け（下地込み）", cnt("towel"), "か所", F.filter(function(f){ return f.k === "towel"; }).map(function(f){ return "長さ" + fmt(f.len); }).join("、"));
     if (cnt("mirror")) work("fxMirror", "姿見（下地込み）", cnt("mirror"), "か所", F.filter(function(f){ return f.k === "mirror"; }).map(function(f){ return fmt(f.len) + "×" + fmt(f.hgt); }).join("、"));
     if (cnt("tvwall")) work("fxTvWall", "壁掛けテレビ（金具・下地込み）", cnt("tvwall"), "か所");
-    if (cnt("aircon")){ const exA = (S.extras || []).filter(function(e){ return e && e.k === "aircon"; }).reduce(function(a, e){ return a + Math.max(1, Math.round(+e.n || 1)); }, 0), nA = Math.max(0, cnt("aircon") - exA);   /* CAD-760：設備で数えた台数と二重にしない */
-      if (nA > 0) work("eAircon", "エアコン本体（標準取付込み）", nA, "台", "図面に置いた " + cnt("aircon") + " 台" + (exA ? "（設備で数えた " + exA + " 台を引いた分）" : "") + " × " + fmt(workP("eAircon").p) + "円"); }
+    /* CAD-1144：機種を選んだエアコン・テレビドアホンは、商品（カタログ・ネット価格は掛率なし）＋取付工事。選んでいない物は今まで通り単価表の材工 */
+    var cat44 = function(k){ return F.filter(function(f){ return f.k === k && f.cat705 && +f.cat705.teika > 0; }); };
+    var push44 = function(f, nm, note){ try { if (typeof tkRowObj379 === "function" && HB.__rows1074 && typeof cat705Tk === "function"){ var r = tkRowObj379(nm + " " + f.cat705.label + (note || ""), Object.assign({}, cat705Tk(f), { grp: f.cat705.grp }), 1); HB.__rows1074.push(r); return true; } } catch(e){} return false; };
+    if (cnt("aircon")){ const exA = (S.extras || []).filter(function(e){ return e && e.k === "aircon"; }).reduce(function(a, e){ return a + Math.max(1, Math.round(+e.n || 1)); }, 0), CA = cat44("aircon"), nP = cnt("aircon") - CA.length, nA = Math.max(0, nP - exA);   /* CAD-760：設備で数えた台数と二重にしない */
+      var okA = CA.filter(function(f){ return push44(f, "エアコン", exA > nP ? "（⚠ 設備の欄でもエアコンを数えています。二重なら設備の方を消してください）" : ""); }).length;
+      if (okA) work("eAirconWork", "エアコン 標準取付工事（機種を選んだ分）", okA, "台");
+      if (nA > 0) work("eAircon", "エアコン本体（標準取付込み）", nA, "台", "図面に置いた " + cnt("aircon") + " 台" + (CA.length ? "（機種を選んだ " + CA.length + " 台は別の行）" : "") + (exA ? "（設備で数えた " + exA + " 台を引いた分）" : "") + " × " + fmt(workP("eAircon").p) + "円"); }
     if (sumL("picrail")) work("fxPicRail", "ピクチャーレール", sumL("picrail"), "m");
     if (sumL("roll")) work("fxRoll", "ロールスクリーン", sumL("roll"), "m");
     if (sumL("blind")) work("fxBlind", "ブラインド", sumL("blind"), "m");
@@ -116,7 +123,9 @@
     }
     if (sumL("pipe")) work("fxPipe", "ハンガーパイプ（下地込み）", sumL("pipe"), "m");
     if (cnt("coat")) work("fxCoat", "コート掛け（下地込み）", cnt("coat"), "か所");
-    if (cnt("doorphone")) work("fxDoorPhone", "テレビドアホン", cnt("doorphone"), "か所");
+    if (cnt("doorphone")){ var CD = cat44("doorphone"), okD = CD.filter(function(f){ return push44(f, "テレビドアホン"); }).length, nD = cnt("doorphone") - okD;   /* CAD-1144 */
+      if (okD) work("fxDoorPhoneWork", "テレビドアホン 取付（機種を選んだ分）", okD, "か所");
+      if (nD > 0) work("fxDoorPhone", "テレビドアホン", nD, "か所"); }
     if (cnt("panel")) work("fxPanel", "分電盤", cnt("panel"), "か所");
     var rdD = F.filter(function(f){ return f.k === "rod" && f.rd === "d"; });
     if (rdD.length) work("fxRodD", "カーテンレール（ダブル）", rdD.reduce(function(a, f){ return a + f.len; }, 0) / 1000, "m");
