@@ -540,7 +540,7 @@ function bathWin201(s){
 function wakuLen206(s){
   const st = sState(s); if (!ipOK(s) || !(st === "new" || st === "waku")) return 0;
   if (bathWin201(s)) return 0;   // 浴室の窓は樹脂枠セットで別に拾う（今まで通り）
-  if (s.waku1135 === "cloth") return 0;   // CAD-1136：窓ごとに「クロス巻き」にした窓は窓枠を拾わない
+  if (s.waku1135 === "cloth") return /掃き出し/.test(s.cat) ? 0 : (s.w + 60) * (s.n || 1);   // CAD-1136／1137（翔伍 12/15「クロス巻きは下はカウンターになってる？」）：クロス巻きは3方だけ。腰窓の下はカウンター（膳板・耳30ずつ）を拾う
   return (s.w + (/掃き出し/.test(s.cat) ? 0 : s.w) + 2 * (s.h + 40)) * (s.n || 1);
 }
 function wakuMatRow206(){
