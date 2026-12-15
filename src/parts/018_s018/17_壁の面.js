@@ -710,9 +710,16 @@ function fxRows(work, sheet){
   /* --- 後段1（旧 blk02内IIFE）：枕棚・中段棚の棚板・棚受け桟。本体と同じブロックの物を使うため直接取り込み --- */
   (S.tenken || []).filter(isShelf).forEach(o => {
     const u65 = uchiW1065(o), W65 = u65.w, nm = TKN[o.k], note = `${fmt(W65)}×${fmt(o.d)}・高さ${fmt(o.h || 0)}${u65.span ? "（内々" + (u65.cut ? "・芯々" + fmt(o.w) + "から直した" : "") + "）" : ""}`;   /* CAD-1065：内々で拾う */
-    work("shTop", `${nm} 棚板（集成材・取付）`, W65 * o.d / 1e6, "㎡", note);
-    work("shRail", `${nm} 棚受け桟（壁側・左右）`, (W65 + 2 * o.d) / 1000, "m", note);
-    if (o.k === "makura" && (o.hp1118 === "shita" || o.hp1118 === "kabe")){   /* CAD-1118：ハンガーパイプ（付け方で金物と下地が変わる） */
+    const c40 = (o.cat705 && o.cat705.grp === "収納部材" && +o.cat705.teika > 0 && typeof tkRowObj379 === "function" && HB.__rows1074) ? o.cat705 : null;   /* CAD-1140：メーカーのセット品を選んだ棚（定価×掛率＋取付手間）。選んでいない棚は今まで通り「自分で作る」 */
+    if (c40){
+      const bad40 = c40.mod1140 > 0 && W65 > c40.mod1140 - 100;   /* 選んだ後で棚の幅が広がって、セットの間口では足りない */
+      HB.__rows1074.push(tkRowObj379(`${nm} セット品 ${c40.label}${bad40 ? "（⚠ 棚の幅が広がって足りません。選び直してください）" : ""}`, Object.assign({}, cat705Tk(o), {grp: c40.grp}), 1));
+      work("shSetWork", `${nm} セット品 取付手間（カット・組立・取付）`, 1, "か所", note);
+    } else {
+      work("shTop", `${nm} 棚板（集成材・取付）`, W65 * o.d / 1e6, "㎡", note);
+      work("shRail", `${nm} 棚受け桟（壁側・左右）`, (W65 + 2 * o.d) / 1000, "m", note);
+    }
+    if (o.k === "makura" && (o.hp1118 === "shita" || o.hp1118 === "kabe") && !(c40 && c40.pipe1140)){   /* CAD-1140：パイプ入りのセット品の時は、パイプを別に数えない（二重にしない） */   /* CAD-1118：ハンガーパイプ（付け方で金物と下地が変わる） */
       const nMid = W65 > 900 ? Math.ceil(W65 / 900) - 1 : 0, ends = shelfEnds1044(o) || [], wallEnds = [0, 1].filter(j => !ends[j]).length;
       const hn = `${fmt(W65)}（内々）・${o.hp1118 === "shita" ? "棚の下に付ける" : "壁に付ける"}`;
       work("hgPipe", `${nm} ハンガーパイプ（φ25 ステンレス）`, W65 / 1000, "m", hn);

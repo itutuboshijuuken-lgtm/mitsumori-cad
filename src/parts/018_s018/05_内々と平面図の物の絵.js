@@ -675,9 +675,12 @@ function shelfSheet(i){
   const o = S.tenken[i]; if (!o) return;
   const nm = TKN[o.k], mk = o.k === "makura", W = [910, 1365, 1820, 2730], D = mk ? [300, 450, 600] : [450, 600, 800, 900], HH = mk ? [1700, 1800, 1900, 2000] : [700, 750, 800, 850, 900];
   const grid = "display:grid;grid-template-columns:repeat(3,1fr);gap:6px";
-  const chip = (g, v, cur, lab) => `<button type="button" class="btn sub" data-sh="${g}" data-v="${v}" style="min-height:42px;font-size:14px;padding:0 4px;${cur === v ? "background:var(--ai);color:#fff" : ""}">${lab || fmt(v)}</button>`;
+  const chip = (g, v, cur, lab) => `<button type="button" class="btn sub" data-sh="${g}" data-v="${v}" aria-pressed="${cur === v}" style="min-height:42px;font-size:14px;padding:0 4px;${cur === v ? "background:var(--ai);color:#fff" : ""}">${lab || fmt(v)}</button>`;
   const render = () => {
+    const set40 = !!(o.cat705 && o.cat705.grp === "収納部材");   /* CAD-1140：自分で作る／メーカーのセット品 */
     $("mbox").innerHTML = `<h3>${nm}の寸法</h3>
+    <h3 style="font-size:14px;margin:8px 0 4px">作り方</h3><div style="display:grid;grid-template-columns:repeat(2,1fr);gap:6px">${chip("mk", "self", set40 ? "set" : "self", "自分で作る")}${chip("mk", "set", set40 ? "set" : "self", set40 ? "セット品（選び直す）" : "メーカーのセット品")}</div>
+    <p class="hint" style="margin:4px 0 0">${set40 ? esc(o.cat705.label) : "自分で作る＝集成材の棚板＋棚受け／セット品＝メーカーのカタログから（幅に合う物だけ出ます）"}</p>
     <h3 style="font-size:14px;margin:8px 0 4px">高さ（床から）</h3><div style="${grid}">${HH.map(v => chip("h", v, o.h)).join("")}${chip("h", "pad", 0, "数字で")}</div>
     <h3 style="font-size:14px;margin:8px 0 4px">幅（壁に沿って）</h3><div style="${grid}">${W.map(v => chip("w", v, o.w)).join("")}${chip("w", "pad", 0, "数字で")}</div>
     <h3 style="font-size:14px;margin:8px 0 4px">奥行</h3><div style="${grid}">${D.map(v => chip("d", v, o.d)).join("")}${chip("d", "pad", 0, "数字で")}</div>${mk ? `
@@ -688,6 +691,10 @@ function shelfSheet(i){
     $("mbox").querySelectorAll("[data-sh]").forEach(b => b.onclick = () => {
       const g = b.dataset.sh, v = b.dataset.v;
       if (g === "hp"){ pushUndo(); if (v === "none") delete o.hp1118; else o.hp1118 = v; save(); drawPlan(); render(); return; }   /* CAD-1118 */
+      if (g === "mk"){   /* CAD-1140 */
+        if (v === "self"){ if (o.cat705){ pushUndo(); delete o.cat705; save(); drawPlan(); } render(); }
+        else if (window.CAT705 && CAT705.openEq) CAT705.openEq(o, o.k, sa => { const j = (S.tenken || []).indexOf(sa); if (j >= 0) shelfSheet(j); });
+        return; }
       const apply = x => { pushUndo(); if (g === "h") o.h = x; else if (g === "w") o.w = x; else if (g === "d") ctShift(o, x); try { moveTenken(o, 0, 0); } catch(er){} save(); drawPlan(); render(); };
       if (v === "pad"){
         $("modal").hidden = true;

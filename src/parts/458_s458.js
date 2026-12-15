@@ -348,6 +348,10 @@
       CAT705.openEq(o, ek1043, function(sa){ edit(function(){}, "「" + (sa.cat705 ? sa.cat705.label : "") + "」にしました（見積は定価×掛率）"); }); }]);
     if (list === "tenken" && (o.k === "makura" || o.k === "chudan")){   /* CAD-1044：壁いっぱい／壁の無い端の納め */
       B2.push(["壁いっぱい", function(){ var w44 = 0; edit(function(){ var j = idx(list, id), oo = j >= 0 ? S[list][j] : o; oo.w = 99999; try { if (typeof tkFit830 === "function") tkFit830(oo, true); } catch(e){} w44 = oo.w; }, null); say("壁いっぱい（幅 " + (w44 || 0).toLocaleString("ja-JP") + "mm）にしました（ドア・開口はよけます）"); }]);
+      if (window.CAT705 && CAT705.openEq) B2.push(["作り方", function(){ var set40 = !!(o.cat705 && o.cat705.grp === "収納部材");   /* CAD-1140（翔伍 12/15）：自分で作る（集成材）／メーカーのセット品 */
+        colBand929(set40 ? "今：" + o.cat705.label : "作り方（見積が変わります）", [["self", "自分で作る（集成材の棚板＋棚受け）"], ["set", set40 ? "メーカーのセット品（選び直す）" : "メーカーのセット品を選ぶ"]], set40 ? "set" : "self", function(k){
+          if (k === "self"){ edit(function(){ var j = idx(list, id), oo = j >= 0 ? S[list][j] : o; delete oo.cat705; }, "「自分で作る（集成材の棚板＋棚受け）」にしました"); return; }
+          closeBand(); CAT705.openEq(o, o.k, function(sa){ edit(function(){}, "「" + (sa.cat705 ? sa.cat705.label : "") + "」にしました（見積は定価×掛率＋取付手間）"); }); }); }]);
       if (o.k === "makura") B2.push(["ハンガーパイプ", function(){ colBand929("ハンガーパイプ（付け方で金物と下地が変わります）", [["none", "付けない"], ["shita", "棚の下に付ける（棚板にブラケット）"], ["kabe", "壁に付ける（両端にソケット・裏に下地合板）"]], o.hp1118 || "none", function(k){   /* CAD-1118 */
         edit(function(){ var j = idx(list, id), oo = j >= 0 ? S[list][j] : o; if (k === "none") delete oo.hp1118; else oo.hp1118 = k; }, k === "none" ? "ハンガーパイプを外しました" : "ハンガーパイプを「" + ({ shita: "棚の下に付ける", kabe: "壁に付ける" })[k] + "」にしました（パイプ・金物・下地が見積に入ります）"); }); }]);
       var se44 = []; try { se44 = (window.shelfEnds1044 && shelfEnds1044(o)) || []; } catch(e){}

@@ -19,6 +19,7 @@
      じゅうちゃんが決まった group 名でファイルを足せば、アプリを直さなくても選ぶ画面に出る。まだカタログが無いメーカーは、前からの定価表（TEIKA379）を1行の品として並べる */
   var EQG848 = { ub: ["ユニットバス", "風呂"], kitchen: ["キッチン"], toilet: ["トイレ"], senmen: ["洗面化粧台"], tearai: ["手洗い器"], kyuto: ["給湯器"], sw: ["スイッチ・コンセント"] };   /* CAD-1074：sw＝図面のスイッチ・コンセント（S.fx）から選ぶ */
   Object.defineProperty(EQG848, "setsubi", { value: ["給湯器"], enumerable: false });   /* CAD-855：設備工事の「ガス給湯器 取替」から給湯器の商品を選ぶ（一覧には出さない別名） */
+  Object.defineProperty(EQG848, "makura", { value: ["収納部材"], enumerable: false }); Object.defineProperty(EQG848, "chudan", { value: ["収納部材"], enumerable: false });   /* CAD-1140：枕棚・中段棚のメーカーのセット品（一覧には出さない別名） */
   function tkKey848(m){ for (var k in MK){ if (MK[k] === m) return k; } return m; }
   function tkList848(sa, real){
     if (!sa || !EQG848[sa.k] || typeof TEIKA379 === "undefined") return [];
@@ -192,7 +193,7 @@
     return "<svg width='22' height='40' viewBox='0 0 24 44' style='flex:0 0 auto;display:block' aria-hidden='true'><rect x='2' y='2' width='20' height='40' rx='1' fill='#fff' stroke='#18202A' stroke-width='1.2'/>" + SHAPE[k] + "<circle cx='19' cy='23' r='1.2' fill='#18202A'/></svg>";
   }
   function chips(pid, title, values, cur, okSet){
-    return "<div style='margin:10px 0 4px;font-size:13px;font-weight:800;color:var(--sub,#5B6673)'>" + esc(title) + "</div><div style='display:flex;flex-wrap:wrap;gap:6px'>" + values.map(function(v){ var on = v.id === cur, ok = !okSet || okSet[v.id]; return "<button type='button' class='btn sub' data-c705='" + esc(pid) + "' data-v='" + esc(v.id) + "'" + (ok ? "" : " disabled") + " style='flex:0 1 auto;width:auto;max-width:100%;white-space:normal;text-align:left;min-height:40px;padding:4px 12px;font-size:14px;" + (on ? "background:#E6EFFA;border-color:var(--ai,#2563B0);color:var(--ai,#2563B0);" : "") + (ok ? "" : "opacity:.35;") + (pic941(pid, v) ? "display:inline-flex;align-items:center;gap:6px;padding:4px 10px 4px 6px;" : "") + "'>" + pic941(pid, v) + esc(v.name) + "</button>"; }).join("") + "</div>";
+    return "<div style='margin:10px 0 4px;font-size:13px;font-weight:800;color:var(--sub,#5B6673)'>" + esc(title) + "</div><div style='display:flex;flex-wrap:wrap;gap:6px'>" + values.map(function(v){ var on = v.id === cur, ok = !okSet || okSet[v.id]; return "<button type='button' class='btn sub' data-c705='" + esc(pid) + "' data-v='" + esc(v.id) + "'" + (on ? " aria-pressed='true'" : "") + (ok ? "" : " disabled") + " style='flex:0 1 auto;width:auto;max-width:100%;white-space:normal;text-align:left;min-height:40px;padding:4px 12px;font-size:14px;" + (on ? "background:#E6EFFA;border-color:var(--ai,#2563B0);color:var(--ai,#2563B0);" : "") + (ok ? "" : "opacity:.35;") + (pic941(pid, v) ? "display:inline-flex;align-items:center;gap:6px;padding:4px 10px 4px 6px;" : "") + "'>" + pic941(pid, v) + esc(v.name) + "</button>"; }).join("") + "</div>";
   }
   /* CAD-1043（翔伍 12/09「色変わらないけど」）：2階建ての家では、見積の計算（calc）が階ごとの記録を写し直すので、
      選ぶ画面を開いた時の物（st.sa）が古い写しになり、「これにする」で古い方に書いて消えていた（平屋では起きない）。書く前に今の S の物へ持ち替える */
@@ -211,7 +212,8 @@
     if (stepOn740()){ if (!st.sd740){ var e740 = start740(); if (e740){ goFile740(e740); return; } }
       if (st.planOk && st.pk931 !== st.ent.file && (st.d.pick || []).some(function(p){ return p.id === "plan"; })){ st.pk931 = st.ent.file; st.dn740 = st.dn740 || {}; st.dn740.plan = 1; fix740(); }   /* CAD-931：形で決めたプランは「決めた事」に（選び直しは上から） */
       drawStep740(); return; }
-    var d = st.d, P = priced(d), h = "<h3>" + (st.planOk ? "キッチンを選ぶ" : "カタログから選ぶ") + "</h3>";
+    var d = st.d, P = priced(d), h = "<h3>" + (st.planOk ? "キッチンを選ぶ" : d.src1140 ? "メーカーのセット品を選ぶ" : "カタログから選ぶ") + "</h3>";
+    if (d.src1140) h += "<p class='hint' style='margin:2px 0 6px'>この棚の幅（内々 " + shelfW1140(st.sa).toLocaleString("ja-JP") + "mm）から、間口「" + esc(vname(d, "size", st.sel.size)) + "」用を出しています。奥行はセットの決まった寸法です（カタログで確かめてください）。</p>";   /* CAD-1140 */
     if (st.L.length > 1 && (st.ent.group === "サッシ" || st.ent.group === "勝手口ドア")){   /* CAD-715：窓は「シリーズ」と「形」に分けて小分けに */
       var lines = [], ln = lineOf(st.ent); st.L.forEach(function(e){ var l = lineOf(e); if (lines.indexOf(l) < 0) lines.push(l); });
       if (lines.length > 1) h += chips("__line", "シリーズ", lines.map(function(l){ return { id: l, name: l }; }), ln);
@@ -241,7 +243,8 @@
       var pid = b.dataset.c705, v = b.dataset.v;
       if (pid === "__line"){ var e0 = st.L.filter(function(x){ return lineOf(x) === v; }), ty0 = typeOf(st.ent), e1 = e0.filter(function(x){ return typeOf(x) === ty0; })[0] || pickEnt(st.sa, e0); if (e1) v = e1.file; pid = "__series"; }
       if (pid === "__maker"){ var em = st.L.filter(function(x){ return mkName(x.maker) === v; })[0]; if (!em) return; v = em.file; pid = "__series"; }
-      if (pid === "__series"){ var e = st.L.filter(function(x){ return x.file === v; })[0]; if (!e) return; loadFile(e.file).then(function(dd){ st.ent = e; st.d = dd; st.sel = {}; st.ad = {}; (dd.adds || []).forEach(function(a){ st.ad[a.id] = addDefault(a); }); sizeFromDoor(dd, st.sel, st.sa); fix(dd, st.sel); draw(); }); return; }
+      if (pid === "__series"){ var e = st.L.filter(function(x){ return x.file === v; })[0]; if (!e) return; loadFile(e.file).then(function(dd){ var sh40 = !!(st.sa && SHK1140[st.sa.k] && e.group === "収納部材"); if (sh40) dd = shelfPrep1140(dd, st.sa) || dd;   /* CAD-1140：棚のセット品はメーカーを替えても、その棚に合う物だけ */
+        st.ent = e; st.d = dd; st.sel = {}; st.ad = {}; (dd.adds || []).forEach(function(a){ st.ad[a.id] = addDefault(a); }); if (sh40) shelfSel1140(dd, st.sa, st.sel, st.ad); else { sizeFromDoor(dd, st.sel, st.sa); fix(dd, st.sel); } draw(); }); return; }
       if (pid.indexOf("__add:") === 0) st.ad[pid.slice(6)] = v; else st.sel[pid] = v;
       fix(st.d, st.sel); draw();
     }; });
@@ -832,20 +835,63 @@
   }
   /* CAD-1043（翔伍 12/09「該当するもの試して、無いものには追加して」）：立体・図面に置いたトイレ・ユニットバス・洗面化粧台・手洗い器も、
      キッチンと同じく、その物からカタログの商品を選ぶ（記録は o.cat705。見積は calc0 の「図から」の設備がこの品の定価×掛率を使う） */
+  /* ---------- CAD-1140（翔伍 12/15「ハンガーパイプとかはメーカーセット品である」）：枕棚・中段棚の、メーカーのセット品 ----------
+     ・カタログは group「収納部材」のうち、選ぶ段「種類(kind)」に 枕棚(makura)／中段(chudan・tana) がある物（大建・パナソニック・ウッドワンのセット）。
+     ・その棚に付く物だけ出す：種類はその棚の物、間口は内々の幅に合ういちばん小さい物（芯々−100 以上）、構成はセット、足す部材はパイプのセットだけ。
+       合う間口が無いメーカーは出さない（あり得ない組み合わせを選ばせない）。
+     ・決めたら、品の名前（メーカー・種類・間口・色）と、パイプが入っているか（pipe1140）・間口の長さ（mod1140）を控える。
+       パイプ入りのセットにしたのに棚が「パイプなし」なら、棚の下に付ける形にそろえる（絵と見積を合わせる）。 */
+  var SHK1140 = { makura: ["makura"], chudan: ["chudan", "tana"] };
+  var MOD1140 = { "3": 910, "45": 1365, "6": 1820, "9": 2730, "05": 910, "075": 1365, "10": 1820, "15": 2730, "1m": 1000, "15m": 1500, "2m": 2000 };   /* 間口の呼び名 → 芯々の長さ */
+  function shelfW1140(o){ var w = 0; try { if (typeof uchiW1065 === "function") w = +uchiW1065(o).w || 0; } catch(e){} return Math.round(w || +(o && o.w) || 0); }
+  function shelfSize1140(d, o){
+    var ks = SHK1140[o.k] || [], W = shelfW1140(o), ok = {};
+    (d.base || []).forEach(function(r){ if (ks.indexOf(r.kind) >= 0 && (r.part == null || r.part === "set") && MOD1140[r.size] && MOD1140[r.size] - 100 >= W) ok[r.size] = 1; });
+    return Object.keys(ok).sort(function(x, y){ return MOD1140[x] - MOD1140[y]; })[0] || "";
+  }
+  function shelfPrep1140(d, o){   /* その棚に付く物だけにした写し。合う物が無ければ null */
+    var ks = SHK1140[o && o.k]; if (!ks || !d) return d;
+    var sz = pickById740(d, "kind") ? shelfSize1140(d, o) : ""; if (!sz) return null;
+    var only = function(p, f){ return Object.assign({}, p, { values: (p.values || []).filter(function(v){ return f(v.id); }) }); };
+    return Object.assign({}, d, { src1140: d,
+      base: (d.base || []).filter(function(r){ return ks.indexOf(r.kind) >= 0 && r.size === sz && (r.part == null || r.part === "set"); }),
+      pick: (d.pick || []).map(function(p){ return p.id === "kind" ? only(p, function(id){ return ks.indexOf(id) >= 0; }) : p.id === "size" ? only(p, function(id){ return id === sz; }) : p.id === "part" ? only(p, function(id){ return id === "set"; }) : p; }),
+      adds: (d.adds || []).filter(function(x){ return x.id === "pipe"; }) });
+  }
+  function shelfSel1140(d, o, sel, ad){   /* 最初の選び：在来用・棚のパイプに合わせる */
+    var tp = pickById740(d, "type"), pp = pickById740(d, "pipe");
+    if (tp && sel.type == null && (tp.values || []).some(function(v){ return v.id === "eco"; })) sel.type = "eco";
+    if (pp && sel.pipe == null) sel.pipe = o.hp1118 ? "ari" : "nashi";
+    fix(d, sel);
+    var a = (d.adds || []).filter(function(x){ return x.id === "pipe"; })[0]; if (!a) return;
+    var fit = (a.values || []).filter(function(x){ return fitSel852(d, x, sel); })[0];
+    if (ad.pipe ? !(fit && (a.values || []).some(function(x){ return x.id === ad.pipe && fitSel852(d, x, sel); })) : !!o.hp1118) ad.pipe = fit ? fit.id : "";
+  }
+  function shelfDone1140(sa){
+    try { var c = sa && sa.cat705; if (!c) return; var d = files[c.file], q = c.sel || {};
+      if (d){ var n = function(pid){ return q[pid] != null && pickById740(d, pid) ? vname(d, pid, q[pid]) : ""; }, a = (d.adds || []).filter(function(x){ return x.id === "pipe"; })[0], av = !!(a && c.adds && c.adds.pipe);
+        c.label = [mkName(d.maker), n("kind"), n("type"), n("size"), q.pipe === "ari" ? "パイプハンガー付き" : "", av ? "＋" + a.name : "", n("color")].filter(Boolean).join(" ");
+        c.colorName = n("color"); c.pipe1140 = (q.pipe === "ari" || av) ? 1 : 0; c.mod1140 = MOD1140[q.size] || 0;
+        if (c.pipe1140 && !sa.hp1118) sa.hp1118 = "shita"; }
+      if (typeof save === "function") save(); if (typeof drawPlan === "function") drawPlan();
+    } catch(e){ try { console.warn("[CAT705] 棚のセット品", e); } catch(x){} }
+  }
   function openEq1043(o, ek, done){
     $("mbox").innerHTML = "<h3>商品を選ぶ</h3><p class='hint'>読み込み中…</p>"; $("modal").hidden = false;
     var none = function(msg){ $("mbox").innerHTML = "<h3>商品を選ぶ</h3><p class='hint'>" + msg + "</p><div class='row'><button type='button' class='btn' id='c705x' style='width:100%;min-height:46px'>閉じる</button></div>"; $("c705x").onclick = function(){ $("modal").hidden = true; }; };
     loadIndex().then(function(){
       var L = list({ k: ek }).filter(function(e){ return e.file && !/^tk379:/.test(e.file); });
       /* CAD-1138（翔伍 12/15「はい」）：スイッチは「1か所の一式」の形（選ぶ段に ren＝連数 がある）に直ったカタログだけ出す。直っていない物は、じゅうちゃんの直しが届いたら自動で出る */
-      return (ek === "sw" ? Promise.all(L.map(function(e){ return loadFile(e.file).then(function(d){ return (d.pick || []).some(function(p){ return p.id === "ren"; }) ? e : null; }, function(){ return null; }); })).then(function(R){ return R.filter(Boolean); }) : Promise.resolve(L)).then(function(L2){ L = L2;
-      if (!L.length){ none("この設備のカタログは、まだありません。"); return; }
+      return (ek === "sw" ? Promise.all(L.map(function(e){ return loadFile(e.file).then(function(d){ return (d.pick || []).some(function(p){ return p.id === "ren"; }) ? e : null; }, function(){ return null; }); })).then(function(R){ return R.filter(Boolean); }) : SHK1140[ek] ? Promise.all(L.map(function(e){ return loadFile(e.file).then(function(d){ return shelfPrep1140(d, o) ? e : null; }, function(){ return null; }); })).then(function(R){ return R.filter(Boolean); }) : Promise.resolve(L)).then(function(L2){ L = L2;   /* CAD-1140：棚は、その幅に合うセットがあるメーカーだけ */
+      if (!L.length){ none(SHK1140[ek] ? "この棚の幅（内々 " + shelfW1140(o).toLocaleString("ja-JP") + "mm）に合うメーカーのセット品がありません（セット品は9尺・1.5間まで）。［自分で作る］のままにしてください。" : "この設備のカタログは、まだありません。"); return; }
       var cur = o.cat705 || null, ent = (cur && L.filter(function(x){ return x.file === cur.file; })[0]) || L.filter(function(x){ return x.tags && x.tags.grade === "中級"; })[0] || L[0];
       return loadFile(ent.file).then(function(d){
-        st = { si: -1, sa: o, L: L, ent: ent, d: d, sel: Object.assign({}, cur && cur.file === ent.file ? cur.sel : {}), ad: Object.assign({}, cur && cur.file === ent.file ? cur.adds : {}), exi: null, done931: done };
+        if (SHK1140[ek]) d = shelfPrep1140(d, o) || d;   /* CAD-1140 */
+        st = { si: -1, sa: o, L: L, ent: ent, d: d, sel: Object.assign({}, cur && cur.file === ent.file ? cur.sel : {}), ad: Object.assign({}, cur && cur.file === ent.file ? cur.adds : {}), exi: null, done931: SHK1140[ek] ? function(sa){ shelfDone1140(sa); if (done) done(sa); } : done };
         (d.adds || []).forEach(function(a){ if (st.ad[a.id] == null) st.ad[a.id] = addDefault(a); });
         if (ek === "ub" && st.sel.size == null && o.ubSize && (d.pick || []).some(function(p){ return p.id === "size" && (p.values || []).some(function(v){ return v.id === o.ubSize; }); })) st.sel.size = o.ubSize;   /* 浴室の大きさ（図面の浴室の広さから） */
-        fix(d, st.sel); draw();
+        if (SHK1140[ek]) shelfSel1140(d, o, st.sel, st.ad); else fix(d, st.sel);
+        draw();
       });
       });
     }).catch(function(x){ try { console.warn("[CAT705] 設備", x); } catch(y){} none("カタログを読み込めませんでした（電波を確かめてください）。"); });
