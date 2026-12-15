@@ -578,7 +578,9 @@ function calc00(){
       else if (tkm388){ const um388 = tkUnit379(tkm388); work("mikiriWork", "見切り材 取付手間", mk, "本", `${mk}本 × ${fmt(workP("mikiriWork").p)}円`); rows.push({name: `見切り材（材料：${tkm388.maker} ${tkm388.name}）`, spec: `${mkT1120} ${mk}本（余裕込み）× ${fmt(um388)}円（定価${fmt(tkm388.price)}円 × 掛率${fmt(tkRatePct379(tkm388.maker), 1)}%・${tkm388.maker}）`, qty: "", cost: um388 * mk, avg: false, fix: {kind: "teika379", maker: tkm388.maker}, q: mk}); }
       else { work("mikiri", "見切り材（材料）", mk, "本", `${mkT1120} ${mk}本（余裕込み）× ${fmt(workP("mikiri").p)}円`); work("mikiriWork", "見切り材 取付手間", mk, "本", `${mk}本 × ${fmt(workP("mikiriWork").p)}円`); } }
   }
-  function okiRows(a, perim){
+  HB.__okA1124 = {lum, sheet, rows, work, workP, simplePrice, ap, fmt};   /* CAD-1124：置き床の組み方（src/ok1124.js）が見積の行を作る時の道具。座上げ（086）もこれを使う */
+  function okiRows(a, perim, ok1124, dim1124){
+    if (ok1124 && window.OK1124){ OK1124.rows(ok1124, {a, per: perim, w: dim1124 ? dim1124[0] : 0, h: dim1124 ? dim1124[1] : 0}, HB.__okA1124); return; }   /* CAD-1124：組み方を決めた置き床。決めていない今までの記録は下の今までの計算 */
     const nA = Math.ceil(a * 7 * 1.1), nB = Math.ceil(a / 1.092 * 1.05);
     work("okiAshi", "置き床 支持脚", nA, "本", `${nA}本（1㎡7本＋10%） × ${fmt(workP("okiAshi").p)}円`);
     work("okiBan", "置き床 床板 PB20", nB, "枚", `${nB}枚（600×1820・5%増し） × ${fmt(workP("okiBan").p)}円`);
@@ -1179,7 +1181,7 @@ function calc00(){
         const poly = [[m.bb.x0, m.bb.y0], [m.bb.x1, m.bb.y0], [m.bb.x1, m.bb.y1], [m.bb.x0, m.bb.y1]];
         scopes.push({label: `${roomLbl(m.r)}　${fmt(m.area, 1)}㎡`, cid: m.cid, area: m.area, ca: m.ca, wallN: m.wall, ff: m.f, rp: (m.rr && (m.f !== "none" || (m.rr.yk && Object.keys(m.rr.yk).some(k => m.rr.yk[k]))) && window.RR959) ? RR959.plan(m.rr, m.area) : null,   /* CAD-959：3Dで選んだ床。CAD-965：床は工事なしでも床下だけ選んだ部屋は入れる */ fw: m.w, fc: m.c, wc: m.wc, cl: m.cl, ft: m.ft, wm: m.wm || S.rfWallMat, cm: m.cm || S.rfCeilMat, ccur: m.cc || S.rfCeilCur || "board", maw: m.mw ? m.mw === "yes" : !!S.rfMawari, tat: m.tat, zcut: m.zcut || 0, hid: hideFin1111(m.bb), nhb: noHaba1116(m.bb), ecu: cuts198.roomFloor[m.cid] || 0, ccW: cuts198.roomW[m.cid] || 0, ccC: cuts198.roomC[m.cid] || 0, perOki: m.per, perHab: Math.max(0, m.per - uchiDed958(m)), uchi958: uchiDed958(m) > 0, dim: (q => [q.w, q.h])(coreBB951(m)), sd954: sides954(coreBB951(m)), lbl951: roomLbl(m.r), hab: {cut: m.cut, doors: m.doors, bb: m.bb}, jr: () => joistRuns(m.bb.w >= m.bb.h, poly, m.bb)});
         { const rq1033 = (m.rr && m.rr.rect && m.f !== "none" && window.RR959 && RR959.rectA) ? RR959.rectA(m.r, m.rr.rect) : null;   /* CAD-1033：床は一部だけ（四角）。床の量はその広さ・天井と壁は部屋ぜんぶのまま */
-          if (rq1033){ const sc9 = scopes[scopes.length - 1]; sc9.ca = m.ca || m.area; sc9.area = rq1033.a; sc9.rp = RR959.plan(m.rr, rq1033.a); sc9.tat = 0; sc9.zcut = 0; sc9.ecu = 0; sc9.perOki = 2 * (rq1033.w + rq1033.h) / 1000; sc9.dim = [rq1033.w, rq1033.h]; sc9.jr = () => joistRuns(rq1033.w >= rq1033.h, rq1033.poly, rq1033.bb); sc9.label += `（床は一部 ${fmt(rq1033.a, 1)}㎡）`; } }
+          if (rq1033){ const sc9 = scopes[scopes.length - 1]; sc9.ca = m.ca || m.area; sc9.area = rq1033.a; sc9.rp = RR959.plan(m.rr, rq1033.a); sc9.tat = 0; sc9.zcut = 0; sc9.ecu = 0; sc9.perOki = 2 * (rq1033.w + rq1033.h);   /* CAD-1124：ほかの部屋と同じ mm にそろえる（/1000 で m になっていて、置き床の壁際の材が1本しか出なかった） */ sc9.dim = [rq1033.w, rq1033.h]; sc9.jr = () => joistRuns(rq1033.w >= rq1033.h, rq1033.poly, rq1033.bb); sc9.label += `（床は一部 ${fmt(rq1033.a, 1)}㎡）`; } }
       });
     }
     const wc831 = (typeof wcCuts831 === "function") ? wcCuts831(ch) : { cutW: {}, cutC: {}, tw: 0, tc: 0, items: [] };   /* CAD-831 */
@@ -1214,7 +1216,7 @@ function calc00(){
         { const p = simplePrice("鋼製束"); rows.push({name: "鋼製束", spec: "910間隔", qty: `${JR.posts}本`, ...ap(p, JR.posts), fix: {kind: "simple", cat: "鋼製束", name: "鋼製束"}}); }
         sheet("構造用合板", 28, "床合板 28mm", 910, 1820, Math.ceil(a0 / 1.6562 * 1.05), `床 ${fmt(a0, 1)}㎡`);
       }
-      if (ff === "oki") okiRows(a0, sc.perOki);
+      if (ff === "oki") okiRows(a0, sc.perOki, (sc.rp && sc.rp.ok) || (sc.label == null ? S.ok1124 : null) || null, sc.dim && sc.dim[0] > 0 ? [sc.dim[0] - (+S.pil || 105), sc.dim[1] - (+S.pil || 105)] : null);   /* CAD-1124 */
       if (ff === "base") sheet("構造用合板", S.rfFloorBaseT || 12, `床 下地合板 ${S.rfFloorBaseT || 12}mm（上張り）`, 910, 1820, Math.ceil(a0 / 1.6562 * 1.05), `床 ${fmt(a0, 1)}㎡`);
 
 if (ff === "joist"){ const js = jsB840(); joistFrame(sc, js, "床根太"); sheet("構造用合板", 12, "床 下地合板 12mm（根太の上）", 910, 1820, Math.ceil(a0 / 1.6562 * 1.05), `床 ${fmt(a0, 1)}㎡`); }
@@ -1239,7 +1241,7 @@ if (ff === "tat"){ joistFrame(sc, 45, "床 高さ合わせ 根太（畳との厚
     };
     const scDemo = sc => {
       const rp9 = sc.rp && !sc.rp.legacy ? sc.rp : null;   /* CAD-959：3Dで選んだ床は、はがす所だけ解体 */
-      const flA = rp9 ? rp9.demoA * sc.area : (sc.ff === "frame" || sc.ff === "joist" || sc.ff === "strip" || sc.ff === "oki") ? sc.area : 0, fl = flA > 0, wl = sc.fw === "board", cl = sc.fc === "board" || sc.fc === "frame";
+      const flA = rp9 ? rp9.demoA * sc.area : (sc.ff === "frame" || sc.ff === "joist" || sc.ff === "strip" || (sc.ff === "oki" && !(sc.rp && sc.rp.now === "doma"))) ? sc.area : 0,   /* CAD-1124：土間の上に置き床を作る時は、はがす床が無い（解体に入れない） */ fl = flA > 0, wl = sc.fw === "board", cl = sc.fc === "board" || sc.fc === "frame";
       const demo = flA + (wl ? sc.wallN : 0) + (cl ? (sc.ca || sc.area) : 0);   /* CAD-1033：天井は部屋ぜんぶ（床が一部だけの時も） */
       if (demo > 0){ work("kaitai", "解体", demo, "㎡", `${fmt(demo, 1)}㎡（${[fl ? "床" : "", wl ? "壁" : "", cl ? "天井" : ""].filter(Boolean).join("・")}）`); if (fl) addS("floor", flA); if (wl) addS("wall", sc.wallN); if (cl){ const ca9 = sc.ca || sc.area; if (sc.ccur === "lami") addG("wood", ca9 * 0.04, ca9 * 10); else addS("ceil", ca9); } }
       if (rp9 ? rp9.tatTear : sc.ff === "tat"){ const nT = Math.ceil(jo958(sc.area)); work("tatamiTear", "畳 撤去・処分", nT, "枚", `${fmt(sc.area, 1)}㎡ ÷ ${fmt(sc.area / jo958(sc.area), 2)}㎡ ＝ ${nT}枚`); }
@@ -1247,6 +1249,7 @@ if (ff === "tat"){ joistFrame(sc, 45, "床 高さ合わせ 根太（畳との厚
     const scFloorFin = sc => { const fa = Math.max(0, sc.area - sc.tat - (sc.zcut || 0) - (sc.ecu || 0) - (sc.hid || 0));   /* CAD-1112：階段の下・2階の穴は仕上げを数えない（hid） */
       if (sc.rp && sc.rp.finKind === "tatami"){ const n9 = Math.ceil(jo958(sc.area)); if (n9 > 0) work("tatamiNew", "畳 新調" + (S.tatami958 ? `（${tatSize958()[0]}）` : ""), n9, "帖", `${fmt(sc.area, 1)}㎡ → ${n9}帖`); return; }   /* CAD-959：あとの床が畳 */
       if (sc.rp && !sc.rp.finNew) return;   /* CAD-959：部材の取り替えだけ・工事なし */
+      if (sc.ff === "oki" && sc.rp && sc.rp.ok && sc.rp.ok.nf) return;   /* CAD-1124：置き床で「仕上げは張らない（板のまま）」 */
       if (sc.ff !== "none" && fa > 0.05) floorFin(fa, "", sc.ft); };   // CAD-192: 土間・浴室ゾーンの足元は仕上げから引く（zo と同じ考え）。CAD-198: 付随物側で払う床（ecu）も引く
     const scHabaki = sc => { if ((sc.rp ? (sc.rp.finNew && sc.rp.finKind !== "tatami") : sc.ff !== "none") || sc.fw !== "none"){ HB.__uchi958 = !!sc.uchi958; habakiMikiri(sc.perHab, 1, sc.hab, sc.nhb || 0); HB.__uchi958 = false; } };
     const scMawari = sc => { if (sc.maw && sc.fc !== "none") work("mawari", "回り縁", sc.perHab / 1000, "m", `天井のまわり${sc.uchi958 ? "（内々）" : ""} ${fmt(sc.perHab / 1000, 1)}m × ${fmt(workP("mawari").p)}円`); };
@@ -1292,7 +1295,7 @@ if (cut198 > 0){ const fo198 = Math.min(clOld, cut198); clOld -= fo198; clNew = 
       const wR = workP("ninkuR"), pm = {};
       const addP = (n, v) => { if (v > 0) pm[n] = (pm[n] || 0) + v; };
       scopes.forEach(sc => {
-        if (sc.rp && !sc.rp.legacy) sc.rp.nin.forEach(x => addP(x[0], x[1])); else if (sc.ff === "frame") addP("床組", sc.area * 0.12); else if (sc.ff === "oki") addP("置き床", sc.area * 0.07); else if (sc.ff === "base") addP("床上張り", sc.area * 0.04); else if (sc.ff === "joist") addP("床組（根太）", sc.area * 0.06); else if (sc.ff === "strip") addP("床下地合板", sc.area * 0.03); else if (sc.ff === "tat") addP("床下地合板", sc.area * 0.03); else if (sc.ff === "new") addP("床組", sc.area * 0.12);
+        if (sc.rp && !sc.rp.legacy) sc.rp.nin.forEach(x => addP(x[0], x[1])); else if (sc.ff === "frame") addP("床組", sc.area * 0.12); else if (sc.ff === "oki") addP("置き床", (window.OK1124 && sc.rp && sc.rp.ok) ? OK1124.nin(sc.rp.ok, sc.area) : sc.area * 0.07);   /* CAD-1124：組み方ごとの「1日で組める広さ」 */ else if (sc.ff === "base") addP("床上張り", sc.area * 0.04); else if (sc.ff === "joist") addP("床組（根太）", sc.area * 0.06); else if (sc.ff === "strip") addP("床下地合板", sc.area * 0.03); else if (sc.ff === "tat") addP("床下地合板", sc.area * 0.03); else if (sc.ff === "new") addP("床組", sc.area * 0.12);
         if (sc.fw === "board" || sc.fw === "base") addP("壁ボード", sc.wallN * 0.05);
         if (sc.fc === "frame" && S.ceilFrame !== "lgs") addP("天井下地から", (sc.ca || sc.area) * 0.10); else if (sc.fc === "board" || sc.fc === "base" || (sc.fc === "fin" && CPANEL959[sc.cm])) addP("天井ボード", (sc.ca || sc.area) * 0.06);
       });

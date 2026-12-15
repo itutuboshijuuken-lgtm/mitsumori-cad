@@ -304,30 +304,47 @@
     mbox().querySelector("[data-std888]").onclick = function(){ decide({ fk: "flAge", fin: "tatami", h: 300, std: 1 }); };
     mbox().querySelectorAll("[data-agefin888]").forEach(function(b){ b.onclick = function(){ height888("flAge", b.getAttribute("data-agefin888"), age888); }; });
   }
+  /* CAD-1124（翔伍 12/15「おき床の組み方も色々」「新築もね」「事務所のカーペットみたいなの」）：置き床は「組み方」も決められる（src/ok1124.js）。
+     ここで決めた組み方は家の初期（S.ok1124）になり、これから置く置き床の記録に入る（086 の stdZa138）。上の仕上げに フロアタイル・タイルカーペット を足した。
+     高さの「標準」と選べる高さは、組み方で入る高さ（OK1124.minH）より下にしない。OAフロアは、パネルの高さ＋タイルカーペットで決まり */
+  var OKI_FINS1124 = AGE_FINS.concat([["floorFin", "フロアタイル"], ["flCarpet", "タイルカーペット"]]);
+  function ok1124(){ try { return window.OK1124 ? OK1124.def() : null; } catch(e){ return null; } }
+  function okiStd1124(fin){ var o = ok1124(); return o ? OK1124.stdH(o, fin || "floorFin") : 100; }
+  function okiStdTx1124(){ var a = okiStd1124("floorFin"), b = okiStd1124("tatami"); return "FL+" + a + (b > a ? "〜" + b : ""); }   /* 標準の高さは、上の仕上げの厚みで変わる（薄い物〜畳） */
   function oki888(){
+    var o23 = ok1124(), oa23 = !!(o23 && o23.ts === "oa");
     var h = "<h3>置き床</h3>" +
-      "<button type='button' class='btn fl888std' data-std888='1'>高さは標準でいい（FL+100）</button>" +
-      "<p class='hint' style='margin:0 0 8px'>こだわる人は、上の仕上げから選んでください。最後に高さを決めます。</p>" +
-      "<div class='fl888grid'>" + AGE_FINS.map(function(f){ return picBtn(f[0], f[1], "", "data-agefin888='" + f[0] + "'"); }).join("") + "</div>" +
+      (o23 ? "<button type='button' class='btn sub' data-ok1124='1' style='width:100%;min-height:54px;margin:0 0 8px;text-align:left;padding:6px 12px;line-height:1.35'><small style='display:block;color:#555;font-weight:600'>組み方（押すと、絵を見ながら変えられます）</small><b>" + esc(OK1124.short(o23)) + "　▸</b></button>" : "") +
+      (oa23 ? "<button type='button' class='btn fl888std' data-oa1124='1'>OAフロア（高さ" + o23.oh + "）＋タイルカーペットで置く</button>"
+        : "<button type='button' class='btn fl888std' data-std888='1'>高さは標準でいい（" + okiStdTx1124() + "）</button>" +
+          "<p class='hint' style='margin:0 0 8px'>こだわる人は、上の仕上げから選んでください。最後に高さを決めます。</p>" +
+          "<div class='fl888grid'>" + OKI_FINS1124.map(function(f){ return picBtn(f[0], f[1], "", "data-agefin888='" + f[0] + "'"); }).join("") + "</div>") +
       foot(home888);
     sheet(h); wireFoot(home888);
+    var bo23 = mbox().querySelector("[data-ok1124]");
+    if (bo23) bo23.onclick = function(){ closeModal(); OK1124.open(o23, { title: "これから置く置き床", za: true, finK: "", noH: true }, function(){ try { save(); } catch(e){} });   /* 高さは、この後の［高さ］の段で決める */
+      var tm23 = setInterval(function(){ if (!document.getElementById("ok1124s")){ clearInterval(tm23); oki888(); var m23 = modal(); if (m23) m23.hidden = false; } }, 150); };
+    var ba23 = mbox().querySelector("[data-oa1124]");
+    if (ba23){ ba23.onclick = function(){ decide({ fk: "flOki", fin: "flCarpet", h: o23.oh }); }; return; }
     mbox().querySelector("[data-std888]").onclick = function(){ okiFin893(); };
     mbox().querySelectorAll("[data-agefin888]").forEach(function(b){ b.onclick = function(){ height888("flOki", b.getAttribute("data-agefin888"), oki888); }; });
   }
   /* CAD-893：置き床の［標準］は高さだけ FL+100 に決めて、上の仕上げは必ず聞く */
   function okiFin893(){
-    var h = "<h3>置き床（FL+100）：上の仕上げ</h3>" +
+    var h = "<h3>置き床（高さは標準 " + okiStdTx1124() + "）：上の仕上げ</h3>" +   /* CAD-1124：組み方と上の仕上げで入る高さに合わせた標準 */
       "<p class='hint' style='margin:0 0 8px'>置き床の上に張る仕上げを選んでください。</p>" +
-      "<div class='fl888grid'>" + AGE_FINS.map(function(f){ return picBtn(f[0], f[1], "", "data-okifin893='" + f[0] + "'"); }).join("") + "</div>" +
+      "<div class='fl888grid'>" + OKI_FINS1124.map(function(f){ return picBtn(f[0], f[1], "", "data-okifin893='" + f[0] + "'"); }).join("") + "</div>" +
       foot(oki888);
     sheet(h); wireFoot(oki888);
-    mbox().querySelectorAll("[data-okifin893]").forEach(function(b){ b.onclick = function(){ decide({ fk: "flOki", fin: b.getAttribute("data-okifin893"), h: 100 }); }; });
+    mbox().querySelectorAll("[data-okifin893]").forEach(function(b){ b.onclick = function(){ var f23 = b.getAttribute("data-okifin893"); decide({ fk: "flOki", fin: f23, h: okiStd1124(f23) }); }; });
   }
   function height888(fk, fin, backFn){
     var presets = fk === "flAge" ? [150, 300, 350, 450] : [50, 100, 150, 200];
-    var finNm = (AGE_FINS.filter(function(f){ return f[0] === fin; })[0] || [])[1] || fin;
+    var o23 = fk === "flOki" ? ok1124() : null, min23 = o23 ? OK1124.minH(o23, fin) : 0;   /* CAD-1124：組み方で入らない高さは出さない */
+    if (o23){ presets = o23.ts === "none" ? [min23] : presets.filter(function(n){ return n >= min23; }); var s23 = OK1124.stdH(o23, fin); [s23, s23 + 50, s23 + 100].forEach(function(n){ if (presets.length < 4 && presets.indexOf(n) < 0 && o23.ts !== "none") presets.push(n); }); presets.sort(function(a, b){ return a - b; }); }
+    var finNm = (OKI_FINS1124.filter(function(f){ return f[0] === fin; })[0] || [])[1] || fin;
     var h = "<h3>" + esc(nmOf(fk)) + "：高さ</h3>" +
-      "<p class='hint' style='margin:0 0 8px'>上の仕上げは「" + esc(finNm) + "」。最後に、床（FL）から何ミリ上げるか決めてください。</p>" +
+      "<p class='hint' style='margin:0 0 8px'>上の仕上げは「" + esc(finNm) + "」。最後に、床（FL）から何ミリ上げるか決めてください。" + (min23 ? (o23.ts === "none" ? "（束なしの組み方なので、高さは根太と板で決まります）" : "（今の組み方は " + min23 + "mm から）") : "") + "</p>" +
       "<div style='display:grid;grid-template-columns:repeat(4,1fr);gap:6px'>" +
       presets.map(function(n){ return "<button type='button' class='btn sub' data-h888='" + n + "' style='min-height:48px'>FL+" + n + "</button>"; }).join("") +
       "</div>" +
@@ -337,7 +354,7 @@
     var done = function(v){ decide({ fk: fk, fin: fin, h: v }); };
     mbox().querySelectorAll("[data-h888]").forEach(function(b){ b.onclick = function(){
       var v = b.getAttribute("data-h888");
-      if (v === "pad"){ closeModal(); if (typeof openPad === "function") openPad({ title: "高さ（FLから）", sub: "床の仕上がり面から何ミリ上げるか", unit: "mm", std: false, value: fk === "flAge" ? 300 : 100, done: function(nv){ if (nv != null && nv > 0 && nv <= 1000) done(Math.round(nv)); else height888(fk, fin, backFn); } }); }
+      if (v === "pad"){ closeModal(); if (typeof openPad === "function") openPad({ title: "高さ（FLから）", sub: "床の仕上がり面から何ミリ上げるか", unit: "mm", std: false, value: fk === "flAge" ? 300 : 100, done: function(nv){ if (nv != null && nv > 0 && nv <= 1000 && !(min23 && nv < min23)) done(Math.round(nv)); else { if (min23 && nv > 0 && nv < min23) say("今の組み方は " + min23 + "mm より低くできません"); height888(fk, fin, backFn); } } }); }
       else done(+v);
     }; });
   }

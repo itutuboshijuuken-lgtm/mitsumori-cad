@@ -13,7 +13,7 @@
   var FIN = {wood: {n: "フローリング", t: 12, c: 0xc99a68}, tatami: {n: "畳", t: 55, c: 0xbfc882}, cf: {n: "CF", t: 4, c: 0xe8e4da}};
   var PLY = {wood: {n: "合板", t: 12, c: 0xe6d3ad}, tatami: {n: "荒床", t: 12, c: 0xd6bb8a}, cf: {n: "合板", t: 12, c: 0xe6d3ad}};
   var NE = 45, CUR2NOW = {wood: "wood", tatami: "tatami", cf: "cf", dobuki: "doma"}, NOW2CUR = {wood: "wood", tatami: "tatami", cf: "cf", doma: "dobuki"};
-  var WOODT = ["flComp", "flSheet", "flMuku", "flMuku30", "flHerring"], CFT = ["flCF", "floorFin"];
+  var WOODT = ["flComp", "flSheet", "flMuku", "flMuku30", "flHerring"], CFT = ["flCF", "floorFin", "flCarpet"];   /* CAD-1124：タイルカーペットも「CF・タイル」の仲間（置き床・OAフロアの上など。今までは3Dの床を触るとCFに戻されていた） */
   function clone(o){ return JSON.parse(JSON.stringify(o)); }
   /* ===== CAD-965（翔伍 12/07「布基礎の時防湿フィルムを敷く。除湿剤を敷き詰める、炭…住宅用思い当たるものいれて」「立体にも表示できるね」）=====
      ④ 床下でやる事。rr.gnd＝床下の地面（soil 土／con コンクリート）、rr.yk＝{film, con, chosi, sumi, ari, dan, kanki}。土間の部屋には出さない。
@@ -67,9 +67,11 @@
     if (now === "doma"){
       if (rr.aft === "none" || !rr.aft){ P.txt = "土間のまま（床は工事なし）"; return P; }
       P.f = rr.oki ? "oki" : "new"; P.legacy = !!rr.oki; P.finNew = true; P.finKind = fa; P.car = true; P.dan = true;
+      if (rr.oki && rr.ok) P.ok = rr.ok;   /* CAD-1124：置き床の組み方（src/ok1124.js）。無い時は今までの計算（支持脚＋PB20） */
+      var okN23 = rr.oki && rr.ok && window.OK1124 ? "（" + OK1124.name(rr.ok) + "）" : "";
       if (!rr.oki){ ORD.forEach(function(q){ P.rm[q] = true; }); P.nin.push(["床組", area * 0.12]); }   /* 土間の上は束から全部新しく（解体なし） */
       P.txt = "土間の上に" + (rr.oki ? "置き床" : "木で床を組んで") + "、" + nmF(fa);
-      P.chips = [["b", "新設：" + (rr.oki ? "置き床" : "束・大引・根太・" + PLY[fa].n + "12") + "・" + nmF(fa)]];
+      P.chips = [["b", "新設：" + (rr.oki ? "置き床" + okN23 : "束・大引・根太・" + PLY[fa].n + "12") + "・" + nmF(fa)]];
       return P;
     }
     if (rr.ue){
@@ -240,7 +242,7 @@
       '<div class="hint" data-hint1033>1本指で回す・2本指で拡大・押して選ぶ・長押しのまま指をすべらせて何本でも選ぶ</div>' +
       '<button type="button" class="o ue" data-ie968>🏠 家全体の骨組みで見る</button>' +
       '<div class="fb" data-fb style="display:none"></div>' +
-      '<button type="button" class="o ue" data-ue>＋ 上に貼る（今の床はそのまま）</button><div class="g2" data-oki style="display:none"><button type="button" class="o" data-okv="0">木で床を組む</button><button type="button" class="o" data-okv="1">置き床</button></div>' +
+      '<button type="button" class="o ue" data-ue>＋ 上に貼る（今の床はそのまま）</button><div class="g2" data-oki style="display:none"><button type="button" class="o" data-okv="0">木で床を組む</button><button type="button" class="o" data-okv="1">置き床</button></div><button type="button" class="o ue" data-ok1124 style="display:none"></button>' +
       '<div class="leg"><span><i style="background:#ff8a8a"></i>はがす</span><span><i style="background:#ffc46b"></i>一部はがして戻す</span><span><i style="background:#8fb6ff"></i>新しく作る</span><span><i style="background:#ddd;border:1px solid #bbb"></i>そのまま</span></div>' +
       '<div data-ykw><div class="lab">④ 床下でやる事 <small style="font-weight:600;color:#6b7280">押すと「あと」の立体と見積に入ります</small></div>' +
       '<div class="g2" style="margin-top:0;align-items:center"><span style="font-size:12px;font-weight:800;color:#374151;flex:0 0 auto">今の床下の地面</span><button type="button" class="o" data-gnd="soil">土</button><button type="button" class="o" data-gnd="con">コンクリート</button></div>' +
@@ -255,6 +257,21 @@
     function aR(){ var q = rr && rr.rect ? rectA(r, rr.rect) : null; return q ? q.a : r.area; }   /* CAD-1033：一部だけの時はその広さ */
     function save1(msg){ var e = ctx.getE() || {}; rr.ft = ftFor(plan(rr, aR()), e.t || S.flType || ""); ctx.commit(clone(rr), plan(rr, aR())); if (msg) flash(msg); }
     function flash(t){ var f = q(".flash"); f.textContent = t; f.style.display = "block"; clearTimeout(flash.tm); flash.tm = setTimeout(function(){ f.style.display = "none"; }, 1600); }
+    function openOk1124(){   /* CAD-1124：置き床の組み方を決める画面（src/ok1124.js）。決めたら rr.ok に入れる */
+      if (!window.OK1124) return;
+      var e = ctx.getE() || {}, P0 = plan(rr, aR()), fk = P0.fa === "tatami" ? "tatami" : (rr.ft || e.t || S.flType || "floorFin"), bw = 0, bh = 0, nm = "";
+      var PIL = +S.pil || 105, a23 = aR(), per23 = 0;   /* 材料の目安は、見積（scMaterials → okiRows）と同じ広さ・寸法で数える */
+      try { if (rr.rect){ var q23 = rectA(r, rr.rect); bw = q23.w - PIL; bh = q23.h - PIL; per23 = 2 * (q23.w + q23.h); }
+        else { var m23 = roomStats(S.ch).filter(function(x){ return x.cid === r.cid; })[0], c23 = coreBB951(m23); bw = c23.w - PIL; bh = c23.h - PIL; per23 = m23.per; a23 = m23.area; } } catch(e2){}
+      try { nm = roomLbl(r); } catch(e3){}
+      var old = null; OK1124.PRE.forEach(function(p){ if (p.id === "niju") old = p.ok; });
+      OK1124.open(rr.ok || old, {title: nm + "　" + (Math.round(a23 * 10) / 10) + "㎡", area: a23, per: per23, w: bw, hh: bh, finK: fk, nfRow: true}, function(ok){
+        rr.ok = ok; rr.oki = true;
+        if (ok.ts === "oa" && (rr.aft !== "cf" || (rr.ft || e.t) !== "flCarpet")){ rr.aft = "cf"; rr.ft = "flCarpet"; ctx.commit(clone(rr), plan(rr, aR())); flash("仕上げをタイルカーペットにしました"); }
+        else save1();
+        ui();
+      });
+    }
     function ui(){
       el.querySelectorAll("[data-now]").forEach(function(b){ b.classList.toggle("on", b.dataset.now === rr.now); });
       el.querySelectorAll("[data-aft]").forEach(function(b){ b.classList.toggle("on", b.dataset.aft === (rr.aft || "none")); });
@@ -262,6 +279,10 @@
       var ue = q("[data-ue]"); ue.style.display = rr.now === "doma" ? "none" : ""; ue.classList.toggle("on", !!rr.ue);
       var ok = q("[data-oki]"); ok.style.display = rr.now === "doma" && rr.aft !== "none" ? "" : "none";
       ok.querySelectorAll("[data-okv]").forEach(function(b){ b.classList.toggle("on", (b.dataset.okv === "1") === !!rr.oki); });
+      var ob23 = q("[data-ok1124]");   /* CAD-1124：置き床の組み方（押すと1枚の画面で決める） */
+      if (ob23){ var on23 = rr.now === "doma" && rr.aft !== "none" && !!rr.oki && !!window.OK1124; ob23.style.display = on23 ? "" : "none";
+        if (on23){ var e23 = ctx.getE() || {}, bad23 = rr.ok && rr.ok.ts === "oa" && (e23.t || rr.ft || "") !== "flCarpet";
+          ob23.textContent = "置き床の組み方：" + OK1124.short(rr.ok) + "　▸" + (bad23 ? "　⚠ 上はタイルカーペットにしてください" : ""); } }
       q("[data-q3]").textContent = rr.now === "doma" ? "③ 土間の上に床を作る（②で、あとの床を選ぶ）" : "③ どこからやり直す？　絵を押す";
       var P = plan(rr, aR()), ys = ykState(rr, P), yw = q("[data-ykw]");
       yw.style.display = rr.now === "doma" ? "none" : "";
@@ -394,7 +415,8 @@
         if (rr.now === "tatami"){ flash("畳の上には貼れません。畳を押して「畳から床へ」にしてください"); return; }
         rr.ue = !rr.ue; if (rr.ue){ rr.sel = null; rr.ones = {}; if (rr.aft === "tatami") rr.aft = "wood"; } save1();
       }
-      else if (b.dataset.okv != null){ rr.oki = b.dataset.okv === "1"; save1(); }
+      else if (b.dataset.okv != null){ rr.oki = b.dataset.okv === "1"; if (rr.oki && !rr.ok && window.OK1124) rr.ok = OK1124.def(); save1(); }   /* CAD-1124：新しく置き床を選んだ時から、組み方が入る */
+      else if (b.hasAttribute("data-ok1124")){ openOk1124(); return; }
       else if (b.dataset.gnd){ rr.gnd = b.dataset.gnd; if (rr.gnd === "con" && rr.yk){ delete rr.yk.film; delete rr.yk.con; } save1(); }
       else if (b.dataset.yk){
         var yk = b.dataset.yk, yv = ykState(rr, plan(rr, aR()))[yk];

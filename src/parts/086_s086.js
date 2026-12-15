@@ -34,7 +34,7 @@
 
   function optLabel(o, v){ for (var i = 0; i < o.length; i++) if (String(o[i][0]) === String(v)) return o[i][1]; return String(v); }
   function cfLabel(v){ return optLabel(CFT, v); }
-  function finLabel(f){ return f === "flCF" ? "クッションフロア" : f === "flComp" ? "フローリング" : f === "carpet" ? "カーペット" : f === "tatami" ? "畳" : f === "none" ? "仕上げなし" : "畳"; }
+  function finLabel(f){ return f === "floorFin" ? "フロアタイル" : f === "flCarpet" ? "タイルカーペット" : f === "flMuku" ? "無垢板" /* CAD-1124：今までは「畳」と出ていた */ : f === "flCF" ? "クッションフロア" : f === "flComp" ? "フローリング" : f === "carpet" ? "カーペット" : f === "tatami" ? "畳" : f === "none" ? "仕上げなし" : "畳"; }
   function area138(r){ return (r.x1 - r.x0) * (r.y1 - r.y0) / 1e6; }
 
   /* ---------- 質問リスト（派生の順番＝現場の流れ） ---------- */
@@ -59,15 +59,21 @@
   function zaQs(det){
     var q = [{k: "m", t: "工法", o: [["oki", "置き床"], ["age", "小上がり"], ["pura", "プラ束"]]}];
     var hs = det.m === "age" ? [150, 200, 250, 300, 350, 400] : det.m === "pura" ? [150, 200, 250, 300, 400, 500] : [45, 60, 80, 100, 150, 200];
+    if (det.m === "oki" && window.OK1124 && OK1124.zaOn(det)){   /* CAD-1124：組み方で入らない高さは出さない */
+      var o23 = OK1124.norm(det.ok), mn23 = OK1124.minH(o23, det.fin), sd23 = OK1124.stdH(o23, det.fin);
+      hs = o23.ts === "oa" || o23.ts === "none" ? [sd23] : hs.filter(function(v){ return v >= mn23; }).concat([sd23, sd23 + 50, sd23 + 100]).filter(function(v, n, a){ return a.indexOf(v) === n; }).sort(function(a, b){ return a - b; }).slice(0, 6);
+    }
     q.push({k: "h", t: "高さ（FLから）", o: hs.map(function(v){ return [v, v + "mm"]; }), num: true});
     if (det.m === "oki"){
       q.push({k: "okiT", t: "タイプ", o: OKIT});
       if (det.okiT === "sound" || det.okiT === "high") q.push({k: "ll", t: "遮音等級", o: [["45", "LL-45"], ["none", "指定なし"]]});
+      if (window.OK1124 && (!det.okiT || det.okiT === "std")) q.push({k: "okp", t: "組み方", btn: det.ok ? OK1124.short(det.ok) : "選ぶ（束・根太・合板で見積もります）", o: [["c", ""]]});   /* CAD-1124：置き床の組み方（src/ok1124.js）。押すと、絵を見ながら決める1枚の画面 */
     }
-    var fins = det.m === "oki" ? [["none", "仕上げなし"], ["flComp", "フローリング"], ["flCF", "クッションフロア"], ["carpet", "カーペット"], ["tatami", "畳"]]
+    var fins = det.m === "oki" && window.OK1124 && OK1124.zaOn(det) && det.ok.ts === "oa" ? [["flCarpet", "タイルカーペット"], ["none", "仕上げなし"]]   /* CAD-1124：OAフロアの上 */
+      : det.m === "oki" ? [["none", "仕上げなし"], ["flComp", "フローリング"], ["floorFin", "フロアタイル"], ["flCF", "クッションフロア"], ["flCarpet", "タイルカーペット"], ["tatami", "畳"]].concat(det.fin === "carpet" ? [["carpet", "カーペット"]] : [])   /* CAD-1124：フロアタイル・タイルカーペットも（前の「カーペット」は、選んである記録にだけ出す） */
       : det.m === "age" ? [["tatami", "畳"], ["flComp", "フローリング"], ["flCF", "クッションフロア"], ["carpet", "カーペット"]]
       : [["flComp", "フローリング"], ["flCF", "クッションフロア"], ["carpet", "カーペット"], ["tatami", "畳"]];
-    q.push({k: "fin", t: "上の仕上げ", o: fins});
+    q.push({k: "fin", t: "上の仕上げ", o: fins, wide: fins.length > 5});
     if (det.fin === "flCF") q.push({k: "cf", t: "CFの種類", o: CFT});
     if (det.fin === "flComp" && det.m !== "pura") q.push({k: "flsub", t: "張り方", o: [["choku", "直張り"], ["sute", "捨て張り"]]});
     q.push({k: "under", t: "座上げの下の床仕上げは？", o: [[true, "見積から引く"], [false, "引かない（下まで張り伸ばす）"]]});
@@ -81,7 +87,9 @@
        仕様画面の決め直しでは今まで通り切り替えられる。 */
     if (m === "age") return {za: 1, m: "age", h: 300, fin: "tatami", cf: "home", flsub: "choku", under: false};
     if (m === "pura") return {za: 1, m: "pura", h: 200, fin: "flComp", cf: "home", flsub: "choku", under: false};
-    return {za: 1, m: "oki", h: 100, okiT: "std", ll: "45", fin: "none", cf: "home", flsub: "choku", under: false};
+    var z1124 = {za: 1, m: "oki", h: 100, okiT: "std", ll: "45", fin: "none", cf: "home", flsub: "choku", under: false};
+    if (window.OK1124){ z1124.ok = OK1124.def(); OK1124.zaFix(z1124); }   /* CAD-1124：新しく置く置き床には、組み方（家で最後に決めた物・無ければ 垂木ころがし）が入る */
+    return z1124;
   }
   function stdDet138(kind){
     if (kind === "za") return stdZa138("oki");
@@ -103,7 +111,7 @@
     return ((HB.__FLN || {})[kind] || kind).replace(/15ミリ|30ミリ/, "").trim() || kind;
   }
   function detSummary138(kind, det){
-    return qs138(kind, det).map(function(q){ return q.t.replace("（FLから）", "") + "：" + optLabel(q.o, det[q.k]); }).join("・");
+    return qs138(kind, det).map(function(q){ return q.t.replace("（FLから）", "") + "：" + (q.btn || optLabel(q.o, det[q.k])); }).join("・");
   }
 
   /* ---------- レコードの表示名 ---------- */
@@ -139,7 +147,7 @@
   function mainKey138(r){
     var d = r.det; if (!d) return null;
     if (r.za){
-      if (d.m === "oki") return d.okiT === "std" ? "flOki" : null;
+      if (d.m === "oki") return (window.OK1124 && OK1124.zaOn(d)) ? null : d.okiT === "std" ? "flOki" : null;   /* CAD-1124：組み方のある置き床は myRows138 で束・根太・合板を数える（㎡単価の行は出さない） */
       if (d.m === "age") return d.fin === "tatami" ? "flAge" : null;
       return null;
     }
@@ -167,10 +175,15 @@
   /* ---------- 見積：派生分・座上げの行 ---------- */
   function myRows138(work){
     var FF = HB.__flFin138;
+    var G1124 = null; try { G1124 = window.OK1124 && HB.__okA1124 ? OK1124.zaGroups(S.tatami || []) : null; } catch(e){}   /* CAD-1124：組み方のある置き床は、となり合う同じ中身の記録（L字の部屋など）を1つにまとめて数える */
     (S.tatami || []).forEach(function(r){
-      var A = area138(r); if (A <= 0.05) return;
+      var g1124 = G1124 && r.za && r.det ? G1124.get(r) : null;
+      if (g1124 && !g1124.lead) return;
+      var A = g1124 ? g1124.g.a : area138(r); if (A <= 0.05) return;
       var d = r.det; if (!d) return;
       if (r.za){
+        var cmp1124 = !!g1124;   /* CAD-1124：組み方で数える置き床 */
+        if (cmp1124) OK1124.rows(d.ok, {a: A, per: g1124.g.per, w: g1124.g.w, h: g1124.g.h, pre: "", za: true}, HB.__okA1124);
         if (d.m === "oki" && d.okiT && d.okiT !== "std") work(OKIKEY[d.okiT], "座上げ 置き床（" + optLabel(OKIT, d.okiT) + "タイプ）", A, "㎡");
         if (d.m === "age" && d.fin !== "tatami") work("flAgeBase", "小上がり 下地・框（仕上げは別）", A, "㎡");
         if (d.m === "pura"){
@@ -182,14 +195,16 @@
         if (d.fin === "flCF"){
           if (d.cf && d.cf !== "home") work(CFKEY[d.cf], "座上げ CF " + CFROWN[d.cf], A, "㎡");
           else if (FF) FF(A, "座上げ ", "flCF");
-          work("flZaBase9", "座上げ CF下地 床用合板9mm", A, "㎡");
+          if (!cmp1124) work("flZaBase9", "座上げ CF下地 床用合板9mm", A, "㎡");   /* CAD-1124：組み方のある置き床は、板を組み方で数える（二重にしない） */
         } else if (d.fin === "flComp"){
           if (FF) FF(A, "座上げ ", "flComp");
-          if (d.flsub === "sute") work("flSute", "座上げ 捨て張り合板 12mm", A, "㎡");
+          if (d.flsub === "sute" && !cmp1124) work("flSute", "座上げ 捨て張り合板 12mm", A, "㎡");
         } else if (d.fin === "carpet"){
           work("flCarpet", "座上げ カーペット", A, "㎡");
+        } else if ((d.fin === "floorFin" || d.fin === "flCarpet" || d.fin === "flMuku") && FF){
+          FF(A, "座上げ ", d.fin);   /* CAD-1124：［床］ボタンの置き床・小上がりで選べる フロアタイル・タイルカーペット・無垢板（無垢板は今まで見積に入っていなかった） */
         } else if (d.fin === "tatami" && d.m !== "age"){
-          work("tatHonJ", "座上げ 畳", Math.round(tatCount(r) * 10) / 10, "帖");
+          work("tatHonJ", "座上げ 畳", Math.round((g1124 ? g1124.g.recs.reduce(function(s, q){ return s + tatCount(q); }, 0) : tatCount(r)) * 10) / 10, "帖");
         }
         if (d.under === false && FF){
           var mt = S.flType;
@@ -225,6 +240,7 @@
   function syncZaRecord138(r){
     if (!r.za || !r.det) return;
     r.h = r.det.h;
+    if (r.det.m === "oki"){ if (r.det.fin && r.det.fin !== "none") r.fin = r.det.fin; else delete r.fin; }   /* CAD-1124：［床］から置いた置き床は図面が r.fin を見る。決め直した上の仕上げを図面にも出す */
     if (r.det.m === "age") r.fin = (r.det.fin === "flComp" || r.det.fin === "flCF" || r.det.fin === "tatami") ? r.det.fin : "flCF";
   }
   function applyDet138(r, kind, det){
@@ -246,6 +262,10 @@
      作り直されると、既存の床まで置き待ちの det に書き換わった（検査1110 指摘1）。
      本体側の pushFloor が、新しいレコードを作るたびに下の受け口を呼ぶ。 */
   HB.__detNow141 = function(r){
+    /* CAD-1124：［床］ボタン・［仕上げ］などから置いた置き床（flOki）にも、座上げの記録（det）と組み方（ok）を付ける。
+       今までは記録に中身が無く、見積は「床 置き床 ㎡単価」だけで、上の仕上げも入っていなかった。下の床は今まで通り数えない（under＝引く）。
+       すでに置いてある置き床（det なし）は、今までの計算のまま */
+    if (!pend138 && r && r.fk === "flOki" && !r.det && window.OK1124){ try { var z1124 = stdZa138("oki"); z1124.under = true; if (r.h) z1124.h = r.h; if (r.fin) z1124.fin = r.fin; applyDet138(r, "za", z1124); } catch(e){} return; }
     if (!pend138 || !r) return;
     try { if (pendMatch138(r)) applyDet138(r, pend138.kind, pend138.det); } catch(e){}
   };
@@ -311,7 +331,8 @@
     if (!br138) return null;
     return br138.mode === "encl" ? $("enclBranch") : $("flBranch");
   }
-  function zaFins138(m){
+  function zaFins138(m, d1124){
+    if (m === "oki" && d1124 && window.OK1124 && OK1124.zaOn(d1124) && d1124.ok.ts === "oa") return [["flCarpet", "タイルカーペット"], ["none", "仕上げなし"]];   /* CAD-1124：OAフロアの上 */
     return m === "age" ? [["tatami", "畳"], ["flComp", "フローリング"], ["flCF", "クッションフロア"], ["carpet", "カーペット"]]
       : m === "pura" ? [["flComp", "フローリング"], ["flCF", "クッションフロア"], ["carpet", "カーペット"], ["tatami", "畳"]]
       : [["none", "仕上げなし"], ["flComp", "フローリング"], ["flCF", "クッションフロア"], ["carpet", "カーペット"], ["tatami", "畳"]];
@@ -335,9 +356,10 @@
           return "<button type='button' data-zm='" + op[0] + "' aria-pressed='" + (d.m === op[0]) + "' style='flex:1 1 30%;min-height:44px'>" + op[1] + "</button>";
         }).join("")
       + "</div>"
+      + (d.m === "oki" && window.OK1124 && d.ok ? "<p class='hint' style='margin:8px 0 4px'>組み方</p><button type='button' data-zok1124='1' style='width:100%;min-height:44px;text-align:left;padding:4px 10px'>" + OK1124.short(d.ok) + "　▸</button>" : "")   /* CAD-1124 */
       + "<p class='hint' style='margin:8px 0 4px'>上の仕上げ</p>"
       + "<div style='display:flex;flex-wrap:wrap;gap:6px'>"
-      + zaFins138(d.m).map(function(op){
+      + zaFins138(d.m, d).map(function(op){
           return "<button type='button' data-zf='" + op[0] + "' aria-pressed='" + (d.fin === op[0]) + "' style='flex:1 1 30%;min-height:44px'>" + op[1] + "</button>";
         }).join("")
       + "</div>"
@@ -358,6 +380,8 @@
         decideNow138(br138.mode, "za", br138.det);
       };
     });
+    var bo1124 = host.querySelector("[data-zok1124]");   /* CAD-1124：組み方を決める画面へ */
+    if (bo1124) bo1124.onclick = function(){ OK1124.zaOpen(br138.det, {title: "これから置く置き床", noH: true}, function(){ if (br138) renderBar138(); }); };
     var bc = host.querySelector("[data-zcan]");
     if (bc) bc.onclick = function(){ closeBar138(); };
   }
@@ -625,8 +649,9 @@
     if (r0.det){
       var qs = qs138(kind, r0.det);
       qs.forEach(function(q, qi){
+        if (q.btn){ h += "<p class='hint' style='margin:10px 0 4px'>" + q.t + "</p><button type='button' class='btn sub' data-gq='" + qi + "' data-gv='0' style='width:100%;min-height:46px;text-align:left;padding:4px 12px;line-height:1.3'>" + q.btn + "　▸</button>"; return; }   /* CAD-1124 */
         h += "<p class='hint' style='margin:10px 0 4px'>" + q.t + "</p><div class='seg' style='flex-wrap:wrap'>"
-          + q.o.map(function(op, oi){ return "<button type='button' data-gq='" + qi + "' data-gv='" + oi + "' aria-pressed='" + (String(r0.det[q.k]) === String(op[0])) + "'>" + op[1] + "</button>"; }).join("")
+          + q.o.map(function(op, oi){ return "<button type='button' data-gq='" + qi + "' data-gv='" + oi + "' aria-pressed='" + (String(r0.det[q.k]) === String(op[0])) + "'" + (q.wide ? " style='flex:1 1 30%'" : "") + ">" + op[1] + "</button>"; }).join("")
           + (q.num ? "<button type='button' data-gnum='" + qi + "'>数値で入力</button>" : "") + "</div>";
       });
       if (kind === "tatami"){   // CAD-191: 合算した畳も、状態はまとめて変えられるようにする
@@ -647,6 +672,10 @@
         var c0 = cur(); if (!c0.length) return;
         var q = qs138(kind, c0[0].det)[+b.dataset.gq]; if (!q) return;
         var v = q.o[+b.dataset.gv][0];
+        if (q.k === "okp" && window.OK1124){   /* CAD-1124：置き床の組み方（まとめて）。細かく決めた物は、同じ仲間ぜんぶに入れる */
+          if (v === "c"){ $("modal").hidden = true; OK1124.zaOpen(c0[0].det, (function(){ var g = null; try { g = OK1124.zaGroups(c0).get(c0[0]); } catch(e){} return g && g.g.recs.length === c0.length ? {title: recTitle138(c0[0]), area: g.g.a, per: g.g.per, w: g.g.w, hh: g.g.h} : {title: recTitle138(c0[0]), area: c0.reduce(function(a, r){ return a + area138(r); }, 0)}; })(), function(o){ c0.forEach(function(r, n){ if (n){ r.det.ok = JSON.parse(JSON.stringify(o)); OK1124.zaFix(r.det); } syncZaRecord138(r); }); save(); drawPlan(); }, pushUndo); var tg1124 = setInterval(function(){ if (!document.getElementById("ok1124s")){ clearInterval(tg1124); grpSheet183(idxs); } }, 150); return; }
+          pushUndo(); c0.forEach(function(r){ OK1124.zaSet(r.det, v); syncZaRecord138(r); }); save(); drawPlan(); grpSheet183(idxs); return;
+        }
         pushUndo();
         c0.forEach(function(r){
           if (q.k === "m"){
@@ -654,6 +683,7 @@
             r.det = stdZa138(v); r.det.under = keepU;
             r.fk = armFk138("za", r.det); r.st = "fl:" + r.fk;
           } else r.det[q.k] = v;
+          if (q.k === "fin" && window.OK1124 && OK1124.zaOn(r.det)) OK1124.zaFix(r.det);   /* CAD-1124 */
           syncZaRecord138(r);
         });
         save(); drawPlan(); grpSheet183(idxs);
@@ -781,14 +811,17 @@
 /* ---------- 決め直しシート（det／za を持つレコード用） ---------- */
   function detSheet138(i){
     var r = (S.tatami || [])[i]; if (!r) return;
+    /* CAD-1124：部屋ぜんぶに置いた置き床は、L字の部屋だと四角いくつかの記録に分かれている。1切れだけ変わらないよう、まとめて決め直す画面へ */
+    try { var g1124 = window.OK1124 && r.za ? OK1124.zaGroups(S.tatami || []).get(r) : null; if (g1124 && g1124.g.recs.length > 1){ grpSheet183(g1124.g.recs.map(function(q){ return S.tatami.indexOf(q); }).filter(function(n){ return n >= 0; })); return; } } catch(e){}
     var kind = r.za ? "za" : (r.fk || "tatami");
     var d = r.det;
     var qs = qs138(kind, d);
     var h = "<h3>" + recTitle138(r) + "　" + fmt(area138(r), 1) + "㎡</h3>"
       + "<p class='hint' style='margin-top:0'>" + fmt(r.x1 - r.x0) + "×" + fmt(r.y1 - r.y0) + "　内容を決め直せます（見積に反映します）</p>";
     qs.forEach(function(q, qi){
+      if (q.btn){ h += "<p class='hint' style='margin:10px 0 4px'>" + q.t + "</p><button type='button' class='btn sub' data-sq='" + qi + "' data-sv='0' style='width:100%;min-height:46px;text-align:left;padding:4px 12px;line-height:1.3'>" + q.btn + "　▸</button>"; return; }   /* CAD-1124 */
       h += "<p class='hint' style='margin:10px 0 4px'>" + q.t + "</p><div class='seg' style='flex-wrap:wrap'>"
-        + q.o.map(function(op, oi){ return "<button type='button' data-sq='" + qi + "' data-sv='" + oi + "' aria-pressed='" + (String(d[q.k]) === String(op[0])) + "'>" + op[1] + "</button>"; }).join("")
+        + q.o.map(function(op, oi){ return "<button type='button' data-sq='" + qi + "' data-sv='" + oi + "' aria-pressed='" + (String(d[q.k]) === String(op[0])) + "'" + (q.wide ? " style='flex:1 1 30%'" : "") + ">" + op[1] + "</button>"; }).join("")
         + (q.num ? "<button type='button' data-snum='" + qi + "'>数値で入力</button>" : "") + "</div>";
     });
     if (kind === "tatami"){   // CAD-191: 畳の状態（新調／表替え／既存）も、この決め直しシートで変えられるようにする
@@ -808,6 +841,10 @@
       b.onclick = function(){
         var q = qs138(kind, r.det)[+b.dataset.sq]; if (!q) return;
         var v = q.o[+b.dataset.sv][0];
+        if (q.k === "okp" && window.OK1124){   /* CAD-1124：置き床の組み方。「細かく決める」は1枚の画面で決めて戻る */
+          if (v === "c"){ $("modal").hidden = true; OK1124.zaOpen(r.det, {title: recTitle138(r), area: area138(r), w: r.x1 - r.x0, hh: r.y1 - r.y0}, function(){ syncZaRecord138(r); save(); drawPlan(); }, pushUndo); var tm1124 = setInterval(function(){ if (!document.getElementById("ok1124s")){ clearInterval(tm1124); detSheet138(i); } }, 150); return; }
+          pushUndo(); OK1124.zaSet(r.det, v); syncZaRecord138(r); save(); drawPlan(); detSheet138(i); return;
+        }
         pushUndo();
         if (q.k === "m"){
           var keepU = r.det.under;
@@ -815,6 +852,7 @@
           r.fk = armFk138("za", r.det);
           r.st = "fl:" + r.fk;
         } else r.det[q.k] = v;
+        if (q.k === "fin" && window.OK1124 && OK1124.zaOn(r.det)) OK1124.zaFix(r.det);   /* CAD-1124：上の仕上げの厚みで、入る高さが変わる */
         syncZaRecord138(r);
         save(); drawPlan(); detSheet138(i);
       };
