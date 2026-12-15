@@ -452,16 +452,21 @@ function calc00(){
   }
   function tenkenRows(){
     stairRows();
-    const f = (S.tenken || []).filter(o => o.k === "floor").length, c = (S.tenken || []).filter(o => o.k === "ceil").length;
+    const cat47 = o => !!(o.cat705 && +o.cat705.teika > 0 && typeof tkRowObj379 === "function");   /* CAD-1147：商品を選んだ点検口・床下収納・洗濯機パンは「商品＋取付」 */
+    [["floor", "床下点検口", "tenkenWork"], ["yukaten", "床下点検口", "tenkenWork"], ["yukashu", "床下収納庫", "yukaShunoWork"], ["senpan", "洗濯機パン", "wSensouWork"]].forEach(([k, nm, wk]) => {
+      const C = (S.tenken || []).filter(o => o.k === k && cat47(o)); if (!C.length) return;
+      C.forEach(o => rows.push(tkRowObj379(`${nm} ${o.cat705.label}`, Object.assign({}, cat705Tk(o), {grp: o.cat705.grp}), 1)));
+      work(wk, ({tenkenWork: "床下点検口 取付（開口・補強）", yukaShunoWork: "床下収納庫 取付（開口・補強）", wSensouWork: "洗濯機パン 取付・水栓"})[wk] + "（商品を選んだ分）", C.length, "か所"); });
+    const f = (S.tenken || []).filter(o => o.k === "floor" && !cat47(o)).length, c = (S.tenken || []).filter(o => o.k === "ceil").length;
     if (f) work("tenkenF", "床下点検口", f, "か所"); if (c) work("tenkenC", "天井点検口", c, "か所");
     const ac = (S.tenken || []).filter(o => o.k === "acout").length; if (ac) work(...(window.el1109k ? el1109k("acOutlet", "エアコン用コンセント（天井付け）") : ["acOutlet", "エアコン用コンセント（天井付け）"]), ac, "か所");   /* CAD-1109 */
     const dn = (S.tenken || []).filter(o => o.k === "dansa").length; if (dn) work("shikiiTear", "敷居撤去・段差調整", dn, "か所");
-    const sp = (S.tenken || []).filter(o => o.k === "senpan").length;
+    const sp = (S.tenken || []).filter(o => o.k === "senpan" && !cat47(o)).length;
     // CAD-224: 仕様側（設備工事の sentaku）にも洗濯機パンがある時は exRows 側で1行に寄せるので、ここでは図面分だけの時だけ出す（二重取り防止）
     const sqPan = (S.extras || []).reduce((a, e) => a + (e && e.k === "setsubi" ? (+e.sentaku || 0) : 0), 0);
     if (sp && !sqPan) work("wSensou", "洗濯機パン・水栓 取付", sp, "か所");
-    const ys = (S.tenken || []).filter(o => o.k === "yukashu").length; if (ys) work("yukaShuno", "床下収納庫", ys, "か所");
-    const yk = (S.tenken || []).filter(o => o.k === "yukaten").length; if (yk) work("yukaten", "床下点検口（開口410×560）", yk, "か所", "城東テクノ 450×600タイプの床開口寸法（410×560）で拾う");   /* CAD-273 */
+    const ys = (S.tenken || []).filter(o => o.k === "yukashu" && !cat47(o)).length; if (ys) work("yukaShuno", "床下収納庫", ys, "か所");
+    const yk = (S.tenken || []).filter(o => o.k === "yukaten" && !cat47(o)).length; if (yk) work("yukaten", "床下点検口（開口410×560）", yk, "か所", "城東テクノ 450×600タイプの床開口寸法（410×560）で拾う");   /* CAD-273 */
   }
   function tatamiRows(){
     const by = {new: 0, omote: 0}; (S.tatami || []).forEach(r => { const st = r.st || "new"; if (by[st] != null) by[st] += tatCount(r); });
@@ -815,7 +820,7 @@ function calc00(){
     S.extras.forEach(normEx);
     if (S.extras.length) grp("追加の工事");
     // CAD-224: 洗濯機パンは図面側（tenkenRows）と二重にならないよう、この exRows で1行に寄せる。数量は図面の数と仕様の数の多い方（仕様側の効く分＝多い方−図面分）
-    const panPlan = (S.tenken || []).filter(o => o.k === "senpan").length;
+    const panPlan = (S.tenken || []).filter(o => o.k === "senpan" && !(o.cat705 && +o.cat705.teika > 0)).length;   /* CAD-1147：商品を選んだパンは別の行 */
     const panSpec = S.extras.reduce((a, e) => a + (e && e.k === "setsubi" ? (+e.sentaku || 0) : 0), 0);
     let panDone = false;
     const tear = (key, name, a, kind) => { work(key, name, a, "㎡"); addS(kind || "gaiheki", a); };

@@ -738,7 +738,9 @@ function fxRows(work, sheet){
       if (n44 && t44 === "plate") work("shEnd", `${nm} エンド板（壁付け・壁の無い端）`, n44, "枚", note); else if (n44 && t44 === "sode") work("shSode", `${nm} 端の袖壁（造作・床から天井）`, n44, "か所", note); else if (n44 && t44 === "tare") work("shTare", `${nm} 端の垂れ壁（造作・天井から棚の下まで）`, n44, "か所", note); }
   });
   /* CAD-202: 下駄箱（平面図に置いた物。幅で拾う） */
-  (S.tenken || []).filter(o => o.k === "geta").forEach(o => {
+  { const G47 = (S.tenken || []).filter(o => o.k === "geta" && o.cat705 && +o.cat705.teika > 0 && typeof tkRowObj379 === "function" && HB.__rows1074);   /* CAD-1147：商品を選んだ玄関収納は「商品＋取付」 */
+    G47.forEach(o => HB.__rows1074.push(tkRowObj379(`玄関収納 ${o.cat705.label}`, Object.assign({}, cat705Tk(o), {grp: o.cat705.grp}), 1))); if (G47.length) work("getaWork", "玄関収納 取付（商品を選んだ分）", G47.length, "台"); }
+  (S.tenken || []).filter(o => o.k === "geta" && !(o.cat705 && +o.cat705.teika > 0 && typeof tkRowObj379 === "function" && HB.__rows1074)).forEach(o => {
     /* CAD-545：形も拾う。単価（円/m）は今まで通り「高さ900の箱1m分」の値で、形の分は正面の箱の面積÷0.9m の換算mで数量に反映する（まっすぐは今までと完全に同じ） */
     if (o.gs === "2" || o.gs === "K"){
       const tw545 = o.gs === "K" ? Math.min(455, o.w / 2) : 0;

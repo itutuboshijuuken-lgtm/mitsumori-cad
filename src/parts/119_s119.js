@@ -51,6 +51,8 @@
     ["fxPaper", "紙巻器（下地・材工）", "円/か所", 0, 8000],
     ["fxTowel", "タオル掛け（下地・材工）", "円/か所", 0, 8000],
     ["fxMirror", "姿見（下地・材工）", "円/か所", 0, 25000],
+    ["fxMirrorWork", "鏡 取付（下地込み・商品を選んだ時）", "円/か所", 0, 8000],   /* CAD-1147 仮 */
+    ["fxAccWork", "紙巻器・タオル掛け 取付（下地込み・商品を選んだ時）", "円/か所", 0, 4000],   /* CAD-1147 仮 */
     ["fxTvWall", "壁掛けテレビ 金具・取付（下地込み・材工）", "円/か所", 0, 35000],
     ["fxPicRail", "ピクチャーレール（材工）", "円/m", 0, 6000],
     ["fxRoll", "ロールスクリーン（材工）", "円/m", 0, 12000],
@@ -84,7 +86,7 @@
        計算の間だけ種類の印を変え、終わったら必ず元に戻す。 */
     var sw = [];
     (S.fx || []).forEach(function(f){
-      if ((f.k === "rod" || f.k === "rail") && f.cat705 && +f.cat705.teika > 0){ f.__k220 = f.k; f.k = f.k + "C1146"; sw.push(f); }   /* CAD-1146：商品を選んだカーテンレール・手すりは、後で商品＋取付で拾う */
+      if (/^(rod|rail|mirror|paper|towel)$/.test(f.k) && f.cat705 && +f.cat705.teika > 0){   /* CAD-1147：鏡・紙巻器・タオル掛けも */ f.__k220 = f.k; f.k = f.k + "C1146"; sw.push(f); }   /* CAD-1146：商品を選んだカーテンレール・手すりは、後で商品＋取付で拾う */
       else if (f.k === "rod" && f.rd === "d"){ f.__k220 = f.k; f.k = "rodD220"; sw.push(f); }
       else if (f.k === "hanger" && f.hk === "wall"){ f.__k220 = f.k; f.k = "hangerw220"; sw.push(f); }
     });
@@ -128,9 +130,9 @@
       if (okD) work("fxDoorPhoneWork", "テレビドアホン 取付（機種を選んだ分）", okD, "か所");
       if (nD > 0) work("fxDoorPhone", "テレビドアホン", nD, "か所"); }
     if (cnt("panel")) work("fxPanel", "分電盤", cnt("panel"), "か所");
-    [["rod", "カーテンレール", "fxRodWork", "カーテンレール 取付（商品を選んだ分）"], ["rail", "手すり", "fxRailWork", "手すり 取付・下地（商品を選んだ分）"]].forEach(function(q){   /* CAD-1146 */
+    [["rod", "カーテンレール", "fxRodWork", "カーテンレール 取付（商品を選んだ分）"], ["rail", "手すり", "fxRailWork", "手すり 取付・下地（商品を選んだ分）"], ["mirror", "鏡", "fxMirrorWork", "鏡 取付・下地（商品を選んだ分）"], ["paper", "紙巻器", "fxAccWork", "紙巻器 取付・下地（商品を選んだ分）"], ["towel", "タオル掛け", "fxAccWork", "タオル掛け 取付・下地（商品を選んだ分）"]].forEach(function(q){   /* CAD-1146・1147 */
       var C = F.filter(function(f){ return f.k === q[0] && f.cat705 && +f.cat705.teika > 0; }); if (!C.length) return;
-      var ok = C.filter(function(f){ return push44(f, q[1], f.len ? "（" + fmt(f.len) + "mm の所）" : ""); }).length; if (ok) work(q[2], q[3], ok, "本"); });
+      var ok = C.filter(function(f){ return push44(f, q[1], f.len && /^(rod|rail)$/.test(q[0]) ? "（" + fmt(f.len) + "mm の所）" : ""); }).length; if (ok) work(q[2], q[3], ok, /^(rod|rail)$/.test(q[0]) ? "本" : "か所"); });
     var rdD = F.filter(function(f){ return f.k === "rod" && f.rd === "d" && !(f.cat705 && +f.cat705.teika > 0); });
     if (rdD.length) work("fxRodD", "カーテンレール（ダブル）", rdD.reduce(function(a, f){ return a + f.len; }, 0) / 1000, "m");
     var hgW = F.filter(function(f){ return f.k === "hanger" && f.hk === "wall"; });

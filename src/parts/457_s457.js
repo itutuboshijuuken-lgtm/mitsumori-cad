@@ -19,6 +19,7 @@
      じゅうちゃんが決まった group 名でファイルを足せば、アプリを直さなくても選ぶ画面に出る。まだカタログが無いメーカーは、前からの定価表（TEIKA379）を1行の品として並べる */
   var EQG848 = { ub: ["ユニットバス", "風呂"], kitchen: ["キッチン"], toilet: ["トイレ"], senmen: ["洗面化粧台"], tearai: ["手洗い器"], kyuto: ["給湯器"], sw: ["スイッチ・コンセント"] };   /* CAD-1074：sw＝図面のスイッチ・コンセント（S.fx）から選ぶ */
   Object.defineProperty(EQG848, "setsubi", { value: ["給湯器"], enumerable: false });   /* CAD-855：設備工事の「ガス給湯器 取替」から給湯器の商品を選ぶ（一覧には出さない別名） */
+  [["senpan", "洗濯機パン"], ["yukashu", "床下収納・点検口"], ["yukaten", "床下収納・点検口"], ["geta", "玄関収納"], ["mirror", "鏡"], ["paper", "トイレ小物"], ["towel", "トイレ小物"]].forEach(function(q){ Object.defineProperty(EQG848, q[0], { value: [q[1]], enumerable: false }); });   /* CAD-1147 */
   ["ltdown", "ltceil"].forEach(function(k){ Object.defineProperty(EQG848, k, { value: ["照明"], enumerable: false }); }); Object.defineProperty(EQG848, "rod", { value: ["カーテンレール"], enumerable: false }); Object.defineProperty(EQG848, "tesuri", { value: ["手すり"], enumerable: false }); Object.defineProperty(EQG848, "kanki", { value: ["換気扇"], enumerable: false });   /* CAD-1146：照明・カーテンレール・手すり・換気扇 */
   Object.defineProperty(EQG848, "aircon", { value: ["エアコン"], enumerable: false }); Object.defineProperty(EQG848, "doorphone", { value: ["インターホン"], enumerable: false });   /* CAD-1144：図面のエアコン・テレビドアホン（壁の物）から選ぶ */
   Object.defineProperty(EQG848, "makura", { value: ["収納部材"], enumerable: false }); Object.defineProperty(EQG848, "chudan", { value: ["収納部材"], enumerable: false });   /* CAD-1140：枕棚・中段棚のメーカーのセット品（一覧には出さない別名） */
@@ -99,7 +100,7 @@
   function alwaysV(a, sel){ var mid = matchId(a, sel); return (a.values || []).filter(function(x){ return x.id === mid; })[0] || null; }
   function vname(d, pid, vid){ var p = (d.pick || []).filter(function(x){ return x.id === pid; })[0]; var v = p && (p.values || []).filter(function(x){ return x.id === vid; })[0]; return v ? v.name : (vid || ""); }
   function label(d, ent, sel, ad){
-    var parts = [mkName(d.maker), (ent && ent.seriesName) || d.seriesName || d.seriesLabel || seriesTitle(d)];
+    var sn47 = (ent && ent.seriesName) || d.seriesName || d.seriesLabel || seriesTitle(d), parts = [mkName(d.maker), /／/.test(String(sn47 || "")) && (d.pick || []).length ? "" : sn47];   /* CAD-1147：「シーリングライト丸型／GX53ダウンライト／…」のように種類を並べたシリーズ名は、選んだ種類だけにする */
     var szW = null, szH = null;
     (d.pick || []).forEach(function(p){ if (sel[p.id] == null || (p.values || []).length < 2) return; if (d.series === "ridea" || /^ridea/.test(String(d.series || ""))){ if (p.id === "door") return; if (p.id === "size"){ parts.push(sel.size); return; } } var v = (p.values || []).filter(function(x){ return x.id === sel[p.id]; })[0];
       if (p.id === "sizeW" && v){ szW = v; return; } if (p.id === "sizeH" && v){ szH = v; if (szW) parts.push(szW.id + szH.id + "（" + (szW.outW || szW.w) + "×" + (szH.outH || szH.h) + "）"); return; }
@@ -956,6 +957,43 @@
     tesuri: "この長さ（{L}mm）の手すりのセット品がありません（セット品は I型 600・800mm）。長い手すりは棒と受け金物の組み合わせなので、今は単価表の材工のままです。",
     kanki: "換気扇のカタログが、まだありません。"
   };
+  /* ---------- CAD-1147（翔伍 12/15「続きお願い」）：洗濯機パン・床下収納と点検口・玄関収納・鏡・紙巻器とタオル掛けも、図面の物から ---------- */
+  function drop1147(d, pid){ return Object.assign({}, d, { src1146: d.src1146 || d, pick: (d.pick || []).filter(function(p){ return p.id !== pid; }), base: (d.base || []).filter(function(r){ return r[pid] == null; }) }); }
+  function item1147(d){   /* 品番だけで分かれている行（TOTOの紙巻器など）は、品番の段を作って安い順に並べる */
+    if (!d || (d.base || []).length < 2 || pickById740(d, "item1147")) return d;
+    var V = [], B = d.base.slice().sort(function(a, b){ return (+a.teika || 0) - (+b.teika || 0); }).map(function(r, i){ var id = "h" + i; V.push({ id: id, name: String(r.name || r.hinban || ("品" + (i + 1))) + "（定価" + (+r.teika || 0).toLocaleString("ja-JP") + "円）" }); return Object.assign({}, r, { item1147: id }); });
+    return Object.assign({}, d, { base: B, pick: (d.pick || []).concat([{ id: "item1147", name: "品番", values: V }]) });
+  }
+  function num1147(id){ var m = String(id).match(/^(\d+)/); return m ? +m[1] : 0; }
+  function jotoBox1147(d){   /* 城東：点検口の行（hatch）と収納庫の行（size）が1つのファイル → 点検口を選び、収納庫は足す部材にする */
+    var box = (d.base || []).filter(function(r){ return r.size != null && r.size !== "kago"; }), sp = pickById740(d, "size");
+    var x = drop1147(d, "size"); if (!box.length) return x;
+    var nm = function(id){ var v = sp ? (sp.values || []).filter(function(q){ return q.id === id; })[0] : null; return v ? v.name : id; };
+    x.adds = [{ id: "box1147", name: "収納庫（中の箱）", values: box.map(function(r){ return { id: String(r.size), name: nm(r.size) + "（" + (r.hinban || "") + "）", teika: +r.teika || 0 }; }) }].concat(x.adds || []);
+    return x;
+  }
+  Object.assign(PREP1146, {
+    senpan: function(d){ return d; },
+    yukaten: function(d){ if (pickById740(d, "hatch")) return drop1147(d, "size"); return cut1146(d, "kind", function(id, nm){ return /hatch|点検口/.test(id + nm); }); },
+    yukashu: function(d){ if (pickById740(d, "hatch")) return jotoBox1147(d); return cut1146(d, "kind", function(id, nm){ return /unit|収納/.test(id + nm) && !/hatch/.test(id); }); },
+    geta: function(d, o){ var W = Math.round(+(o && o.w) || 0); return W > 0 ? cut1146(d, "width", function(id){ var w = num1147(id); return w > 0 && w <= W + 10; }) : d; },
+    mirror: function(d){ return d; },
+    paper: function(d){ return item1147(cut1146(d, "type", function(id, nm){ return /paper|紙巻/.test(id + nm); })); },
+    towel: function(d){ return item1147(cut1146(d, "type", function(id, nm){ return /towel|タオル/.test(id + nm); })); }
+  });
+  Object.assign(SEL1146, {
+    senpan: function(d, o, sel){ var sz = pickById740(d, "size"), W = Math.round(+(o && o.w) || 640), best = null; if (sz && sel.size == null){ (sz.values || []).forEach(function(v){ var w = num1147(v.id); if (w && w >= W - 10 && (!best || w < best.w)) best = { w: w, id: v.id }; }); if (best) sel.size = best.id; } fix(d, sel); },
+    geta: function(d, o, sel){ var sh = pickById740(d, "shape"), wd = pickById740(d, "width"), vr = pickById740(d, "variant"), want = o.gs === "2" ? "ni" : o.gs === "K" ? "ko" : "low";
+      if (vr && sel.variant == null && (vr.values || []).some(function(v){ return v.id === "shoes"; })) sel.variant = "shoes";   /* 靴の収納を先に */
+      if (sh && sel.shape == null && (sh.values || []).some(function(v){ return v.id === want; })) sel.shape = want;
+      if (wd && sel.width == null){ var best = null; (wd.values || []).forEach(function(v){ var w = num1147(v.id); if (w && (!best || w > best.w)) best = { w: w, id: v.id }; }); if (best) sel.width = best.id; }
+      fix(d, sel); },
+    mirror: function(d, o, sel){ var sz = pickById740(d, "size"); if (sz && sel.size == null && o && o.len > 0){ var best = null; (sz.values || []).forEach(function(v){ var m = String(v.id).match(/^(\d+)x(\d+)$/); if (!m) return; var e = Math.abs(+m[1] - o.len) + Math.abs(+m[2] - (+o.hgt || +m[2])); if (!best || e < best.e) best = { e: e, id: v.id }; }); if (best) sel.size = best.id; } fix(d, sel); }
+  });
+  Object.assign(NONE1146, { senpan: "洗濯機パンのカタログが、まだありません。", yukaten: "床下点検口のカタログが、まだありません。", yukashu: "床下収納庫のカタログが、まだありません。",
+    geta: "この幅（{W}mm）に入る玄関収納がカタログにありません（幅740から）。今は単価表の造作のままです。", mirror: "鏡のカタログが、まだありません。", paper: "紙巻器のカタログが、まだありません。", towel: "タオル掛けのカタログが、まだありません。" });
+  var SELADD1147 = function(d, sel, ad){ var a = (d.adds || []).filter(function(x){ return x.id === "box1147"; })[0]; if (!a || ad.box1147) return; var h = String(sel.hatch || ""), m = h.match(/(4560|6060|9060)/), pre = m ? m[1] : "4560";
+    var v = (a.values || []).filter(function(x){ return String(x.id).indexOf(pre) === 0; })[0] || a.values[0]; if (v) ad.box1147 = v.id; };
   function openEq1043(o, ek, done){
     $("mbox").innerHTML = "<h3>商品を選ぶ</h3><p class='hint'>読み込み中…</p>"; $("modal").hidden = false;
     var none = function(msg){ $("mbox").innerHTML = "<h3>商品を選ぶ</h3><p class='hint'>" + msg + "</p><div class='row'><button type='button' class='btn' id='c705x' style='width:100%;min-height:46px'>閉じる</button></div>"; $("c705x").onclick = function(){ $("modal").hidden = true; }; };
@@ -963,8 +1001,9 @@
       var L = list({ k: ek }).filter(function(e){ return e.file && !/^tk379:/.test(e.file); });
       /* CAD-1138（翔伍 12/15「はい」）：スイッチは「1か所の一式」の形（選ぶ段に ren＝連数 がある）に直ったカタログだけ出す。直っていない物は、じゅうちゃんの直しが届いたら自動で出る */
       return (ek === "sw" ? Promise.all(L.map(function(e){ return loadFile(e.file).then(function(d){ return (d.pick || []).some(function(p){ return p.id === "ren"; }) ? e : null; }, function(){ return null; }); })).then(function(R){ return R.filter(Boolean); }) : (SHK1140[ek] || PREP1146[ek]) ? Promise.all(L.map(function(e){ return loadFile(e.file).then(function(d){ return (SHK1140[ek] ? shelfPrep1140(d, o) : PREP1146[ek](d, o)) ? e : null; }, function(){ return null; }); })).then(function(R){ return R.filter(Boolean); }) : Promise.resolve(L)).then(function(L2){ L = L2;   /* CAD-1140：棚は、その幅に合うセットがあるメーカーだけ */
+      if (ek === "geta") L = L.filter(function(e){ return e.maker === "lixil"; }).concat(L.filter(function(e){ return e.maker !== "lixil"; }));   /* CAD-1147：まっすぐの下駄箱（ローカウンター）の幅がそろっている LIXIL を先に */
       if (ek === "doorphone") L = L.filter(function(e){ return !/子機/.test(e.seriesName || ""); }).concat(L.filter(function(e){ return /子機/.test(e.seriesName || ""); }));   /* CAD-1144：ドアホンは親機と子機のセットを先に（玄関子機だけの品は後ろ） */
-      if (!L.length){ none(NONE1146[ek] ? NONE1146[ek].replace("{L}", Math.round(+(o && o.len) || 0).toLocaleString("ja-JP")) : SHK1140[ek] ? "この棚の幅（内々 " + shelfW1140(o).toLocaleString("ja-JP") + "mm）に合うメーカーのセット品がありません（セット品は9尺・1.5間まで）。［自分で作る］のままにしてください。" : "この設備のカタログは、まだありません。"); return; }
+      if (!L.length){ none(NONE1146[ek] ? NONE1146[ek].replace("{L}", Math.round(+(o && o.len) || 0).toLocaleString("ja-JP")).replace("{W}", Math.round(+(o && o.w) || 0).toLocaleString("ja-JP")) : SHK1140[ek] ? "この棚の幅（内々 " + shelfW1140(o).toLocaleString("ja-JP") + "mm）に合うメーカーのセット品がありません（セット品は9尺・1.5間まで）。［自分で作る］のままにしてください。" : "この設備のカタログは、まだありません。"); return; }
       var cur = o.cat705 || null, ent = (cur && L.filter(function(x){ return x.file === cur.file; })[0]) || L.filter(function(x){ return x.tags && x.tags.grade === "中級"; })[0] || L[0];
       return loadFile(ent.file).then(function(d){
         if (SHK1140[ek]) d = shelfPrep1140(d, o) || d;   /* CAD-1140 */
@@ -975,6 +1014,7 @@
         if (ek === "ub" && st.sel.size == null && o.ubSize && (d.pick || []).some(function(p){ return p.id === "size" && (p.values || []).some(function(v){ return v.id === o.ubSize; }); })) st.sel.size = o.ubSize;   /* 浴室の大きさ（図面の浴室の広さから） */
         st.ek1146 = ek;
         if (SHK1140[ek]) shelfSel1140(d, o, st.sel, st.ad); else if (IT1144[ek]) itemSel1144(d, o, st.sel); else if (SEL1146[ek]) SEL1146[ek](d, o, st.sel); else fix(d, st.sel);
+        if (ek === "yukashu") SELADD1147(d, st.sel, st.ad);   /* CAD-1147：城東は点検口の大きさに合う収納庫を足しておく */
         draw();
       });
       });
