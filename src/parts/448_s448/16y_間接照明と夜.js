@@ -92,5 +92,15 @@
     if (user) say(on ? "夜にしました（間接照明の光を見られます）" : "昼にもどしました", 1800);
     ask(); return on;
   }
+  function kanAt1142(sx, sy, h){   /* CAD-1143：立体で間接照明（造作・LED）を触ったか。壁・天井・床の当たりより手前なら、その id */
+    var g = KN1140.g; if (!g || !g.children.length || !R || !cam || !V || !V.cvs) return null;
+    var rc = V.cvs.getBoundingClientRect(); if (!(rc.width > 0) || !(rc.height > 0)) return null;
+    place(); cam.updateMatrixWorld(true);
+    var ray = new T.Raycaster(); ray.setFromCamera(new T.Vector2((sx - rc.left) / rc.width * 2 - 1, -((sy - rc.top) / rc.height * 2 - 1)), cam);
+    var hs = ray.intersectObjects(g.children.filter(function(o){ return o.visible && o.userData.kan && !o.userData.glow1140; }), false); if (!hs.length) return null;
+    var d = hs[0].distance, z = h ? (h.kind === "wall" ? h.z : h.kind === "ceil" ? h.ch : (h.lv || 0)) : null;
+    if (h && fin(h.x) && fin(h.y) && fin(z) && new T.Vector3(h.x * K, z * K, h.y * K).distanceTo(ray.ray.origin) < d - .02) return null;   /* 壁などの方が手前 */
+    return hs[0].object.userData.kan;
+  }
   function kanBtn1140(){ if (!V || !V.row || XB.night1140) return; btnSet("night1140", "夜", function(){ kanNightSet1140(!KN1140.on, true); }); kanBtnSync1140(); }
   function kanBtnSync1140(){ var b = XB.night1140; if (!b) return; b.dataset.kan1140 = KN1140.on ? "on" : "off"; b.setAttribute("aria-pressed", String(KN1140.on)); }   /* 夜の間は黄色（iPhone のカメラの夜モードと同じ） */

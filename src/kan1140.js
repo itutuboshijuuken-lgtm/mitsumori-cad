@@ -256,19 +256,58 @@ function near(M, p, roomId){   /* p の近く（400 以内）に付いている�
     .filter(Boolean).sort(function(a, b){ return a.d - b.d; }).map(function(x){ return x.rec; });
 }
 
-/* ---------- 断面の絵（夜） ---------- */
-function drawSec(cv, r, H){
+/* ---------- 断面の絵（夜）と、指でつかむ所 ----------
+   CAD-1143（翔伍 12/15「ライトとか壁紙直接触って動かせる方がいいかな、文読まずに直感的にできるほうがいい」）：
+   ・断面の絵の上の矢印（↔ 横・↕ 縦・✥ 上下左右・↻ 向き）を指でつかんで動かす。動かしている間は、左上に今の数字（指で隠れない所）
+   ・LED をタップ＝光の種類・色・明るさ、幕板（造作）をタップ＝仕上げ。どれも絵の見本で選ぶ（文は小さく添えるだけ）
+   ・細かい数字は［数字］を押した時だけ（数字で直せる所は残す） */
+function aimT(ty, dx, dy){ var a = ty === "corn" ? Math.atan2(-dx, -dy) : (ty === "foot" || ty === "step" || ty === "flt") ? Math.atan2(dx, -dy) : Math.atan2(dx, dy); return Math.round(a * 180 / Math.PI / 5) * 5; }
+function hands(rec, G){   /* つかむ所：ax（x 横・y 縦・xy 上下左右・r 向き）、x・y（断面の mm）、nm（左上に出す名前）、set（指の所 mm → 寸法） */
+  var v = rec.v, ch = G.ch, ty = rec.ty, L = G.L, H = [], q = function(ax, x, y, nm, set, ks){ H.push({ ax: ax, x: x, y: y, nm: nm, set: set, ks: ks }); };
+  var lp = ty === "cove" || ty === "step" ? function(x, y, v0){ return { p: v0.W - 20 - x }; } : ty === "flt" ? function(x, y, v0){ return { p: v0.D - x }; } : function(x){ return { p: x }; };
+  q("x", L.x, L.y, "LEDの位置", lp, ["p"]);
+  q("r", L.x, L.y, "LEDの向き", function(x, y, v0, G0){ return { t: aimT(ty, x - G0.L.x, y - G0.L.y) }; }, ["t"]);
+  if (ty === "cove"){ var Yt = ch - v.D, Ys = Yt - 60;
+    q("y", v.W * .35, Ys, "懐", function(x, y){ return { D: ch - 60 - y }; }, ["D"]); q("y", v.W - 10, Yt + v.B, "幕板", function(x, y, v0){ return { B: y - (ch - v0.D) }; }, ["B"]); q("x", v.W, Ys + 30, "幅", function(x){ return { W: x }; }, ["W"]); }
+  else if (ty === "curt"){ var Yb = ch - v.G - v.B;
+    q("y", (v.D + 20) / 2, Yb - 18, "箱の高さ", function(x, y, v0){ return { G: ch - v0.B - (y + 18) }; }, ["G"]); q("y", v.D + 10, Yb + v.B, "懐", function(x, y, v0){ return { G: ch - y, B: y - (ch - v0.G - v0.B) }; }, ["G", "B"]); q("x", v.D + 20, Yb + v.B / 2, "奥行き", function(x){ return { D: x - 20 }; }, ["D"]); }
+  else if (ty === "corn"){ q("y", v.D + 10, ch - v.B, "幕板", function(x, y){ return { B: ch - y }; }, ["B"]); q("x", v.D + 20, ch - v.B / 2, "懐", function(x){ return { D: x - 20 }; }, ["D"]); }
+  else if (ty === "bal"){ q("xy", v.D + 10, v.h, "幕板", function(x, y){ return { D: x - 10, h: y }; }, ["D", "h"]); q("y", v.D + 10, v.h + v.B / 2, "幕板の高さ", function(x, y, v0){ return { B: 2 * (y - v0.h) }; }, ["B"]); }
+  else if (ty === "foot"){ var yb = v.H - 18;
+    q("y", (v.D + 20) / 2, v.H, "高さ", function(x, y){ return { H: y }; }, ["H"]); q("x", v.D + 20, yb - v.B / 2, "懐", function(x){ return { D: x - 20 }; }, ["D"]); q("y", v.D + 10, yb - v.B, "幕板", function(x, y, v0){ return { B: v0.H - 18 - y }; }, ["B"]); }
+  else if (ty === "step"){ var u = v.H - 30;
+    q("y", v.W * .4, v.H, "段の高さ", function(x, y){ return { H: y }; }, ["H"]); q("x", v.W, (u - v.B + v.H) / 2, "奥行き", function(x){ return { W: x }; }, ["W"]); q("x", v.W - v.D, u / 2, "懐", function(x, y, v0){ return { D: v0.W - x }; }, ["D"]); q("y", v.W - 10, u - v.B, "幕板", function(x, y, v0){ return { B: v0.H - 30 - y }; }, ["B"]); }
+  else { q("y", v.D / 2, v.H + v.C / 2, "浮かせる高さ", function(x, y, v0){ return { H: y - v0.C / 2 }; }, ["H"]); q("y", v.D / 2, v.H + v.C, "家具の高さ", function(x, y, v0){ return { C: y - v0.H }; }, ["C"]); q("x", v.D, v.H + v.C * .75, "奥行き", function(x){ return { D: x }; }, ["D"]); }
+  return H;
+}
+function hp(h, T, G){ var x = T.X(h.x), y = T.Y(h.y); if (h.ax === "r"){ var L = G.L, d = Math.hypot(L.ax, L.ay) || 1; x += L.ax / d * 30; y -= L.ay / d * 30; } return [x, y]; }   /* つかむ所の画面の点（向きは LED から光の向きへ 30px） */
+function placeHands(H, T, G){   /* 矢印どうしが重ならないように、近すぎる時は動かす向きと直角にずらす（指でつかみ分けられるように） */
+  var P = H.map(function(h){ return hp(h, T, G); });
+  for (var i = 0; i < P.length; i++) for (var j = 0; j < i; j++){ var dx = P[i][0] - P[j][0], dy = P[i][1] - P[j][1], d = Math.hypot(dx, dy), s = 32 - d, ax = H[i].ax; if (s <= 0) continue;
+    if (ax === "y") P[i][0] += (dx >= 0 ? 1 : -1) * s; else if (ax === "x") P[i][1] += (dy >= 0 ? 1 : -1) * s; else { var L = d || 1; P[i][0] += (d ? dx / L : 1) * s; P[i][1] += (d ? dy / L : 0) * s; } }
+  return P;
+}
+function arrow(cx, x1, y1, x2, y2){ var a = Math.atan2(y2 - y1, x2 - x1), s = 4.5; cx.beginPath(); cx.moveTo(x1, y1); cx.lineTo(x2, y2); [[x1, y1, a + Math.PI], [x2, y2, a]].forEach(function(e){ cx.moveTo(e[0] + Math.cos(e[2] + 2.5) * s, e[1] + Math.sin(e[2] + 2.5) * s); cx.lineTo(e[0], e[1]); cx.lineTo(e[0] + Math.cos(e[2] - 2.5) * s, e[1] + Math.sin(e[2] - 2.5) * s); }); cx.stroke(); }
+function drawHand(cx, h, p, on){
+  var x = p[0], y = p[1], c = on ? "#F5C518" : "rgba(255,255,255,.92)";
+  cx.lineCap = "round"; cx.lineJoin = "round";
+  [["rgba(0,0,0,.55)", 4], [c, 1.8]].forEach(function(s){ cx.strokeStyle = s[0]; cx.lineWidth = s[1];
+    if (h.ax === "x" || h.ax === "xy") arrow(cx, x - 11, y, x + 11, y);
+    if (h.ax === "y" || h.ax === "xy") arrow(cx, x, y - 11, x, y + 11);
+    if (h.ax === "r"){ cx.beginPath(); cx.arc(x, y, 8, -2.4, 1.4); cx.stroke(); var ex = x + Math.cos(1.4) * 8, ey = y + Math.sin(1.4) * 8; cx.beginPath(); cx.moveTo(ex - 5, ey - 1); cx.lineTo(ex, ey); cx.lineTo(ex + 1, ey - 5); cx.stroke(); } });
+}
+function drawSec(cv, r, H, o){
+  o = o || {};
   var G = r.G, m = G.m || mOf(r.rec), LC = r.rgb, lc = LC.join(","), g = r.gain, W = Math.round(cv.getBoundingClientRect().width) || 340, dpr = window.devicePixelRatio || 1, cx = cv.getContext("2d");
   cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr); cx.setTransform(dpr, 0, 0, dpr, 0, 0); cx.fillStyle = "#0a0c11"; cx.fillRect(0, 0, W, H);
-  var vw = G.vw, k = Math.min(W / (vw.x1 - vw.x0), H / (vw.y1 - vw.y0)), ox = (W - (vw.x1 - vw.x0) * k) / 2, oy = (H - (vw.y1 - vw.y0) * k) / 2, X = function(x){ return ox + (x - vw.x0) * k; }, Y = function(y){ return oy + (vw.y1 - y) * k; };
+  var vw = o.vw || G.vw, pad = 26, k = Math.min((W - pad * 2) / (vw.x1 - vw.x0), (H - 30) / (vw.y1 - vw.y0)), ox = (W - (vw.x1 - vw.x0) * k) / 2, oy = 22 + (H - 30 - (vw.y1 - vw.y0) * k) / 2;
+  var X = function(x){ return ox + (x - vw.x0) * k; }, Y = function(y){ return oy + (vw.y1 - y) * k; }, T = { X: X, Y: Y, k: k, ox: ox, oy: oy, vw: vw };
   var L = G.L, Lx = X(L.x), Ly = Y(L.y);
   cx.globalCompositeOperation = "lighter"; cx.lineWidth = 1; rays(G, m).forEach(function(q){ cx.strokeStyle = "rgba(" + lc + "," + (.09 * q[2]).toFixed(3) + ")"; cx.beginPath(); cx.moveTo(Lx, Ly); cx.lineTo(X(q[0]), Y(q[1])); cx.stroke(); });
-  cx.globalCompositeOperation = "source-over";
-  /* 部屋の壁・天井・床（造作でない所）は、細い帯で */
-  cx.fillStyle = "#1a1e26"; cx.strokeStyle = "#3b4250";
+  cx.globalCompositeOperation = "source-over"; cx.fillStyle = "#1a1e26"; cx.strokeStyle = "#3b4250";
   [[-400, 0, 0, G.ch + 300], [-400, G.ch, G.dp + 400, G.ch + 300], [-400, -300, G.dp + 400, 0]].forEach(function(b){ cx.fillRect(X(b[0]), Y(b[3]), (b[2] - b[0]) * k, (b[3] - b[1]) * k); });
-  cx.fillStyle = r.fin; G.P.forEach(function(p){ cx.beginPath(); p.forEach(function(q, i){ if (i) cx.lineTo(X(q[0]), Y(q[1])); else cx.moveTo(X(q[0]), Y(q[1])); }); cx.closePath(); cx.globalAlpha = .28; cx.fill(); cx.globalAlpha = 1; cx.stroke(); });
-  var gl = Math.max(8, Math.min(22, k * 120));
+  G.P.forEach(function(p){ cx.beginPath(); p.forEach(function(q, i){ if (i) cx.lineTo(X(q[0]), Y(q[1])); else cx.moveTo(X(q[0]), Y(q[1])); }); cx.closePath(); cx.fillStyle = r.fin; cx.globalAlpha = o.sel === "fin" ? .55 : .3; cx.fill(); cx.globalAlpha = 1; cx.strokeStyle = o.sel === "fin" ? "#5B9BF0" : "#3b4250"; cx.lineWidth = o.sel === "fin" ? 2 : 1; cx.stroke(); });
+  cx.lineWidth = 1; var gl = Math.max(8, Math.min(22, k * 120));
   G.S.forEach(function(s){ var p = s.pts, nx = s.n[0], ny = -s.n[1], i0 = 0; if (!p) return;
     for (var i = 1; i < p.length; i++){ var ax = X(p[i0][0]), ay = Y(p[i0][1]), bx = X(p[i][0]), by = Y(p[i][1]); if (Math.hypot(bx - ax, by - ay) < 2 && i < p.length - 1) continue;
       var e = 0; for (var j = i0; j <= i; j++) e += p[j][2]; e /= (i - i0 + 1); i0 = i;
@@ -276,16 +315,22 @@ function drawSec(cv, r, H){
       var v = tone(e, g); cx.strokeStyle = "rgb(" + LC.map(function(c){ return Math.min(255, Math.round(26 + c * v * .9)); }).join(",") + ")"; cx.lineWidth = 3; cx.beginPath(); cx.moveTo(ax + nx * 1.5, ay + ny * 1.5); cx.lineTo(bx + nx * 1.5, by + ny * 1.5); cx.stroke();
       if (v > .05){ var gg = cx.createLinearGradient(ax, ay, ax + nx * gl, ay + ny * gl); gg.addColorStop(0, "rgba(" + lc + "," + (v * .42).toFixed(3) + ")"); gg.addColorStop(1, "rgba(" + lc + ",0)");
         cx.globalCompositeOperation = "lighter"; cx.fillStyle = gg; cx.beginPath(); cx.moveTo(ax, ay); cx.lineTo(bx, by); cx.lineTo(bx + nx * gl, by + ny * gl); cx.lineTo(ax + nx * gl, ay + ny * gl); cx.closePath(); cx.fill(); cx.globalCompositeOperation = "source-over"; } } });
-  var rg = cx.createRadialGradient(Lx, Ly, 0, Lx, Ly, 12); rg.addColorStop(0, "rgba(" + lc + ",.9)"); rg.addColorStop(1, "rgba(" + lc + ",0)"); cx.fillStyle = rg; cx.beginPath(); cx.arc(Lx, Ly, 12, 0, 7); cx.fill();
-  cx.fillStyle = "#fff"; cx.beginPath(); cx.arc(Lx, Ly, 2.2, 0, 7); cx.fill();
-  var sn = seen(G), ex = sn.st > 0 ? sn.st : sn.se, ey = sn.st > 0 ? 1500 : 1100;   /* LEDが見える時だけ、見える目線を赤い点線で */
+  var rg = cx.createRadialGradient(Lx, Ly, 0, Lx, Ly, o.sel === "led" ? 16 : 12); rg.addColorStop(0, "rgba(" + lc + ",.95)"); rg.addColorStop(1, "rgba(" + lc + ",0)"); cx.fillStyle = rg; cx.beginPath(); cx.arc(Lx, Ly, o.sel === "led" ? 16 : 12, 0, 7); cx.fill();
+  cx.fillStyle = "#fff"; cx.beginPath(); cx.arc(Lx, Ly, 2.4, 0, 7); cx.fill();
+  var sn = seen(G), ex = sn.st > 0 ? sn.st : sn.se, ey = sn.st > 0 ? 1500 : 1100;   /* LED が見える時だけ、見える目線を赤い点線で */
   if (ex > 0){ cx.setLineDash([4, 4]); cx.strokeStyle = "#ff6b6b"; cx.lineWidth = 1.2; cx.beginPath(); cx.moveTo(X(ex), Y(ey)); cx.lineTo(Lx, Ly); cx.stroke(); cx.setLineDash([]); }
+  T.hp = placeHands(o.hs || [], T, G); (o.hs || []).forEach(function(h, i){ drawHand(cx, h, T.hp[i], i === o.act); });
+  cx.font = "700 12px system-ui,sans-serif"; cx.textBaseline = "middle";
+  if (o.live){ var tw = cx.measureText(o.live).width; cx.fillStyle = "rgba(0,0,0,.6)"; cx.fillRect(6, 4, tw + 14, 20); cx.fillStyle = "#F5C518"; cx.fillText(o.live, 13, 14); }   /* 動かしている数字は左上（指で隠れない所） */
+  else if (o.hint){ var t = "矢印を指で動かせます（LED・幕板はタップ）", tw2 = cx.measureText(t).width; cx.fillStyle = "rgba(0,0,0,.55)"; cx.fillRect((W - tw2) / 2 - 8, 4, tw2 + 16, 20); cx.fillStyle = "#fff"; cx.fillText(t, (W - tw2) / 2, 14); }
+  return T;
 }
 
 /* ---------- 帯（決める画面） ---------- */
 var CHIP = "flex:0 0 auto;min-height:36px;padding:0 10px;border-radius:9px;border:1px solid var(--line,#DCE3EB);background:#fff;font:inherit;font-size:12.5px;font-weight:700;color:var(--ink,#18202A)";
 var CHON = ";border-color:var(--ai,#2563B0);background:#EEF4FC;color:var(--ai,#2563B0)";
 var GRY = "flex:0 0 auto;min-height:40px;padding:0 12px;border-radius:10px;border:1px solid var(--line,#DCE3EB);background:#fff;font:inherit;font-size:13px;font-weight:800;color:var(--ink,#18202A)";
+var ICO = "flex:0 0 auto;min-width:50px;min-height:54px;padding:3px 4px;border-radius:10px;border:1px solid var(--line,#DCE3EB);background:#fff;font:inherit;font-size:10.5px;font-weight:700;color:var(--sub,#5B6673);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;line-height:1.1";
 var PILL = { ok: "background:#E8F5EE;color:#0F6E56", w: "background:#FDF3E1;color:#854F0B", ng: "background:#FCEBEB;color:#A32D2D" };
 var P0 = null;
 function host(ctx){
@@ -297,10 +342,15 @@ function chips(box, label, items, cur, fn){
   if (label) box.appendChild(mk("div", "font-size:12px;font-weight:700;color:var(--sub,#5B6673);margin:6px 0 4px", label));
   var row = mk("div", "display:flex;gap:6px;flex-wrap:wrap"); items.forEach(function(it){ var b = mk("button", CHIP + (it[0] === cur ? CHON : ""), it[1]); b.type = "button"; if (it[0] === cur) b.dataset.on = "1"; b.onclick = function(){ fn(it[0]); }; row.appendChild(b); }); box.appendChild(row); return row;
 }
+function ico(row, svg, label, on, fn){ var b = mk("button", ICO); b.type = "button"; b.innerHTML = svg + "<span>" + label + "</span>"; if (on) b.dataset.on = "1"; b.onclick = fn; row.appendChild(b); return b; }
+function svgBeam(deg, col){ var w = Math.min(15, Math.tan(deg / 2 * Math.PI / 180) * 18); return '<svg width="34" height="24" viewBox="0 0 34 24" aria-hidden="true"><path d="M17 4L' + (17 - w).toFixed(1) + ' 23L' + (17 + w).toFixed(1) + ' 23Z" fill="' + col + '" opacity=".9"/><rect x="11" y="1" width="12" height="4" rx="1.5" fill="#4B5563"/></svg>'; }
+function svgSw(fill, extra){ return '<svg width="26" height="24" viewBox="0 0 26 24" aria-hidden="true"><rect x="2" y="1" width="22" height="22" rx="5" fill="' + fill + '" stroke="#C9CED6"/>' + (extra || "") + '</svg>'; }
+function svgLm(n){ var s = '<svg width="26" height="24" viewBox="0 0 26 24" aria-hidden="true"><rect x="9" y="8" width="8" height="8" rx="2" fill="#F5B940"/>'; for (var i = 0; i < n * 4; i++){ var a = i / (n * 4) * Math.PI * 2, r0 = 6.5, r1 = 8 + n * 1.6; s += '<line x1="' + (13 + Math.cos(a) * r0).toFixed(1) + '" y1="' + (12 + Math.sin(a) * r0).toFixed(1) + '" x2="' + (13 + Math.cos(a) * r1).toFixed(1) + '" y2="' + (12 + Math.sin(a) * r1).toFixed(1) + '" stroke="#F5B940" stroke-width="1.4" stroke-linecap="round"/>'; } return s + "</svg>"; }
+var WOOD = '<path d="M4 7c6 2 12-2 18 0M4 12c6 2 12-2 18 0M4 17c6 2 12-2 18 0" stroke="#8A6239" stroke-width="1" fill="none"/>';
 function close(quiet){
   if (!P0) return; var p = P0; P0 = null; try { p.h.unmount(); } catch(e){} clearTimeout(p.tm3);
   try { var R3 = rit(); if (R3 && R3.kan) R3.kan.refresh(); } catch(e){}
-  if (!quiet && p.ctx === "3d" && p.autoNight) say("夜のままです（左上の［夜］で昼に戻せます）");
+  if (!quiet && p.ctx === "3d" && p.autoNight) say("夜のままです（下の［夜］で昼に戻せます）");
   saveSoon(); redraw();
 }
 function open(id, ctx){
@@ -309,60 +359,102 @@ function open(id, ctx){
   ctx = ctx === "3d" && rit() ? "3d" : "plan";
   var M = mado(), r = resolve(rec, M); if (!r){ say("この間接照明の壁が見つかりません"); return false; }
   var root = mk("div", "display:flex;flex-direction:column;gap:6px;padding:8px 10px;background:#fff;color:var(--ink,#18202A);font-size:13px"); root.id = "kan1140panel";
-  P0 = { id: id, ctx: ctx, tab: "dim", h: host(ctx), el: root, M: M, r: r, inputs: {} };
+  P0 = { id: id, ctx: ctx, h: host(ctx), el: root, M: M, r: r, inputs: {}, sel: "led", num: false };
   var top = mk("div", "display:flex;gap:6px;align-items:center"), room = roomOf(M, rec.room);
-  top.appendChild(mk("div", "flex:1 1 auto;min-width:0;font-size:14px;font-weight:800;white-space:nowrap;overflow:hidden;text-overflow:ellipsis", "間接照明：" + TY[rec.ty].n + (room && (room.disp || room.name) ? "（" + (room.disp || room.name) + "）" : "")));
+  top.appendChild(mk("div", "flex:1 1 auto;min-width:0;font-size:14px;font-weight:800;white-space:nowrap;overflow:hidden;text-overflow:ellipsis", TY[rec.ty].n + (room && (room.disp || room.name) ? "（" + (room.disp || room.name) + "）" : "")));
+  var bnum = mk("button", GRY, "数字"); bnum.type = "button"; bnum.onclick = function(){ P0.num = !P0.num; bnum.dataset.on = P0.num ? "1" : "0"; nums(); }; top.appendChild(bnum);
   if (ctx === "3d"){ var bn = mk("button", GRY, "夜"); bn.type = "button"; P0.bn = bn; bn.onclick = function(){ try { RITTAI.kan.night(!RITTAI.kan.night()); } catch(e){} nightBtn(); }; top.appendChild(bn); }
-  else { var b3 = mk("button", GRY, "立体（夜）で見る"); b3.type = "button"; b3.onclick = function(){ to3d(rec); }; top.appendChild(b3); }
+  else { var b3 = mk("button", GRY, "立体で見る"); b3.type = "button"; b3.onclick = function(){ to3d(rec); }; top.appendChild(b3); }
   var bc = mk("button", GRY, "閉じる"); bc.type = "button"; bc.onclick = function(){ close(); }; top.appendChild(bc); root.appendChild(top);
-  /* 断面の絵（左）と、わかった事（右）を横に並べる：立体を大きく見せるため、帯は低く */
-  var mid = mk("div", "display:flex;gap:8px;align-items:stretch"), H0 = ctx === "3d" ? 112 : 170;
-  var cv = mk("canvas", "display:block;flex:1.25 1 0;min-width:0;width:100%;height:" + H0 + "px;border-radius:10px;background:#0a0c11"); mid.appendChild(cv); P0.cv = cv; P0.cvH = H0;
-  var rc = mk("div", "flex:1 1 0;min-width:0;display:flex;flex-direction:column;gap:4px;max-height:" + H0 + "px;overflow:hidden");
-  var pl = mk("div", "display:flex;gap:4px;flex-wrap:wrap"), hn = mk("div", "font-size:11.5px;line-height:1.45;color:var(--sub,#5B6673)"); rc.appendChild(pl); rc.appendChild(hn); mid.appendChild(rc); root.appendChild(mid); P0.pl = pl; P0.hn = hn;
-  var tabs = mk("div", "display:flex;gap:4px;padding:3px;border-radius:10px;background:#F0F3F7"); [["dim", "寸法"], ["led", "ライト"], ["fin", "仕上げ"]].forEach(function(t){ var b = mk("button", "flex:1 1 0;min-height:34px;border:0;border-radius:8px;font:inherit;font-size:13px;font-weight:800;background:transparent;color:var(--sub,#5B6673)", t[1]); b.type = "button"; b.dataset.t = t[0]; b.onclick = function(){ P0.tab = t[0]; body(); }; tabs.appendChild(b); });
-  root.appendChild(tabs); P0.tabs = tabs;
-  var bd = mk("div", "max-height:" + (ctx === "3d" ? "22vh" : "34vh") + ";overflow:auto;padding:0 2px 4px"); root.appendChild(bd); P0.bd = bd;
-  P0.h.mount(root); body(); paint();
-  if (ctx === "3d"){ try { if (!RITTAI.kan.night()){ RITTAI.kan.night(true); P0.autoNight = true; say("夜にしました。間接照明の光を見ながら決められます"); } RITTAI.kan.refresh(); } catch(e){} nightBtn(); }
+  var H0 = ctx === "3d" ? 160 : 220, cv = mk("canvas", "display:block;width:100%;height:" + H0 + "px;border-radius:10px;background:#0a0c11;touch-action:none"); root.appendChild(cv); P0.cv = cv; P0.cvH = H0; canvasIO(cv);
+  var pl = mk("div", "display:flex;gap:4px;flex-wrap:wrap;align-items:center"); root.appendChild(pl); P0.pl = pl;
+  var st = mk("div", "display:flex;flex-direction:column;gap:6px"); root.appendChild(st); P0.st = st;
+  var nb = mk("div", "max-height:" + (ctx === "3d" ? "22vh" : "30vh") + ";overflow:auto;display:none"); root.appendChild(nb); P0.nb = nb;
+  P0.h.mount(root); strip(); paint();
+  if (ctx === "3d"){ try { if (!RITTAI.kan.night()){ RITTAI.kan.night(true); P0.autoNight = true; say("夜にしました。矢印を動かすと、光がその場で変わります"); } RITTAI.kan.refresh(); } catch(e){} nightBtn(); }
   return true;
 }
 function nightBtn(){ if (!P0 || !P0.bn) return; var on = false; try { on = RITTAI.kan.night(); } catch(e){} P0.bn.dataset.kan1140 = on ? "on" : "off"; }
+var HINT = "kan1143hint";
 function paint(){
-  if (!P0) return; if (P0.ctx === "plan"){ clearTimeout(P0.tmP); P0.tmP = setTimeout(redraw, 150); }   /* 平面図の記号も、その場で */ var rec = byId(P0.id); if (!rec){ close(true); return; }
-  var r = resolve(rec, P0.M); if (!r) return; P0.r = r;
-  try { drawSec(P0.cv, r, P0.cvH); } catch(e){ try { console.warn("CAD-1141 絵", e); } catch(x){} }
-  var j = judge(r.G, rec); P0.pl.innerHTML = ""; j.pills.forEach(function(p){ P0.pl.appendChild(mk("span", "font-size:11.5px;font-weight:700;padding:3px 8px;border-radius:999px;" + PILL[p[1]], p[0])); }); P0.hn.textContent = j.hint;
+  if (!P0) return; if (P0.ctx === "plan"){ clearTimeout(P0.tmP); P0.tmP = setTimeout(redraw, 150); }   /* 平面図の記号も、その場で */
+  var rec = byId(P0.id); if (!rec){ close(true); return; }
+  var r = resolve(rec, P0.M); if (!r) return; P0.r = r; P0.hs = hands(rec, r.G);
+  var dg = P0.drag, hint = false; try { hint = !localStorage.getItem(HINT); } catch(e){}
+  try { P0.T = drawSec(P0.cv, r, P0.cvH, { vw: dg ? dg.vw : null, hs: P0.hs, act: dg ? dg.i : -1, sel: P0.sel, live: dg ? dg.live : "", hint: hint }); } catch(e){ try { console.warn("CAD-1143 絵", e); } catch(x){} }
+  var j = judge(r.G, rec); P0.pl.innerHTML = ""; j.pills.forEach(function(p){ P0.pl.appendChild(mk("span", "font-size:11.5px;font-weight:700;padding:3px 8px;border-radius:999px;" + PILL[p[1]], p[0])); });
+  if (j.pills.some(function(p){ return p[1] !== "ok"; })) P0.pl.appendChild(mk("span", "flex:1 1 100%;font-size:11.5px;line-height:1.45;color:var(--sub,#5B6673)", j.hint));   /* 困った時だけ、どうするか */
   Object.keys(P0.inputs).forEach(function(k){ var o = P0.inputs[k], hi = mx(o.q, rec.v, r.ch, r.dp); o.inp.max = String(Math.max(o.q[2], hi)); if (+o.inp.value !== rec.v[k]) o.inp.value = rec.v[k]; o.vb.textContent = rec.v[k].toLocaleString("ja-JP") + (k === "t" ? "°" : " mm"); });
-  clearTimeout(P0.tm3); P0.tm3 = setTimeout(function(){ try { var R3 = rit(); if (R3 && R3.kan) R3.kan.refresh(); } catch(e){} }, 90);
+  clearTimeout(P0.tm3); P0.tm3 = setTimeout(function(){ try { var R3 = rit(); if (R3 && R3.kan) R3.kan.refresh(); } catch(e){} }, dg ? 60 : 90);
 }
-function change(fn, keepUndo){ var rec = P0 && byId(P0.id); if (!rec) return; if (!keepUndo) undo(); fn(rec); saveSoon(); paint(); }
-function body(){
-  if (!P0) return; var rec = byId(P0.id), bd = P0.bd; if (!rec) return; bd.innerHTML = ""; P0.inputs = {};
-  Array.prototype.forEach.call(P0.tabs.children, function(b){ var on = b.dataset.t === P0.tab; b.dataset.on = on ? "1" : "0"; b.style.background = on ? "#fff" : "transparent"; b.style.color = on ? "var(--ai,#2563B0)" : "var(--sub,#5B6673)"; b.style.boxShadow = on ? "0 1px 3px rgba(0,0,0,.12)" : "none"; });
-  if (P0.tab === "dim"){
-    (PS[rec.ty] || []).forEach(function(q){
-      var row = mk("div", "margin:6px 0"), lb = mk("div", "display:flex;justify-content:space-between;align-items:center;gap:6px;font-size:12.5px;font-weight:700;color:var(--sub,#5B6673)");
-      lb.appendChild(mk("span", "", q[1])); var vb = mk("button", "min-height:30px;padding:0 8px;border-radius:8px;border:1px solid var(--line,#DCE3EB);background:#fff;font:inherit;font-size:13px;font-weight:800;color:var(--ink,#18202A)"); vb.type = "button"; lb.appendChild(vb);
-      var inp = document.createElement("input"); inp.type = "range"; inp.min = String(q[2]); inp.step = String(q[4]); inp.style.cssText = "width:100%;margin:4px 0 0"; inp.setAttribute("aria-label", q[1]);
-      inp.addEventListener("pointerdown", function(){ undo(); }); inp.addEventListener("input", function(){ var r0 = byId(P0.id); if (!r0) return; r0.v[q[0]] = +inp.value; saveSoon(); paint(); });
-      vb.onclick = function(){ var r0 = byId(P0.id); if (!r0) return; var s = prompt(q[1] + "（" + (q[0] === "t" ? "度" : "mm") + "）", String(r0.v[q[0]])); if (s == null) return; var n = parseFloat(String(s).replace(/[^\d.\-]/g, "")); if (!isFinite(n)) return; change(function(x){ x.v[q[0]] = n; }); };
-      row.appendChild(lb); row.appendChild(inp); bd.appendChild(row); P0.inputs[q[0]] = { inp: inp, vb: vb, q: q };
-    });
-    var r = P0.r; if (r) bd.appendChild(mk("div", "font-size:12px;color:var(--sub,#5B6673);margin-top:4px", "長さ " + Math.round(r.len).toLocaleString("ja-JP") + " mm（壁の端から端）"));
-  } else if (P0.tab === "led"){
-    chips(bd, "ライトの種類" + (rec.cat ? "（今：" + (rec.cat.maker || "") + " " + (rec.cat.hinban || "") + "）" : "（仮。カタログが届いたら実物の品に）"), Object.keys(LT).map(function(k){ return [k, LT[k].n]; }).concat([["cat", "カタログから選ぶ"]]), rec.cat ? "cat" : rec.led,
-      function(v){ if (v === "cat"){ catPick(); return; } change(function(x){ x.led = v; delete x.cat; }); body(); });
-    if (!rec.cat) chips(bd, "明るさ（1mあたり）", LM.map(function(c){ return [c[0], c[1] + " " + c[0] + "lm"]; }), rec.lm, function(v){ change(function(x){ x.lm = v; }); body(); });
-    chips(bd, "光の色", KC.map(function(c){ return [c[0], c[1]]; }), rec.k, function(v){ change(function(x){ x.k = v; }); body(); });
-    chips(bd, "明るさを変える（調光）", [[0, "なし"], [1, "あり（調光スイッチ）"]], rec.dim ? 1 : 0, function(v){ change(function(x){ x.dim = v; }); body(); });
+function liveText(h, v){ return h.nm + " " + h.ks.map(function(k){ return (k === "t" ? v[k] + "°" : v[k].toLocaleString("ja-JP")); }).join("・") + (h.ks[0] === "t" ? "" : " mm"); }
+function canvasIO(cv){
+  var st = null, raf = 0;
+  var loc = function(e){ var rc = cv.getBoundingClientRect(); return [e.clientX - rc.left, e.clientY - rc.top]; };
+  cv.addEventListener("pointerdown", function(e){
+    if (!P0 || !P0.T || !e.isPrimary) return; var p = loc(e), best = -1, bd = 30;
+    (P0.hs || []).forEach(function(h, i){ var q = (P0.T.hp && P0.T.hp[i]) || hp(h, P0.T, P0.r.G), d = Math.hypot(q[0] - p[0], q[1] - p[1]) - (h.ax === "x" && h.nm === "LEDの位置" ? 4 : 0); if (d < bd){ bd = d; best = i; } });
+    var rec = byId(P0.id); st = { id: e.pointerId, p: p, i: best, moved: false, v0: JSON.parse(JSON.stringify(rec ? rec.v : {})), G0: P0.r.G, T: P0.T };
+    try { cv.setPointerCapture(e.pointerId); } catch(x){} e.preventDefault();
+  });
+  cv.addEventListener("pointermove", function(e){
+    if (!st || e.pointerId !== st.id || !P0) return; var p = loc(e);
+    if (!st.moved && Math.hypot(p[0] - st.p[0], p[1] - st.p[1]) < 5) return; st.moved = true; if (st.i < 0) return;
+    var rec = byId(P0.id); if (!rec) return; if (!st.und){ undo(); st.und = 1; }
+    var T = st.T, xm = T.vw.x0 + (p[0] - T.ox) / T.k, ym = T.vw.y1 - (p[1] - T.oy) / T.k, h = P0.hs[st.i] || null, o = h ? h.set(xm, ym, st.v0, st.G0) : {};
+    Object.keys(o).forEach(function(k){ rec.v[k] = Math.round(o[k]); }); clampV(rec, P0.r.ch, P0.r.dp);
+    P0.drag = { i: st.i, vw: T.vw, live: h ? liveText(h, rec.v) : "" };
+    if (!raf) raf = requestAnimationFrame(function(){ raf = 0; paint(); });
+    e.preventDefault();
+  });
+  var end = function(e){
+    if (!st || e.pointerId !== st.id) return; var s2 = st; st = null; try { cv.releasePointerCapture(e.pointerId); } catch(x){}
+    if (!P0) return;
+    if (s2.moved){ if (s2.i >= 0){ try { localStorage.setItem(HINT, "1"); } catch(x){} P0.drag = null; saveSoon(); paint(); } return; }
+    var T = s2.T, G = P0.r.G, L = G.L, p = s2.p, xm = T.vw.x0 + (p[0] - T.ox) / T.k, ym = T.vw.y1 - (p[1] - T.oy) / T.k;   /* タップ：LED＝光、造作＝仕上げ */
+    if (Math.hypot(T.X(L.x) - p[0], T.Y(L.y) - p[1]) < 30) P0.sel = "led";
+    else if (G.P.some(function(q){ return inPoly(xm, ym, q); })) P0.sel = "fin";
+    strip(); paint();
+  };
+  cv.addEventListener("pointerup", end); cv.addEventListener("pointercancel", end);
+}
+function change(fn){ var rec = P0 && byId(P0.id); if (!rec) return; undo(); fn(rec); saveSoon(); strip(); paint(); }
+function strip(){   /* 絵の見本で選ぶ所：左の［光］［幕板］で切り替え（断面の絵で LED・幕板をタップしても同じ） */
+  if (!P0) return; var rec = byId(P0.id), box = P0.st; if (!rec) return; box.innerHTML = "";
+  var hex = kOf(rec)[2], fin0 = P0.sel === "fin", row = function(){ return mk("div", "display:flex;gap:6px;align-items:stretch"); };
+  var wrap = mk("div", "display:flex;gap:6px;align-items:stretch"), sw = mk("div", "display:flex;flex-direction:column;gap:6px;flex:0 0 40px"), ct = mk("div", "flex:1 1 auto;min-width:0;display:flex;flex-direction:column;gap:6px");
+  [["led", '<svg width="22" height="22" viewBox="0 0 22 22" aria-hidden="true"><rect x="4" y="3" width="14" height="4" rx="1.5" fill="#4B5563"/><path d="M11 7L4 19H18Z" fill="' + hex + '"/></svg>', "光"], ["fin", '<svg width="22" height="22" viewBox="0 0 22 22" aria-hidden="true"><rect x="8" y="2" width="6" height="18" rx="1" fill="' + finOf(rec)[1] + '" stroke="#9CA3AF"/></svg>', "幕板"]].forEach(function(s){
+    var b = mk("button", ICO + ";min-width:40px;flex:1 1 0;padding:2px"); b.type = "button"; b.innerHTML = s[1] + "<span>" + s[2] + "</span>"; if ((s[0] === "fin") === fin0) b.dataset.on = "1"; b.onclick = function(){ P0.sel = s[0]; strip(); paint(); }; sw.appendChild(b); });
+  if (!fin0){
+    var r1 = row(), r2 = row();
+    [["tape", 120, "広い"], ["line", 75, "ふつう"], ["narrow", 40, "狭い"]].forEach(function(q){ ico(r1, svgBeam(q[1], hex), q[2], !rec.cat && rec.led === q[0], function(){ change(function(x){ x.led = q[0]; delete x.cat; }); }); });
+    KC.forEach(function(c){ ico(r1, svgSw(c[2]), c[1], rec.k === c[0], function(){ change(function(x){ x.k = c[0]; }); }); });
+    if (!rec.cat) LM.forEach(function(c, i){ ico(r2, svgLm(i + 1), ["弱", "中", "強"][i], rec.lm === c[0], function(){ change(function(x){ x.lm = c[0]; }); }); });
+    ico(r2, '<svg width="26" height="24" viewBox="0 0 26 24" aria-hidden="true"><rect x="3" y="10" width="20" height="4" rx="2" fill="#D1D5DB"/><rect x="3" y="10" width="12" height="4" rx="2" fill="#F5B940"/><rect x="13" y="6" width="4" height="12" rx="2" fill="#4B5563"/></svg>', "調光", !!rec.dim, function(){ change(function(x){ x.dim = x.dim ? 0 : 1; }); });
+    ico(r2, '<svg width="26" height="24" viewBox="0 0 26 24" aria-hidden="true"><rect x="5" y="3" width="16" height="18" rx="2" fill="#fff" stroke="#6B7280"/><path d="M8 8h10M8 12h10M8 16h6" stroke="#6B7280" stroke-width="1.4"/></svg>', rec.cat ? (rec.cat.hinban || "カタログ") : "カタログ", !!rec.cat, catPick);
+    ct.appendChild(r1); ct.appendChild(r2);
   } else {
-    chips(bd, TY[rec.ty].w === "floor" && rec.ty !== "foot" ? "仕上げ（段・家具の見える面）" : "幕板の仕上げ", Object.keys(FIN).map(function(k){ return [k, FIN[k][0]]; }), rec.fin || "c", function(v){ change(function(x){ x.fin = v; }); body(); });
-    chips(bd, "この間接照明", [[1, "あり"], [0, "なし（見積から外す）"]], rec.on === 0 ? 0 : 1, function(v){ change(function(x){ x.on = v; }); body(); });
-    var del = mk("button", GRY + ";margin-top:10px;color:#B91C1C;border-color:#F2C4C4", "この間接照明を消す"); del.type = "button";
-    del.onclick = function(){ if (!confirm("この間接照明を消しますか？（戻すで戻せます）")) return; undo(); var L = list(), i = L.indexOf(rec); if (i >= 0) L.splice(i, 1); saveSoon(); close(true); say("間接照明を消しました（戻すで戻せます）"); };
-    bd.appendChild(del);
+    var r3 = row();
+    [["c", "#F3F1EC", "", "白"], ["w", "#B08356", WOOD, "木目"], ["b", "#2B2B2B", "", "黒"]].forEach(function(f){ ico(r3, svgSw(f[1], f[2]), f[3], (rec.fin || "c") === f[0], function(){ change(function(x){ x.fin = f[0]; }); }); });
+    ico(r3, '<svg width="26" height="24" viewBox="0 0 26 24" aria-hidden="true"><rect x="3" y="7" width="20" height="10" rx="2" fill="none" stroke="#9CA3AF" stroke-dasharray="3 2"/><path d="M4 20L22 4" stroke="#B91C1C" stroke-width="1.6"/></svg>', "なし", rec.on === 0, function(){ change(function(x){ x.on = x.on === 0 ? 1 : 0; }); });
+    ico(r3, '<svg width="26" height="24" viewBox="0 0 26 24" aria-hidden="true"><path d="M7 7h12l-1 14H8z" fill="none" stroke="#B91C1C" stroke-width="1.6"/><path d="M5 7h16M10 4h6" stroke="#B91C1C" stroke-width="1.6" stroke-linecap="round"/></svg>', "消す", false, function(){ if (!confirm("この間接照明を消しますか？（戻すで戻せます）")) return; undo(); var L = list(), i = L.indexOf(rec); if (i >= 0) L.splice(i, 1); saveSoon(); close(true); say("間接照明を消しました（戻すで戻せます）"); });
+    ct.appendChild(r3);
   }
+  wrap.appendChild(sw); wrap.appendChild(ct); box.appendChild(wrap);
+  if (P0.num) nums();
+}
+function nums(){   /* ［数字］：細かい数字を直す（指だけでは合わせにくい時） */
+  if (!P0) return; var rec = byId(P0.id), nb = P0.nb; if (!rec) return; nb.innerHTML = ""; P0.inputs = {}; nb.style.display = P0.num ? "block" : "none"; if (!P0.num) return;
+  (PS[rec.ty] || []).forEach(function(q){
+    var row = mk("div", "margin:4px 0"), lb = mk("div", "display:flex;justify-content:space-between;align-items:center;gap:6px;font-size:12px;font-weight:700;color:var(--sub,#5B6673)");
+    lb.appendChild(mk("span", "", q[1])); var vb = mk("button", "min-height:30px;padding:0 8px;border-radius:8px;border:1px solid var(--line,#DCE3EB);background:#fff;font:inherit;font-size:13px;font-weight:800;color:var(--ink,#18202A)"); vb.type = "button"; lb.appendChild(vb);
+    var inp = document.createElement("input"); inp.type = "range"; inp.min = String(q[2]); inp.step = String(q[4]); inp.style.cssText = "width:100%;margin:2px 0 0"; inp.setAttribute("aria-label", q[1]);
+    inp.addEventListener("pointerdown", function(){ undo(); }); inp.addEventListener("input", function(){ var r0 = byId(P0.id); if (!r0) return; r0.v[q[0]] = +inp.value; saveSoon(); paint(); });
+    vb.onclick = function(){ var r0 = byId(P0.id); if (!r0) return; var s = prompt(q[1] + "（" + (q[0] === "t" ? "度" : "mm") + "）", String(r0.v[q[0]])); if (s == null) return; var n = parseFloat(String(s).replace(/[^\d.\-]/g, "")); if (!isFinite(n)) return; change(function(x){ x.v[q[0]] = n; }); };
+    row.appendChild(lb); row.appendChild(inp); nb.appendChild(row); P0.inputs[q[0]] = { inp: inp, vb: vb, q: q };
+  });
+  var r = P0.r; if (r) nb.appendChild(mk("div", "font-size:12px;color:var(--sub,#5B6673);margin-top:4px", "長さ " + Math.round(r.len).toLocaleString("ja-JP") + " mm（壁の端から端）"));
+  paint();
 }
 function catPick(){   /* じゅうちゃんのカタログ（group "間接照明"）から品を選ぶ */
   var C = window.CAT705; if (!C || !C.loadIndex){ say("カタログを読めませんでした"); return; }
@@ -370,22 +462,22 @@ function catPick(){   /* じゅうちゃんのカタログ（group "間接照明
     var fs = arr(ix).filter(function(e){ return e && e.group === "間接照明"; });
     if (!fs.length){ say("間接照明のカタログは、まだ届いていません（今は仮の3種類で計算しています）"); return; }
     return Promise.all(fs.map(function(e){ return C.loadFile(e.file).then(function(j){ return { e: e, j: j }; }).catch(function(){ return null; }); })).then(function(L){
-      if (!P0) return; var bd = P0.bd; bd.innerHTML = ""; bd.appendChild(mk("div", "font-size:12px;font-weight:800;color:var(--sub,#5B6673);margin:4px 0", "カタログの間接照明（押すと決まります）"));
+      if (!P0) return; var nb = P0.nb; P0.num = false; nb.style.display = "block"; nb.innerHTML = ""; nb.appendChild(mk("div", "font-size:12px;font-weight:800;color:var(--sub,#5B6673);margin:4px 0", "カタログの間接照明（押すと決まります）"));
       L.filter(Boolean).forEach(function(o){ var j = o.j || {}, pk = arr(j.pick), cn = function(id, v){ var p = pk.filter(function(q){ return q.id === id; })[0], q = p && arr(p.values).filter(function(x){ return x.id === v; })[0]; return q || {}; };
-        bd.appendChild(mk("div", "font-size:12.5px;font-weight:800;margin:8px 0 4px", (j.makerName || j.maker || "") + "　" + (j.seriesName || j.series || "")));
+        nb.appendChild(mk("div", "font-size:12.5px;font-weight:800;margin:8px 0 4px", (j.makerName || j.maker || "") + "　" + (j.seriesName || j.series || "")));
         var row = mk("div", "display:flex;gap:6px;flex-wrap:wrap");
         arr(j.base).filter(function(b){ return b && (b.part || "器具") === "器具" && b.teika > 0 && (b.len > 0 || b.perM > 0); }).slice(0, 60).forEach(function(b){
           var ct = cn("colorTemp", b.colorTemp), bm = cn("beam", b.beam), t = (ct.name || "") + " " + (bm.name || "") + " " + (b.len ? "L" + b.len : "1m") + "・" + yen(b.teika) + "円";
           var bb = mk("button", CHIP, t); bb.type = "button";
-          bb.onclick = function(){ change(function(x){ x.cat = { file: o.e.file, maker: j.makerName || j.maker || "", mk: j.maker || "", hinban: b.hinban, teika: b.teika, len: b.len || 0, perM: b.perM || 0, lm: b.lm || 0, lmPerM: b.lmPerM || 0, deg: bm.deg || b.deg || 0, psu: b.psu || "", maxRun: b.maxRun || 0 }; if (ct.k) x.k = ct.k >= 4500 ? 5000 : ct.k >= 3200 ? 3500 : 2700; }); body(); };
+          bb.onclick = function(){ nb.style.display = "none"; change(function(x){ x.cat = { file: o.e.file, maker: j.makerName || j.maker || "", mk: j.maker || "", hinban: b.hinban, teika: b.teika, len: b.len || 0, perM: b.perM || 0, lm: b.lm || 0, lmPerM: b.lmPerM || 0, deg: bm.deg || b.deg || 0, psu: b.psu || "", maxRun: b.maxRun || 0 }; if (ct.k) x.k = ct.k >= 4500 ? 5000 : ct.k >= 3200 ? 3500 : 2700; }); };
           row.appendChild(bb); });
-        bd.appendChild(row); });
+        nb.appendChild(row); });
     });
   }).catch(function(){ say("カタログを読めませんでした"); });
 }
 function to3d(rec){
   var R3 = window.RITTAI; if (!R3 || !R3.open){ say("立体を開けませんでした"); return; }
-  close(true); try { if (window.ZUMEN && ZUMEN.isOpen && ZUMEN.isOpen() && typeof ZUMEN.close === "function"){} } catch(e){}
+  close(true);
   Promise.resolve(R3.open()).then(function(res){ if (res && res.ok === false) return; try { if (rec.room) R3.jump(rec.room); } catch(e){} try { R3.kan.night(true); R3.kan.refresh(); } catch(e){} setTimeout(function(){ open(rec.id, "3d"); }, 300); });
 }
 
@@ -454,6 +546,8 @@ function put(C){
   C.genka = (C.genka || 0) + out.reduce(function(a, r){ return a + (r.cost || 0); }, 0);   /* 諸経費（％）の元にも入れる */
 }
 
-window.KAN1140 = { v: 1, TY: TY, PS: PS, ORDER: ORDER, placeAt: placeAt, from3d: from3d, open: open, close: close, runs: runs, resolve: resolve, plan: plan, put: put, list: list, make: make,
-  geo: geo, samp: samp, judge: judge, isOpen: function(){ return !!P0; } };
+window.KAN1140 = { v: 2, TY: TY, PS: PS, ORDER: ORDER, placeAt: placeAt, from3d: from3d, open: open, close: close, runs: runs, resolve: resolve, plan: plan, put: put, list: list, make: make,
+  geo: geo, samp: samp, judge: judge, isOpen: function(){ return !!P0; },
+  _hs: function(){ if (!P0 || !P0.T) return null; var rc = P0.cv.getBoundingClientRect(); return P0.hs.map(function(h, i){ var p = (P0.T.hp && P0.T.hp[i]) || hp(h, P0.T, P0.r.G); return { nm: h.nm, ax: h.ax, x: rc.left + p[0], y: rc.top + p[1] }; }); },   /* 検査用：つかむ所の画面の点 */
+  _v: function(){ var r = P0 && byId(P0.id); return r ? JSON.parse(JSON.stringify(r.v)) : null; } };
 })();

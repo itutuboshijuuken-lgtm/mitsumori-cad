@@ -251,6 +251,7 @@
     if (h && moving && (h.kind === "floor" || h.kind === "wall" || h.kind === "ceil")){ moveTo(h); return; }
     if (h && window.REN839 && REN839.on() && (h.kind === "wall" || h.kind === "ceil" || h.kind === "floor" || h.kind === "thing")){ if (REN839.tap(h, ptOf(h))) return; }   /* CAD-839：続けて貼っている間は、触った所へ同じ物を貼る */
     if (h && h.kind === "thing" && h.list === "mk1120" && h.id){ foot1124(String(h.id).replace(/^mk1120:/, ""), h); return; }   /* CAD-1125：ドアの下の見切り・敷居を触った */
+    if (h && h.sx != null && window.KAN1140 && RITTAI.kan && RITTAI.kan.at){ var kn1142 = null; try { kn1142 = RITTAI.kan.at(h.sx, h.sy, h); } catch(e){} if (kn1142){ closeBand(); KAN1140.open(kn1142, "3d"); return; } }   /* CAD-1143：間接照明（下がり天井・幕板・LED）を触った→その帯 */
     if (h && (h.kind === "thing" || h.kind === "sash")){ pick(h); return; }   /* CAD-723：置いてある物・建具をタップ→その物の帯 */
     if (!h || (h.kind !== "wall" && h.kind !== "floor" && h.kind !== "ceil")){ try { RITTAI.mark(null); } catch(e){} say("壁・床・天井をタップしてください"); return; }
     if (h.floor != null && typeof S !== "undefined" && Array.isArray(S.fl) && S.fl.length > 1 && h.floor !== (S.fi || 0) && S.fl[h.floor]){ try { flSwitch(h.floor); } catch(e){} }   /* CAD-709：触った階に切り替えてから置く */
