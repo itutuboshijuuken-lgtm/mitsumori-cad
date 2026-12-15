@@ -227,6 +227,13 @@
     if (hex === "#eeeae2") hex = "";   /* 白は今まで通りの白い巾木 */
     return { H: H, D: D, ms: hex ? "fl:plain" + hex : "base" };   /* CAD-1123：巾木は1本物。床の板の柄（継ぎ目の縞）は使わない */
   }
+  function ksmSpec1151(){   /* CAD-1151：階段の吹き抜けの胴見切り（S.ksm1151＝{m:"on", z（選んだ商品）}）。なし・決めていない時は null。おまかせは木の色（翔伍 12/15「白だと気づかなかったから、ついてるときわかる様に」） */
+    var o = null; try { o = (typeof S !== "undefined" && S) ? S.ksm1151 : null; } catch(e){ o = null; }
+    if (!o || o.m !== "on") return null;
+    var z = o.z || null; if (!z) try { z = window.ZOU935 && ZOU935.autoDou1151 ? ZOU935.autoDou1151() : null; } catch(e){ z = null; }
+    var H = z && +z.H > 0 ? Math.max(20, Math.min(200, +z.H)) : 103, D = z && +z.D > 0 ? Math.max(3, Math.min(30, +z.D)) : 7, hex = (z && z.col) ? colOf1124(z.col, z.label) : "";
+    return { H: H, D: D, ms: "fl:plain" + (hex || "#c9a77a") };
+  }
   function nohb1116(fr, s0, s1, tt){   /* CAD-1116：壁の線 s0〜s1 のうち、部屋の側（tt）が巾木を回さない畳の範囲に入っていない所 */
     if (!NOHABA1116.length) return [[s0, s1]];
     var out = [], cur = null;
@@ -239,11 +246,27 @@
     var acc = new Acc(), fr = d, h = d.th / 2;
     if (d.ghost){ fbox(acc, fr, 0, d.len, -h, h, 0, d.top, "ghost", { k: "ghost", wall: d.id }); return acc.mesh(); }
     var RB = 180, RT = 220, RC = 170, CO = 62;   /* 陰の帯：床ぎわ・天井ぎわ・入隅の幅（mm）と、壁の芯から面までの見込み */
+    var SW = d.sw || null, KS = SW ? ksmSpec1151() : null, UPA = SW ? new Acc() : null, nUP = 0;   /* CAD-1151：吹き抜けに伸ばす所（02 の SW1151）・胴見切り・上の階の天井まで伸ばす面（「上から」では消す組） */
+    function swCut(r0, r1, sd, k){   /* [r0, r1] から、吹き抜けの所（その面・その向き k）を抜いた残り */
+      var out = [[r0, r1]]; if (!SW) return out;
+      SW.forEach(function(q){ if (q.sd !== sd || q.k !== k) return; var nx = []; out.forEach(function(v){ if (q.s1 <= v[0] + .5 || q.s0 >= v[1] - .5){ nx.push(v); return; } if (q.s0 - v[0] > .5) nx.push([v[0], q.s0]); if (v[1] - q.s1 > .5) nx.push([q.s1, v[1]]); }); out = nx; });
+      return out;
+    }
+    function swFace(g, t, n, a, b, z0, z1, sd){   /* 吹き抜けの側の面を、下の階の床まで（dn）・上の階の天井まで（up）同じ仕上げで伸ばす。胴見切り「あり」の時は2階の床の高さに帯 */
+      SW.forEach(function(q){
+        if (q.sd !== sd) return; var a1 = Math.max(a, q.s0), b1 = Math.min(b, q.s1); if (!(b1 - a1 > .5)) return;
+        var tg = { k: "face", wall: d.id, side: sd, room: g.room }, uv = function(za, zb){ return [[a1 * K, za * K], [b1 * K, za * K], [b1 * K, zb * K], [a1 * K, zb * K]]; };
+        var band = function(ac){ if (KS) fbox(ac, fr, a1, b1, sd > 0 ? t : t - KS.D, sd > 0 ? t + KS.D : t, q.kz - KS.H / 2, q.kz + KS.H / 2, KS.ms, { k: "face", wall: d.id, side: sd, room: g.room, ksm: 1 }); };
+        if (q.k === "dn" && d.z0 <= .5 && z0 <= d.z0 + .5){ acc.quad(g.m, [fpt(fr, a1, t, q.z0), fpt(fr, b1, t, q.z0), fpt(fr, b1, t, 0), fpt(fr, a1, t, 0)], n, uv(q.z0, 0), tg); band(acc); }
+        if (q.k === "up" && z1 >= d.top - .5 && q.z1 > z1 + .5){ UPA.quad(g.m, [fpt(fr, a1, t, z1), fpt(fr, b1, t, z1), fpt(fr, b1, t, q.z1), fpt(fr, a1, t, q.z1)], n, uv(z1, q.z1), tg); band(UPA); nUP++; }
+      });
+    }
     function side(sg, t, n, s0, s1, z0, z1, sd){
       for (var i = 0; i < sg.length; i++){
         var g = sg[i], a = Math.max(s0, g.s0), b = Math.min(s1, g.s1);
         if (!(b - a > .5)) continue;
         acc.quad(g.m, [fpt(fr, a, t, z0), fpt(fr, b, t, z0), fpt(fr, b, t, z1), fpt(fr, a, t, z1)], n, [[a * K, z0 * K], [b * K, z0 * K], [b * K, z1 * K], [a * K, z1 * K]], { k: "face", wall: d.id, side: sd, room: g.room });
+        if (SW) swFace(g, t, n, a, b, z0, z1, sd);   /* CAD-1151 */
         var runs = [[a, b, 0]];   /* 床の高さで区切る（CAD-687）：[始まり, 終わり, 床の高さ] */
         if (g.lv && z0 <= .5){ runs = []; var at2 = a; g.lv.forEach(function(q){ var ra = Math.max(a, q[0]), rb = Math.min(b, q[1]); if (!(rb - ra > .5)) return; if (ra - at2 > .5) runs.push([at2, ra, 0]); runs.push([ra, rb, q[2]]); at2 = rb; }); if (b - at2 > .5) runs.push([at2, b, 0]); }
         runs.forEach(function(q){ if (!(q[2] < 0)) return;   /* CAD-919：土間の壁の足元＝玄関巾木（翔伍 12/05「灰色の帯が本物の玄関巾木になっていない」）。
@@ -259,14 +282,14 @@
         };
         runs.forEach(function(q){                                                                                                 /* 床ぎわ */
           if (q[2] < 0){ if (z0 <= .5){ var tb = t + sd * 10.2; acc.quad("ao", [fpt(fr, q[0], tb, q[2]), fpt(fr, q[1], tb, q[2]), fpt(fr, q[1], tb, 0), fpt(fr, q[0], tb, 0)], n, [[0, 0], [0, 0], [0, -q[2] / RB], [0, -q[2] / RB]], null); } return; }
-          var zq = Math.max(zf, q[2]), zr = Math.min(zc, q[2] + RB); ao(q[0], q[1], zq, zr, (zq - q[2]) / RB, (zr - q[2]) / RB, false);
+          var zq = Math.max(zf, q[2]), zr = Math.min(zc, q[2] + RB); swCut(q[0], q[1], sd, "dn").forEach(function(v){ ao(v[0], v[1], zq, zr, (zq - q[2]) / RB, (zr - q[2]) / RB, false); });   /* CAD-1151：吹き抜けの所は床が無い */
         });
-        ao(a, b, Math.max(zf, g.ch - RT), zc, (g.ch - Math.max(zf, g.ch - RT)) / RT, (g.ch - zc) / RT, false);              /* 天井ぎわ */
+        swCut(a, b, sd, "up").forEach(function(v){ ao(v[0], v[1], Math.max(zf, g.ch - RT), zc, (g.ch - Math.max(zf, g.ch - RT)) / RT, (g.ch - zc) / RT, false); });              /* 天井ぎわ（CAD-1151：吹き抜けの所は天井が無い） */
         if (g.c0){ var e0 = g.q0 + CO, a2 = Math.max(a, e0), b2 = Math.min(b, e0 + RC); ao(a2, b2, zf, zc, (a2 - e0) / RC, (b2 - e0) / RC, true); }     /* 入隅 */
         if (g.c1){ var e1 = g.q1 - CO, a3 = Math.max(a, e1 - RC), b3 = Math.min(b, e1); ao(a3, b3, zf, zc, (e1 - a3) / RC, (e1 - b3) / RC, true); }
         if (!g.tr) continue;
-        if (z0 <= .5){ var hb22 = hbSpec1122(g.room, d.id + ":" + sd); if (hb22) runs.forEach(function(q){ var zb = Math.max(q[2], 0); nohb1116(fr, q[0], q[1], t + sd * 80).forEach(function(v){ fbox(acc, fr, v[0], v[1], sd > 0 ? t : t - hb22.D, sd > 0 ? t + hb22.D : t, zb, zb + hb22.H, hb22.ms, null); }); }); }   /* CAD-1122：選んだ巾木の高さ・厚み・色 */   /* CAD-1116：巾木を回さない畳の壁ぎわは巾木を描かない */   /* 巾木（小上がりの上は、その床から）。CAD-923：土間の所も、框・玄関巾木の上（床の高さ）にそのまま通す（ボードが框の上に載るので、巾木で隙間をふさぐ） */
-        if (mawari1093() && z1 >= g.ch - .5){ var mw27 = mawSpec1127(); if (z0 < g.ch - mw27.H) fbox(acc, fr, a, b, sd > 0 ? t : t - mw27.D, sd > 0 ? t + mw27.D : t, g.ch - mw27.H, g.ch, mw27.ms, null); }   /* CAD-1127：選んだ回り縁の高さ・出・色 */   /* 廻り縁（CAD-1093：仕様の［回り縁］が「回す」の時だけ。翔伍 12/14「回さないってなってるけどある様にみえる」） */
+        if (z0 <= .5){ var hb22 = hbSpec1122(g.room, d.id + ":" + sd); if (hb22) runs.forEach(function(q){ var zb = Math.max(q[2], 0); nohb1116(fr, q[0], q[1], t + sd * 80).forEach(function(v0){ swCut(v0[0], v0[1], sd, "dn").forEach(function(v){ fbox(acc, fr, v[0], v[1], sd > 0 ? t : t - hb22.D, sd > 0 ? t + hb22.D : t, zb, zb + hb22.H, hb22.ms, null); }); }); }); }   /* CAD-1122：選んだ巾木の高さ・厚み・色 */   /* CAD-1116：巾木を回さない畳の壁ぎわは巾木を描かない */   /* 巾木（小上がりの上は、その床から）。CAD-923：土間の所も、框・玄関巾木の上（床の高さ）にそのまま通す（ボードが框の上に載るので、巾木で隙間をふさぐ） */
+        if (mawari1093() && z1 >= g.ch - .5){ var mw27 = mawSpec1127(); if (z0 < g.ch - mw27.H) swCut(a, b, sd, "up").forEach(function(v){ fbox(acc, fr, v[0], v[1], sd > 0 ? t : t - mw27.D, sd > 0 ? t + mw27.D : t, g.ch - mw27.H, g.ch, mw27.ms, null); }); }   /* CAD-1127：選んだ回り縁の高さ・出・色 */   /* 廻り縁（CAD-1093：仕様の［回り縁］が「回す」の時だけ。翔伍 12/14「回さないってなってるけどある様にみえる」） */
       }
     }
     function piece(s0, s1, z0, z1, endL, endR, top, bot){
@@ -319,7 +342,9 @@
       var ctr23 = d.kt === "counter", cw23 = ctr23 ? Math.max(300, d.th + 60) / 2 : h + 12, ct23 = ctr23 ? 30 : 22;
       fbox(acc, fr, sA - (ctr23 ? 0 : 12), sB + (ctr23 ? 0 : 12), -cw23, cw23, d.top, d.top + ct23, "wood", { k: "edge", wall: d.id });   /* CAD-1025（翔伍「ちかちかする」）：腰壁の天端と同じ高さに上面が重なっていた→腰壁の上にのせる */
     }
-    return acc.mesh();
+    var wm1151 = acc.mesh();
+    if (wm1151 && UPA && nUP){ var um1151 = null; try { um1151 = UPA.mesh(); } catch(e){ um1151 = null; } if (um1151){ um1151.userData.ceil = 1; um1151.visible = CEILON; wm1151.add(um1151); wm1151.userData.tris = (wm1151.userData.tris || 0) + (um1151.userData.tris || 0); } }   /* CAD-1151：1階の天井より上（吹き抜け）は「上から」で消す */
+    return wm1151;
   }
   /* CAD-841：付け柱の位置（壁の芯の上の位置＝柱の真ん中）。面の両端（入隅は相手の壁の面から）と、柱の芯から910（こだわりで1820）ごと。窓・ドアに当たる所は立てない */
   function tsukePos841(g, ops){

@@ -178,6 +178,8 @@
         var rmid1151 = tg.room || null, dxz1151 = Math.hypot(ray.ray.direction.x, ray.ray.direction.z);   /* CAD-1151（翔伍 12/15 LDKの壁で「UBの間接照明」）：触った面の部屋は、見ている側の部屋。光の筋を15cm戻った所の部屋が札とちがう時は、そちらにする */
         if (dxz1151 > .05){ var rq1151 = roomAt(MODEL, x - ray.ray.direction.x / dxz1151 * 150, y - ray.ray.direction.z / dxz1151 * 150); if (rq1151 && rq1151.id !== rmid1151){ rmid1151 = rq1151.id; rm = rq1151; } }
         o = { kind: "wall", wall: tg.wall, side: tg.side < 0 ? -1 : 1, room: rmid1151, u: Math.round((x - wu.a[0]) * wu.ux + (y - wu.a[1]) * wu.uy), z: z, x: x, y: y, lv: lvOf(MODEL, x - wu.uy * off, y + wu.ux * off), ch: rm ? rm.ch : MODEL.ch };
+        if (wu.sw) wu.sw.forEach(function(q){ if (q.sd === o.side && o.u >= q.s0 - 2 && o.u <= q.s1 + 2){ o.sw = q.k; o.ksz = q.kz; } });   /* CAD-1151：吹き抜けの壁（sw＝"up" 1階から見上げる／"dn" 2階から見下ろす、ksz＝2階の床の高さ） */
+        if (tg.ksm) o.ksm = 1;   /* CAD-1151：胴見切りを触った */
       } else if (tg.k === "floor" || tg.k === "step"){
         rm = (tg.room && roomById(tg.room)) || roomAt(MODEL, x, y);
         o = { kind: "floor", room: rm ? rm.id : null, x: x, y: y, lv: lvOf(MODEL, x, y), step: tg.k === "step" ? 1 : 0 };   /* CAD-1127：step＝段（上がり框）を触った */

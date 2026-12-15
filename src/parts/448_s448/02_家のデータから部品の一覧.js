@@ -148,10 +148,45 @@
     });
     return out;
   }
+  function ksmSig1151(){ try { var o = (typeof S !== "undefined" && S) ? S.ksm1151 : null; return (o && o.m === "on") ? "on:" + ((o.z && o.z.key) || "auto") : ""; } catch(e){ return ""; } }   /* CAD-1151：胴見切りの設定（壁の部品の名札に入れて、変えたら作り直す） */
   function model(rd){
     var M = { rev: rd.rev, pid: rd.pid, fi: rd.fi || 0, mode: rd.mode, ch: rd.ch, box: rd.box, units: [], rooms: [], segs: [], blocks: [], col: [], doors: [], nodes: [], entry: null, warn: [], note: [], n: { walls: 0, ghosts: 0, ops: 0, things: 0, doors: 0 } };
     var OUT = (Array.isArray(rd.outline) && rd.outline.length >= 3) ? rd.outline : null;
     M.outl = OUT; M.outOps = [];   /* outOps＝外壁の開口 [真ん中のx, y, 壁の向きx, y, 幅, 下端, 上端] */
+    /* CAD-1151（翔伍 12/15 の録画「これどうにかならないの？」：吹き抜けの壁が、1階から見上げると上が白い箱・2階から見下ろすと下が白い壁で、貼った仕上げが途中で切れていた）。
+       階段の穴（1階＝天井の穴 up、2階＝床の穴 dn）のふちに壁の面がある所は、穴を壁の面まで広げ（天井・床の細い帯を残さない）、
+       その壁の面を上の階の天井まで（up）・下の階の床まで（dn）同じ仕上げのまま伸ばす（05 の buildWall）。吹き抜けの白い壁（06）は、壁の無い所だけに立てる。
+       SW1151[壁の名札]＝[{s0, s1, sd, k, z0, z1, kz}]（s＝壁の長さの向きの位置、sd＝穴の側の面、kz＝2階の床の高さ＝胴見切りの真ん中）。g.hx＝広げた穴、g.cov＝辺ごとに壁がある所 */
+    var SW1151 = Object.create(null), SWL1151 = 0;
+    function holeSnap1151(g, k){
+      var hb = g.hb, hx = hb.slice(), cov = [[], [], [], []], cand = [[], [], [], []], OUT = 160, IN = 40;
+      var E = [[0, 1, 1], [1, 2, -1], [0, 3, -1], [1, 0, 1]];   /* 穴の辺：[0＝横の辺（y が同じ）・1＝縦の辺（x が同じ）, hb の番号, 穴の中への向き]。上・右・下・左の順 */
+      var W = arr(rd.walls).filter(function(w){ return w && w.id && w.t !== "z" && w.state !== "remove" && w.form !== "open" && w.len > 1 && w.th > 0 && fin(w.a[0]) && fin(w.a[1]) && fin(w.b[0]) && fin(w.b[1]) && fin(w.ux) && fin(w.uy); });
+      E.forEach(function(e, ei){
+        var ax = e[0], c = hb[e[1]], dir = e[2], lo = ax ? hb[1] : hb[0], hi = ax ? hb[3] : hb[2];
+        W.forEach(function(w){
+          if (Math.abs(ax ? w.ux : w.uy) > .02) return;   /* 辺と平行な壁だけ */
+          var f = (ax ? w.a[0] : w.a[1]) + dir * w.th / 2, dd = (f - c) * dir;   /* 穴の側の面の位置（穴の中へ入っていれば ＋） */
+          if (dd < -OUT || dd > IN) return;
+          var p0 = ax ? w.a[1] : w.a[0], p1 = ax ? w.b[1] : w.b[0], w0 = Math.min(p0, p1), w1 = Math.max(p0, p1);
+          if (Math.min(hi, w1) - Math.max(lo, w0) < 100) return;
+          cand[ei].push({ w: w, f: f, w0: w0, w1: w1, ov: Math.min(hi, w1) - Math.max(lo, w0) });
+        });
+        if (cand[ei].length) hx[e[1]] = cand[ei].slice().sort(function(p, q){ return q.ov - p.ov; })[0].f;
+      });
+      E.forEach(function(e, ei){
+        var ax = e[0], lo = ax ? hx[1] : hx[0], hi = ax ? hx[3] : hx[2], dir = e[2];
+        cand[ei].forEach(function(q){
+          var w = q.w, o0 = Math.max(lo, q.w0), o1 = Math.min(hi, q.w1); if (o1 - o0 < 1) return;
+          var uu = ax ? w.uy : w.ux, b0 = ax ? w.a[1] : w.a[0], sA = (o0 - b0) * uu, sB = (o1 - b0) * uu;
+          var sd = ax ? -dir * (w.uy > 0 ? 1 : -1) : dir * (w.ux > 0 ? 1 : -1);   /* 穴の側の面（面の向き＝(−uy, ux)×面） */
+          (SW1151[w.id] = SW1151[w.id] || []).push({ s0: Math.min(sA, sB), s1: Math.max(sA, sB), sd: sd, k: k, z0: k === "dn" ? -g.kh : 0, z1: k === "dn" ? 0 : g.kh + g.ch2, kz: k === "dn" ? 0 : g.kh });
+          cov[ei].push([o0, o1]); SWL1151 += o1 - o0;
+        });
+      });
+      g.hx = hx; g.cov = cov;
+      return hx;
+    }
     /* 階段（Fable 695）：段の形を先に作る。四角い部屋の中なら、天井に穴をあける（hole） */
     var STG = Object.create(null), STH = [];
     arr(rd.things).forEach(function(t){
@@ -166,7 +201,7 @@
         any = true;
         if (!axisPoly([ring(r.poly)].concat(arr(r.holes).filter(function(h){ return Array.isArray(h) && h.length >= 3; }).map(ring)))) sq = false;
       });
-      if (sq && any){ g.hole = 1; STH.push(hb); }
+      if (sq && any){ g.hole = 1; STH.push(holeSnap1151(g, "up")); }   /* CAD-1151：穴は壁の面まで */
       STG[t.id || (t.list + "#" + t.i)] = g;
     });
     /* 下の階の階段（Fable 697）：MADO.read() の below.stairs がある時だけ。この階の床に穴をあけ、下りていく段を作る（かかる部屋が全部四角い時） */
@@ -185,7 +220,7 @@
         if (!axisPoly([ring(r.poly)].concat(arr(r.holes).filter(function(h){ return Array.isArray(h) && h.length >= 3; }).map(ring)))) sq = false;
       });
       if (!sq || !any) return;   /* 四角い部屋でない時・部屋の外：この階は今までどおり */
-      g.hole = 1; FHO.push(hb); BST.push({ id: "below:" + (b.id || bi), sid: b.id || null, g: g });
+      g.hole = 1; FHO.push(holeSnap1151(g, "dn")); BST.push({ id: "below:" + (b.id || bi), sid: b.id || null, g: g });   /* CAD-1151：穴は壁の面まで */
     });
     var UBZ = arr(rd.things).filter(function(t){ return t.list === "zones" && t.kind === "ub" && [t.x0, t.y0, t.x1, t.y1].every(fin); });
     function isUb(r){ return !!r && Array.isArray(r.poly) && r.poly.length >= 3 && (/浴|UB|ＵＢ|ユニットバス|バスルーム/i.test(r.disp || r.name || r.label || "") || UBZ.some(function(z){ return inPoly((z.x0 + z.x1) / 2, (z.y0 + z.y1) / 2, r.poly) && Math.abs((z.x1 - z.x0) * (z.y1 - z.y0)) >= Math.abs(polyArea(r.poly)) * .6; })); }   /* 浴室：壁と天井をパネルの見え方にする。部屋の名前か、浴室の区画が部屋の6割以上を占める時だけ（広い部屋の一部に浴室の区画がある時は、変えない） */
@@ -426,7 +461,7 @@
         });
       }
       if ((low ? w.z0 : 0) < EYE && top > EYE) M.segs.push([w.a[0] - w.ux * e0, w.a[1] - w.uy * e0, w.b[0] + w.ux * e1, w.b[1] + w.uy * e1, w.th / 2]);   /* 目の高さで視界をふさぐ壁 */
-      unit("w:" + w.id, "wall", { id: w.id, a: w.a, ux: w.ux, uy: w.uy, th: w.th, len: w.len, e0: e0, e1: e1, z0: low ? w.z0 : 0, top: top, form: w.form, kt: w.form === "koshi" ? (w.kt || "kasa") : "", sp: sideSegs(w, 1), sm: sideSegs(w, -1), ops: ops, xop: xop });
+      unit("w:" + w.id, "wall", { id: w.id, a: w.a, ux: w.ux, uy: w.uy, th: w.th, len: w.len, e0: e0, e1: e1, z0: low ? w.z0 : 0, top: top, form: w.form, kt: w.form === "koshi" ? (w.kt || "kasa") : "", sp: sideSegs(w, 1), sm: sideSegs(w, -1), ops: ops, xop: xop, sw: SW1151[w.id] || null, ksm: SW1151[w.id] ? ksmSig1151() : "" });   /* CAD-1151：sw＝吹き抜けに伸ばす所。ksm＝胴見切りの設定（変えたら作り直す） */
     });
 
     function mkEdges(t, d){   /* 見切り（Fable 701。CAD-755 の記録 mk）：その範囲の辺のうち、壁の面にも同じ材の範囲にも接していない所 [x0, y0, x1, y1]。道具（RITTAI.rect）の open と同じ決まり */
@@ -606,6 +641,7 @@
     });
     M.nodes = mkNodes(M);
     M.smark.forEach(function(mk){ M.nodes.forEach(function(nd){ if (Math.hypot(nd.x - mk.x, nd.y - mk.y) < 400) nd.sm = 1; }); });   /* 階段の印と重なる足あとは、出さない（Fable 699） */
+    M.ksmL = Math.round(SWL1151);   /* CAD-1151：吹き抜けの壁のまわりの長さ（胴見切りの見積に使う） */
     return M;
   }
   /* 建具の種類。新しい図面（CAD-662）・今のアプリと同じ見分け方 */

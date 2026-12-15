@@ -449,6 +449,17 @@ function calc00(){
       if (S.stairRailSep === true && !(S.extras || []).some(x => x && x.k === "kaidan" && x.rail > 0)){ const railN378 = Math.ceil(railL * 1000 / 910) + 1;   /* CAD-378：受け金具は流れごとに910mmピッチ・両端入り（翔伍の決定 2026-11-18）。手すりは片側1本＝1か所1流れ */
         work("kdBar35", "手すり丸棒35", Math.round(railL * g.c * 10) / 10, "m", `${g.c}か所 × 約${railL}m（段先を結ぶ斜めの実長${g.t === "L" ? "＋踊り場" : ""}）`);
         work("kdBracket", "手すり受け金具", railN378 * g.c, "個", `${g.c}か所 × ${railN378}個（910mmピッチ・両端入り）`); } });
+    try { ksm1151Rows(st); } catch(e){ console.warn("CAD-1151", e); }
+  }
+  /* CAD-1151：階段の吹き抜けの胴見切り（S.ksm1151 が「あり」の時だけ）。長さは立体で決めた時の吹き抜けの壁のまわり（S.ksm1151.L）。
+     無い時は階段の箱のまわり（上り切る辺を除く）を目安に。カタログの商品は定尺・定価×掛率（材料）＋取付手間（巾木と同じ単価）。カタログが読めない時は回り縁と同じ材工の単価 */
+  function ksm1151Rows(st){
+    const o = S.ksm1151; if (!o || o.m !== "on" || !st.length) return;
+    let Lmm = +o.L > 0 ? +o.L : 0, why = "吹き抜けの壁のまわり";
+    if (!(Lmm > 0)){ Lmm = st.reduce((a, q) => a + (+q.w || 910) + 2 * (+q.d || 2730), 0); why = "吹き抜けのまわり（階段の大きさから目安）"; }
+    const Lm = Lmm / 1000, Z = window.ZOU935, au = (!o.z && Z && Z.autoDou1151) ? Z.autoDou1151() : null, key = (o.z && o.z.key) || (au && au.key) || "", z0 = key && Z && Z.byKey ? Z.byKey("doumikiri", key) : null, z = z0 && !o.z ? Object.assign({}, z0, {kari: "・色はおまかせ（木の色）"}) : z0;
+    if (z && z.fam && z.fam.length){ const L = Lm * 1.1; zouMat936(z, L * 1000, "胴見切り（材料・階段の吹き抜け）", `${why} ${fmt(Lm, 1)}m ＋10%余裕 ＝ ${fmt(L, 1)}m`, 99999); work("habakiWork", "胴見切り 取付手間（巾木と同じ単価）", Lm, "m", `${fmt(Lm, 1)}m × ${fmt(workP("habakiWork").p)}円`); return; }
+    work("mawari", "胴見切り（材工・回り縁と同じ単価）", Lm, "m", `${why} ${fmt(Lm, 1)}m × ${fmt(workP("mawari").p)}円`);
   }
   function tenkenRows(){
     stairRows();
@@ -566,6 +577,14 @@ function calc00(){
     rows.push({name: `${nm} ${t.maker} ${z.label}`, spec: `${why} → ${t.hb} ${fmt(o.L)}×${n}本${pk > 1 ? `（${pk}本入り梱×${packs}${packs * pk - n > 0 ? `・ケースで買うので${packs * pk - n}本余る` : ""}）` : ""}・定価${fmt(t.packPrice)}円${pk > 1 ? "/梱" : "/本"}×掛率${fmt(rate, 1)}%${z.kari}`, qty: "", cost: u * packs, avg: false, fix: {kind: "teika379", maker: t.maker}, q: n});
     return n;
   }
+  /* CAD-1151：2階の床の高さで吹き抜けを回る所には巾木を付けない（立体も付けない。胴見切り「あり」の時は胴見切りで納める）。その長さ（mm）。
+     外周が同じ2階建（1つの計算）は1階の階段、階ごとの計算は2階の時に下の階の階段から。長さは立体で測った物（S.ksm1151.L）、無ければ階段の大きさから目安 */
+  function ksmHoleMm1151(){
+    const Q = window.__pure765, F = window.__fl1111, src = (Q && Q.a && Q.b) ? S : (F && F.i > 0 && F.below) ? F.below : null; if (!src) return 0;
+    const st = (src.tenken || []).filter(q => q && q.k === "stair"); if (!st.length) return 0;
+    const o = S.ksm1151; if (o && +o.L > 0) return +o.L;
+    return st.reduce((a, q) => a + (+q.w || 910) + 2 * (+q.d || 2730), 0);
+  }
   function habakiMikiri(perTotal, nFloors, o, nh1116){   /* CAD-1116：nh1116＝巾木を回さない畳の壁ぎわ（mm）。まわりから引く */
     if (!pm755){ pm755 = true; const ex = (S.tatami || []).filter(t => t && t.part && t.mk && t.mkLen > 0).reduce((a, t) => a + t.mkLen, 0); if (ex > 0){ const n = Math.max(1, Math.ceil(ex / 1800 * 1.1)); const zp936 = zouPick936("mikiri"); if (zp936){ zouMat936(zp936, n * 1800, "見切り材（材料・床の一部分のまわり）", `仕切りの無い所 ${fmt(ex / 1000, 1)}m ÷ 1.8m ＋10%余裕 ＝ ${n}本分`, 1800); work("mikiriWork", "見切り材 取付手間（床の一部分のまわり）", n, "本", `${n}本（1.8m換算） × ${fmt(workP("mikiriWork").p)}円`); } else { work("mikiri", "見切り材（材料・床の一部分のまわり）", n, "本", `仕切りの無い所 ${fmt(ex / 1000, 1)}m ÷ 1.8m ＋10%余裕 ＝ ${n}本 × ${fmt(workP("mikiri").p)}円`); work("mikiriWork", "見切り材 取付手間（床の一部分のまわり）", n, "本", `${n}本 × ${fmt(workP("mikiriWork").p)}円`); } } }
     const cut = o ? o.cut : S.sashes.filter(atFloor).reduce((a, s) => a + s.w * s.n, 0);
@@ -577,11 +596,13 @@ function calc00(){
     const all1130 = hr1128.map(r => Object.assign({}, r, {what: r.name || "部屋"})).concat(hf1130.map(f => Object.assign({}, f, {what: (f.name || "部屋") + "の1面"})));
     const rOff = all1130.reduce((a, r) => a + r.L, 0), rNo = all1130.filter(r => r.o.m === "none");
     const rOffT = rOff > 0 ? ` − 部屋・面ごとに決めた所 ${fmt(rOff / 1000, 1)}m` : "";
-    const hl = Math.max(0, perTotal - cut - nh - rOff) / 1000 * 1.15;
+    let kh1151 = 0; if (!o){ try { kh1151 = ksmHoleMm1151(); } catch(e){ kh1151 = 0; } }
+    const khT = kh1151 > 0 ? ` − 2階の吹き抜けのまわり（巾木なし） ${fmt(kh1151 / 1000, 1)}m` : "";
+    const hl = Math.max(0, perTotal - cut - nh - rOff - kh1151) / 1000 * 1.15;
     if (rNo.length) rows.push({name: "幅木なしの所", spec: rNo.map(r => r.what).join("・") + "（巾木を回さない）", qty: "", cost: 0});
     const zh936 = zouPick936("habaki");   /* CAD-936：巾木もカタログの品番の定価×掛率（材料）＋取付手間 */
     const G1130 = {}, add1130 = (z, mm, why) => { if (!(mm > 0)) return; const k = z ? z.label : "_"; const g = G1130[k] = G1130[k] || {z, mm: 0, why: []}; g.mm += mm; g.why.push(why); };
-    add1130(zh936, hl * 1000, `まわり${HB.__uchi958 ? "（内々）" : ""} ${fmt(perTotal / 1000, 1)}m − 出入口 ${fmt(cut / 1000, 1)}m${nhT}${rOffT} ＋15%余裕 ＝ ${fmt(hl, 1)}m`);
+    add1130(zh936, hl * 1000, `まわり${HB.__uchi958 ? "（内々）" : ""} ${fmt(perTotal / 1000, 1)}m − 出入口 ${fmt(cut / 1000, 1)}m${nhT}${rOffT}${khT} ＋15%余裕 ＝ ${fmt(hl, 1)}m`);
     all1130.forEach(r => { if (r.o.m !== "on") return; const z = r.o.z && r.o.z.key && window.ZOU935 && ZOU935.byKey ? ZOU935.byKey("habaki", r.o.z.key) : null, L = r.L / 1000 * 1.15; add1130(z || zh936, L * 1000, `${r.what} ${fmt(r.L / 1000, 1)}m ＋15% ＝ ${fmt(L, 1)}m`); });
     const nG1130 = Object.keys(G1130).length;
     Object.keys(G1130).forEach(k => { const g = G1130[k], L = g.mm / 1000, sub = nG1130 > 1 && g.z ? `（${String(g.z.label).split("（")[0]}）` : "";

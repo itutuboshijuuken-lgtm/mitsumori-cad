@@ -69,8 +69,8 @@
       }
     });
     if (d.dn){   /* 上の階から見た階段（Fable 697）：穴のまわりの壁（床から下の階の床まで）と、落下防止の手すり（高さ 1000。柱は 900 以下ごと） */
-      var hb = st.hb, zb = -st.kh * K, W = function(xa, ya, xb, yb, nx, ny){ var L2 = Math.hypot(xb - xa, yb - ya) * K; acc.quad("cloth", [[xa * K, zb, ya * K], [xb * K, zb, yb * K], [xb * K, 0, yb * K], [xa * K, 0, ya * K]], [nx, 0, ny], [[0, zb], [L2, zb], [L2, 0], [0, 0]], tag); };
-      W(hb[0], hb[1], hb[2], hb[1], 0, 1); W(hb[0], hb[3], hb[2], hb[3], 0, -1); W(hb[0], hb[1], hb[0], hb[3], 1, 0); W(hb[2], hb[1], hb[2], hb[3], -1, 0);
+      var hb = st.hx || st.hb, zb = -st.kh * K, W = function(xa, ya, xb, yb, nx, ny){ var L2 = Math.hypot(xb - xa, yb - ya) * K; acc.quad("cloth", [[xa * K, zb, ya * K], [xb * K, zb, yb * K], [xb * K, 0, yb * K], [xa * K, 0, ya * K]], [nx, 0, ny], [[0, zb], [L2, zb], [L2, 0], [0, 0]], tag); };
+      edges1151(hb, st.cov, W);   /* CAD-1151：壁がある所は、壁の面が下の階の床まで伸びる（05）ので、白い壁は壁の無い所だけ */
       arr(d.gr).forEach(function(s){
         var L3 = Math.hypot(s[2] - s[0], s[3] - s[1]), np = Math.max(2, Math.ceil(L3 / 900) + 1), k2;
         rod(acc, "railW", [s[0] * K, 1, s[1] * K], [s[2] * K, 1, s[3] * K], .02, tag); rod(acc, "railW", [s[0] * K, .5, s[1] * K], [s[2] * K, .5, s[3] * K], .012, tag);
@@ -90,12 +90,21 @@
     var hx = W - 90, p0 = [dr.a[0] + ux * hx + dr.n[0] * 20, dr.a[1] + uy * hx + dr.n[1] * 20];
     rod(acc, "chrome", [p0[0] * K, 900 * K, p0[1] * K], [(p0[0] + dr.n[0] * 40) * K, 900 * K, (p0[1] + dr.n[1] * 40) * K], 8 * K, tag);
   }
+  /* CAD-1151：穴の4つの辺（上・右・下・左。02 の holeSnap1151 と同じ順）のうち、壁が無い所（cov に無い所）だけ W を呼ぶ */
+  function edges1151(b, cov, W){
+    var E = [[b[0], b[1], b[2], b[1], 0, 1, 0], [b[2], b[1], b[2], b[3], -1, 0, 1], [b[0], b[3], b[2], b[3], 0, -1, 0], [b[0], b[1], b[0], b[3], 1, 0, 1]];
+    E.forEach(function(e, ei){
+      var lo = e[6] ? e[1] : e[0], hi = e[6] ? e[3] : e[2], free = [[lo, hi]];
+      ((cov && cov[ei]) || []).forEach(function(c){ var nx = []; free.forEach(function(v){ if (c[1] <= v[0] + .5 || c[0] >= v[1] - .5){ nx.push(v); return; } if (c[0] - v[0] > .5) nx.push([v[0], c[0]]); if (v[1] - c[1] > .5) nx.push([c[1], v[1]]); }); free = nx; });
+      free.forEach(function(v){ if (v[1] - v[0] < 3) return; if (e[6]) W(e[0], v[0], e[2], v[1], e[4], e[5]); else W(v[0], e[1], v[1], e[3], e[4], e[5]); });
+    });
+  }
   /* 階段の吹き抜け（Fable 695）：天井の穴の上に、上の階の天井までの壁とふた。天井と同じ扱い（「上から」では消す・触っても拾わない） */
   function stairShaft(d){
-    var st = d.st, acc = new Acc(), base = d.dz || 0, b = st.hb, z0 = (d.ch - base) * K, z1 = (st.kh + st.ch2 - base) * K;
+    var st = d.st, acc = new Acc(), base = d.dz || 0, b = st.hx || st.hb, z0 = (d.ch - base) * K, z1 = (st.kh + st.ch2 - base) * K;
     if (!b || !(z1 - z0 > .05)) return null;
     var W = function(xa, ya, xb, yb, nx, ny){ var L = Math.hypot(xb - xa, yb - ya) * K; acc.quad("cloth", [[xa * K, z0, ya * K], [xb * K, z0, yb * K], [xb * K, z1, yb * K], [xa * K, z1, ya * K]], [nx, 0, ny], [[0, z0], [L, z0], [L, z1], [0, z1]], null); };
-    W(b[0], b[1], b[2], b[1], 0, 1); W(b[0], b[3], b[2], b[3], 0, -1); W(b[0], b[1], b[0], b[3], 1, 0); W(b[2], b[1], b[2], b[3], -1, 0);
+    edges1151(b, st.cov, W);   /* CAD-1151：壁がある所は、壁の面が上の階の天井まで伸びる（05）ので、白い壁は壁の無い所だけ */
     acc.quad("ceil", [[b[0] * K, z1, b[1] * K], [b[2] * K, z1, b[1] * K], [b[2] * K, z1, b[3] * K], [b[0] * K, z1, b[3] * K]], [0, -1, 0], [[b[0] * K, b[1] * K], [b[2] * K, b[1] * K], [b[2] * K, b[3] * K], [b[0] * K, b[3] * K]], null);
     return acc.mesh();
   }

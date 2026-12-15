@@ -16,7 +16,7 @@
   function isRf(){ try { return typeof S !== "undefined" && S && S.mode === "rf"; } catch(e){ return false; } }
   function W(where){ return where === "wall" ? "壁" : where === "ceil" ? "天井" : "床"; }
   function mk(tag, css, txt){ var d = document.createElement(tag); if (css) d.style.cssText = css; if (txt != null) d.textContent = txt; return d; }
-  function btn(row, label, css, fn){ var b = mk("button", css, label); b.type = "button"; b.onclick = fn; row.appendChild(b); return b; }
+  function btn(row, label, css, fn){ var b = mk("button", css, label); b.type = "button"; b.onclick = fn; if (/background:#2563B0/.test(css || "")) b.setAttribute("aria-pressed", "true"); row.appendChild(b); return b; }   /* CAD-1151（翔伍 12/15「白だと気づかなかったから、ついてるときわかる様にしてほしい」）：選んでいる方（青）に印。白い画面の決まり（simple822）が青を白に塗り替えていた */
   function showBand(fill){
     band = mk("div", "display:flex;flex-direction:column;gap:6px;padding:8px;background:#fff;border-top:1px solid var(--line,#DCE3EB)"); band.id = "t707band";
     fill(band); RITTAI.bar(band);
@@ -97,6 +97,29 @@
       b.appendChild(mk("div", "font-size:11.5px;line-height:1.45;color:var(--sub,#5B6673)", "家じゅうの天井に回します（ユニットバスは除く）。種類はカタログにある商品から選びます（見積と立体に出ます）"));
     });
   }
+  /* CAD-1151（翔伍 12/15「階段室の回してあるやつ。最近は無い方が多いから、ある、なし、選べる様にして」「白だと気づかなかったから、ついてるときわかる様にしてほしい」）：
+     階段の吹き抜けの胴見切り（2階の床の高さで、吹き抜けの壁に回す見切り）。S.ksm1151＝{m:"on", z（選んだ商品。無い時はおまかせ＝木の色）, L（長さ mm。見積に使う）}。無い時は「なし」 */
+  function ksm1151(h){
+    if (typeof S === "undefined" || !S) return;
+    var o = (S.ksm1151 && typeof S.ksm1151 === "object") ? S.ksm1151 : null, on = !!(o && o.m === "on"), ON = ";background:#2563B0;color:#fff;border-color:#2563B0";
+    var lenNow = function(){ try { var q = window.RITTAI && RITTAI.ksm1151 ? RITTAI.ksm1151() : null; return q && q.L > 0 ? Math.round(q.L) : 0; } catch(e){ return 0; } };
+    var Lk = function(){ var L = lenNow(); return L > 0 ? L : (o && +o.L > 0 ? +o.L : 0); };
+    function set(v){ try { pushUndo(); } catch(e){} if (v) S.ksm1151 = v; else delete S.ksm1151; try { save(); } catch(e){} try { RITTAI.sync(); } catch(e){} ksm1151(h); }
+    var auto = null; try { auto = window.ZOU935 && ZOU935.autoDou1151 ? ZOU935.autoDou1151() : null; } catch(e){ auto = null; }
+    var cur = on ? (o.z || auto) : null;
+    showBand(function(b){
+      var t = mk("div", "display:flex;gap:6px;align-items:center");
+      t.appendChild(mk("div", "flex:1 1 auto;font-size:14px;font-weight:800;color:var(--ink,#18202A)", "吹き抜けの胴見切り"));
+      btn(t, "閉じる", GRY, closeBand); b.appendChild(t);
+      b.appendChild(mk("div", "font-size:12.5px;font-weight:700;color:var(--sub,#5B6673)", "今：" + (on ? "あり（" + (cur && cur.label ? cur.label + (o.z ? "" : "・おまかせ") : "高さ103・木の色") + "）" : "なし")));
+      var r = mk("div", "display:flex;gap:6px;width:100%");
+      btn(r, "なし", BTN + (!on ? ON : ""), function(){ set(null); say("胴見切りなしにしました"); });
+      btn(r, "あり", BTN + (on ? ON : ""), function(){ var v = { m: "on", L: Lk() }; if (o && o.z) v.z = o.z; set(v); say("胴見切りを付けました（木の色の帯）"); });
+      btn(r, "種類", BTN, function(){ closeBand(); if (!window.ZOU935 || !ZOU935.open) return; ZOU935.open("doumikiri", function(){ try { RITTAI.sync(); } catch(e){} ksm1151(h); }, { auto: "おまかせ（木の色）", set: function(v){ var w = { m: "on", L: Lk() }; if (v) w.z = v; S.ksm1151 = w; } }); });
+      b.appendChild(r);
+      b.appendChild(mk("div", "font-size:11.5px;line-height:1.45;color:var(--sub,#5B6673)", "2階の床の高さで、吹き抜けの壁にぐるっと回す見切りです。最近は付けない家が多いです。付けると、見積と立体に出ます"));
+    });
+  }
   /* CAD-1129（翔伍 12/15「巾木さわってからもできるといいな。その際はその部屋だけになるように」）：巾木を触ったら、その部屋だけの巾木（なし／あり／種類）。畳の部屋は畳の縁・畳の所の巾木も */
   function hbRoom1128(h){
     if (typeof S === "undefined" || !S || !h.room || !window.ZOU935){ if (window.ZOU935) ZOU935.open("habaki", function(){ try { RITTAI.sync(); } catch(e){} }); return; }
@@ -130,11 +153,12 @@
   }
   function cands(h, tray){   /* CAD-847：平面図と同じ並び（見出し：この〇〇に付ける［＋付ける］／この〇〇を直す）。［付ける］の並びは、押す＝青い印の所・引っぱる＝離した所 */
     var where = h.kind, nm = W(where), ub47 = !!(h.room && window.isUbRoom1147 && isUbRoom1147(h.room));   /* CAD-1148：ユニットバスの中（翔伍 12/15「風呂でもできてしまうよ」） */
+    if (where === "wall" && !tray && h.sw && isFinite(h.z) && (h.ksm || (isFinite(h.ksz) && Math.abs(h.z - h.ksz) <= 160))){ ksm1151(h); return; }   /* CAD-1151：吹き抜けの壁の、2階の床の高さ（胴見切りの所）を触った */
     if (where === "wall" && !tray && !ub47 && isFinite(h.z) && window.ZOU935 && ZOU935.open){   /* CAD-1122：巾木の所（床から巾木の高さ＋30まで）を触ったら、巾木を選ぶ画面 */
       var hb22 = 60; try { var c22 = S.zou936 && S.zou936.habaki; if (c22 && +c22.H > 0) hb22 = +c22.H; } catch(e){}
-      if (h.z - (h.lv || 0) <= hb22 + 30){ hbRoom1128(h); return; }   /* CAD-1129：巾木を触った＝この部屋の巾木 */
+      if (h.sw !== "dn" && h.z - (h.lv || 0) <= hb22 + 30){ hbRoom1128(h); return; }   /* CAD-1129：巾木を触った＝この部屋の巾木（CAD-1151：2階の吹き抜けの壁には巾木が無い） */
       var mw27 = 22; try { var c27 = S.zou936 && S.zou936.mawaribuchi; if (c27 && +c27.H > 0) mw27 = +c27.H; } catch(e){}
-      if (isFinite(h.ch) && h.ch - (h.z - (h.lv || 0)) <= mw27 + 40){ maw1127(h); return; }   /* CAD-1127：天井ぎわ（回り縁の所）を触った */
+      if (h.sw !== "up" && isFinite(h.ch) && h.ch - (h.z - (h.lv || 0)) <= mw27 + 40){ maw1127(h); return; }   /* CAD-1127：天井ぎわ（回り縁の所）を触った（CAD-1151：1階の吹き抜けの壁には天井が無い） */
     }
     showBand(function(b){
       var t = mk("div", "display:flex;gap:6px;align-items:center");

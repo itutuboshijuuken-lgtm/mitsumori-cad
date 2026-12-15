@@ -75,6 +75,7 @@
         if (hx !== "#ffffff"){ g.globalCompositeOperation = "multiply"; g.fillStyle = hx; g.fillRect(0, 0, px, px); g.globalCompositeOperation = "source-over"; } }
       else { g.fillStyle = hx; g.fillRect(0, 0, px, px); }
       return c.toDataURL("image/jpeg", .85); },
+    ksm1151: function(){ return MODEL ? { L: MODEL.ksmL || 0, fi: MODEL.fi || 0 } : null; },   /* CAD-1151：吹き抜けの壁のまわりの長さ（mm。胴見切りの見積） */
     ready: function(){ return !!mado(); },
     open: open, close: close, isOpen: function(){ return !!(V && V.open); },
     sync: function(){ var r = sync(); if (r.ok && V && V.open){ if (!r.empty) afterSync(); renderNow(); } return r; },

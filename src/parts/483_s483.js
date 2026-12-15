@@ -42,7 +42,7 @@
   /* kind（kamachi／genkanHaba）・mk（メーカー）・fe（玄関の床の商品）→ 1つの品（色・大きさ）の定尺の並び */
   var WALL = /壁|クロス|胴見切|タイル見切|建具/;   /* 見切りのうち壁・建具まわりの物（床の見切りには出さない） */
   function fams(kind, mk){
-    var A = Z.rows.filter(function(r){ return r.k === kind && (!mk || r.mk === mk) && r.L <= 4000 && !(kind === "mikiri" && WALL.test(r.n)); });   /* 材は4mまで（翔伍の決まり） */
+    var A = Z.rows.filter(function(r){ return (kind === "doumikiri" ? (r.k === "mikiri" && /胴見切/.test(r.n)) : r.k === kind) && (!mk || r.mk === mk) && r.L <= 4000 && !(kind === "mikiri" && WALL.test(r.n)); });   /* 材は4mまで（翔伍の決まり）。CAD-1151：胴見切り＝見切りのうち「胴見切」の物（階段の吹き抜けに回す） */
     var G = {};
     A.forEach(function(r){ var k = [r.mk, r.n, r.col, r.H, r.D].join("|"); (G[k] = G[k] || []).push(r); });
     return Object.keys(G).map(function(k){ var seen = {}, L = G[k].slice().sort(function(a, b){ return a.L - b.L || a.price - b.price; }).filter(function(r){ if (seen[r.L]) return false; seen[r.L] = 1; return true; }); return { key: k, rows: L, mk: L[0].mk, maker: L[0].maker, n: L[0].n, col: L[0].col, H: L[0].H, D: L[0].D }; });
@@ -68,10 +68,11 @@
     return out(f, f.sc > 0 ? (kind === "genkanHaba" && LAST[mk] && words(LAST[mk]).some(function(w){ return words(f.col).indexOf(w) >= 0; }) && !(fe && words((fe.col || "") + " " + (fe.name || "")).length) ? "・色は框に合わせて「" + f.col + "」" : "・色は玄関の床に合わせて「" + f.col + "」") : (fe ? "・床の色に合う色が造作材のデータに無いので「" : "・床をまだ選んでいないので「") + f.col + "」で計算（仕様の［造作材］で選び直せます）");
   }
   /* CAD-936（翔伍 12/07「要ります」）：上り框・玄関巾木・巾木・見切りを、カタログの実際の商品から選び直す。メーカー → 形 → 色の順に小分け。いつでも「床に合わせて自動」に戻せる */
-  var KN = { kamachi: "上り框", genkanHaba: "玄関巾木", habaki: "巾木", mikiri: "見切り", mawaribuchi: "回り縁" };   /* CAD-1127：回り縁も選べる */
+  var KN = { kamachi: "上り框", genkanHaba: "玄関巾木", habaki: "巾木", mikiri: "見切り", mawaribuchi: "回り縁", doumikiri: "胴見切り" };   /* CAD-1151：胴見切り（階段の吹き抜け） */   /* CAD-1127：回り縁も選べる */
   /* CAD-1087：お客さんにも分かるように、何の材か（読み方・どこ・何のため）と、形の名前の意味を1行で */
   var KX1087 = { kamachi: "上り框（あがりかまち）：玄関の段差の角に付ける横の材。一番よく踏まれる所です。", genkanHaba: "玄関巾木（げんかんはばき）：玄関の段差の立ち上がり（框の下の面）に張る板。靴が当たっても傷まないようにします。", habaki: "巾木（はばき）：壁の一番下、床との境目に付ける細い板。掃除機や足が当たっても、壁が傷まないようにします。", mikiri: "見切り：床の材料が変わる所や、床の端に付ける細い材。継ぎ目をきれいにして、めくれを防ぎます。" };
   KX1087.mawaribuchi = "回り縁（まわりぶち）：天井と壁の角に回す細い材。天井の端のすき間を隠します。";
+  KX1087.doumikiri = "胴見切り（どうみきり）：壁の途中に横に回す細い板です。階段の吹き抜けでは、2階の床の高さに回して、1階と2階の壁の継ぎ目を隠します。";
   function kx(kind){ return KX1087[kind] ? '<p class="hint" style="margin:0 0 6px;font-size:13px;line-height:1.5">' + e936(KX1087[kind]) + "</p>" : ""; }
   var DS1087 = [
     [/リフォーム/, { habaki: "背が高く、前の巾木の跡を隠せるリフォーム向け", kamachi: "今の框にかぶせて付けるリフォーム向け", "": "リフォーム向け" }],
@@ -138,7 +139,12 @@
   }
   function wire(el, done){ el.querySelectorAll("[data-z936]").forEach(function(b){ b.onclick = function(){ open(b.dataset.z936, done); }; }); }
   window.ZOU935 = { pick: pick, load: load, open: open, specHtml: specHtml, wire: wire, kn: function(k){ return KN[k] || k; },
-    has: function(k){ return Z.rows.some(function(r){ return r.k === k; }); },   /* CAD-1125：その種類のデータがあるか（無い物は選ばせない） */
+    has: function(k){ return k === "doumikiri" ? fams(k).length > 0 : Z.rows.some(function(r){ return r.k === k; }); },   /* CAD-1125：その種類のデータがあるか（無い物は選ばせない） */
+    autoDou1151: function(){   /* CAD-1151：胴見切りを「おまかせ」にした時の物。白だと付いているのが分からない（翔伍 12/15）ので、木の色（オーカー・ベージュ・ブラウン）を先に。データが無い時は null */
+      var F = fams("doumikiri"); if (!F.length) return null;
+      var rk = function(f){ var c = String(f.col || ""); return /オーカー/.test(c) ? 0 : /ベージュ|ナチュラル|オーク/.test(c) ? 1 : /ブラウン|チェリー|ウォ/.test(c) ? 2 : /ホワイト|白/.test(c) ? 9 : 5; };
+      var f = F.slice().sort(function(a, b){ return rk(a) - rk(b) || (b.rows.length - a.rows.length); })[0];
+      return { key: f.key, label: f.maker + " " + out(f, "").label, H: +f.H || 0, D: +f.D || 0, col: f.col || "", auto: 1 }; },
     byKey: function(k, key){ if (!key) return null; var f = fams(k, String(key).split("|")[0]).filter(function(x){ return x.key === key; })[0]; return f ? out(f, "・選んだ物") : null; }, get ready(){ return Z.ready; }, get rows(){ return Z.rows; } };
   setTimeout(load, 1500);
 })();
