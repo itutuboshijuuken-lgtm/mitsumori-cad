@@ -68291,7 +68291,7 @@ window.AREA816 = { get: function(){
 <script id="upd855">
 /* CAD-855：新しい版へ自動で切り替える。公開のたびに、この番号と version.json の番号をそろえる */
 (function(){
-  var V = "CAD-1144", K = "cadUpd855";
+  var V = "CAD-1145", K = "cadUpd855";
   window.APP_VER = V;
   function num(v){ var m = String(v || "").match(/(\d+)/); return m ? +m[1] : 0; }
   function go(v){ try { if (typeof save === "function") save(); } catch(e){} try { sessionStorage.setItem(K, v); } catch(e){} var c = ""; try { c = new URLSearchParams(location.search).get("cat") || ""; } catch(e){} location.replace(location.pathname + "?v=" + encodeURIComponent(v) + (c ? "&cat=" + encodeURIComponent(c) : "") + location.hash); }
@@ -75136,11 +75136,12 @@ function loadCeil(){   /* 天井の③：カタログの天井材・羽目板の
   if (CEIL) return CEIL;
   if (!window.WCAT828 || !WCAT828.rows){ return Promise.resolve([]); }
   CEIL = Promise.all(["天井材", "羽目板"].map(function(g){ return WCAT828.rows(g).catch(function(){ return []; }); })).then(function(L){
-    CR = [].concat.apply([], L).filter(function(t){ return t.price > 0 && HX.test(t.hex || "") && (t.tx === "wtPanel" || /羽目|木目|ウッド|杉|桧|ヒノキ|板張/.test(t.name)); });
+    CR = [].concat.apply([], L).filter(function(t){ return t.price > 0 && HX.test(t.hex || "") && board(t); });
     return CR;
   }).catch(function(){ CEIL = null; return []; });
   return CEIL;
 }
+function board(t){ return !!t && (t.tx === "wtPanel" || /羽目|木目|ウッド|杉|桧|ヒノキ|板張/.test(String(t.name || ""))); }   /* CAD-1145：天井の「木目・板張り」の物か */
 var byPop = function(a, b){ return (a.pop || 1e9) - (b.pop || 1e9); };
 
 /* ---------- 部屋の記録 ---------- */
@@ -75228,13 +75229,19 @@ function css(){ if (document.getElementById("kc1106css")) return; var s = docume
     "#modal #mbox .kc06 .dim{opacity:.5}"
   ].join("\n"); document.head.appendChild(s); }
 
+function flKey(r){   /* CAD-1145：この部屋の床（囲んで置いた床 → 部屋ごとの床 → 全体の床） */
+  var p = r && r.p, fk = null;
+  try { if (p) (S.tatami || []).forEach(function(o){ if (o && !o.h && p[0] >= o.x0 && p[0] <= o.x1 && p[1] >= o.y0 && p[1] <= o.y1) fk = o.fk || (/^fl:/.test(String(o.st || "")) ? String(o.st).slice(3) : "tatami"); }); } catch(e){}
+  if (!fk){ var e = finE(r); fk = (e && e.t) || S.flType || "floorFin"; }
+  return /tatami/.test(fk) ? "tatami" : fk;
+}
 /* 立体の見本：部屋の中から奥を見た形（奥の壁・左右の壁・天井・床）。選んだ色・柄がその場で変わる */
 function pv(r, part){
   var w = cur(r, "w"), c = cur(r, "c"), on = redo(r, "w"), onC = redo(r, "c");
   var wHex = (w && w.hex) || "#efebe2", wTx = (w && w.tx) || "cloth", cHex = (c && c.hex) || "#f6f5f2", cTx = (c && c.tx) || "cloth";
   var acc = null; try { (S.fx || []).forEach(function(f){ if (f.k === "accent" && f.pat === "cat" && f.cat && f.rm === r.cid && HX.test(f.cat.hex || "")) acc = f.cat; }); } catch(e){}
   var im = function(id, tx, hx){ var u = sw(tx, hx, 96); return u ? '<pattern id="' + id + '" patternUnits="userSpaceOnUse" width="46" height="46"><image href="' + u + '" width="46" height="46"/></pattern>' : ""; };
-  var fl = null; try { var ft = window.RITTAI && RITTAI.floorTex ? RITTAI.floorTex(S.flType || "flComp") : null; fl = ft && ft.canvas ? ft.canvas.toDataURL("image/jpeg", .8) : null; } catch(e){}
+  var fl = null; try { var ft = window.RITTAI && RITTAI.floorTex ? RITTAI.floorTex(flKey(r)) : null; fl = ft && ft.canvas ? ft.canvas.toDataURL("image/jpeg", .8) : null; } catch(e){}
   var dW = im("kcW", wTx, wHex), dC = im("kcC", cTx, cHex), dA = acc ? im("kcA", acc.tx || "cloth", acc.hex) : "";
   var fW = dW ? "url(#kcW)" : wHex, fC = dC ? "url(#kcC)" : cHex, fA = acc ? (dA ? "url(#kcA)" : acc.hex) : fW;
   var hl = part === "c" ? '<polygon points="2,2 298,2 228,30 72,30" fill="none" stroke="#2563B0" stroke-width="2.5" stroke-dasharray="6 4"/>' : '<polygon points="72,30 228,30 228,104 72,104" fill="none" stroke="#2563B0" stroke-width="2.5" stroke-dasharray="6 4"/>';
@@ -75248,7 +75255,7 @@ function pv(r, part){
     '<g stroke="#fff" stroke-width="1.2" fill="none" opacity=".9"><polyline points="0,3 72,31.5 228,31.5 300,3"/></g>' +
     '<g stroke="rgba(0,0,0,.12)" stroke-width="1" fill="none"><line x1="72" y1="30" x2="72" y2="104"/><line x1="228" y1="30" x2="228" y2="104"/></g>' +
     (part === "w" && !on ? '<rect x="0" y="0" width="300" height="132" fill="#fff" opacity=".35"/>' : part === "c" && !onC ? '<rect x="0" y="0" width="300" height="132" fill="#fff" opacity=".35"/>' : "") + hl +
-    (acc && part === "w" ? '<text x="150" y="98" text-anchor="middle" font-size="10" font-weight="700" fill="rgba(0,0,0,.45)">一面だけ変えた壁</text>' : "") + "</svg>";
+    (acc ? '<text x="150" y="98" text-anchor="middle" font-size="10" font-weight="700" fill="rgba(0,0,0,.45)">一面だけ変えた壁</text>' : "") + "</svg>";
 }
 
 /* ---------- 1画面 ---------- */
@@ -75276,8 +75283,8 @@ function draw(r){
   var looks = w ? LOOK.map(function(L){ return { k: L[0], lb: L[1], items: R.filter(function(x){ return x.look === L[0] && x.hex; }).sort(byPop) }; }).filter(function(q){ return q.items.length; })
                 : (CR.length ? [{ k: "板", lb: "木目・板張り", items: CR }] : []);
   if (looks.length){
-    var selL = it && (it.k1106 === "k1000" || (!w && !it.k1106)) ? it : null;
-    h += '<button type="button" class="row" data-k="more"><span>' + (w ? "ほかの色・柄（木目・石・濃い色）は少し高くなります" : "ほかの仕上げ（木目・板張り）は少し高くなります") + (selL ? '　<small style="color:#1F7A44">選んでいます</small>' : "") + "</span><em>" + (ST.more ? "︿" : "›") + "</em></button>";
+    var selL = it && (it.k1106 === "k1000" || (!w && !it.k1106 && board(it))) ? it : null;   /* CAD-1145：品番で選んだクロス（白など）は「選んでいます」にしない */
+    h += '<button type="button" class="row" data-k="more"><span>' + (w ? "ほかの色・柄（木目・石・濃い色）は少し高くなります" : "ほかの仕上げ（木目・板張り）は少し高くなります") + (selL ? '　<small style="color:#1F7A44;white-space:nowrap">選んでいます</small>' : "") + "</span><em>" + (ST.more ? "︿" : "›") + "</em></button>";
     if (ST.more){
       var L0 = looks.filter(function(q){ return q.k === ST.look; })[0] || looks[0]; ST.look = L0.k;
       var show = ST.all ? L0.items.slice(0, 60) : L0.items.slice(0, 6);
@@ -75305,7 +75312,7 @@ function draw(r){
   else if (!it){ line = "まだ選んでいません　約" + A.toFixed(0) + "㎡"; sub = "標準の白で見積もっています"; }
   else { var p1 = plus(r, part, it);
     line = (it.k1106 ? it.colName : (it.colName || it.name)) + "　約" + A.toFixed(0) + "㎡" + (p1 > 0 ? "（" + yen(p1) + "）" : "") + (one ? "・" + one : "");
-    sub = it.k1106 ? (it.hb ? "おまかせの品：" + esc(it.maker) + " " + esc(it.hb) : "品番：おまかせ") : "選んだ品：" + esc(it.maker + " " + it.name); }
+    sub = it.k1106 ? (it.hb ? "おまかせの品：" + esc(it.maker) + " " + esc(it.hb) : "品番：おまかせ") : "選んだ品：" + esc([it.maker, it.hb || it.name].filter(Boolean).join(" ")); }
   var links = (window.WCAT828 && WCAT828.pick ? ' <a href="#" data-k="cat">品番を選ぶ ›</a>' : "") + (rf && typeof roomFinSheet === "function" ? ' <a href="#" data-k="kouji" style="margin-left:6px">下地・ボード ›</a>' : "");
   h += '<div class="ft"><div class="sum"><b>' + esc(line) + "</b><small>" + (sub ? sub + "（" : "") + links.trim() + (sub ? "）" : "") + '</small></div><button type="button" class="btn ok" data-k="ok">閉じる</button></div></div>';
   $("mbox").innerHTML = h; $("modal").hidden = false;
