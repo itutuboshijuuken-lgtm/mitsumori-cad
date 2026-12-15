@@ -489,6 +489,21 @@ function hbRooms1128(){
   return one(window.__fl1111 ? window.__fl1111.i : (S.fi || 0));
 }
 window.hbRooms1128 = hbRooms1128;
+/* CAD-1130（翔伍 12/15「巾木アクセントクロスの面だけとかも変えたりするから一面づつもできるように」）：面ごとの巾木 S.hb1128["階:f壁id:面(1/-1)"]＝{m, z, room, name, L}。
+   L＝その面の巾木の長さ（決めた時に 壁の長さ − 両端の壁 − 床までの出入口 で控える。見積はこの長さを使う） */
+function faceLen1130(wallId){
+  try { const R = MADO.read(), w = (R.walls || []).find(q => q.id === wallId); if (!w) return 0;
+    const op = (R.things || []).filter(t => t.list === "sashes" && t.wall === wallId && /室内ドア|クローゼット|玄関|勝手口|掃き出し|開口|襖|障子|折れ戸/.test(String(t.kind || "") + String(t.name || ""))).reduce((a, t) => a + (+t.w || 0) * (+t.n || 1), 0);
+    return Math.max(0, (w.len || 0) - 105 - op); } catch(e){ return 0; }
+}
+function hbFaces1130(){
+  const H = S.hb1128 || {}; let ids = null;
+  try { ids = new Set((MADO.read().walls || []).map(w => w.id)); } catch(e){ ids = null; }
+  return Object.keys(H).map(k => { const m = k.match(/^(\d+):f(.+):(-?1)$/); if (!m) return null; const o = H[k], fi = +m[1];
+    if (ids && fi === (S.fi || 0) && !ids.has(m[2])) return null;   /* 今の階で、もう無い壁は数えない */
+    return {k, fi, wall: m[2], side: +m[3], room: o.room || "", name: o.name || "", L: +o.L || 0, o}; }).filter(Boolean);
+}
+window.faceLen1130 = faceLen1130; window.hbFaces1130 = hbFaces1130;
 function noHaba1116(bb){   /* CAD-1117（翔伍 12/15「畳寄せの上に巾木回すかもえらべるように。綾羅木は回さない」）：巾木を回さない畳の壁ぎわの長さ（mm）。巾木の見積から引く。外周が同じ2階建は2階の畳も足す */
   if (!HB.__tatEdges1116) return 0;
   let m = 0;

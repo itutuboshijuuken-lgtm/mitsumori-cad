@@ -115,6 +115,16 @@
       btn(r, "種類", BTN, function(){ closeBand(); ZOU935.open("habaki", function(){ try { RITTAI.sync(); } catch(e){} hbRoom1128(h); }, { auto: "家じゅうの巾木と同じ", set: function(v){ S.hb1128 = S.hb1128 || {}; if (v) S.hb1128[key] = { m: "on", z: v }; else delete S.hb1128[key]; } }); });
       b.appendChild(r);
       if (tat.length && typeof tatSheet === "function"){ var r3 = mk("div", "display:flex;gap:6px;width:100%"); btn(r3, "畳の縁（畳寄せ・畳框）・畳の所の巾木", GRY + ";flex:1 1 0", function(){ closeBand(); try { tatSheet(tat[0].i); } catch(e){} }); b.appendChild(r3); }
+      if (h.wall != null && h.side != null){   /* CAD-1130：この面だけ（アクセントクロスの面など） */
+        var fk = (S.fi || 0) + ":f" + h.wall + ":" + h.side, fo = (S.hb1128 || {})[fk] || null;
+        var setF = function(v){ try { pushUndo(); } catch(e){} S.hb1128 = S.hb1128 || {}; if (v){ v.room = h.room; v.name = nm; v.L = window.faceLen1130 ? faceLen1130(h.wall) : 0; S.hb1128[fk] = v; } else delete S.hb1128[fk]; try { save(); } catch(e){} try { RITTAI.sync(); } catch(e){} hbRoom1128(h); };
+        b.appendChild(mk("div", "font-size:11px;font-weight:700;color:var(--sub,#5B6673);margin-top:2px", "この面だけ：" + (fo ? (fo.m === "none" ? "なし" : fo.z ? fo.z.label : "あり") : "部屋と同じ")));
+        var rf = mk("div", "display:flex;gap:6px;width:100%");
+        btn(rf, "部屋と同じ", BTN + (!fo ? ON : ""), function(){ setF(null); });
+        btn(rf, "この面なし", BTN + (fo && fo.m === "none" ? ON : ""), function(){ setF({ m: "none" }); say("この面だけ巾木なしにしました"); });
+        btn(rf, "この面の種類", BTN + (fo && fo.m === "on" ? ON : ""), function(){ closeBand(); ZOU935.open("habaki", function(){ try { RITTAI.sync(); } catch(e){} hbRoom1128(h); }, { auto: false, set: function(v){ if (v) setF({ m: "on", z: v }); } }); });
+        b.appendChild(rf);
+      }
       var r2 = mk("div", "display:flex;gap:6px;width:100%"); btn(r2, "家じゅうの巾木を選ぶ", GRY + ";flex:1 1 0", function(){ closeBand(); ZOU935.open("habaki", function(){ try { RITTAI.sync(); } catch(e){} }); }); b.appendChild(r2);
     });
   }
