@@ -53336,7 +53336,7 @@ body #st2 #zRow button:is(#zUndoBtn,#zRedoBtn):disabled{opacity:.6}
       var dn = d.x * f.n[0] + d.z * f.n[1]; if (!(dn < -1e-5)) return;   /* 裏から見ている面は、拾わない */
       var t = ((f.a[0] + f.n[0] * SOTO_OFF - ox) * f.n[0] + (f.a[1] + f.n[1] * SOTO_OFF - oy) * f.n[1]) / dn; if (!(t > 0)) return;
       var hx = ox + d.x * t, hy = oy + d.z * t, hz = oz + d.y * t, u = (hx - f.a[0]) * f.ux + (hy - f.a[1]) * f.uy;
-      if (u < -SOTO_OFF || u > f.L + SOTO_OFF || hz < f.z0 || hz > f.z1) return;
+      if (u < -SOTO_OFF || u > f.L + SOTO_OFF || hz < f.z0 || hz > (f.tp ? sotoTopAt(f, u) : f.z1)) return;
       if (!best || t < best.t) best = { face: f, t: t, u: Math.round(u), z: Math.round(hz) };
     });
     return best;
@@ -53460,6 +53460,16 @@ body #st2 #zRow button:is(#zUndoBtn,#zRedoBtn):disabled{opacity:.6}
   }
   /* --- 選んだ面の色（塗りつぶし・縦の線・軒の帯）。選び直すたびに、ここだけ作り直す --- */
   function sotoMat(col, op, nd){ var k = col + ":" + op + (nd ? ":nd" : ""); if (!SOTO.mats) SOTO.mats = Object.create(null); if (SOTO.mats[k]) return SOTO.mats[k]; var m = SOTO.mats[k] = new T.MeshBasicMaterial({ color: col, transparent: true, opacity: op, depthWrite: false, depthTest: !nd, side: T.DoubleSide, fog: false }); if (KN1140.on){ m.userData.c1151 = m.color.getHex(); m.color.multiplyScalar(.35); } return m; }   /* CAD-1151：夜は暗く */
+  /* CAD-1192：上の端が斜め（妻の三角・屋根の下）の面。tp＝[[u, z], …] の上の線まで */
+  function sotoTopAt(f, u){ var t = f.tp, i; if (!t) return f.z1; if (u <= t[0][0]) return t[0][1]; for (i = 1; i < t.length; i++) if (u <= t[i][0]){ var a = t[i - 1], b = t[i], w = b[0] - a[0]; return w > 0 ? a[1] + (b[1] - a[1]) * (u - a[0]) / w : b[1]; } return t[t.length - 1][1]; }
+  function sotoQuadT(P, f, u0, u1, z0, off){
+    if (!f.tp){ sotoQuad(P, f, u0, u1, z0, f.z1, off); return; }
+    var us = [u0], i; f.tp.forEach(function(t){ if (t[0] > u0 && t[0] < u1) us.push(t[0]); }); us.push(u1);
+    var ax = f.a[0] + f.n[0] * off, ay = f.a[1] + f.n[1] * off;
+    for (i = 1; i < us.length; i++){ var p = us[i - 1], q = us[i], zp = sotoTopAt(f, p), zq = sotoTopAt(f, q); if (q - p < 1) continue;
+      var x0 = (ax + f.ux * p) * K, y0 = (ay + f.uy * p) * K, x1 = (ax + f.ux * q) * K, y1 = (ay + f.uy * q) * K;
+      P.push(x0, z0 * K, y0, x1, z0 * K, y1, x1, zq * K, y1, x0, z0 * K, y0, x1, zq * K, y1, x0, zp * K, y0); }
+  }
   function sotoQuad(P, f, u0, u1, z0, z1, off){
     if (u1 - u0 < 1 || z1 - z0 < 1) return;
     var ax = f.a[0] + f.n[0] * off, ay = f.a[1] + f.n[1] * off, x0 = (ax + f.ux * u0) * K, y0 = (ay + f.uy * u0) * K, x1 = (ax + f.ux * u1) * K, y1 = (ay + f.uy * u1) * K;
@@ -53550,8 +53560,8 @@ body #st2 #zRow button:is(#zUndoBtn,#zRedoBtn):disabled{opacity:.6}
     arr(MK.hl).forEach(function(g){ var P = put(g.c != null ? g.c : 0xFFC400, g.o != null ? g.o : .92, true); arr(g.q).forEach(function(Q){ sotoPoly(P, Q); }); });
     SOTO.faces.forEach(function(f){
       var m = FM[f.id], n, i, u; if (!m) return;
-      if (m.fill != null) sotoQuad(put(m.fill, .52), f, -SOTO_OFF, f.L + SOTO_OFF, f.z0, f.z1, SOTO_OFF + 14);
-      if (m.lines != null){ n = Math.max(1, Math.round(f.L / 3030)); for (i = 0; i <= n; i++){ u = clamp(f.L * i / n - 35, 0, Math.max(0, f.L - 70)); sotoQuad(put(m.lines, .95), f, u, u + 70, f.z0, f.z1, SOTO_OFF + 20); } }
+      if (m.fill != null) sotoQuadT(put(m.fill, .52), f, -SOTO_OFF, f.L + SOTO_OFF, f.z0, SOTO_OFF + 14);   /* CAD-1192：屋根の下まで */
+      if (m.lines != null){ n = Math.max(1, Math.round(f.L / 3030)); for (i = 0; i <= n; i++){ u = clamp(f.L * i / n - 35, 0, Math.max(0, f.L - 70)); sotoQuadT(put(m.lines, .95), f, u, u + 70, f.z0, SOTO_OFF + 20); } }
       arr(m.bars).forEach(function(c, k){ sotoQuad(put(c, .96), f, -SOTO_OFF, f.L + SOTO_OFF, f.z1 - 170 * (k + 1) + 20, f.z1 - 170 * k, SOTO_OFF + 26); });   /* 軒の帯：上から順に */
     });
     var G = new T.Group(); G.name = "soto-marks";
@@ -53559,7 +53569,7 @@ body #st2 #zRow button:is(#zUndoBtn,#zRedoBtn):disabled{opacity:.6}
     SOTO.H = G; scene.add(G);
   }
   /* --- アプリの側から使う口 --- */
-  function sotoNorm(f){ var dx = f.b[0] - f.a[0], dy = f.b[1] - f.a[1], L = Math.hypot(dx, dy) || 1; return { id: f.id, a: [+f.a[0], +f.a[1]], b: [+f.b[0], +f.b[1]], n: [+f.n[0], +f.n[1]], ux: dx / L, uy: dy / L, L: L, z0: +f.z0 || 0, z1: +f.z1 || 0, holes: arr(f.holes) }; }
+  function sotoNorm(f){ var dx = f.b[0] - f.a[0], dy = f.b[1] - f.a[1], L = Math.hypot(dx, dy) || 1; return { id: f.id, a: [+f.a[0], +f.a[1]], b: [+f.b[0], +f.b[1]], n: [+f.n[0], +f.n[1]], ux: dx / L, uy: dy / L, L: L, z0: +f.z0 || 0, z1: +f.z1 || 0, tp: Array.isArray(f.tp) && f.tp.length > 1 ? f.tp : null, holes: arr(f.holes) }; }
   function sotoSet(o){   /* 面と皮を受け取る。o＝{ faces:[{id,a,b,n,z0,z1}], skins:[{a,b,n,z0,z1,holes:[{u0,u1,z0,z1}]}], up:屋根を持ち上げる高さ, upCh:いちばん上の階の天井の高さ } */
     o = o || {};
     SOTO.faces = arr(o.faces).filter(function(f){ return f && f.a && f.b && f.n; }).map(sotoNorm); SOTO.skins = arr(o.skins).filter(function(f){ return f && f.a && f.b && f.n; }).map(sotoNorm);
@@ -69423,7 +69433,7 @@ window.AREA816 = { get: function(){
 <script id="upd855">
 /* CAD-855：新しい版へ自動で切り替える。公開のたびに、この番号と version.json の番号をそろえる */
 (function(){
-  var V = "CAD-1191", K = "cadUpd855";
+  var V = "CAD-1192", K = "cadUpd855";
   window.APP_VER = V;
   function num(v){ var m = String(v || "").match(/(\d+)/); return m ? +m[1] : 0; }
   function go(v){ try { if (typeof save === "function") save(); } catch(e){} try { sessionStorage.setItem(K, v); } catch(e){} var c = ""; try { c = new URLSearchParams(location.search).get("cat") || ""; } catch(e){} location.replace(location.pathname + "?v=" + encodeURIComponent(v) + (c ? "&cat=" + encodeURIComponent(c) : "") + location.hash); }
@@ -75931,8 +75941,22 @@ function linePart(k, kind, S, n, x){
   p.name = KN[kind] + "（" + (p.dir || "") + (p.geya ? "・下屋" : "") + "）";
   return p;
 }
+/* CAD-1192（翔伍 12/16「軒下まで選択されてないけど、ちゃんとして」）：いちばん上の階の外壁は、天井の高さで止めず、屋根の下（軒天・妻の三角）まで。
+   屋根の高さ（ROOF973.hAt）を壁ぞいに455ごとに見て、上の端の形（tp＝[壁の端からの長さ, 高さ]）にする。見積の面積（hEst）もこの形から（今までは天井高＋300の目安） */
+function topTops1192(g, r, up){
+  var n = g.floors || 1;
+  g.faces.forEach(function(f){
+    if (f.fl !== n) return;
+    var low = f.z1, k = Math.max(1, Math.ceil(f.L / 455)), tp = [], mx = low, A = 0, i;
+    for (i = 0; i <= k; i++){ var u = f.L * i / k, h = hAtUp(r, f.a[0] + f.ux * u + f.n[0] * 60, f.a[1] + f.uy * u + f.n[1] * 60, up), z = (h === null || !isFinite(h)) ? low : Math.max(low, h - 120); tp.push([Math.round(u), Math.round(z)]); if (z > mx) mx = z; }
+    for (i = 1; i < tp.length; i++) A += (tp[i][0] - tp[i - 1][0]) * ((tp[i][1] + tp[i - 1][1]) / 2 - Math.max(f.z0, 0));
+    if (!(A > 0)) return;
+    f.tp = tp; f.z1 = Math.round(mx); f.hEst = A / f.L + (f.z0 < 0 ? 100 : 0);   /* 1階は水切りの分（今までと同じ＋100） */
+  });
+}
 function partsOf(g){
   var out = [], by = {}, r = roofRes(), up = g.up || 0, top = g.floors || 1, gut = [], dsp = [], topFaces = [];
+  if (r) try { topTops1192(g, r, up); } catch(e){}
   var add = function(p){ if (!p || !(p.L > 30) && p.kind !== "yane" && p.kind !== "kabe") return null; out.push(p); by[p.k] = p; return p; };
   g.faces.forEach(function(f){ var p = { k: "kabe:" + f.id, kind: "kabe", face: f, segs: [], L: f.L, n: f.n, fids: [f.id], name: "外壁（" + dirName(f.n) + (g.floors > 1 ? "・" + f.fl + "階" : "") + "）" }; add(p); if (f.fl === top) topFaces.push(f.id); });
   if (r && r.P0 && r.P0.length > 2){
@@ -75989,7 +76013,9 @@ function pickData(T2){   /* 立体の側へ：押して拾うための線と面 
   });
 }
 function hlQuads(p){
-  if (p.kind === "kabe"){ var f = p.face, o = 116, ax = f.a[0] + f.n[0] * o, ay = f.a[1] + f.n[1] * o, bx = f.b[0] + f.n[0] * o, by = f.b[1] + f.n[1] * o; return [[[ax, ay, f.z0], [bx, by, f.z0], [bx, by, f.z1], [ax, ay, f.z1]]]; }
+  if (p.kind === "kabe"){ var f = p.face, o = 116, ax = f.a[0] + f.n[0] * o, ay = f.a[1] + f.n[1] * o, bx = f.b[0] + f.n[0] * o, by = f.b[1] + f.n[1] * o;
+    if (f.tp && f.tp.length > 1) return f.tp.slice(1).map(function(t, i){ var s = f.tp[i], x0 = ax + f.ux * s[0], y0 = ay + f.uy * s[0], x1 = ax + f.ux * t[0], y1 = ay + f.uy * t[0]; return [[x0, y0, f.z0], [x1, y1, f.z0], [x1, y1, t[1]], [x0, y0, s[1]]]; });   /* CAD-1192：屋根の下までの形 */
+    return [[[ax, ay, f.z0], [bx, by, f.z0], [bx, by, f.z1], [ax, ay, f.z1]]]; }
   if (p.kind === "yane") return p.pg.map(function(P){ return P.map(function(q){ return [q[0], q[1], q[2] + 20]; }); });
   return quadsOf(p, 0, p.L, 10);
 }
@@ -76123,7 +76149,7 @@ function marksOf(){
 function feed(){   /* 立体へ、面と、足りない外壁（階の間・2階）と、部品（屋根のふち・雨樋）を渡す。外の工事を開いていなくても渡す（外を歩く時に、2階・屋根・雨樋が見えるように） */
   var r = R3(); if (!r || !r.soto) return null;
   var g = geo(); PT = partsOf(g);
-  try { r.soto.set({ faces: g.faces.map(function(f){ return { id: f.id, a: f.a, b: f.b, n: f.n, z0: f.z0, z1: f.z1 }; }), skins: g.skins, lids: g.lids, up: g.up, upCh: g.upCh, parts: pickData(PT), gut: PT.gut, dsp: PT.dsp }); } catch(e){ try { console.warn("[CAD-1161]", e); } catch(x){} }
+  try { r.soto.set({ faces: g.faces.map(function(f){ return { id: f.id, a: f.a, b: f.b, n: f.n, z0: f.z0, z1: f.z1, tp: f.tp || null }; }), skins: g.skins, lids: g.lids, up: g.up, upCh: g.upCh, parts: pickData(PT), gut: PT.gut, dsp: PT.dsp }); } catch(e){ try { console.warn("[CAD-1161]", e); } catch(x){} }
   return g;
 }
 function showMarks(){ try { var r = R3(); if (r && r.soto) r.soto.mark(marksOf()); } catch(e){ try { console.warn("[CAD-1161]", e); } catch(x){} } }

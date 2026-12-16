@@ -133,8 +133,22 @@ function linePart(k, kind, S, n, x){
   p.name = KN[kind] + "（" + (p.dir || "") + (p.geya ? "・下屋" : "") + "）";
   return p;
 }
+/* CAD-1192（翔伍 12/16「軒下まで選択されてないけど、ちゃんとして」）：いちばん上の階の外壁は、天井の高さで止めず、屋根の下（軒天・妻の三角）まで。
+   屋根の高さ（ROOF973.hAt）を壁ぞいに455ごとに見て、上の端の形（tp＝[壁の端からの長さ, 高さ]）にする。見積の面積（hEst）もこの形から（今までは天井高＋300の目安） */
+function topTops1192(g, r, up){
+  var n = g.floors || 1;
+  g.faces.forEach(function(f){
+    if (f.fl !== n) return;
+    var low = f.z1, k = Math.max(1, Math.ceil(f.L / 455)), tp = [], mx = low, A = 0, i;
+    for (i = 0; i <= k; i++){ var u = f.L * i / k, h = hAtUp(r, f.a[0] + f.ux * u + f.n[0] * 60, f.a[1] + f.uy * u + f.n[1] * 60, up), z = (h === null || !isFinite(h)) ? low : Math.max(low, h - 120); tp.push([Math.round(u), Math.round(z)]); if (z > mx) mx = z; }
+    for (i = 1; i < tp.length; i++) A += (tp[i][0] - tp[i - 1][0]) * ((tp[i][1] + tp[i - 1][1]) / 2 - Math.max(f.z0, 0));
+    if (!(A > 0)) return;
+    f.tp = tp; f.z1 = Math.round(mx); f.hEst = A / f.L + (f.z0 < 0 ? 100 : 0);   /* 1階は水切りの分（今までと同じ＋100） */
+  });
+}
 function partsOf(g){
   var out = [], by = {}, r = roofRes(), up = g.up || 0, top = g.floors || 1, gut = [], dsp = [], topFaces = [];
+  if (r) try { topTops1192(g, r, up); } catch(e){}
   var add = function(p){ if (!p || !(p.L > 30) && p.kind !== "yane" && p.kind !== "kabe") return null; out.push(p); by[p.k] = p; return p; };
   g.faces.forEach(function(f){ var p = { k: "kabe:" + f.id, kind: "kabe", face: f, segs: [], L: f.L, n: f.n, fids: [f.id], name: "外壁（" + dirName(f.n) + (g.floors > 1 ? "・" + f.fl + "階" : "") + "）" }; add(p); if (f.fl === top) topFaces.push(f.id); });
   if (r && r.P0 && r.P0.length > 2){
@@ -191,7 +205,9 @@ function pickData(T2){   /* 立体の側へ：押して拾うための線と面 
   });
 }
 function hlQuads(p){
-  if (p.kind === "kabe"){ var f = p.face, o = 116, ax = f.a[0] + f.n[0] * o, ay = f.a[1] + f.n[1] * o, bx = f.b[0] + f.n[0] * o, by = f.b[1] + f.n[1] * o; return [[[ax, ay, f.z0], [bx, by, f.z0], [bx, by, f.z1], [ax, ay, f.z1]]]; }
+  if (p.kind === "kabe"){ var f = p.face, o = 116, ax = f.a[0] + f.n[0] * o, ay = f.a[1] + f.n[1] * o, bx = f.b[0] + f.n[0] * o, by = f.b[1] + f.n[1] * o;
+    if (f.tp && f.tp.length > 1) return f.tp.slice(1).map(function(t, i){ var s = f.tp[i], x0 = ax + f.ux * s[0], y0 = ay + f.uy * s[0], x1 = ax + f.ux * t[0], y1 = ay + f.uy * t[0]; return [[x0, y0, f.z0], [x1, y1, f.z0], [x1, y1, t[1]], [x0, y0, s[1]]]; });   /* CAD-1192：屋根の下までの形 */
+    return [[[ax, ay, f.z0], [bx, by, f.z0], [bx, by, f.z1], [ax, ay, f.z1]]]; }
   if (p.kind === "yane") return p.pg.map(function(P){ return P.map(function(q){ return [q[0], q[1], q[2] + 20]; }); });
   return quadsOf(p, 0, p.L, 10);
 }
@@ -325,7 +341,7 @@ function marksOf(){
 function feed(){   /* 立体へ、面と、足りない外壁（階の間・2階）と、部品（屋根のふち・雨樋）を渡す。外の工事を開いていなくても渡す（外を歩く時に、2階・屋根・雨樋が見えるように） */
   var r = R3(); if (!r || !r.soto) return null;
   var g = geo(); PT = partsOf(g);
-  try { r.soto.set({ faces: g.faces.map(function(f){ return { id: f.id, a: f.a, b: f.b, n: f.n, z0: f.z0, z1: f.z1 }; }), skins: g.skins, lids: g.lids, up: g.up, upCh: g.upCh, parts: pickData(PT), gut: PT.gut, dsp: PT.dsp }); } catch(e){ try { console.warn("[CAD-1161]", e); } catch(x){} }
+  try { r.soto.set({ faces: g.faces.map(function(f){ return { id: f.id, a: f.a, b: f.b, n: f.n, z0: f.z0, z1: f.z1, tp: f.tp || null }; }), skins: g.skins, lids: g.lids, up: g.up, upCh: g.upCh, parts: pickData(PT), gut: PT.gut, dsp: PT.dsp }); } catch(e){ try { console.warn("[CAD-1161]", e); } catch(x){} }
   return g;
 }
 function showMarks(){ try { var r = R3(); if (r && r.soto) r.soto.mark(marksOf()); } catch(e){ try { console.warn("[CAD-1161]", e); } catch(x){} } }
