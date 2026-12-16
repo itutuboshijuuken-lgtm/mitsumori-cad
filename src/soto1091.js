@@ -49,10 +49,11 @@ function undoPt(){ try { pushUndo(); } catch(e){} try { undoUi(); } catch(e){} }
 
 /* ---------- 面（1辺×階）と、立体に足す外壁 ---------- */
 function sillOf(sa){ var c = sa.cat || ""; return (/玄関|勝手口|室内ドア|クローゼット|開口|掃き出し/.test(c)) ? 0 : Math.max(0, 2030 - (+sa.h || 0)); }   /* アプリの窓の下端の決まりと同じ */
+function has2F(s){ return !!s && Array.isArray(s.fl) && s.fl.length > 1; }   /* CAD-1156：2階を描いてある現場（リフォームでも） */
 function floorsOf(){
   var s = S_(), o = peek() || {}, L = [], cur, two, P;
   if (!s || !s.edges) return L;
-  cur = s.fi || 0; two = s.floors === 2 && s.mode !== "rf" && Array.isArray(s.fl) && s.fl.length > 1;
+  cur = s.fi || 0; two = has2F(s) && (s.mode === "rf" || s.floors === 2);   /* CAD-1156（翔伍 12/16「中透けてるよ」）：リフォームでも、描いてある2階をそのまま使う（今までは無視して、1階に屋根をのせていた） */
   var sashOf = function(i){ if (i === cur) return s.sashes || []; var f = s.fl && s.fl[i]; return (f && f.snap && f.snap.sashes) || []; };
   var chOf = function(i){ var f = s.fl && s.fl[i], v = i === cur ? s.ch : (f && f.snap && f.snap.ch); if (i === 1 && +s.ch2 > 0) v = s.ch2; return +v > 0 ? +v : 2400; };
   if (two){
@@ -97,7 +98,12 @@ function geo(){
     })[0];
     if (up) f.above = up.id; else f.top = true;
   });
-  return { faces: faces, skins: skins, up: n > 1 ? STORY : 0, upCh: top ? top.ch : 0, floors: n };
+  /* CAD-1156：ふた。① 2階建てで、1階だけの所（下屋）がある時は、1階の上（階の間の帯の上）をふさぐ（屋根は2階の上にしか作らないので、ここが空いて中が見えていた）
+     ② いちばん上の階のふた（fb）：屋根を作れなかった時だけ立体の側が使う（外形の形で屋根が作れない時も、中が透けないように） */
+  var lids = [];
+  if (n > 1 && faces.some(function(f){ return f.fl === F[0].k && f.top; })) lids.push({ P: F[0].P, z: STORY });
+  if (top) lids.push({ P: top.P, z: (n - 1) * STORY + top.ch, fb: 1 });
+  return { faces: faces, skins: skins, lids: lids, up: n > 1 ? STORY : 0, upCh: top ? top.ch : 0, floors: n };
 }
 function faceBy(g){ var m = {}; g.faces.forEach(function(f){ m[f.id] = f; }); return m; }
 function prune(g, o){   /* もう無い面の印は消す（外形を描き直した時） */
@@ -170,7 +176,7 @@ function marks(g, o){
 function feed(){   /* 立体へ、面と、足りない外壁（階の間・2階）を渡す。外の工事を開いていなくても渡す（外を歩く時に、2階と屋根が見えるように） */
   var r = R3(); if (!r || !r.soto) return null;
   var g = geo();
-  try { r.soto.set({ faces: g.faces.map(function(f){ return { id: f.id, a: f.a, b: f.b, n: f.n, z0: f.z0, z1: f.z1 }; }), skins: g.skins, up: g.up, upCh: g.upCh }); } catch(e){ try { console.warn("[CAD-1091]", e); } catch(x){} }
+  try { r.soto.set({ faces: g.faces.map(function(f){ return { id: f.id, a: f.a, b: f.b, n: f.n, z0: f.z0, z1: f.z1 }; }), skins: g.skins, lids: g.lids, up: g.up, upCh: g.upCh }); } catch(e){ try { console.warn("[CAD-1091]", e); } catch(x){} }
   return g;
 }
 function push3d(){
@@ -272,7 +278,7 @@ function paint(q){
   [].forEach.call(BAR.querySelectorAll("#soto1091Tools button"), function(c){ var w = WBY[c.dataset.k], on = o.cur === w.k, n = Object.keys(o.w[w.k]).length; c.style.background = on ? w.css : "#fff"; c.style.color = on ? "#fff" : "#18202A"; c.setAttribute("aria-pressed", String(on)); c.dataset.used = n ? "1" : "0"; });
   var cs = BAR.querySelector("#soto1091Opts"); cs.textContent = "";
   cs.appendChild(opt("ぜんぶの面", false, allFaces, "soto1091All"));
-  if (isRf()) cs.appendChild(opt("2階建て", !!o.fl2, function(){ var p = st(); undoPt(); p.fl2 = !p.fl2; if (!p.fl2) WK.forEach(function(w){ Object.keys(p.w[w.k]).forEach(function(id){ if (/^2-/.test(id)) delete p.w[w.k][id]; }); }); push3d(); commit(); say(p.fl2 ? "2階建てにしました（1階と同じ形の2階をのせます）" : "平屋にしました"); }, "soto1091Fl2"));
+  if (isRf() && !has2F(S_())) cs.appendChild(opt("2階建て", !!o.fl2, function(){ var p = st(); undoPt(); p.fl2 = !p.fl2; if (!p.fl2) WK.forEach(function(w){ Object.keys(p.w[w.k]).forEach(function(id){ if (/^2-/.test(id)) delete p.w[w.k][id]; }); }); push3d(); commit(); say(p.fl2 ? "2階建てにしました（1階と同じ形の2階をのせます）" : "平屋にしました"); }, "soto1091Fl2"));
   cs.appendChild(opt("足場", o.ashi !== false, function(){ var p = st(); undoPt(); p.ashi = p.ashi === false; commit(); say(p.ashi ? "足場を入れます（選んだ面をまとめて1回）" : "足場を外しました"); }, "soto1091Ashi"));
   if (canOnly() && o.only != null) cs.appendChild(opt("外だけ見積", !!o.only, function(){ setOnly(!st().only); }, "soto1091Only"));
   paintPrice();

@@ -51726,13 +51726,14 @@ body #st2 #zRow button:is(#zUndoBtn,#zRedoBtn):disabled{opacity:.6}
     g.restore(); g.fillStyle = "rgba(241,246,250,.42)"; g.fillRect(0, 244, 1024, 14);   /* かすみ */
     var t = new T.CanvasTexture(c); if ("colorSpace" in t) t.colorSpace = T.SRGBColorSpace; return t;
   }
+  var SKYTEX1156 = null;   /* CAD-1156：空の絵（雲・遠くの家）は1回だけ描いて使い回す（外に出入りするたびに描き直すと重い） */
   function outBuild(){
     if (!scene || !T) return;
     var M = MODEL, sig = (M && M.outl) ? JSON.stringify([M.outl, M.fi, M.doors.filter(function(d){ return d.ext; }).map(function(d){ return [d.x, d.y, d.w, d.zb, d.entry]; })]) : "";
     if (sig && window.ROOF973 && ROOF973.sig3d) try { sig += "|" + ROOF973.sig3d(M); } catch(e){}
     if (sig) sig += "|soto:" + (sotoOn() ? 1 + ":" + SOTO.up + ":" + SOTO.skins.length : 0);   /* CAD-1091：外の見え方（屋根をのせる・2階の皮）が変わったら作り直す */   /* CAD-973：屋根（Opus）。屋根の形・のせる／はずすが変わったら作り直す */
     if (OUTG && sig === OUTSIG) return;
-    if (OUTG){ scene.remove(OUTG); OUTG.traverse(function(o){ if (o.geometry) try { o.geometry.dispose(); } catch(e){} }); OUTG = null; }
+    if (OUTG){ scene.remove(OUTG); OUTG.traverse(function(o){ if (o.geometry) try { o.geometry.dispose(); } catch(e){} if (o.userData && o.userData.sky1151 && o.material) try { o.material.dispose(); } catch(e){} }); OUTG = null; }   /* CAD-1156：空の材も捨てる（空の絵は使い回す） */
     OUTSIG = sig; if (!sig) return;
     var G = new T.Group(), acc = new Acc(), O = ring(M.outl), n = O.length, sgA = polyArea(O) > 0 ? 1 : -1, os = -sgA, gl = GL - (M.fi || 0) * 2850, i;   /* os＝外向きが ＋t か −t か。2階を見ている時は、地面をその分だけ下げる */
     var xs = O.map(function(p){ return p[0]; }), ys = O.map(function(p){ return p[1]; }), b = { x0: Math.min.apply(null, xs), y0: Math.min.apply(null, ys), x1: Math.max.apply(null, xs), y1: Math.max.apply(null, ys) }, cx = (b.x0 + b.x1) / 2, cy = (b.y0 + b.y1) / 2;
@@ -51775,17 +51776,17 @@ body #st2 #zRow button:is(#zUndoBtn,#zRedoBtn):disabled{opacity:.6}
     });
     partsAll.push(acc); var ntri = 0;
     partsAll.forEach(function(ac){ var m = ac.mesh(); if (!m) return; m.traverse(function(o){ if (o.isMesh){ o.castShadow = false; o.renderOrder = 9; } }); ntri += m.userData.tris || 0; G.add(m); });   /* 家の後に描く（壁に隠れる所は、描く手間がかからない）。形は、地面・家のまわり・塀の辺ごとに分ける（視界の外は描かない） */
-    var sky = new T.Mesh(new T.SphereGeometry(150, 40, 20), new T.MeshBasicMaterial({ map: skyTex(), side: T.BackSide, depthWrite: false, fog: false })); sky.material.toneMapped = false; sky.userData.sky1151 = 1; sky.position.set(cx * K, gl * K, cy * K); sky.renderOrder = 10;   /* 空は、不透明な物のいちばん最後（窓の中など、見えている所だけ塗る） */ sky.frustumCulled = false; sky.name = "sky"; G.add(sky);
+    var sky = new T.Mesh(new T.SphereGeometry(150, 40, 20), new T.MeshBasicMaterial({ map: SKYTEX1156 || (SKYTEX1156 = skyTex()), side: T.BackSide, depthWrite: false, fog: false })); sky.material.toneMapped = false; sky.userData.sky1151 = 1; sky.position.set(cx * K, gl * K, cy * K); sky.renderOrder = 10;   /* 空は、不透明な物のいちばん最後（窓の中など、見えている所だけ塗る） */ sky.frustumCulled = false; sky.name = "sky"; G.add(sky);
     G.userData.tris = ntri; G.userData.gl = gl;
-    try { G.userData.tris += sotoRoof(G, M); } catch(e){ try { console.warn("[CAD-973]", e); } catch(x){} }   /* CAD-1091：外の見え方の時は、いつも屋根をのせる（sotoRoof） */
-    try { G.userData.tris += sotoSkins(G); } catch(e){ warn("2階の外壁を作れませんでした", e); }   /* CAD-1091：階の間・2階の外壁（皮） */   /* CAD-973：屋根と、外壁の上（妻の三角・軒の帯） */
+    var rt1156 = 0; try { rt1156 = sotoRoof(G, M) || 0; G.userData.tris += rt1156; } catch(e){ try { console.warn("[CAD-973]", e); } catch(x){} }   /* CAD-1091：外の見え方の時は、いつも屋根をのせる（sotoRoof） */
+    try { G.userData.tris += sotoSkins(G, rt1156 > 0); } catch(e){ warn("2階の外壁を作れませんでした", e); }   /* CAD-1091：階の間・2階の外壁（皮） */   /* CAD-973：屋根と、外壁の上（妻の三角・軒の帯） */
     OUTG = G; scene.add(G);
     if (KN1140.on) try { nlOut1151(true); } catch(e){}   /* CAD-1151：夜の間に外を作り直しても、空は夜の色 */
     if (KTD980) try { kt980(); } catch(e){}   /* CAD-980：屋根・基礎の見せ方を工程に合わせる */
   }
   function outVis(){
     if (!OUTG || !cam) return;
-    var on = STEP980 < 7 || VIEW !== "eye" || !MODEL || !!MODEL.outAlways || !!POSE || sotoOn(), ops = (MODEL && MODEL.outOps) || [], v = OUTV || (OUTV = new T.Vector3()), pm = cam.projectionMatrix.elements, NR = .05, OD = [0, 1, 3, 2], i, j, k, o, hw, sg, P, Q, a, b, t, x0, x1, y0, y1;
+    var on = STEP980 < 7 || VIEW !== "eye" || !MODEL || !!MODEL.outAlways || !!POSE || !!SOTO.out, ops = (MODEL && MODEL.outOps) || [], v = OUTV || (OUTV = new T.Vector3()), pm = cam.projectionMatrix.elements, NR = .05, OD = [0, 1, 3, 2], i, j, k, o, hw, sg, P, Q, a, b, t, x0, x1, y0, y1;
     if (!on){
       cam.updateMatrixWorld(true);
       for (i = 0; i < ops.length && !on; i++){
@@ -51803,6 +51804,7 @@ body #st2 #zRow button:is(#zUndoBtn,#zRedoBtn):disabled{opacity:.6}
       }
     }
     if (OUTG.visible !== on) OUTG.visible = on;
+    if (SOTO.H && SOTO.H.visible !== on) SOTO.H.visible = on;   /* CAD-1156：家の中にいる間は、外の面の色も描かない */
   }
   /* 触った場所を知らせる口（Fable の作業番号 689）。Opus の「触って候補」（候補の表 KOHO・候補の帯・置いた記録・見積へのつなぎ）が使う。
      hitOf＝画面の点 → 触った場所。どれにも sx・sy（画面の点）と view（eye／top）。
@@ -52997,7 +52999,7 @@ body #st2 #zRow button:is(#zUndoBtn,#zRedoBtn):disabled{opacity:.6}
      ・外の面：アプリの側（src/soto1091.js）が、面（1辺×階）と、足りない外壁の皮（階の間・2階）を渡す。
        ここは「描く」と「指で押した面を返す」だけ（面積・見積は知らない）。
      ・高さは、1階の床（FL＝0）から。外の工事の間と外にいる間は、1階の家にしておく（2階は皮で見せる）。 */
-  var SOTO = { out: false, show: false, pick: null, end: null, faces: [], skins: [], mark: null, up: 0, upCh: 0, H: null, rm: null, ring: null, mats: null, hint: 0 };
+  var SOTO = { out: false, show: false, pick: null, end: null, faces: [], skins: [], lids: [], mark: null, up: 0, upCh: 0, H: null, rm: null, ring: null, mats: null, hint: 0 };
   var SOTO_OFF = 76, SOTO_YARD = 3400;
   function sotoRing(){ if (!MODEL) return null; if (SOTO.rm !== MODEL){ SOTO.rm = MODEL; SOTO.ring = MODEL.outl ? ring(MODEL.outl) : null; } return SOTO.ring; }
   function sotoOutAt(x, y){ var O = sotoRing(); return !!(O && O.length > 2 && !inPoly(x, y, O)); }
@@ -53008,9 +53010,10 @@ body #st2 #zRow button:is(#zUndoBtn,#zRedoBtn):disabled{opacity:.6}
     if (!fp || !MODEL) return;
     var o = VIEW === "eye" && !(MODEL.fi > 0) && sotoOutAt(fp.x / K, fp.z / K), r;
     if (o === SOTO.out) return;
-    SOTO.out = o;
+    var was = sotoOn(); SOTO.out = o;
     if (o){ fpRoom = null; fp.y = EYE * K; } else { r = roomOfFp(); if (r) fpRoom = r; }
-    sotoRefresh(); chips();
+    if (sotoOn() !== was) sotoRefresh(); else outVis();   /* CAD-1156（翔伍 12/16「外から中にはいったら重たくなる」）：外の工事の間は、出入りのたびに外まわり（空・塀・屋根）を作り直さない */
+    chips();
     if (o && !SOTO.hint){ SOTO.hint = 1; say("家の外です。左の丸で歩けます。地面をタップしても進めます。", 4600); }
   }
   function sotoSpot(){   /* 外に立つ場所の決まり：玄関の正面 3m（玄関が無ければ、いちばん長い辺の前）。家の方を向く */
@@ -53099,8 +53102,8 @@ body #st2 #zRow button:is(#zUndoBtn,#zRedoBtn):disabled{opacity:.6}
     } finally { if (want && !s0 && RF.show3d) RF.show3d(false); }
     return tris;
   }
-  function sotoSkins(G){
-    if (!sotoOn() || !SOTO.skins.length) return 0;
+  function sotoSkins(G, roofOk){
+    if (!sotoOn() || (!SOTO.skins.length && !SOTO.lids.length)) return 0;
     var acc = new Acc(), GP = [], off = SOTO_OFF;
     SOTO.skins.forEach(function(s){
       var n3 = [s.n[0], 0, s.n[1]], at = -off;
@@ -53118,6 +53121,17 @@ body #st2 #zRow button:is(#zUndoBtn,#zRedoBtn):disabled{opacity:.6}
     });
     var m = acc.mesh(), tris = 0;
     if (m){ m.traverse(function(o){ if (o.isMesh) o.castShadow = false; }); m.name = "soto-skin"; G.add(m); tris += m.userData.tris || 0; }
+    var LP = [];   /* CAD-1156：ふた（下屋の上・屋根を作れなかった時のいちばん上）。上から見て中が透けないように */
+    SOTO.lids.forEach(function(l){
+      if (l.fb && roofOk) return;
+      var P = l.P, z = l.z * K;
+      T.ShapeUtils.triangulateShape(P.map(function(q){ return new T.Vector2(q[0], q[1]); }), []).forEach(function(t){ t.forEach(function(k){ LP.push(P[k][0] * K, z, P[k][1] * K); }); });
+    });
+    if (LP.length){
+      var lg = new T.BufferGeometry(); lg.setAttribute("position", new T.Float32BufferAttribute(LP, 3)); lg.computeVertexNormals();
+      if (!SOTO.lidM) SOTO.lidM = new T.MeshStandardMaterial({ color: 0x6f747b, roughness: .85, metalness: .05, side: T.DoubleSide });
+      var lm = new T.Mesh(lg, SOTO.lidM); lm.name = "soto-lid"; lm.castShadow = false; G.add(lm); tris += LP.length / 9;
+    }
     if (GP.length){
       var g = new T.BufferGeometry(); g.setAttribute("position", new T.Float32BufferAttribute(GP, 3)); g.computeVertexNormals();
       if (!SOTO.glass) SOTO.glass = new T.MeshStandardMaterial({ color: 0x7f97aa, roughness: .22, metalness: .25, side: T.DoubleSide });
@@ -53152,6 +53166,7 @@ body #st2 #zRow button:is(#zUndoBtn,#zRedoBtn):disabled{opacity:.6}
     o = o || {};
     SOTO.faces = arr(o.faces).filter(function(f){ return f && f.a && f.b && f.n; }).map(sotoNorm); SOTO.skins = arr(o.skins).filter(function(f){ return f && f.a && f.b && f.n; }).map(sotoNorm);
     SOTO.up = fin(o.up) && o.up > 0 ? o.up : 0; SOTO.upCh = fin(o.upCh) ? o.upCh : 0;
+    SOTO.lids = arr(o.lids).filter(function(l){ return l && Array.isArray(l.P) && l.P.length > 2 && fin(l.z); }).map(function(l){ return { P: l.P.map(function(q){ return [+q[0], +q[1]]; }), z: +l.z, fb: !!l.fb }; });
     if (V && V.open && R && sotoOn()) sotoRefresh();   /* 外の見え方の時だけ作り直す（中にいる間は、何も変わらない） */
     return SOTO.faces.length;
   }
@@ -68813,7 +68828,7 @@ window.AREA816 = { get: function(){
 <script id="upd855">
 /* CAD-855：新しい版へ自動で切り替える。公開のたびに、この番号と version.json の番号をそろえる */
 (function(){
-  var V = "CAD-1155", K = "cadUpd855";
+  var V = "CAD-1156", K = "cadUpd855";
   window.APP_VER = V;
   function num(v){ var m = String(v || "").match(/(\d+)/); return m ? +m[1] : 0; }
   function go(v){ try { if (typeof save === "function") save(); } catch(e){} try { sessionStorage.setItem(K, v); } catch(e){} var c = ""; try { c = new URLSearchParams(location.search).get("cat") || ""; } catch(e){} location.replace(location.pathname + "?v=" + encodeURIComponent(v) + (c ? "&cat=" + encodeURIComponent(c) : "") + location.hash); }
@@ -70905,7 +70920,7 @@ if (typeof document === "undefined") return;
 /* ================= ここから アプリの中 ================= */
 var R973 = G.ROOF973, SHOW3D = false, CACHE = { k: "", r: null };
 function S_(){ return (typeof S !== "undefined" && S) ? S : null; }
-function isTwo(){ var s = S_(); return !!(s && s.floors === 2 && s.mode !== "rf"); }
+function isTwo(){ var s = S_(); if (!s) return false; return s.mode === "rf" ? (Array.isArray(s.fl) && s.fl.length > 1) : s.floors === 2; }   /* CAD-1156：リフォームでも2階を描いてあれば、屋根は2階の外形から（今までは開いている階の外形で、1階の上に屋根がのっていた） */
 function outline(){ try { return fl416(isTwo() ? 2 : 1).p; } catch(e){ try { return pts(); } catch(x){ return []; } } }
 function edgeGeo(P){ return P.map(function(a, i){ var b = P[(i + 1) % P.length], L = dist(a, b) || 1; return [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2, (b[0] - a[0]) / L, (b[1] - a[1]) / L, L]; }); }
 function sigOf(P){ return P.length + ":" + P.map(function(q){ return Math.round(q[0]) + "," + Math.round(q[1]); }).join(";"); }
@@ -75147,10 +75162,11 @@ function undoPt(){ try { pushUndo(); } catch(e){} try { undoUi(); } catch(e){} }
 
 /* ---------- 面（1辺×階）と、立体に足す外壁 ---------- */
 function sillOf(sa){ var c = sa.cat || ""; return (/玄関|勝手口|室内ドア|クローゼット|開口|掃き出し/.test(c)) ? 0 : Math.max(0, 2030 - (+sa.h || 0)); }   /* アプリの窓の下端の決まりと同じ */
+function has2F(s){ return !!s && Array.isArray(s.fl) && s.fl.length > 1; }   /* CAD-1156：2階を描いてある現場（リフォームでも） */
 function floorsOf(){
   var s = S_(), o = peek() || {}, L = [], cur, two, P;
   if (!s || !s.edges) return L;
-  cur = s.fi || 0; two = s.floors === 2 && s.mode !== "rf" && Array.isArray(s.fl) && s.fl.length > 1;
+  cur = s.fi || 0; two = has2F(s) && (s.mode === "rf" || s.floors === 2);   /* CAD-1156（翔伍 12/16「中透けてるよ」）：リフォームでも、描いてある2階をそのまま使う（今までは無視して、1階に屋根をのせていた） */
   var sashOf = function(i){ if (i === cur) return s.sashes || []; var f = s.fl && s.fl[i]; return (f && f.snap && f.snap.sashes) || []; };
   var chOf = function(i){ var f = s.fl && s.fl[i], v = i === cur ? s.ch : (f && f.snap && f.snap.ch); if (i === 1 && +s.ch2 > 0) v = s.ch2; return +v > 0 ? +v : 2400; };
   if (two){
@@ -75195,7 +75211,12 @@ function geo(){
     })[0];
     if (up) f.above = up.id; else f.top = true;
   });
-  return { faces: faces, skins: skins, up: n > 1 ? STORY : 0, upCh: top ? top.ch : 0, floors: n };
+  /* CAD-1156：ふた。① 2階建てで、1階だけの所（下屋）がある時は、1階の上（階の間の帯の上）をふさぐ（屋根は2階の上にしか作らないので、ここが空いて中が見えていた）
+     ② いちばん上の階のふた（fb）：屋根を作れなかった時だけ立体の側が使う（外形の形で屋根が作れない時も、中が透けないように） */
+  var lids = [];
+  if (n > 1 && faces.some(function(f){ return f.fl === F[0].k && f.top; })) lids.push({ P: F[0].P, z: STORY });
+  if (top) lids.push({ P: top.P, z: (n - 1) * STORY + top.ch, fb: 1 });
+  return { faces: faces, skins: skins, lids: lids, up: n > 1 ? STORY : 0, upCh: top ? top.ch : 0, floors: n };
 }
 function faceBy(g){ var m = {}; g.faces.forEach(function(f){ m[f.id] = f; }); return m; }
 function prune(g, o){   /* もう無い面の印は消す（外形を描き直した時） */
@@ -75268,7 +75289,7 @@ function marks(g, o){
 function feed(){   /* 立体へ、面と、足りない外壁（階の間・2階）を渡す。外の工事を開いていなくても渡す（外を歩く時に、2階と屋根が見えるように） */
   var r = R3(); if (!r || !r.soto) return null;
   var g = geo();
-  try { r.soto.set({ faces: g.faces.map(function(f){ return { id: f.id, a: f.a, b: f.b, n: f.n, z0: f.z0, z1: f.z1 }; }), skins: g.skins, up: g.up, upCh: g.upCh }); } catch(e){ try { console.warn("[CAD-1091]", e); } catch(x){} }
+  try { r.soto.set({ faces: g.faces.map(function(f){ return { id: f.id, a: f.a, b: f.b, n: f.n, z0: f.z0, z1: f.z1 }; }), skins: g.skins, lids: g.lids, up: g.up, upCh: g.upCh }); } catch(e){ try { console.warn("[CAD-1091]", e); } catch(x){} }
   return g;
 }
 function push3d(){
@@ -75370,7 +75391,7 @@ function paint(q){
   [].forEach.call(BAR.querySelectorAll("#soto1091Tools button"), function(c){ var w = WBY[c.dataset.k], on = o.cur === w.k, n = Object.keys(o.w[w.k]).length; c.style.background = on ? w.css : "#fff"; c.style.color = on ? "#fff" : "#18202A"; c.setAttribute("aria-pressed", String(on)); c.dataset.used = n ? "1" : "0"; });
   var cs = BAR.querySelector("#soto1091Opts"); cs.textContent = "";
   cs.appendChild(opt("ぜんぶの面", false, allFaces, "soto1091All"));
-  if (isRf()) cs.appendChild(opt("2階建て", !!o.fl2, function(){ var p = st(); undoPt(); p.fl2 = !p.fl2; if (!p.fl2) WK.forEach(function(w){ Object.keys(p.w[w.k]).forEach(function(id){ if (/^2-/.test(id)) delete p.w[w.k][id]; }); }); push3d(); commit(); say(p.fl2 ? "2階建てにしました（1階と同じ形の2階をのせます）" : "平屋にしました"); }, "soto1091Fl2"));
+  if (isRf() && !has2F(S_())) cs.appendChild(opt("2階建て", !!o.fl2, function(){ var p = st(); undoPt(); p.fl2 = !p.fl2; if (!p.fl2) WK.forEach(function(w){ Object.keys(p.w[w.k]).forEach(function(id){ if (/^2-/.test(id)) delete p.w[w.k][id]; }); }); push3d(); commit(); say(p.fl2 ? "2階建てにしました（1階と同じ形の2階をのせます）" : "平屋にしました"); }, "soto1091Fl2"));
   cs.appendChild(opt("足場", o.ashi !== false, function(){ var p = st(); undoPt(); p.ashi = p.ashi === false; commit(); say(p.ashi ? "足場を入れます（選んだ面をまとめて1回）" : "足場を外しました"); }, "soto1091Ashi"));
   if (canOnly() && o.only != null) cs.appendChild(opt("外だけ見積", !!o.only, function(){ setOnly(!st().only); }, "soto1091Only"));
   paintPrice();

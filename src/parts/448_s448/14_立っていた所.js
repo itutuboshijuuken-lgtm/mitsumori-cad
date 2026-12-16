@@ -77,13 +77,14 @@
     g.restore(); g.fillStyle = "rgba(241,246,250,.42)"; g.fillRect(0, 244, 1024, 14);   /* かすみ */
     var t = new T.CanvasTexture(c); if ("colorSpace" in t) t.colorSpace = T.SRGBColorSpace; return t;
   }
+  var SKYTEX1156 = null;   /* CAD-1156：空の絵（雲・遠くの家）は1回だけ描いて使い回す（外に出入りするたびに描き直すと重い） */
   function outBuild(){
     if (!scene || !T) return;
     var M = MODEL, sig = (M && M.outl) ? JSON.stringify([M.outl, M.fi, M.doors.filter(function(d){ return d.ext; }).map(function(d){ return [d.x, d.y, d.w, d.zb, d.entry]; })]) : "";
     if (sig && window.ROOF973 && ROOF973.sig3d) try { sig += "|" + ROOF973.sig3d(M); } catch(e){}
     if (sig) sig += "|soto:" + (sotoOn() ? 1 + ":" + SOTO.up + ":" + SOTO.skins.length : 0);   /* CAD-1091：外の見え方（屋根をのせる・2階の皮）が変わったら作り直す */   /* CAD-973：屋根（Opus）。屋根の形・のせる／はずすが変わったら作り直す */
     if (OUTG && sig === OUTSIG) return;
-    if (OUTG){ scene.remove(OUTG); OUTG.traverse(function(o){ if (o.geometry) try { o.geometry.dispose(); } catch(e){} }); OUTG = null; }
+    if (OUTG){ scene.remove(OUTG); OUTG.traverse(function(o){ if (o.geometry) try { o.geometry.dispose(); } catch(e){} if (o.userData && o.userData.sky1151 && o.material) try { o.material.dispose(); } catch(e){} }); OUTG = null; }   /* CAD-1156：空の材も捨てる（空の絵は使い回す） */
     OUTSIG = sig; if (!sig) return;
     var G = new T.Group(), acc = new Acc(), O = ring(M.outl), n = O.length, sgA = polyArea(O) > 0 ? 1 : -1, os = -sgA, gl = GL - (M.fi || 0) * 2850, i;   /* os＝外向きが ＋t か −t か。2階を見ている時は、地面をその分だけ下げる */
     var xs = O.map(function(p){ return p[0]; }), ys = O.map(function(p){ return p[1]; }), b = { x0: Math.min.apply(null, xs), y0: Math.min.apply(null, ys), x1: Math.max.apply(null, xs), y1: Math.max.apply(null, ys) }, cx = (b.x0 + b.x1) / 2, cy = (b.y0 + b.y1) / 2;
@@ -126,17 +127,17 @@
     });
     partsAll.push(acc); var ntri = 0;
     partsAll.forEach(function(ac){ var m = ac.mesh(); if (!m) return; m.traverse(function(o){ if (o.isMesh){ o.castShadow = false; o.renderOrder = 9; } }); ntri += m.userData.tris || 0; G.add(m); });   /* 家の後に描く（壁に隠れる所は、描く手間がかからない）。形は、地面・家のまわり・塀の辺ごとに分ける（視界の外は描かない） */
-    var sky = new T.Mesh(new T.SphereGeometry(150, 40, 20), new T.MeshBasicMaterial({ map: skyTex(), side: T.BackSide, depthWrite: false, fog: false })); sky.material.toneMapped = false; sky.userData.sky1151 = 1; sky.position.set(cx * K, gl * K, cy * K); sky.renderOrder = 10;   /* 空は、不透明な物のいちばん最後（窓の中など、見えている所だけ塗る） */ sky.frustumCulled = false; sky.name = "sky"; G.add(sky);
+    var sky = new T.Mesh(new T.SphereGeometry(150, 40, 20), new T.MeshBasicMaterial({ map: SKYTEX1156 || (SKYTEX1156 = skyTex()), side: T.BackSide, depthWrite: false, fog: false })); sky.material.toneMapped = false; sky.userData.sky1151 = 1; sky.position.set(cx * K, gl * K, cy * K); sky.renderOrder = 10;   /* 空は、不透明な物のいちばん最後（窓の中など、見えている所だけ塗る） */ sky.frustumCulled = false; sky.name = "sky"; G.add(sky);
     G.userData.tris = ntri; G.userData.gl = gl;
-    try { G.userData.tris += sotoRoof(G, M); } catch(e){ try { console.warn("[CAD-973]", e); } catch(x){} }   /* CAD-1091：外の見え方の時は、いつも屋根をのせる（sotoRoof） */
-    try { G.userData.tris += sotoSkins(G); } catch(e){ warn("2階の外壁を作れませんでした", e); }   /* CAD-1091：階の間・2階の外壁（皮） */   /* CAD-973：屋根と、外壁の上（妻の三角・軒の帯） */
+    var rt1156 = 0; try { rt1156 = sotoRoof(G, M) || 0; G.userData.tris += rt1156; } catch(e){ try { console.warn("[CAD-973]", e); } catch(x){} }   /* CAD-1091：外の見え方の時は、いつも屋根をのせる（sotoRoof） */
+    try { G.userData.tris += sotoSkins(G, rt1156 > 0); } catch(e){ warn("2階の外壁を作れませんでした", e); }   /* CAD-1091：階の間・2階の外壁（皮） */   /* CAD-973：屋根と、外壁の上（妻の三角・軒の帯） */
     OUTG = G; scene.add(G);
     if (KN1140.on) try { nlOut1151(true); } catch(e){}   /* CAD-1151：夜の間に外を作り直しても、空は夜の色 */
     if (KTD980) try { kt980(); } catch(e){}   /* CAD-980：屋根・基礎の見せ方を工程に合わせる */
   }
   function outVis(){
     if (!OUTG || !cam) return;
-    var on = STEP980 < 7 || VIEW !== "eye" || !MODEL || !!MODEL.outAlways || !!POSE || sotoOn(), ops = (MODEL && MODEL.outOps) || [], v = OUTV || (OUTV = new T.Vector3()), pm = cam.projectionMatrix.elements, NR = .05, OD = [0, 1, 3, 2], i, j, k, o, hw, sg, P, Q, a, b, t, x0, x1, y0, y1;
+    var on = STEP980 < 7 || VIEW !== "eye" || !MODEL || !!MODEL.outAlways || !!POSE || !!SOTO.out, ops = (MODEL && MODEL.outOps) || [], v = OUTV || (OUTV = new T.Vector3()), pm = cam.projectionMatrix.elements, NR = .05, OD = [0, 1, 3, 2], i, j, k, o, hw, sg, P, Q, a, b, t, x0, x1, y0, y1;
     if (!on){
       cam.updateMatrixWorld(true);
       for (i = 0; i < ops.length && !on; i++){
@@ -154,6 +155,7 @@
       }
     }
     if (OUTG.visible !== on) OUTG.visible = on;
+    if (SOTO.H && SOTO.H.visible !== on) SOTO.H.visible = on;   /* CAD-1156：家の中にいる間は、外の面の色も描かない */
   }
   /* 触った場所を知らせる口（Fable の作業番号 689）。Opus の「触って候補」（候補の表 KOHO・候補の帯・置いた記録・見積へのつなぎ）が使う。
      hitOf＝画面の点 → 触った場所。どれにも sx・sy（画面の点）と view（eye／top）。

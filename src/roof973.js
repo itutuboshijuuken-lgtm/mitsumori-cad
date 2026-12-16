@@ -207,7 +207,7 @@ if (typeof document === "undefined") return;
 /* ================= ここから アプリの中 ================= */
 var R973 = G.ROOF973, SHOW3D = false, CACHE = { k: "", r: null };
 function S_(){ return (typeof S !== "undefined" && S) ? S : null; }
-function isTwo(){ var s = S_(); return !!(s && s.floors === 2 && s.mode !== "rf"); }
+function isTwo(){ var s = S_(); if (!s) return false; return s.mode === "rf" ? (Array.isArray(s.fl) && s.fl.length > 1) : s.floors === 2; }   /* CAD-1156：リフォームでも2階を描いてあれば、屋根は2階の外形から（今までは開いている階の外形で、1階の上に屋根がのっていた） */
 function outline(){ try { return fl416(isTwo() ? 2 : 1).p; } catch(e){ try { return pts(); } catch(x){ return []; } } }
 function edgeGeo(P){ return P.map(function(a, i){ var b = P[(i + 1) % P.length], L = dist(a, b) || 1; return [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2, (b[0] - a[0]) / L, (b[1] - a[1]) / L, L]; }); }
 function sigOf(P){ return P.length + ":" + P.map(function(q){ return Math.round(q[0]) + "," + Math.round(q[1]); }).join(";"); }

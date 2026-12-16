@@ -6,7 +6,7 @@
      ・外の面：アプリの側（src/soto1091.js）が、面（1辺×階）と、足りない外壁の皮（階の間・2階）を渡す。
        ここは「描く」と「指で押した面を返す」だけ（面積・見積は知らない）。
      ・高さは、1階の床（FL＝0）から。外の工事の間と外にいる間は、1階の家にしておく（2階は皮で見せる）。 */
-  var SOTO = { out: false, show: false, pick: null, end: null, faces: [], skins: [], mark: null, up: 0, upCh: 0, H: null, rm: null, ring: null, mats: null, hint: 0 };
+  var SOTO = { out: false, show: false, pick: null, end: null, faces: [], skins: [], lids: [], mark: null, up: 0, upCh: 0, H: null, rm: null, ring: null, mats: null, hint: 0 };
   var SOTO_OFF = 76, SOTO_YARD = 3400;
   function sotoRing(){ if (!MODEL) return null; if (SOTO.rm !== MODEL){ SOTO.rm = MODEL; SOTO.ring = MODEL.outl ? ring(MODEL.outl) : null; } return SOTO.ring; }
   function sotoOutAt(x, y){ var O = sotoRing(); return !!(O && O.length > 2 && !inPoly(x, y, O)); }
@@ -17,9 +17,10 @@
     if (!fp || !MODEL) return;
     var o = VIEW === "eye" && !(MODEL.fi > 0) && sotoOutAt(fp.x / K, fp.z / K), r;
     if (o === SOTO.out) return;
-    SOTO.out = o;
+    var was = sotoOn(); SOTO.out = o;
     if (o){ fpRoom = null; fp.y = EYE * K; } else { r = roomOfFp(); if (r) fpRoom = r; }
-    sotoRefresh(); chips();
+    if (sotoOn() !== was) sotoRefresh(); else outVis();   /* CAD-1156（翔伍 12/16「外から中にはいったら重たくなる」）：外の工事の間は、出入りのたびに外まわり（空・塀・屋根）を作り直さない */
+    chips();
     if (o && !SOTO.hint){ SOTO.hint = 1; say("家の外です。左の丸で歩けます。地面をタップしても進めます。", 4600); }
   }
   function sotoSpot(){   /* 外に立つ場所の決まり：玄関の正面 3m（玄関が無ければ、いちばん長い辺の前）。家の方を向く */
@@ -108,8 +109,8 @@
     } finally { if (want && !s0 && RF.show3d) RF.show3d(false); }
     return tris;
   }
-  function sotoSkins(G){
-    if (!sotoOn() || !SOTO.skins.length) return 0;
+  function sotoSkins(G, roofOk){
+    if (!sotoOn() || (!SOTO.skins.length && !SOTO.lids.length)) return 0;
     var acc = new Acc(), GP = [], off = SOTO_OFF;
     SOTO.skins.forEach(function(s){
       var n3 = [s.n[0], 0, s.n[1]], at = -off;
@@ -127,6 +128,17 @@
     });
     var m = acc.mesh(), tris = 0;
     if (m){ m.traverse(function(o){ if (o.isMesh) o.castShadow = false; }); m.name = "soto-skin"; G.add(m); tris += m.userData.tris || 0; }
+    var LP = [];   /* CAD-1156：ふた（下屋の上・屋根を作れなかった時のいちばん上）。上から見て中が透けないように */
+    SOTO.lids.forEach(function(l){
+      if (l.fb && roofOk) return;
+      var P = l.P, z = l.z * K;
+      T.ShapeUtils.triangulateShape(P.map(function(q){ return new T.Vector2(q[0], q[1]); }), []).forEach(function(t){ t.forEach(function(k){ LP.push(P[k][0] * K, z, P[k][1] * K); }); });
+    });
+    if (LP.length){
+      var lg = new T.BufferGeometry(); lg.setAttribute("position", new T.Float32BufferAttribute(LP, 3)); lg.computeVertexNormals();
+      if (!SOTO.lidM) SOTO.lidM = new T.MeshStandardMaterial({ color: 0x6f747b, roughness: .85, metalness: .05, side: T.DoubleSide });
+      var lm = new T.Mesh(lg, SOTO.lidM); lm.name = "soto-lid"; lm.castShadow = false; G.add(lm); tris += LP.length / 9;
+    }
     if (GP.length){
       var g = new T.BufferGeometry(); g.setAttribute("position", new T.Float32BufferAttribute(GP, 3)); g.computeVertexNormals();
       if (!SOTO.glass) SOTO.glass = new T.MeshStandardMaterial({ color: 0x7f97aa, roughness: .22, metalness: .25, side: T.DoubleSide });
@@ -161,6 +173,7 @@
     o = o || {};
     SOTO.faces = arr(o.faces).filter(function(f){ return f && f.a && f.b && f.n; }).map(sotoNorm); SOTO.skins = arr(o.skins).filter(function(f){ return f && f.a && f.b && f.n; }).map(sotoNorm);
     SOTO.up = fin(o.up) && o.up > 0 ? o.up : 0; SOTO.upCh = fin(o.upCh) ? o.upCh : 0;
+    SOTO.lids = arr(o.lids).filter(function(l){ return l && Array.isArray(l.P) && l.P.length > 2 && fin(l.z); }).map(function(l){ return { P: l.P.map(function(q){ return [+q[0], +q[1]]; }), z: +l.z, fb: !!l.fb }; });
     if (V && V.open && R && sotoOn()) sotoRefresh();   /* 外の見え方の時だけ作り直す（中にいる間は、何も変わらない） */
     return SOTO.faces.length;
   }
