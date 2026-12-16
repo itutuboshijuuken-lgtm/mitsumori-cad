@@ -62,6 +62,7 @@
     var W = d.w * SC, H = d.h * SC, left0 = o.sx > 0 ? r.right - W * 0.8 : r.left - W * 0.2, top0 = r.bottom - H * 0.78;
     img.style.transform = "translate(" + left0.toFixed(1) + "px," + top0.toFixed(1) + "px) scale(" + (fx * SC) + "," + SC + ")" + (fx < 0 ? " translate(" + (-d.w) + "px,0)" : "");
     el.style.display = "block"; last = o;
+    watch69();
     if (o.fresh || wrap.style.opacity !== "1"){   /* 手前からスッと出てくる */
       o.fresh = false; wrap.style.transition = "none"; wrap.style.opacity = "0"; wrap.style.transform = "translate(" + (50 * o.sx) + "px,50px)";
       void wrap.offsetWidth; wrap.style.transition = ""; wrap.style.opacity = "1"; wrap.style.transform = "translate(0,0)";
@@ -73,6 +74,13 @@
     wrap.style.transition = ""; wrap.style.opacity = "0"; wrap.style.transform = "translate(" + (56 * o.sx) + "px,56px)";
     clearTimeout(tmOut); tmOut = setTimeout(function(){ if (el) el.style.display = "none"; }, 190);
   }
+  /* CAD-1169（翔伍 12/16「手が残ってる」）：図面で道具を持ったまま立体を開くと、鉛筆の手が立体の上に残っていた。立体が開いている間は引っ込める */
+  var tw69 = 0;
+  function away69(){
+    try { if (window.RITTAI && RITTAI.isOpen && RITTAI.isOpen()) return true; } catch(e){}
+    return false;
+  }
+  function watch69(){ clearInterval(tw69); tw69 = setInterval(function(){ if (!el || el.style.display === "none"){ clearInterval(tw69); return; } if (away69()){ clearInterval(tw69); end(); } }, 300); }
   function shown(){ return !!(el && el.style.display !== "none" && wrap.style.opacity === "1"); }
   /* CAD-1169（翔伍 12/16「同じ物押した時とか、何か置こうとしてる時イラストで手に持ってる様に表示して何つけようとしてるかわかりやすくして」）：
      付けようとしている物の名前の札を、つかむ手（ピンセット）が持っている絵。下の帯の左に置く（図面には被せない）。物ごとの絵が届いたら差し替える */
