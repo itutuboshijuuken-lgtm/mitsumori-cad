@@ -209,7 +209,77 @@
     else { try { ids = T.ShapeUtils.triangulateShape(Q.map(function(q){ return new T.Vector2(q[0], q[1]); }), []); } catch(e){ ids = []; } }
     ids.forEach(function(t){ t.forEach(function(k){ var q = Q[k]; P.push(q[0] * K, q[2] * K, q[1] * K); }); });
   }
+  /* ===== CAD-1163：立体の足場（アプリの側が、見積の足場と同じ所・高さを渡す）=====
+     sp = { paths:[{a:内側の点[[x,y]…], b:外側の点, closed}], z0:地面, zw:いちばん高い工事の所, zt:足場の上, lift:段の高さ, W:幅, waku, sheet:"mesh"|"sound"|"" }（mm・1階の床から）
+     支柱（1.8m以内ごと・内と外）・ジャッキベース・踏み板（段ごと）・外の手すり（段ごとに上下2本）・内の手すり（いちばん上）・筋交い（外の面）・根がらみ・養生シート。形が変わった時だけ作り直す */
+  function sotoPipe(P, p, q, r){   /* p→q の細い角材（mm の3D の点） */
+    var dx = q[0] - p[0], dy = q[1] - p[1], dz = q[2] - p[2], L = Math.hypot(dx, dy, dz); if (!(L > 1)) return;
+    var ux = dx / L, uy = dy / L, uz = dz / L, ax = [dx / 2, dy / 2, dz / 2], a1, b1;
+    if (Math.abs(uz) > .9){ a1 = [r, 0, 0]; b1 = [0, r, 0]; }
+    else { var hx = -uy, hy = ux, hl = Math.hypot(hx, hy) || 1; a1 = [hx / hl * r, hy / hl * r, 0]; b1 = [-uz * hy / hl * r, uz * hx / hl * r, (ux * hy - uy * hx) / hl * r]; }
+    sotoBox(P, [(p[0] + q[0]) / 2, (p[1] + q[1]) / 2, (p[2] + q[2]) / 2], ax, a1, b1);
+  }
+  function sotoAshi(sp){
+    var sig = sp ? JSON.stringify(sp) : "";
+    if (sig === SOTO.ashSig && (!!SOTO.AH === !!sp)) return;
+    if (SOTO.AH){ if (scene) scene.remove(SOTO.AH); SOTO.AH.traverse(function(o){ if (o.geometry) try { o.geometry.dispose(); } catch(e){} }); SOTO.AH = null; }
+    SOTO.ashSig = sig; if (!sp || !scene || !T || !arr(sp.paths).length) return;
+    var PI = [], PK = [], PJ = [], PS = [], lift = sp.lift > 500 ? sp.lift : 1900, z0 = sp.z0, zw = sp.zw, lv = [], z;
+    for (z = z0 + lift; z <= zw - 100; z += lift) lv.push(z);
+    if (!lv.length) lv.push(Math.max(z0 + 900, zw - 100));
+    var top = lv[lv.length - 1], zt = Math.max(sp.zt, top + 950), lp = function(a, b, t){ return [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t]; };
+    var pole = function(p){ sotoPipe(PI, [p[0], p[1], z0 + 60], [p[0], p[1], zt], 24); sotoBox(PJ, [p[0], p[1], z0 + 30], [75, 0, 0], [0, 75, 0], [0, 0, 30]); };
+    var rail = function(p, q, zz){ sotoPipe(PI, [p[0], p[1], zz], [q[0], q[1], zz], 22); };
+    arr(sp.paths).forEach(function(pa){
+      var A = pa.a, B = pa.b, n = Math.min(A.length, B.length), segs = pa.closed ? n : n - 1, i, j;
+      for (i = 0; i < segs; i++){
+        var a0 = A[i], a1 = A[(i + 1) % n], b0 = B[i], b1 = B[(i + 1) % n], L = Math.hypot(a1[0] - a0[0], a1[1] - a0[1]); if (!(L > 50)) continue;
+        var ns = Math.max(1, Math.ceil(L / 1800 - 1e-6));
+        for (j = 0; j < ns; j++){
+          var t0 = j / ns, t1 = (j + 1) / ns, i0 = lp(a0, a1, t0), i1 = lp(a0, a1, t1), o0 = lp(b0, b1, t0), o1 = lp(b0, b1, t1);
+          pole(i0); pole(o0);
+          rail(i0, i1, z0 + 200); rail(o0, o1, z0 + 200);   /* 根がらみ */
+          lv.forEach(function(zz, k){
+            var cx = (i0[0] + i1[0] + o0[0] + o1[0]) / 4, cy = (i0[1] + i1[1] + o0[1] + o1[1]) / 4;   /* 踏み板（内と外の支柱の間） */
+            sotoBox(PK, [cx, cy, zz - 20], [((i1[0] - i0[0]) + (o1[0] - o0[0])) / 4, ((i1[1] - i0[1]) + (o1[1] - o0[1])) / 4, 0], [((o0[0] - i0[0]) + (o1[0] - i1[0])) / 4 * .96, ((o0[1] - i0[1]) + (o1[1] - i1[1])) / 4 * .96, 0], [0, 0, 20]);
+            rail(o0, o1, zz + 450); rail(o0, o1, zz + 900);   /* 外の手すり（中さんと上さん） */
+            if (k === lv.length - 1) rail(i0, i1, zz + 900);   /* いちばん上は内側にも */
+            if ((j + k) % 2 === 0) sotoPipe(PI, [o0[0], o0[1], zz - lift + (k === 0 ? 300 : 0)], [o1[0], o1[1], zz], 20);   /* 筋交い（外の面） */
+            rail(i0, o0, zz - 30);   /* 腕木（内と外をつなぐ） */
+          });
+          if (sp.sheet){ var nx = o0[0] - i0[0], ny = o0[1] - i0[1], nl = Math.hypot(nx, ny) || 1, ox = nx / nl * 50, oy = ny / nl * 50;   /* 養生シート：外の面の少し外 */
+            PS.push([o0[0] + ox, o0[1] + oy, z0 + 250, o1[0] + ox, o1[1] + oy, zt - 40, Math.hypot(o1[0] - o0[0], o1[1] - o0[1])]); }
+        }
+        if (!pa.closed && i === segs - 1){ pole(a1); pole(b1); lv.forEach(function(zz){ rail(a1, b1, zz - 30); rail(a1, b1, zz + 900); }); }   /* 端の支柱と、妻側（端）の手すり */
+        if (!pa.closed && i === 0) lv.forEach(function(zz){ rail(a0, b0, zz + 900); });
+      }
+    });
+    var Gp = new T.Group(); Gp.name = "soto-ashi";
+    var mesh = function(P, mat, nm){ if (!P.length) return; var g = new T.BufferGeometry(); g.setAttribute("position", new T.Float32BufferAttribute(P, 3)); g.computeVertexNormals(); var m = new T.Mesh(g, mat); m.name = nm; m.castShadow = false; m.receiveShadow = false; Gp.add(m); };
+    if (!SOTO.ashM) SOTO.ashM = {
+      pipe: new T.MeshStandardMaterial({ color: 0xC4CAD0, roughness: .36, metalness: .55, side: T.DoubleSide }),
+      plank: new T.MeshStandardMaterial({ color: 0x858D95, roughness: .6, metalness: .4, side: T.DoubleSide }),
+      jack: new T.MeshStandardMaterial({ color: 0x5B6066, roughness: .5, metalness: .5, side: T.DoubleSide }) };
+    mesh(PI, SOTO.ashM.pipe, "ashi-pipe"); mesh(PK, SOTO.ashM.plank, "ashi-plank"); mesh(PJ, SOTO.ashM.jack, "ashi-jack");
+    if (PS.length){   /* 養生シート：1.8m ごとの継ぎ目と、細かい目のある白い半透明（メッシュ）。防音はねずみ色でほぼ見えない */
+      var SP = [], SU = [];
+      PS.forEach(function(r){ var a = [r[0], r[1], r[2]], b = [r[3], r[4], r[2]], c = [r[3], r[4], r[5]], d = [r[0], r[1], r[5]], u1 = r[6] / 1800, v0 = r[2] / 1800, v1 = r[5] / 1800;
+        [[a, 0, v0], [b, u1, v0], [c, u1, v1], [a, 0, v0], [c, u1, v1], [d, 0, v1]].forEach(function(x){ SP.push(x[0][0] * K, x[0][2] * K, x[0][1] * K); SU.push(x[1], x[2]); }); });
+      var gs = new T.BufferGeometry(); gs.setAttribute("position", new T.Float32BufferAttribute(SP, 3)); gs.setAttribute("uv", new T.Float32BufferAttribute(SU, 2)); gs.computeVertexNormals();
+      if (!SOTO.ashTx){ var cv = document.createElement("canvas"); cv.width = cv.height = 128; var cg = cv.getContext("2d");
+        cg.fillStyle = "rgba(238,242,245,.58)"; cg.fillRect(0, 0, 128, 128); cg.strokeStyle = "rgba(255,255,255,.4)"; cg.lineWidth = 1;
+        for (var gi = 0; gi < 128; gi += 4){ cg.beginPath(); cg.moveTo(gi + .5, 0); cg.lineTo(gi + .5, 128); cg.stroke(); cg.beginPath(); cg.moveTo(0, gi + .5); cg.lineTo(128, gi + .5); cg.stroke(); }
+        cg.strokeStyle = "rgba(176,186,194,.9)"; cg.lineWidth = 3; cg.strokeRect(1.5, 1.5, 125, 125);
+        SOTO.ashTx = new T.CanvasTexture(cv); SOTO.ashTx.wrapS = SOTO.ashTx.wrapT = T.RepeatWrapping; }
+      var mt = sp.sheet === "sound" ? new T.MeshStandardMaterial({ color: 0x9AA1A7, roughness: .9, metalness: 0, transparent: true, opacity: .93, side: T.DoubleSide, depthWrite: false })
+                                    : new T.MeshStandardMaterial({ color: 0xFFFFFF, map: SOTO.ashTx, roughness: .95, metalness: 0, transparent: true, side: T.DoubleSide, depthWrite: false });
+      var ms = new T.Mesh(gs, mt); ms.name = "ashi-sheet"; ms.renderOrder = 6; Gp.add(ms);
+    }
+    scene.add(Gp); SOTO.AH = Gp;
+    try { if (typeof OUTG !== "undefined" && OUTG) Gp.visible = OUTG.visible; } catch(e){}
+  }
   function sotoMarks(){
+    try { sotoAshi((SOTO.mark && sotoOn() && MODEL && !(MODEL.fi > 0)) ? SOTO.mark.ashi || null : null); } catch(e){ warn("足場を作れませんでした", e); }
     if (SOTO.H){ if (scene) scene.remove(SOTO.H); SOTO.H.traverse(function(o){ if (o.geometry) try { o.geometry.dispose(); } catch(e){} }); SOTO.H = null; }
     if (!scene || !T || !MODEL || !sotoOn() || !SOTO.mark) return;
     var by = Object.create(null), put = function(col, op, nd){ var k = col + ":" + op + (nd ? ":nd" : ""); return (by[k] || (by[k] = { col: col, op: op, nd: !!nd, P: [] })).P; };

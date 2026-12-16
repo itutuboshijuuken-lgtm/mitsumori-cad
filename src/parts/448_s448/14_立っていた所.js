@@ -156,6 +156,7 @@
     }
     if (OUTG.visible !== on) OUTG.visible = on;
     if (SOTO.H && SOTO.H.visible !== on) SOTO.H.visible = on;   /* CAD-1156：家の中にいる間は、外の面の色も描かない */
+    if (SOTO.AH && SOTO.AH.visible !== on) SOTO.AH.visible = on;   /* CAD-1163：足場も */
   }
   /* 触った場所を知らせる口（Fable の作業番号 689）。Opus の「触って候補」（候補の表 KOHO・候補の帯・置いた記録・見積へのつなぎ）が使う。
      hitOf＝画面の点 → 触った場所。どれにも sx・sy（画面の点）と view（eye／top）。

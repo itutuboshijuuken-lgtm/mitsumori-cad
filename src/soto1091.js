@@ -37,7 +37,7 @@ var WORKS = {
 WORKS.hana = WORKS.hafu;
 var COK = [ { w: "uchi", n: "打ち替え", c: C_COK }, { w: "mashi", n: "増し打ち", c: C_COK } ];
 var ROOFNOW = [ ["kawara", "瓦"], ["cement", "セメント瓦"], ["slate", "スレート"], ["metal", "金属"] ];
-var BAR = null, ON = false, GEO = null, PT = null, BUSY = false, TM = 0, PRICE = null, CARD = null, TR = null, FLASH = null;
+var BAR = null, ON = false, GEO = null, PT = null, BUSY = false, TM = 0, PRICE = null, CARD = null, TR = null, FLASH = null, ASH3D = null;
 
 function S_(){ return (typeof S !== "undefined" && S) ? S : null; }
 function R3(){ return G.RITTAI || null; }
@@ -258,15 +258,15 @@ function qty(){
   var area = function(L){ var A = 0, W = 0, Ls = 0; L.forEach(function(f){ A += f.L * f.hEst / 1e6; W += f.winA; Ls += f.L / 1000; }); return { n: L.length, gross: A, win: Math.min(W, A), net: Math.max(0, A - W), len: Ls }; };
   var cl = function(L){ var s = 0; L.forEach(function(f){ s += (Math.max(1, Math.round(f.L / 3030)) + 1) * f.hEst / 1000 + f.winP; }); return s; };   /* 縦の目地（約3mごと＋両端）＋窓まわり */
   q.nuri = area(q.kabe.nuri); q.hari = area(q.kabe.hari); q.kasane = area(q.kabe.kasane); q.uchiLen = cl(q.cok.uchi); q.mashiLen = cl(q.cok.mashi);
-  q.any = Object.keys(flags).length; q.H = zmax === null ? 0 : (zmax - GLV) / 1000;
+  q.any = Object.keys(flags).length; q.H = zmax === null ? 0 : (zmax - GLV) / 1000; q.zmax = zmax;
   /* 足場：選んだ物をまとめて1回。階ごとの輪で、工事のある辺（上下の階の同じ側も含む）の長さがいちばん長い輪で数える */
   var best = null, fls = {}; GEO.faces.forEach(function(f){ (fls[f.fl] = fls[f.fl] || []).push(f); });
   Object.keys(fls).forEach(function(k){
     var Rg = fls[k], flag = Rg.map(function(f){ return !!(flags[f.id] || (f.above && flags[f.above]) || GEO.faces.some(function(h){ return h.above === f.id && flags[h.id]; })); });
     var L = 0, runs = 0, all = flag.length > 0 && flag.every(Boolean); flag.forEach(function(v, i){ if (v){ L += Rg[i].L / 1000; if (!flag[(i + flag.length - 1) % flag.length]) runs++; } });
-    if (L > 0 && (!best || L > best.L)) best = { L: L, runs: Math.max(1, runs), all: all };
+    if (L > 0 && (!best || L > best.L)) best = { L: L, runs: Math.max(1, runs), all: all, k: +k, flag: flag, faces: Rg };
   });
-  q.ashL = best ? best.L + (best.all ? 7.2 : 1.8 * best.runs) : 0; q.ashA = best ? q.ashL * (q.H + 1) : 0;
+  q.ashL = best ? best.L + (best.all ? 7.2 : 1.8 * best.runs) : 0; q.ashA = best ? q.ashL * (q.H + 1) : 0; q.best = best;
   return q;
 }
 
@@ -318,6 +318,7 @@ function marksOf(){
     if (TR && TR.u0 != null){ var w4 = wk(cp.kind, CARD.w) || { c: C_KAE }; M.hl.push({ c: 0xFFC400, o: .45, q: quadsOf(cp, 0, cp.L, 4) }); M.hl.push({ c: w4.c, o: .95, q: quadsOf(cp, Math.min(TR.u0, TR.u1), Math.max(TR.u0, TR.u1), 9) }); }
     else M.hl.push({ c: 0xFFC400, o: cp.kind === "kabe" || cp.kind === "yane" ? .35 : .92, q: hlQuads(cp) });
   }
+  M.ashi = ASH3D;   /* 立体の足場（見積の足場と同じ所） */
   if (FLASH) FLASH.forEach(function(k){ var p = PT.by[k]; if (p) M.hl.push({ c: 0xFFC400, o: p.kind === "kabe" || p.kind === "yane" ? .35 : .92, q: hlQuads(p) }); });
   return M;
 }
@@ -331,7 +332,36 @@ function showMarks(){ try { var r = R3(); if (r && r.soto) r.soto.mark(marksOf()
 function push3d(){
   var o = st(); if (!R3() || !o) return;
   GEO = feed(); if (!GEO) return; migrate(o); prune(o);
+  try { ASH3D = ash3dOf(qty(), o); } catch(e){ ASH3D = null; }
   showMarks();
+}
+/* CAD-1163（翔伍 12/16「足場も現場にかかってる様に本物ぽく出して欲しいのに」）：見積の足場と同じ所・同じ高さに、立体の足場を出す。
+   輪：見積の足場と同じ輪（工事のある辺の長さがいちばん長い階の外形）。工事のある辺だけ（ぜんぶなら1周）、端は900mm延ばす（見積の「端の分」と同じ）。
+   離れ：軒の出をよけて、壁から（軒の出＋120mm、400〜800mm）。幅：くさび式600・枠組900。高さ：いちばん高い工事の所＋上乗せ（足場の設定、無ければ1m）。
+   段：くさび式1.9m（足場屋さん向けは1.8m）・枠組1.7m。養生シート：足場の設定のまま（メッシュ／防音）。 */
+function ash3dOf(q, o){
+  var s = S_(); if (!s || !q || !q.best || !o || o.ashi === false || !(q.ashA > 0) || q.zmax === null) return null;
+  var fl = null; floorsOf().forEach(function(x){ if (x.k === q.best.k) fl = x; }); if (!fl || !fl.P || fl.P.length < 3) return null;
+  var P = fl.P, n = P.length, N = [], i, fe = [];
+  for (i = 0; i < n; i++){ var a = P[i], b = P[(i + 1) % n], L = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1, nv = [(b[1] - a[1]) / L, -(b[0] - a[0]) / L]; if (inP((a[0] + b[0]) / 2 + nv[0] * 25, (a[1] + b[1]) / 2 + nv[1] * 25, P)) nv = [-nv[0], -nv[1]]; N.push(nv); fe.push(null); }
+  q.best.faces.forEach(function(f, j){ if (f.i >= 0 && f.i < n) fe[f.i] = !!q.best.flag[j]; });
+  for (i = 0; i < n; i++) if (fe[i] === null) fe[i] = !!fe[(i + n - 1) % n];   /* 短い辺（面にならない）は前の辺に合わせる */
+  var off = function(d){ var O = []; for (var j = 0; j < n; j++){ var n1 = N[(j + n - 1) % n], n2 = N[j], k = d / Math.max(.2, 1 + n1[0] * n2[0] + n1[1] * n2[1]); O.push([Math.round(P[j][0] + (n1[0] + n2[0]) * k), Math.round(P[j][1] + (n1[1] + n2[1]) * k)]); } return O; };
+  var rp = PT && PT.r && PT.r.prm, ov = rp ? Math.max(+rp.noki || 0, +rp.keraba || 0) : 0, din = Math.min(800, Math.max(400, ov + 120)), waku = s.ashK === "waku", W = waku ? 900 : 600;
+  var I = off(din), Ou = off(din + W), paths = [];
+  if (fe.every(Boolean)) paths.push({ a: I, b: Ou, closed: 1 });
+  else {
+    var u = fe.indexOf(false);
+    for (var c = 1; c <= n; c++){ var e0 = (u + c) % n; if (!fe[e0] || fe[(e0 + n - 1) % n]) continue;   /* 工事のある辺の続きの、始めの辺 */
+      var e1 = e0; while (fe[(e1 + 1) % n] && (e1 + 1) % n !== e0) e1 = (e1 + 1) % n;
+      var A = [], B = [], j2 = e0; while (true){ A.push(I[j2]); B.push(Ou[j2]); if (j2 === (e1 + 1) % n) break; j2 = (j2 + 1) % n; }
+      var ext = function(L2, k1, k2){ var p1 = L2[k1], p2 = L2[k2], d = Math.hypot(p1[0] - p2[0], p1[1] - p2[1]) || 1; L2[k1] = [Math.round(p1[0] + (p1[0] - p2[0]) / d * 900), Math.round(p1[1] + (p1[1] - p2[1]) / d * 900)]; };   /* 端を900mm延ばす */
+      ext(A, 0, 1); ext(B, 0, 1); ext(A, A.length - 1, A.length - 2); ext(B, B.length - 1, B.length - 2);
+      paths.push({ a: A, b: B, closed: 0 }); }
+  }
+  if (!paths.length) return null;
+  var up = s.ashUp == null ? 1000 : +s.ashUp, sh = s.ashSheet === true ? "mesh" : (s.ashSheet || "");
+  return { paths: paths, z0: GLV, zw: Math.round(q.zmax), zt: Math.round(q.zmax + (up > 0 ? up : 1000)), lift: waku ? 1700 : (s.ashPro ? 1800 : 1900), W: W, waku: waku ? 1 : 0, sheet: sh };
 }
 
 /* ---------- 変えた時 ---------- */
@@ -341,6 +371,7 @@ function commit(){
   BUSY = true;
   try {
     var q = qty(); syncExtras(q, o);
+    try { ASH3D = ash3dOf(q, o); } catch(e){ ASH3D = null; }
     try { save(); } catch(e){}
     try { if (typeof drawExtras === "function" && document.getElementById("exList")) drawExtras(); } catch(e){}
     showMarks(); paint();
