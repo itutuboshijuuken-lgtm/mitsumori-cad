@@ -60302,6 +60302,44 @@ body #st2 #zRow button:is(#zUndoBtn,#zRedoBtn):disabled{opacity:.6}
       var r2 = mk("div", "display:flex;gap:6px;width:100%"); btn(r2, "家じゅうの巾木を選ぶ", GRY + ";flex:1 1 0", function(){ closeBand(); ZOU935.open("habaki", function(){ try { RITTAI.sync(); } catch(e){} }); }); b.appendChild(r2);
     });
   }
+  /* ===== CAD-1167：通路にドア（翔伍 12/16「ここにドア付けたいのに違うところにつくしかできない」→「そういうことです」）=====
+     床を触った所から、縦・横に壁を探し、両側に向かい合う壁がある細い所（壁の面と面の間 650〜1750＝芯 910〜1,820 の廊下・ホール。部屋の名前が階段・廊下・ホール・通路・玄関の所だけ）を通路とみる。
+     ［＋ ここにドア］＝両側の壁の芯から芯まで間仕切りを入れて（平面図で間仕切りをなぞった時と同じ計算）、その真ん中に、いつものドアを選ぶ流れ（KAKU2.choose）。
+     リフォームでは足した間仕切りは「新しく作る壁」にする（見積に入る）。戻すで戻せる */
+  function gap1167(h){
+    if (h.name && !/階段|廊下|ろうか|ホール|通路|玄関|土間/.test(h.name)) return null;   /* 通路（階段・廊下・ホール・玄関）だけ。部屋の中には出さない */
+    var p = null; try { p = ptOf(h); } catch(e){} if (!p || !isFinite(p[0]) || !isFinite(p[1])) return null;
+    var m = null; try { m = MADO.read(); } catch(e){} var W = (m && m.walls) || []; if (!W.length) return null;
+    var best = null;
+    [[1, 0], [0, 1]].forEach(function(dv){
+      var hit = [null, null];
+      W.forEach(function(w){ if (!w || !w.a || !(w.len > 0) || w.state === "remove") return;
+        if (Math.abs(w.ux * dv[0] + w.uy * dv[1]) > .1) return;   /* 線の向きに直角な壁だけ */
+        var den = dv[0] * w.uy - dv[1] * w.ux; if (Math.abs(den) < 1e-9) return;
+        var ax = w.a[0] - p[0], ay = w.a[1] - p[1], t = (ax * w.uy - ay * w.ux) / den, s2 = (ax * dv[1] - ay * dv[0]) / den;
+        if (s2 < -5 || s2 > w.len + 5) return; var k = t > 0 ? 0 : 1, d = Math.abs(t);
+        if (!hit[k] || d < hit[k].d) hit[k] = { d: d, th: w.th || 120 }; });
+      if (!hit[0] || !hit[1]) return;
+      var cc = hit[0].d + hit[1].d, inW = cc - hit[0].th / 2 - hit[1].th / 2;
+      if (inW < 650 || inW > 1750) return;   /* 廊下・ホール（芯 1,820 まで）。それより広いのは部屋なので出さない */
+      if (!best || cc < best.cc) best = { cc: cc, inW: inW, a: [p[0] + dv[0] * hit[0].d, p[1] + dv[1] * hit[0].d], b: [p[0] - dv[0] * hit[1].d, p[1] - dv[1] * hit[1].d] };
+    });
+    return best;
+  }
+  function gapDoor1167(h, g){
+    if (!window.KAKU2 || !KAKU2.choose || !KAKU2.state().usable){ say("ドアを付けるのは、平面図から立体を開いた時だけです"); return; }
+    var f = null; try { f = HB.__pdFinish127; } catch(e){} if (typeof f !== "function"){ say("間仕切りを入れる部品が見つかりません"); return; }
+    var n0 = (S.parts2D || []).length, P = [], i;
+    for (i = 0; i <= 8; i++) P.push([g.a[0] + (g.b[0] - g.a[0]) * i / 8, g.a[1] + (g.b[1] - g.a[1]) * i / 8]);
+    HB.__pdNear1057 = 110; try { f(P); } catch(e){ try { console.warn("CAD-1167", e); } catch(x){} } HB.__pdNear1057 = 0;
+    var add = (S.parts2D || []).slice(n0); if (!add.length){ say("ここには壁を入れられませんでした"); return; }
+    add.forEach(function(q){ if (!q.state) q.state = "new"; }); try { save(); } catch(e){}
+    var c = [(g.a[0] + g.b[0]) / 2, (g.a[1] + g.b[1]) / 2];
+    closeBand(); try { if (typeof drawPlan === "function") drawPlan(); } catch(e){} try { RITTAI.sync(); } catch(e){}
+    want3d = true; setTimeout(function(){ try { KAKU2.choose({ where: "part", room: h.name || "", p: c }); } catch(e){ say("ドアを選ぶ画面を開けませんでした"); } }, 60);
+    say("通路を壁でふさぎました。ドアを選んでください（戻すで戻せます）");
+  }
+  window.__gap1167 = { gap: gap1167, door: gapDoor1167 };   /* 検査用 */
   function cands(h, tray){   /* CAD-847：平面図と同じ並び（見出し：この〇〇に付ける［＋付ける］／この〇〇を直す）。［付ける］の並びは、押す＝青い印の所・引っぱる＝離した所 */
     var where = h.kind, nm = W(where), ub47 = !!(h.room && window.isUbRoom1147 && isUbRoom1147(h.room));   /* CAD-1148：ユニットバスの中（翔伍 12/15「風呂でもできてしまうよ」） */
     if (where === "wall" && !tray && h.sw && isFinite(h.z) && (h.ksm || (isFinite(h.ksz) && Math.abs(h.z - h.ksz) <= 160))){ ksm1151(h); return; }   /* CAD-1151：吹き抜けの壁の、2階の床の高さ（胴見切りの所）を触った */
@@ -60333,6 +60371,7 @@ body #st2 #zRow button:is(#zUndoBtn,#zRedoBtn):disabled{opacity:.6}
       }
       b.appendChild(mk("div", "font-size:11px;font-weight:700;color:var(--sub,#5B6673)", "この" + nm + "に付ける"));
       var pb = document.createElement("button"); pb.type = "button"; pb.className = "p847put"; var mc869 = window.RITTAI && RITTAI.myCol ? RITTAI.myCol() : null; pb.innerHTML = '＋ 付ける<span style="font-size:11.5px;font-weight:700;color:' + (mc869 ? mc869.c : "#2563B0") + ';margin-left:6px">■ ' + (mc869 ? mc869.n + "の" : "青い") + '印の所</span>'; pb.onclick = function(){ cands(h, true); }; b.appendChild(pb);
+      if (where === "floor" && !ub47){ var gp67 = gap1167(h); if (gp67){ var gb = document.createElement("button"); gb.type = "button"; gb.className = "p847put"; gb.style.marginTop = "6px"; gb.innerHTML = '＋ ここにドア<span style="font-size:11.5px;font-weight:700;color:var(--sub,#5B6673);margin-left:6px">通路を壁でふさいで付ける（幅 ' + Math.round(gp67.inW).toLocaleString("ja-JP") + '）</span>'; gb.onclick = function(){ gapDoor1167(h, gp67); }; b.appendChild(gb); } }   /* CAD-1167 */
       if (ub47){ b.appendChild(mk("div", "font-size:12px;line-height:1.45;color:var(--sub,#5B6673);background:#F3F5F8;border-radius:8px;padding:6px 8px", "ユニットバスの中は、メーカーのパネル（壁・天井・床）です。仕上げ・巾木・回り縁・間接照明は付けられません（手すり・タオル掛けは［＋付ける］から）")); return; }   /* CAD-1148：直す物（仕上げ・巾木・回り縁・間接照明）は出さず、理由を出す */
       var fx = mk("div", "display:flex;gap:6px;align-items:center;width:100%"), nfx = 0;
       if (where === "ceil" && window.WCAT828 && WCAT828.pick){ nfx++; btn(fx, "仕上げ", GRY + ";flex:1 1 0", function(){ var pt = ptOf(h); closeBand(); ceilFin839(pt, h.name || ""); }); }   /* CAD-839：天井の仕上げ */
@@ -69059,7 +69098,7 @@ window.AREA816 = { get: function(){
 <script id="upd855">
 /* CAD-855：新しい版へ自動で切り替える。公開のたびに、この番号と version.json の番号をそろえる */
 (function(){
-  var V = "CAD-1166", K = "cadUpd855";
+  var V = "CAD-1167", K = "cadUpd855";
   window.APP_VER = V;
   function num(v){ var m = String(v || "").match(/(\d+)/); return m ? +m[1] : 0; }
   function go(v){ try { if (typeof save === "function") save(); } catch(e){} try { sessionStorage.setItem(K, v); } catch(e){} var c = ""; try { c = new URLSearchParams(location.search).get("cat") || ""; } catch(e){} location.replace(location.pathname + "?v=" + encodeURIComponent(v) + (c ? "&cat=" + encodeURIComponent(c) : "") + location.hash); }
