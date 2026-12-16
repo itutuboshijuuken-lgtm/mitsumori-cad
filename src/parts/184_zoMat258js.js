@@ -32,7 +32,7 @@
     h+=row837("回り縁","rfMawari",[[1,"回す"],[0,"回さない（突きつけ）"]],s.rfMawari?1:0,"天井と壁の取り合いに回す見切り");
     if(exp837()){
       h+=row837("天井下地の種類","ceilFrame",[["wood","木下地（野縁）"],["lgs","LGS（軽鉄）"]],s.ceilFrame==="lgs"?"lgs":"wood");
-      if(s.ceilFrame!=="lgs"){ h+=row837("野縁の材","tenjoSec",[[30,"30×45（標準）"],[36,"36×45"]],s.tenjoSec===36?36:30);
+      if(s.ceilFrame!=="lgs"){ h+=row837("野縁の材","tenjoSec",[[36,"36×45（標準）"],[30,"30×45"]],s.tenjoSec===30?30:36);
         h+=row837("野縁の流し方","ceilKata",[["tante","短手に流す"],["chote","長手に流す"]],s.ceilKata==="chote"?"chote":"tante"); }
       h+=row837("天井ボードの割り付け","bdLay952",[["shin","芯割り"],["mamono","真物スタート"]],s.bdLay952==="mamono"?"mamono":"shin","芯割り＝通り芯で割って両端が同じ。真物スタート＝い・1の通り芯から真物");
     }

@@ -29,7 +29,7 @@ const SASH = [
 ];
 const MEMBERS = [
   ["dodai", "土台", "105角"], ["obiki", "大引", "105角"], ["hashira", "柱", "105角"], ["mabashira", "間柱", ""], ["suji", "筋交い", "45×105"],
-  ["keta", "桁・胴差", ""], ["hari", "小屋梁", ""], ["tsuka", "小屋束", ""], ["moya", "母屋・棟木", ""], ["taruki", "垂木", "45×60"], ["hafu", "破風・鼻隠し", "24×180"], ["sumigi", "隅木", "105×150"], ["yukabari", "2階床梁", ""], ["tenjo", "天井下地（野縁・野縁受け・吊木）", "30×45"]
+  ["keta", "桁・胴差", ""], ["hari", "小屋梁", ""], ["tsuka", "小屋束", ""], ["moya", "母屋・棟木", ""], ["taruki", "垂木", "45×60"], ["hafu", "破風・鼻隠し", "24×180"], ["sumigi", "隅木", "105×150"], ["yukabari", "2階床梁", ""], ["tenjo", "天井下地（野縁・野縁受け・吊木）", "36×45"]
 ];
 const GBW = ["石膏ボード 9.5", "石膏ボード 12.5", "石膏ボード 15", "強化石膏ボード 12.5", "強化石膏ボード 15", "シージングボード 9.5", "シージングボード 12.5", "ラワン合板 5.5", "ラワン合板 9", "ラワン合板 12"];
 const GBC = ["石膏ボード 9.5", "石膏ボード 12.5", "強化石膏ボード 12.5", "強化石膏ボード 15", "ケイカル板 6"];
@@ -211,7 +211,7 @@ segBind("[data-rfcc]", "rfCeilCur", v => v, drawSpec);
   chipsOf($("gbW"), GBW, "gbW"); chipsOf($("gbC"), GBC, "gbC");
   const chipsN = (el, list, key, def) => { if (!el) return; el.innerHTML = list.map(v => `<button data-v="${v}" aria-pressed="${(S[key] == null ? def : S[key]) === v}" type="button">${v}mm</button>`).join(""); el.querySelectorAll("button").forEach(b => b.onclick = () => { S[key] = +b.dataset.v; save(); drawSpec(); }); };
   chipsN($("flBaseT"), [9, 12, 15], "rfFloorBaseT", 12); chipsN($("lamiT"), [2, 3.2, 5.5], "lamiT", 5.5);
-  { const el = $("tenjoSec"); if (el){ el.innerHTML = [[30, "30×45（標準）"], [36, "36×45"]].map(([v, n]) => `<button data-v="${v}" aria-pressed="${(S.tenjoSec === 36 ? 36 : 30) === v}" type="button">${n}</button>`).join(""); el.querySelectorAll("button").forEach(b => b.onclick = () => { S.tenjoSec = +b.dataset.v; save(); drawSpec(); }); } }
+  { const el = $("tenjoSec"); if (el){ el.innerHTML = [[36, "36×45（標準）"], [30, "30×45"]].map(([v, n]) => `<button data-v="${v}" aria-pressed="${(S.tenjoSec === 30 ? 30 : 36) === v}" type="button">${n}</button>`).join(""); el.querySelectorAll("button").forEach(b => b.onclick = () => { S.tenjoSec = +b.dataset.v; save(); drawSpec(); }); } }
   { const el = $("ceilKata"); if (el){ el.innerHTML = [["tante", "野縁は短手に流す"], ["chote", "野縁は長手に流す"]].map(([v, n]) => `<button data-v="${v}" aria-pressed="${(S.ceilKata === "chote" ? "chote" : "tante") === v}" type="button">${n}</button>`).join(""); el.querySelectorAll("button").forEach(b => b.onclick = () => { S.ceilKata = b.dataset.v; try { localStorage.setItem("gosei-ceilkata-v1", b.dataset.v); } catch(e){} save(); drawSpec(); }); } }
   { const el = $("ceilFrame"); if (el){ el.innerHTML = [["wood", "木下地（野縁）"], ["lgs", "LGS（軽鉄）"]].map(([v, n]) => `<button data-v="${v}" aria-pressed="${(S.ceilFrame === "lgs" ? "lgs" : "wood") === v}" type="button">${n}</button>`).join(""); el.querySelectorAll("button").forEach(b => b.onclick = () => { S.ceilFrame = b.dataset.v; save(); drawSpec(); }); } }
   const chipsKV = (id, opts, key, def) => { const el = $(id); if (!el) return; el.innerHTML = opts.map(([v, n]) => `<button data-v="${v}" aria-pressed="${(S[key] || def) === v}" type="button">${n}</button>`).join(""); el.querySelectorAll("button").forEach(b => b.onclick = () => { S[key] = b.dataset.v; save(); drawSpec(); }); };

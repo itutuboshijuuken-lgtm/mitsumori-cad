@@ -130,7 +130,7 @@
     { id: "ceilFrame", tab: "天井", pro: true, show: ceilDeep, t: "天井の下地", get: function(){ return S.ceilFrame === "lgs" ? "lgs" : "wood"; },
       opts: function(){ return [["wood", "木（野縁）"], ["lgs", "LGS（軽鉄）", pw("lgsCeil")]]; }, set: function(v){ setS("ceilFrame", v); } },
     { id: "tenjoSec", tab: "天井", pro: true, show: function(){ return ceilDeep() && ceilWood(); }, t: "野縁の太さ", sub: "縁・野縁受け・吊木も同じ材", get: function(){ return tjA840() + "x" + tjB840(); },
-      opts: function(){ return [["30x45", "30×45"], ["36x45", "36×45"]].map(function(o){ var a = o[0].split("x"); return [o[0], o[1], plm("tenjo", +a[0], +a[1])]; }); },
+      opts: function(){ return [["36x45", "36×45"], ["30x45", "30×45"]].map(function(o){ var a = o[0].split("x"); return [o[0], o[1], plm("tenjo", +a[0], +a[1])]; }); },
       set: function(v){ var a = v.split("x"); try { pushUndo(); } catch(e){} S.tenjoSec = +a[0]; if (+a[1] === 45) delete S.tenjoSecB; else S.tenjoSecB = +a[1]; after(); }, add: { kind: "lumber", key: "tenjoSec", sp: "tenjo" } },
     { id: "ceilKata", tab: "天井", pro: true, show: function(){ return ceilDeep() && ceilWood(); }, t: "野縁の流し方", get: function(){ return S.ceilKata === "chote" ? "chote" : "tante"; },
       opts: function(){ return [["tante", "短手に流す"], ["chote", "長手に流す"]]; }, set: function(v){ try { localStorage.setItem("gosei-ceilkata-v1", v); } catch(e){} setS("ceilKata", v); } },

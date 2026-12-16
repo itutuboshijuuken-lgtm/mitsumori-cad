@@ -1916,7 +1916,7 @@ function mabaThinP(){ return [30, mabaSecP()[1]]; }
    2階建の2階の天井とリフォームは今まで通り S.gbC。f＝階（1・2） */
 function gbCf1186(f){ if (S.mode === "zo" && (+f || 1) === 1) return S.gbC1 || "強化石膏ボード 12.5"; return S.gbC || "石膏ボード 9.5"; }
 function gbCcur1186(){ return gbCf1186((S.fi || 0) > 0 ? 2 : 1); }
-function tjA840(){ const v = +S.tenjoSec; return v >= 15 && v <= 120 ? v : 30; }   /* CAD-1186（翔伍 12/16「野縁は30×45」）：基本を30×45に */
+function tjA840(){ const v = +S.tenjoSec; return v >= 15 && v <= 120 ? v : 36; }   /* CAD-1188（翔伍 12/16「やっぱ基本36×45にしよう」）：野縁の基本は36×45 */
 function tjB840(){ const v = +S.tenjoSecB; return v >= 15 && v <= 120 ? v : 45; }
 function jsB840(){ const v = +S.joistSec; return v >= 30 && v <= 150 ? v : 45; }
 function gbParse(s){ if (/ケイカル板/.test(s)){ const m = s.match(/([\d.]+)/); return ["ケイカル板", m ? +m[1] : 6]; } if (/シージングボード/.test(s)){ const m = s.match(/([\d.]+)/); return ["シージングボード", m ? +m[1] : 9.5]; } if (/ラワン合板/.test(s)){ const m = s.match(/([\d.]+)/); return ["ラワン合板", m ? +m[1] : 5.5]; } if (/Mクロス/.test(s)){ const m = s.match(/([\d.]+)/); return ["Mクロス", m ? +m[1] : 9.5]; } const m = s.match(/(強化)?石膏ボード\s*([\d.]+)/); return [m && m[1] ? "強化石膏ボード" : "石膏ボード", m ? +m[2] : 12.5]; }
