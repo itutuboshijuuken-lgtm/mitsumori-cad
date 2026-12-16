@@ -959,7 +959,7 @@ function calc00(){
           floorFin(e.a, "和室 ");
         }
         if (e.wa > 0){
-          lum("tenjo", "大壁 胴縁", 30, 45, Array(Math.ceil(e.wa / 0.455 / 3.9 * 1.1)).fill(4000), "30×45・455間隔", false);
+          lum("tenjo", "大壁 胴縁", 30, 45, Array(Math.ceil(e.wa / 0.455 / 3.9 * 1.1)).fill(4000), "30×45・柱の上に横に打つ・455間隔", false);   /* CAD-1187（翔伍 12/16「真壁を大壁にする時、基本は横に打つ」） */
           sheet("石膏ボード", 12.5, "大壁 石膏ボード 12.5", 910, 1820, Math.ceil(e.wa / 1.6562 * 1.05), `${fmt(e.wa, 1)}㎡`);
           work("clothNew", "大壁 クロス", e.wa, "㎡");
         }
