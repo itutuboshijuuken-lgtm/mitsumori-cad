@@ -139,7 +139,8 @@
     hit: function(cx, cy){ return hitOf(cx, cy); },                 /* 画面の点（clientX・clientY）→ 触った場所 */
     mark: function(hit, w, h){ return markAt(hit, w, h); },         /* 触った所に青い印。null で消す */
     bar: function(node){ return barSet(node); },                    /* 帯を、下のボタンの列のすぐ上に差し込む（絵は縮む）。null で外す。とじた時も外れる */
-    button: function(key, label, fn){ return btnSet(String(key), label, fn); },   /* 下のボタンの列に、ボタンを1つ足す。label を null で外す */
+    button: function(key, label, fn){ return btnSet(String(key), label, fn); },
+    ptGet: function(){ if (!R || !scene || !cam || !V || !V.open) return null; try { place(); cam.updateMatrixWorld(true); } catch(e){} return { R: R, scene: scene, cam: cam, night: !!(KN1140 && KN1140.on), out: !!(SOTO && SOTO.out) }; },   /* CAD-1154：［綺麗に撮る］が今の立体（場面・目）をそのまま借りる口。中は変えない */   /* 下のボタンの列に、ボタンを1つ足す。label を null で外す */
     watch: function(fn){ if (typeof fn === "function" && WATCH.indexOf(fn) < 0) WATCH.push(fn); return WATCH.length; },   /* 立体を開いた時 fn("open")・とじた時 fn("close") */
     mats: function(nx, ny){ return tatamiCells(nx, ny).map(function(m){ return m.slice(); }); },   /* 検査用（Fable 690）：畳の敷き方（半畳のます目 nx×ny） */
     dragLook: function(){ return !noDrag(); },   /* 検査用（Fable 692）：絵をなぞって見回せる状態か */
