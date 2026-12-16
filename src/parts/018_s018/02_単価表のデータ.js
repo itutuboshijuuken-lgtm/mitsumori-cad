@@ -811,12 +811,24 @@ function danMat266(){ return S.dan266 && S.danFMat === "fuku" ? "fuku" : "xps"; 
    旭ファイバーグラス 規格表 2025年11月版（設計価格・税抜・円/坪）。仕様で商品を選んだ時、単価を自分で入れていなければ 設計価格÷3.3058×掛率 で㎡単価 */
 const DANCAT1184 = {
   acria_w: ["アクリアネクスト 14K 105mm", 8180], acria_wa: ["アクリアネクストα 20K 105mm", 12240], acria_wool: ["アクリアウールα 20K 105mm", 10500],
-  acria_c: ["アクリアマット 14K 155mm", 11350], acria_ca: ["アクリアマットα 20K 155mm", 16560], acria_f: ["アクリアUボードピンレスα 36K 105mm", 17520]
+  acria_c: ["アクリアマット 14K 155mm", 11350], acria_ca: ["アクリアマットα 20K 155mm", 16560], acria_f: ["アクリアUボードピンレスα 36K 105mm", 17520],
+  /* CAD-1185（翔伍 12/16「まだロックウールとかもないんじゃない」）：[名前, 値段, 単位, 掛率をかけるか, 比例させる基準の厚さ]
+     ロックウール＝ニチアス ホームマット100mm 設計価格6,950円/坪（2022年6月カタログ・税抜）。厚さで比例
+     セルロース＝積算資料公表価格 天井吹きこぼし25kg/㎥ 180mm 3,800円/㎡（材料＋施工・掛率なし）
+     カネライト＝カネカ 設計価格 スーパーE-Ⅲ 45mm 4,640円/㎡（2026年7月更新の表）。スタイロ＝公式の値段が見つからないので同じ等級のカネライトE-Ⅲの値段を目安
+     吹付けウレタン＝メーカーの公表価格なし。相場4,000円/㎡（材料＋施工・目安・掛率なし） */
+  rw: ["ロックウール（ニチアス ホームマット）", 6950, "坪", true, 100], cell: ["セルロース吹込み（材料＋施工）", 3800, "㎡", false, 0],
+  xps_p: ["カネライトフォーム スーパーE-Ⅲ 45mm", 4640, "㎡", true, 45], xps_b: ["スタイロフォーム（カネライトE-Ⅲ同等の値段・目安）", 4640, "㎡", true, 45],
+  spray: ["吹付けウレタン（材料＋施工・目安）", 4000, "㎡", false, 0]
 };
 function danCat1184(key){ const v = key === "danW" ? S.danPW : key === "danC" ? S.danPC : S.danPF; return v && DANCAT1184[v] ? DANCAT1184[v] : null; }
 function danPrice266(key){
   const w = workP(key), c84 = danCat1184(key);
-  if (c84 && w.avg){ let r = 65; try { r = +tkRatePct379("旭ファイバーグラス", "断熱材") || 65; } catch(e){} return {p: Math.round(c84[1] / 3.3058 * r / 100 / 10) * 10, avg: false, cat1184: c84[0]}; }   /* 選んだ商品の設計価格×掛率 */
+  if (c84 && w.avg){   /* 選んだ商品の設計価格×掛率（施工込みの物は掛率なし）。比例の基準がある物は今の厚さで比例 */
+    const unit = c84[2] || "坪", useR = c84[3] !== false, base = +c84[4] || 0, mk = /^アクリア/.test(c84[0]) ? "旭ファイバーグラス" : /ニチアス/.test(c84[0]) ? "ニチアス" : /カネライト|スタイロ/.test(c84[0]) ? "カネカ" : "";
+    let r = 100; if (useR){ r = 65; try { r = +tkRatePct379(mk, "断熱材") || 65; } catch(e){} }
+    let p = (unit === "坪" ? c84[1] / 3.3058 : c84[1]) * r / 100; if (base > 0){ const t = danT266(key); if (t > 0) p = p * t / base; }
+    return {p: Math.round(p / 10) * 10, avg: !!/目安/.test(c84[0]), cat1184: c84[0]}; }
   if (!w.avg || !danActive266()) return w;
   const b = DANBASE266[key];
   return {p: Math.round(b[0] * danT266(key) / b[1] / 10) * 10, avg: true};
