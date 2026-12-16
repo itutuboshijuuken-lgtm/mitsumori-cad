@@ -1,10 +1,10 @@
 
 /* CAD-856（翔伍 12/1）：図面の上の列に出す物。基本は見積・カタログ・仕様。メニューの［図面の上に出す物を選ぶ］で、自分が使う物に変えられる（4つまで） */
 (function(){
-  var KEY = "gosei-pin856", DEF = ["est", "cat849", "spec", "tanka"], MAX = 4;
+  var KEY = "gosei-pin856", DEF = ["est", "cat849", "spec", "tanka"], MAX = 5;   /* CAD-1190（翔伍 12/16「上の詰めたらもうひとつ出せそう」）：5つまで */
   var IT = { est: ["genka", "見積"], cat849: ["catalog", "カタログ"], spec: ["shiage", "仕様"], dz: ["plan", "図面集"], kansei: ["iso", "完成図"], roof: ["kiri", "屋根"],
     save: ["hozon", "保存"], list: ["genba", "開く"], share: ["send", "送る"], walk: ["iso", "一緒に歩く"], print: ["pdf", "印刷"], photo: ["photo", "写真"], doc: ["shorui", "書類"],
-    shitae: ["kaku", "下絵"], redraw: ["redraw", "描き直す"], tanka: ["genka", "単価"] };   /* CAD-873：単価（大事な所なので上の列に） */
+    shitae: ["kaku", "下絵"], redraw: ["redraw", "描き直す"], tanka: ["tanka", "単価"] };   /* CAD-1190：見積と同じ電卓の絵だったので単価の絵に */   /* CAD-873：単価（大事な所なので上の列に） */
   try { if (!localStorage.getItem("pin873")){ var a873 = JSON.parse(localStorage.getItem(KEY) || "null"); if (Array.isArray(a873) && a873.indexOf("tanka") < 0 && a873.length < MAX){ a873.push("tanka"); localStorage.setItem(KEY, JSON.stringify(a873)); } localStorage.setItem("pin873", "1"); } } catch(e){}
   var CUSTOK = { kansei: 1, save: 1, list: 1, share: 1, print: 1, photo: 1 };
   function get(){ try { var a = JSON.parse(localStorage.getItem(KEY) || "null"); if (Array.isArray(a)) return a.filter(function(k){ return IT[k]; }).slice(0, MAX); } catch(e){} return DEF.slice(); }
