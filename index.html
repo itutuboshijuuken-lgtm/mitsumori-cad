@@ -68882,7 +68882,7 @@ window.AREA816 = { get: function(){
 <script id="upd855">
 /* CAD-855：新しい版へ自動で切り替える。公開のたびに、この番号と version.json の番号をそろえる */
 (function(){
-  var V = "CAD-1159", K = "cadUpd855";
+  var V = "CAD-1160", K = "cadUpd855";
   window.APP_VER = V;
   function num(v){ var m = String(v || "").match(/(\d+)/); return m ? +m[1] : 0; }
   function go(v){ try { if (typeof save === "function") save(); } catch(e){} try { sessionStorage.setItem(K, v); } catch(e){} var c = ""; try { c = new URLSearchParams(location.search).get("cat") || ""; } catch(e){} location.replace(location.pathname + "?v=" + encodeURIComponent(v) + (c ? "&cat=" + encodeURIComponent(c) : "") + location.hash); }
@@ -71212,13 +71212,18 @@ function build3d(T, Gp, M, K, matFn){
     var a = new T.Vector3(l.a[0] * K, l.a[2] * K, l.a[1] * K), b = new T.Vector3(l.b[0] * K, l.b[2] * K, l.b[1] * K), L = a.distanceTo(b); if (L < 0.05) return;
     var me = new T.Mesh(new T.BoxGeometry(L, l.k === "mizu" ? 0.05 : 0.09, l.k === "mizu" ? 0.12 : 0.22), A.cap); me.position.copy(a).add(b).multiplyScalar(0.5); me.position.y += 0.025;
     me.quaternion.setFromUnitVectors(new T.Vector3(1, 0, 0), b.clone().sub(a).normalize()); me.castShadow = true; grp.add(me); tris += 12; });
-  /* 外壁の上（天井の高さ〜屋根の下）を外壁でふさぐ：妻の三角・軒の帯・片流れの高い壁 */
-  var P = r.P0, wt = (M && M.ch) || (+(S_() || {}).ch || 2400), pos = [], uv = [];
+  /* 外壁の上（天井の高さ〜屋根の下）を外壁でふさぐ：妻の三角・軒の帯・片流れの高い壁
+     CAD-1160（翔伍 12/16「中が透けるの治ってない」）：この壁は片面の材なので、表を外へ向けて並べる（今までは外形の回り方しだいで表が家の中を向き、
+     外から見ると消えて、片流れの高い側などから中が透けていた）。角で隣の辺とすき間が出ないよう、両端を外壁の厚み分（75）のばす */
+  var P = r.P0, wt = (M && M.ch) || (+(S_() || {}).ch || 2400), pos = [], uv = [], OF = 75;
   for (var i = 0; i < P.length; i++){
     var a = P[i], b = P[(i + 1) % P.length], L = dist(a, b); if (L < 50) continue; var N = Math.max(2, Math.ceil(L / 120)), nv = outN(P, i), prev = null;
-    for (var j = 0; j <= N; j++){ var u = j / N, x = a[0] + (b[0] - a[0]) * u, y = a[1] + (b[1] - a[1]) * u, z = hAt(r, x - nv[0] * 2, y - nv[1] * 2); z = z === null ? wt : z - TK; var cur = [x + nv[0] * 75, y + nv[1] * 75, Math.max(wt, z), u * L];
+    var dx = (b[0] - a[0]) / L, dy = (b[1] - a[1]) / L, flip = (-dy * nv[0] + dx * nv[1]) < 0;   /* 下の並び（前→今→今の上）の表が、外（nv）を向かない時は並びを逆に */
+    for (var j = 0; j <= N; j++){ var uu = -OF + (L + 2 * OF) * j / N, us = Math.max(2, Math.min(L - 2, uu)), x = a[0] + dx * uu, y = a[1] + dy * uu, z = hAt(r, a[0] + dx * us - nv[0] * 2, a[1] + dy * us - nv[1] * 2); z = z === null ? wt : z - TK; var cur = [x + nv[0] * OF, y + nv[1] * OF, Math.max(wt, z), uu];
       if (prev && (cur[2] > wt + 5 || prev[2] > wt + 5)){ var p0 = [prev[0] * K, wt * K, prev[1] * K], p1 = [cur[0] * K, wt * K, cur[1] * K], p2 = [cur[0] * K, cur[2] * K, cur[1] * K], p3 = [prev[0] * K, prev[2] * K, prev[1] * K];
-        pos.push.apply(pos, p0.concat(p1, p2, p0, p2, p3)); uv.push(prev[3] * K, wt * K, cur[3] * K, wt * K, cur[3] * K, cur[2] * K, prev[3] * K, wt * K, cur[3] * K, cur[2] * K, prev[3] * K, prev[2] * K); }
+        var q0 = [prev[3] * K, wt * K], q1 = [cur[3] * K, wt * K], q2 = [cur[3] * K, cur[2] * K], q3 = [prev[3] * K, prev[2] * K];
+        if (!flip){ pos.push.apply(pos, p0.concat(p1, p2, p0, p2, p3)); uv.push.apply(uv, q0.concat(q1, q2, q0, q2, q3)); }
+        else { pos.push.apply(pos, p0.concat(p2, p1, p0, p3, p2)); uv.push.apply(uv, q0.concat(q2, q1, q0, q3, q2)); } }
       prev = cur; } }
   addMesh(pos, uv, wallM);
   grp.userData.tris = tris; Gp.add(grp); return tris;
