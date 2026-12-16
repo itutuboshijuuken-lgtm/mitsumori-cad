@@ -292,7 +292,7 @@
       if (!el){ el = document.createElement("div"); el.id = "ren839"; document.body.appendChild(el); }
       var w = cur.mode === "ceil" ? "天井" : "壁";
       el.innerHTML = '<div class="t">続けて貼る：' + w + 'を触ると同じ物を貼ります<b></b></div><button type="button">終わる</button>';
-      el.querySelector("b").textContent = cur.label || ""; try { if (window.PEN1048 && PEN1048.holdArt){ var sw74 = sw1174(cur), c74 = cur && (cur.cat || (cur.c && cur.c.cat)), ha69 = PEN1048.holdArt((c74 && (c74.colName || c74.name)) || cur.label || "", sw74); ha69.style.width = "90px"; ha69.style.height = (sw74 ? 66 : 60) + "px"; el.insertBefore(ha69, el.firstChild); } } catch(e){}   /* CAD-1169 */ el.querySelector("button").onclick = function(){ stop(); say("続けて貼るのを終わりました"); };
+      el.querySelector("b").textContent = cur.label || ""; try { if (window.PEN1048 && PEN1048.holdArt){ var sw74 = sw1174(cur), c74 = cur && (cur.cat || (cur.c && cur.c.cat)), hk75 = c74 ? "cross" : (cur.it && window.KOHO && KOHO.heldKey ? KOHO.heldKey({ put: cur.it[0], k: cur.it[1] }) : ""), ha69 = hk75 ? PEN1048.holdArt(cur.label || "", "", 1, hk75, c74 ? sw74 : "") : PEN1048.holdArt((c74 && (c74.colName || c74.name)) || cur.label || "", sw74); if (hk75){ ha69.style.width = "84px"; ha69.style.height = "77px"; } else { ha69.style.width = "90px"; ha69.style.height = (sw74 ? 66 : 60) + "px"; } el.insertBefore(ha69, el.firstChild); } } catch(e){}   /* CAD-1169 */ el.querySelector("button").onclick = function(){ stop(); say("続けて貼るのを終わりました"); };
     }
     function sw1174(o){   /* CAD-1174（翔伍 12/16「やって」）：続けて貼る時の手の札に、選んだカタログの色・柄の見本（立体の仕上げ選びと同じ見本の絵）。カタログでない物は道具の絵 */
       try { var c = o && (o.cat || (o.c && o.c.cat)); if (c && window.RITTAI && RITTAI.swatchTx){ var u = RITTAI.swatchTx(c.tx || "cloth", c.hex || "#dddddd", 120); if (u) return u; }
@@ -578,7 +578,7 @@
   function hold(sp){
     showBand(function(b){
       var t = mk("div", "display:flex;gap:6px;align-items:center");
-      try { if (window.PEN1048 && PEN1048.holdArt) t.appendChild(PEN1048.holdArt(sp.label, icon1173(sp), window.KOHO && KOHO.specScale ? KOHO.specScale(sp) : 1)); } catch(e){}   /* CAD-1169：何を持っているか、手の絵で */
+      try { if (window.PEN1048 && PEN1048.holdArt) t.appendChild(PEN1048.holdArt(sp.label, icon1173(sp), window.KOHO && KOHO.specScale ? KOHO.specScale(sp) : 1, window.KOHO && KOHO.heldKey ? KOHO.heldKey(sp) : "")); } catch(e){}   /* CAD-1169：何を持っているか、手の絵で */
       t.appendChild(mk("div", "flex:1 1 auto;min-width:0;font-size:13px;font-weight:800;color:var(--ink,#18202A);overflow:hidden;text-overflow:ellipsis;white-space:nowrap", sp.label + (sp.put ? "：置きたい所をタップで続けて置く" : "：壁をタップで続けて付く")));
       btn(t, "終わり", GRY, function(){ try { KAKU2.off(); } catch(e){} closeBand(); }); b.appendChild(t);
     });

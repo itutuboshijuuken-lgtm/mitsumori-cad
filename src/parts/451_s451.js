@@ -151,7 +151,7 @@
       var hs73 = A.row2.querySelector(".h1173"), want73 = tool === "put" && spec && window.PEN1048 && PEN1048.holdArt, sig73 = want73 ? (spec.label || "") + "|" + (spec.put || "") + (spec.k || "") + (spec.cat || "") : "";
       if (hs73 && hs73.dataset.sig !== sig73){ hs73.remove(); hs73 = null; }
       if (want73 && !hs73){ hs73 = el("div", "display:flex;align-items:center;gap:6px;flex:1 1 auto;min-width:0"); hs73.className = "h1173"; hs73.dataset.sig = sig73;
-        hs73.appendChild(PEN1048.holdArt(spec.label || "", window.KOHO && KOHO.specIcon ? KOHO.specIcon(spec) : "", window.KOHO && KOHO.specScale ? KOHO.specScale(spec) : 1));
+        hs73.appendChild(PEN1048.holdArt(spec.label || "", window.KOHO && KOHO.specIcon ? KOHO.specIcon(spec) : "", window.KOHO && KOHO.specScale ? KOHO.specScale(spec) : 1, window.KOHO && KOHO.heldKey ? KOHO.heldKey(spec) : ""));
         hs73.appendChild(el("div", "flex:1 1 auto;min-width:0;font-size:13px;font-weight:800;line-height:1.35;color:var(--ink,#18202A)", String(spec.label || "").replace(/^同じ物：/, "") + "を持っています（置きたい所をタップ）"));
         A.row2.insertBefore(hs73, A.row2.firstChild); }
       A.b.stop.style.flex = want73 ? "0 0 auto" : "1";

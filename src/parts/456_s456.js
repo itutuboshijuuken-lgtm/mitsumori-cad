@@ -99,6 +99,10 @@
   function specIcon(sp){   /* 持っている物（KAKU2 の spec）の絵。建具は窓・玄関・ドアの絵 */
     try { if (!sp) return ""; if (sp.put) return icon([sp.put, sp.k]); var I = window.ICONS325 || {}, c = String(sp.cat || sp.name || ""); return I[/玄関/.test(c) ? "genkan" : /窓|サッシ/.test(c) ? "mado" : "tategu"] || ""; } catch(e){ return ""; } }
   function specScale(sp){ try { if (!sp || !sp.put) return 1; var Z = window.ICSCALE1173 || {}; return (Z.s && Z.s[icKey([sp.put, sp.k])]) || 1; } catch(e){ return 1; } }
+  /* CAD-1175：持っている物 → 物を持つ手の絵（PEN1048.held）の名前。無ければ ""（今まで通りピンセットと札） */
+  var HK = { fx: { switch: "switch", dimmer: "switch", sensor: "switch", outlet: "concent", usb: "concent", tv: "concent", lan: "concent", towel: "towel", paper: "towel", rail: "tesuri", accent: "cross", pendant: "ceiling" },
+             lt: { down: "downlight", ceil: "ceiling" }, tk: { yukaten: "tenken", ceil: "tenken", floor: "tenken", acout: "concent" } };
+  function heldKey(sp){ try { if (!sp) return ""; if (sp.put) return (HK[sp.put] && HK[sp.put][sp.k]) || ""; var c = String(sp.cat || sp.name || ""); return /窓|サッシ/.test(c) ? "mado" : "door"; } catch(e){ return ""; } }
   function deco(b, it, label){ b.innerHTML = iconHtml(it, label); if (icon(it)) b.classList.add("b1173"); return b; }
-  window.KOHO = { v: 2, kind: kind, cands: cands, all: all, table: T, roomMix: ROOMMIX, upper: upper, under: under, underWhy: underWhy, icon: icon, specIcon: specIcon, specScale: specScale, iconHtml: iconHtml, deco: deco };
+  window.KOHO = { v: 2, kind: kind, cands: cands, all: all, table: T, roomMix: ROOMMIX, upper: upper, under: under, underWhy: underWhy, icon: icon, specIcon: specIcon, specScale: specScale, heldKey: heldKey, iconHtml: iconHtml, deco: deco };
 })();
