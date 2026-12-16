@@ -489,8 +489,13 @@ function catPick(){   /* じゅうちゃんのカタログ（group "間接照明
       L.filter(Boolean).forEach(function(o){ var j = o.j || {}, pk = arr(j.pick), cn = function(id, v){ var p = pk.filter(function(q){ return q.id === id; })[0], q = p && arr(p.values).filter(function(x){ return x.id === v; })[0]; return q || {}; };
         nb.appendChild(mk("div", "font-size:12.5px;font-weight:800;margin:8px 0 4px", (j.makerName || j.maker || "") + "　" + (j.seriesName || j.series || "")));
         var row = mk("div", "display:flex;gap:6px;flex-wrap:wrap");
-        arr(j.base).filter(function(b){ return b && (b.part || "器具") === "器具" && b.teika > 0 && (b.len > 0 || b.perM > 0); }).slice(0, 60).forEach(function(b){
-          var ct = cn("colorTemp", b.colorTemp), bm = cn("beam", b.beam), t = (ct.name || "") + " " + (bm.name || "") + " " + (b.len ? "L" + b.len : "1m") + "・" + yen(b.teika) + "円";
+        /* CAD-1164：同じに見えるボタンをなくす。光色は K も出す（電球色2700K／3000K）、カバー・本体色など品ごとに違う選び目も出す。それでも同じ時は品番 */
+        var rows = arr(j.base).filter(function(b){ return b && (b.part || "器具") === "器具" && b.teika > 0 && (b.len > 0 || b.perM > 0); }).slice(0, 60);
+        var exP = pk.filter(function(p){ if (!p || p.id === "colorTemp" || p.id === "beam") return false; var s = {}; rows.forEach(function(b){ s[String(b[p.id])] = 1; }); return Object.keys(s).length > 1; });
+        var lab = function(b){ var ct = cn("colorTemp", b.colorTemp), bm = cn("beam", b.beam); return [(ct.name || "") + (ct.k ? ct.k + "K" : ""), bm.name || ""].concat(exP.map(function(p){ return cn(p.id, b[p.id]).name || ""; })).filter(Boolean).join(" ") + " " + (b.len ? "L" + b.len : "1m") + "・" + yen(b.teika) + "円"; }, cnt = {};
+        rows.forEach(function(b){ var t = lab(b); cnt[t] = (cnt[t] || 0) + 1; });
+        rows.forEach(function(b){
+          var t = lab(b); if (cnt[t] > 1 && b.hinban) t += "（" + b.hinban + "）";
           var bb = mk("button", CHIP, t); bb.type = "button";
           bb.onclick = function(){ nb.style.display = "none"; change(function(x){ x.cat = { file: o.e.file, maker: j.makerName || j.maker || "", mk: j.maker || "", hinban: b.hinban, teika: b.teika, len: b.len || 0, perM: b.perM || 0, lm: b.lm || 0, lmPerM: b.lmPerM || 0, deg: bm.deg || b.deg || 0, psu: b.psu || "", maxRun: b.maxRun || 0 }; if (ct.k) x.k = ct.k >= 4500 ? 5000 : ct.k >= 3200 ? 3500 : 2700; }); };
           row.appendChild(bb); });
