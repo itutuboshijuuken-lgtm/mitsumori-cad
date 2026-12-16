@@ -209,7 +209,7 @@
       if (tray){
         b.appendChild(mk("div", "font-size:11px;font-weight:700;color:var(--sub,#5B6673)", (function(){ var mc = window.RITTAI && RITTAI.myCol ? RITTAI.myCol() : null; return "押すと" + (mc ? mc.n : "青い") + "印の所に付きます。引っぱると、離した所に付きます"; })()));
         var r = mk("div", ""); r.className = "p847tray";
-        top.forEach(function(it){ var bb = document.createElement("button"); bb.type = "button"; bb.textContent = it[2].replace(/（.*?）/g, ""); drag3d847(bb, it, h); r.appendChild(bb); });
+        top.forEach(function(it){ var bb = document.createElement("button"); bb.type = "button"; bb.textContent = it[2].replace(/（.*?）/g, ""); if (KOHO.deco) KOHO.deco(bb, it); drag3d847(bb, it, h); r.appendChild(bb); });   /* CAD-1173：絵付き */
         var sub = function(label, fn){ var bb = document.createElement("button"); bb.type = "button"; bb.className = "sub"; bb.textContent = label; bb.onclick = fn; r.appendChild(bb); };
         if (where === "wall" && window.KAKU2 && KAKU2.choose){   /* CAD-711：触った壁に付けられる建具だけ（外壁／間仕切りで分ける） */
           var wt = "part"; try { var w0 = (MADO.read().walls || []).find(function(q){ return q.id === h.wall; }); if (w0 && w0.t === "e") wt = "ext"; } catch(e){}
@@ -266,7 +266,7 @@
       G.forEach(function(g){
         box.appendChild(mk("div", "margin:8px 0 4px;font-size:12px;font-weight:800;color:var(--sub,#5B6673)", g[0]));
         var gr = mk("div", "display:grid;grid-template-columns:repeat(3,1fr);gap:6px");
-        g[1].forEach(function(it){ btn(gr, it[2].replace(/（.*?）/g, ""), BTN.replace("flex:1 1 0;", ""), function(){ put(it, h); }); });
+        g[1].forEach(function(it){ var b73 = btn(gr, it[2].replace(/（.*?）/g, ""), BTN.replace("flex:1 1 0;", ""), function(){ put(it, h); }); if (KOHO.deco) KOHO.deco(b73, it); });   /* CAD-1173：平面図の道具と同じ絵 */
         box.appendChild(gr);
       });
       b.appendChild(box);
@@ -571,10 +571,11 @@
     closeBand();
   }
   function watchSync(){ want3d = true; }
+  function icon1173(sp){ try { return (window.KOHO && KOHO.specIcon) ? KOHO.specIcon(sp) : ""; } catch(e){ return ""; } }   /* CAD-1173：持っている物の絵（平面図の道具と同じ） */
   function hold(sp){
     showBand(function(b){
       var t = mk("div", "display:flex;gap:6px;align-items:center");
-      try { if (window.PEN1048 && PEN1048.holdArt) t.appendChild(PEN1048.holdArt(sp.label)); } catch(e){}   /* CAD-1169：何を持っているか、手の絵で */
+      try { if (window.PEN1048 && PEN1048.holdArt) t.appendChild(PEN1048.holdArt(sp.label, icon1173(sp), window.KOHO && KOHO.specScale ? KOHO.specScale(sp) : 1)); } catch(e){}   /* CAD-1169：何を持っているか、手の絵で */
       t.appendChild(mk("div", "flex:1 1 auto;min-width:0;font-size:13px;font-weight:800;color:var(--ink,#18202A);overflow:hidden;text-overflow:ellipsis;white-space:nowrap", sp.label + (sp.put ? "：置きたい所をタップで続けて置く" : "：壁をタップで続けて付く")));
       btn(t, "終わり", GRY, function(){ try { KAKU2.off(); } catch(e){} closeBand(); }); b.appendChild(t);
     });

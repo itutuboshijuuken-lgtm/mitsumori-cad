@@ -1028,7 +1028,7 @@
   /* その他：その場所に置ける物を全部（分け方は今の［置く］と同じ） */
   function moreSheet(where, p, ttl){
     var G = window.KOHO ? window.KOHO.all(where) : [];
-    $("mbox").innerHTML = "<h3>" + ttl + "</h3>" + G.map(function(g, gi){ return '<div style="margin:10px 0 4px;font-size:13px;font-weight:800;color:var(--sub,#5B6673)">' + g[0] + '</div><div style="display:grid;grid-template-columns:repeat(2,1fr);gap:6px">' + g[1].map(function(it, ii){ return '<button type="button" class="btn sub" data-k699="' + gi + "," + ii + '" style="min-height:44px">' + it[2] + "</button>"; }).join("") + "</div>"; }).join("")
+    $("mbox").innerHTML = "<h3>" + ttl + "</h3>" + G.map(function(g, gi){ return '<div style="margin:10px 0 4px;font-size:13px;font-weight:800;color:var(--sub,#5B6673)">' + g[0] + '</div><div style="display:grid;grid-template-columns:repeat(3,1fr);gap:6px">' + g[1].map(function(it, ii){ var ih73 = window.KOHO && KOHO.iconHtml ? KOHO.iconHtml(it) : it[2], hb73 = window.KOHO && KOHO.icon && KOHO.icon(it); return '<button type="button" class="btn sub' + (hb73 ? " b1173" : "") + '" data-k699="' + gi + "," + ii + '" style="min-height:44px">' + ih73 + "</button>"; }   /* CAD-1173：絵付き */).join("") + "</div>"; }).join("")
       + '<div class="row" style="margin-top:12px"><button type="button" class="btn" id="k699Ok" style="width:100%;min-height:46px">閉じる</button></div>';
     $("modal").hidden = false;
     $("k699Ok").onclick = function(){ $("modal").hidden = true; };
@@ -2315,7 +2315,7 @@
     var keepHd = L.querySelector(".p847hd"); while (L.lastChild && L.lastChild !== keepHd) L.removeChild(L.lastChild);
     var lb = document.createElement("div"); lb.className = "p847lb"; lb.textContent = "押すと緑の点の所に付きます。引っぱると、離した所に付きます"; L.appendChild(lb);
     var t = document.createElement("div"); t.className = "p847tray"; L.appendChild(t);
-    var mkI = function(it, label){ var b = document.createElement("button"); b.type = "button"; b.textContent = label; drag847(b, it, kd); t.appendChild(b); };
+    var mkI = function(it, label){ var b = document.createElement("button"); b.type = "button"; b.textContent = label; if (window.KOHO && KOHO.deco) KOHO.deco(b, it, label); drag847(b, it, kd); t.appendChild(b); };   /* CAD-1173：絵付き */
     (kd.top || []).forEach(function(it){ mkI(it, it[2].replace(/（.*?）/g, "")); });
     var sub = function(label, fn){ var b = document.createElement("button"); b.type = "button"; b.className = "sub"; b.textContent = label; b.onclick = fn; t.appendChild(b); };
     if (kd.wk && window.KAKU2 && KAKU2.choose) sub("ドア・窓", function(){ var D = window.__dot780, pp = (D && D.p) ? D.p.slice() : kd.p; window.__dot780 = null; closeAllBars(); KAKU2.choose({ where: kd.wk, room: kd.nm, p: pp }); });

@@ -85,5 +85,20 @@
     });
     return out;
   }
-  window.KOHO = { v: 1, kind: kind, cands: cands, all: all, table: T, roomMix: ROOMMIX, upper: upper, under: under, underWhy: underWhy };
+  /* CAD-1173（翔伍 12/16「こっちも平面図みたいにイラストつきで揃えて」「わかりやすい方に合わせなさい」）：
+     置く物の一覧（立体・平面図の［付ける］の並び・［ほか］）は、平面図の道具と同じ絵（ICONS325）を付ける。名前が違う物はここで読み替え */
+  var ICK = { lt: { down: "downlight", ceil: "shomei", rail: "duct" }, fx: { aircon: "ac", doorphone: "phone", kpanel: "kitchen" }, tk: { wc: "toilet", bath: "yokuso", stair: "kaidan", floor: "yukaten" } };
+  function icKey(it){ var I = window.ICONS325 || {}, m = ICK[it[0]] && ICK[it[0]][it[1]]; return (m && I[m]) ? m : it[1]; }
+  function icon(it){ try { var I = window.ICONS325 || {}, put = it[0], k = it[1], m = ICK[put] && ICK[put][k]; return (m && I[m]) || I[k] || ""; } catch(e){ return ""; } }
+  function iconHtml(it, label){ var u = icon(it), t = String(label == null ? it[2] : label).replace(/（.*?）/g, "").replace(/[<&]/g, ""); var key = icKey(it), Z = window.ICSCALE1173 || {}, sc = Z.s && Z.s[key], og = Z.o && Z.o[key], st = sc && sc !== 1 ? ' style="transform:scale(' + sc + ")" + (og ? ";transform-origin:" + og : "") + '"' : "";
+    return u ? '<span class="ic1173w"><img class="ic1173" src="' + u + '" alt="" draggable="false"' + st + '></span><span class="ic1173t">' + t + "</span>" : t; }
+  (function(){ if (document.getElementById("ic1173css")) return; var c = document.createElement("style"); c.id = "ic1173css";
+    c.textContent = "button.b1173{display:flex!important;flex-direction:column;align-items:center;justify-content:center;gap:2px;min-height:68px!important;padding:4px 4px!important;line-height:1.15!important;white-space:normal!important}"
+      + "button.b1173 .ic1173w{width:36px;height:36px;overflow:hidden;display:block;flex:0 0 auto}button.b1173 img.ic1173{width:36px;height:36px;object-fit:contain;display:block;pointer-events:none}button.b1173 .ic1173t{font-size:12.5px;font-weight:800;overflow:hidden;text-overflow:ellipsis;max-width:100%;white-space:nowrap}";
+    document.head.appendChild(c); })();
+  function specIcon(sp){   /* 持っている物（KAKU2 の spec）の絵。建具は窓・玄関・ドアの絵 */
+    try { if (!sp) return ""; if (sp.put) return icon([sp.put, sp.k]); var I = window.ICONS325 || {}, c = String(sp.cat || sp.name || ""); return I[/玄関/.test(c) ? "genkan" : /窓|サッシ/.test(c) ? "mado" : "tategu"] || ""; } catch(e){ return ""; } }
+  function specScale(sp){ try { if (!sp || !sp.put) return 1; var Z = window.ICSCALE1173 || {}; return (Z.s && Z.s[icKey([sp.put, sp.k])]) || 1; } catch(e){ return 1; } }
+  function deco(b, it, label){ b.innerHTML = iconHtml(it, label); if (icon(it)) b.classList.add("b1173"); return b; }
+  window.KOHO = { v: 2, kind: kind, cands: cands, all: all, table: T, roomMix: ROOMMIX, upper: upper, under: under, underWhy: underWhy, icon: icon, specIcon: specIcon, specScale: specScale, iconHtml: iconHtml, deco: deco };
 })();
