@@ -262,6 +262,7 @@
     thBar.innerHTML = '<div style="flex:1 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:13px;font-weight:800">' + lab + "</div>";
     var mk = function(t, fn, on){ var b = document.createElement("button"); b.type = "button"; b.textContent = t; b.style.cssText = B; if (on){ b.style.background = "#E6EFFA"; b.style.borderColor = "var(--ai,#2563B0)"; b.style.color = "var(--ai,#2563B0)"; } b.onclick = fn; thBar.appendChild(b); return b; };
     if (kind === "fx"){ /* 帯の動かす段で全部（位置・高さ・矢印・消す） */ }
+    if ((kind === "lt" || kind === "k") && o.k !== "stair" && o.k !== "pillar" && o.k !== "dansa") mk("部屋の芯へ", function(){ var r = mid1171(); if (r && r.ok === false && r.why){ try { toast(r.why); } catch(e){} } else reopenThing(); });   /* CAD-1171 */
     else if (kind === "lt"){
       if (isRf()) ["new", "remove", "swap"].forEach(function(a){ mk(ACT[a], function(){ setAct(a); }, (o.act || "new") === a); });
       if (o.k === "rail") mk("縦横", railDir);
@@ -308,13 +309,13 @@
       return { fx: true, t: t, w: w, hz: hz, fwd: fwd, len: len, u: u, pos: fwd ? u : w.len - u - len, posLab: hz ? "左の端から" : "上の端から", z: (typeof t.z === "number" && fxPt(t.kind)) ? t.z : null };
     }
     var ex = [0, 0]; if (thKind === "k" && typeof tkExt === "function"){ try { ex = tkExt(o); } catch(e){} }
-    var L = null, T = null;
+    var L = null, T = null, R = null, B = null;
     (r.walls || []).forEach(function(w){
       if (!w.a || w.state === "remove" || w.t === "z") return; var b = [w.a[0] + w.ux * w.len, w.a[1] + w.uy * w.len], th = (w.th || 120) / 2;
-      if (Math.abs(w.ux) < .01){ var y0 = Math.min(w.a[1], b[1]), y1 = Math.max(w.a[1], b[1]), xf = w.a[0] + th; if (o.y >= y0 - 1 && o.y <= y1 + 1 && xf <= o.x - ex[0] + 1 && (L == null || xf > L)) L = xf; }
-      else if (Math.abs(w.uy) < .01){ var x0 = Math.min(w.a[0], b[0]), x1 = Math.max(w.a[0], b[0]), yf = w.a[1] + th; if (o.x >= x0 - 1 && o.x <= x1 + 1 && yf <= o.y - ex[1] + 1 && (T == null || yf > T)) T = yf; }
+      if (Math.abs(w.ux) < .01){ var y0 = Math.min(w.a[1], b[1]), y1 = Math.max(w.a[1], b[1]), xf = w.a[0] + th, xr = w.a[0] - th; if (o.y >= y0 - 1 && o.y <= y1 + 1 && xf <= o.x - ex[0] + 1 && (L == null || xf > L)) L = xf; if (o.y >= y0 - 1 && o.y <= y1 + 1 && xr >= o.x + ex[0] - 1 && (R == null || xr < R)) R = xr; }
+      else if (Math.abs(w.uy) < .01){ var x0 = Math.min(w.a[0], b[0]), x1 = Math.max(w.a[0], b[0]), yf = w.a[1] + th, yb = w.a[1] - th; if (o.x >= x0 - 1 && o.x <= x1 + 1 && yf <= o.y - ex[1] + 1 && (T == null || yf > T)) T = yf; if (o.x >= x0 - 1 && o.x <= x1 + 1 && yb >= o.y + ex[1] - 1 && (B == null || yb < B)) B = yb; }
     });
-    return { fx: false, ex: ex, L: L, T: T, left: L == null ? null : o.x - ex[0] - L, top: T == null ? null : o.y - ex[1] - T };
+    return { fx: false, ex: ex, L: L, T: T, R: R, B: B,   /* CAD-1171：右・下の壁の面も（部屋の真ん中へ） */ left: L == null ? null : o.x - ex[0] - L, top: T == null ? null : o.y - ex[1] - T };
   }
   function fxPt(k){ try { return !!(typeof FK !== "undefined" && FK[k] && FK[k][1] === "pt"); } catch(e){ return false; } }
   function wrSet(c){ var m = window.MADO; if (!m || !thObj || !thObj.nid) return false; c.op = "set"; c.id = thObj.nid; var r = null; try { r = m.write([c]); } catch(e){ warn("微調整", e); } try { if (typeof drawPlan === "function") drawPlan(); } catch(e){} return !!(r && r.ok); }
@@ -423,7 +424,33 @@
     try { var m = window.MADO; if (m) m.write([Object.assign({ op: "set", id: obj.nid }, before)]); } catch(e){}
     return { ok: false, why: KAKU2.clashMsg ? KAKU2.clashMsg(cl) : "ここには置けません" };
   }
+  /* CAD-1171（翔伍 12/16「窓とか、ライトとか部屋の芯に一発でおけるボタンがほしい」）：
+     照明・点検口など＝部屋の真ん中（左右・上下の壁の面の真ん中）へ。窓・ドア＝その部屋の中の壁（直角に当たる壁の面から面まで）の真ん中へ */
+  function mid1171(){
+    var A2 = adjInfo(); if (!A2 || A2.fx) return { ok: false, why: "真ん中が分かりません" };
+    if (A2.L == null || A2.R == null || A2.T == null || A2.B == null) return { ok: false, why: "まわりの壁が見つからないので、真ん中が分かりません" };
+    var o = thObj, nx = Math.round((A2.L + A2.R) / 2), ny = Math.round((A2.T + A2.B) / 2), dx = nx - o.x, dy = ny - o.y;
+    if (Math.abs(dx) < 1 && Math.abs(dy) < 1) return { ok: false, why: "もう部屋の真ん中です" };
+    var r1 = setPos("left", nx - A2.ex[0] - A2.L); var r2 = setPos("top", ny - A2.ex[1] - A2.T);
+    return { ok: !!((r1 && r1.ok) || (r2 && r2.ok)) };
+  }
+  function sashMid1171(o){   /* 窓・ドアの新しい pos（壁の始めから窓の端まで）。分からなければ null */
+    if (!o || !o.host || typeof hostSeg !== "function") return null; var sg = hostSeg(o.host), r = rdNow(); if (!sg || !r || !r.ok) return null;
+    var Lh = Math.hypot(sg[1][0] - sg[0][0], sg[1][1] - sg[0][1]); if (!(Lh > 0)) return null; var ux = (sg[1][0] - sg[0][0]) / Lh, uy = (sg[1][1] - sg[0][1]) / Lh;
+    var c = (+o.pos || 0) + o.w / 2, lo = 0, hi = Lh;
+    (r.walls || []).forEach(function(w){
+      if (!w.a || w.state === "remove" || w.t === "z" || !(w.len > 0) || w.form === "open") return; if (Math.abs(w.ux * ux + w.uy * uy) > .02) return;   /* 直角の壁だけ */
+      var den = ux * w.uy - uy * w.ux; if (Math.abs(den) < 1e-6) return;
+      var qx = w.a[0] - sg[0][0], qy = w.a[1] - sg[0][1], t = (qx * w.uy - qy * w.ux) / den, s2 = (qx * uy - qy * ux) / den, th = (w.th || 120) / 2, hth = 200;   /* t＝壁の線の上の場所、s2＝相手の壁の上の場所 */
+      if (s2 < -hth || s2 > w.len + hth) return;   /* 相手の壁がこの壁まで届いている（T字・L字） */
+      if (t < c && t + th > lo && t + th < c) lo = t + th; if (t > c && t - th < hi && t - th > c) hi = t - th;
+    });
+    if (lo === 0 && hi === Lh) return null;
+    var np = Math.round((lo + hi) / 2 - o.w / 2); return Math.max(0, Math.min(Lh - o.w, np));
+  }
   var ADJ753 = {
+    mid: function(kind, obj){ return withThing753(kind, obj, mid1171); },
+    sashMid: sashMid1171,
     info: function(kind, obj){ return withThing753(kind, obj, adjInfo); },
     moveU: function(kind, obj, du){ return withThing753(kind, obj, function(){ var A2 = adjInfo(); if (!A2 || !A2.fx) return { ok: false }; var nu = Math.max(0, Math.min(A2.w.len - A2.len, A2.u + du)); if (Math.abs(nu - A2.u) < .5) return { ok: false, why: "壁の端です" }; var bf = { u: Math.round(A2.u) }; wrSet({ u: Math.round(nu) }); return guard753(obj, kind, bf); }); },
     moveZ: function(kind, obj, dz){ return withThing753(kind, obj, function(){ var A2 = adjInfo(); if (!A2 || !A2.fx || A2.z == null) return { ok: false }; var nz = Math.max(0, A2.z + dz); var bf = { z: Math.round(A2.z) }; wrSet({ z: Math.round(nz) }); return guard753(obj, kind, bf); }); },
@@ -545,6 +572,12 @@
     var idx = function(){ return (S.sashes || []).indexOf(sashObj); };
     mk("種類", function(){ var j = idx(); if (j < 0) return; var so = S.sashes[j]; if (window.KAKU2 && KAKU2.choose) KAKU2.choose({ where: so.host && so.host.t === "e" ? "ext" : "part", room: "", replace: j }); else if (typeof changeSheet === "function") changeSheet(j); });   /* CAD-723：立体と同じ小分けの選び方で種類を替える */
     mk("大きさ", function(){ sizeSheet(); });   /* CAD-712 */
+    mk("部屋の芯へ", function(){ var so = sashObj, np = sashMid1171(so), msg = null; if (!so) return;   /* CAD-1171：その部屋の中の壁の真ん中へ */
+      if (np == null) msg = "この部屋の壁の端が分からないので、芯が出せません"; else if (Math.abs(np - (+so.pos || 0)) < 1) msg = "もう部屋の芯です";
+      else { var hit = (S.sashes || []).some(function(q){ return q !== so && q.drawn && q.host && so.host && q.host.t === so.host.t && q.host.i === so.host.i && np < q.pos + q.w && np + so.w > q.pos; });
+        if (hit) msg = "芯へ動かすと、隣のドア・窓に重なります";
+        else { var p0 = so.pos; pushUndo(); so.pos = np; save(); try { var cl = KAKU2.clashOf && so.nid && KAKU2.clashOf(so.nid); if (cl){ so.pos = p0; save(); msg = KAKU2.clashMsg ? KAKU2.clashMsg(cl) : "芯には動かせません"; } } catch(e){} try { drawPlan(); } catch(e){} } }
+      if (msg){ try { toast(msg); } catch(e){} } else { try { toast("部屋の芯へ動かしました（戻すで戻せます）"); } catch(e){} var j = idx(); if (j >= 0) openSash(j); } });
     if (window.CAT705 && window.CAT705.groupOf(sa)) mk("カタログ", function(){ var j = idx(); if (j >= 0) window.CAT705.open(j); });   /* CAD-705 */
     var ty = (typeof typeOf === "function") ? typeOf(sa) : "";
     var fl723 = function(bit, msg){ return function(){ var so = sashObj; if (!so){ say("建具をもう一度タップしてください"); return; } quick737(function(){ so.flip = (so.flip || 0) ^ bit; }, msg); }; };

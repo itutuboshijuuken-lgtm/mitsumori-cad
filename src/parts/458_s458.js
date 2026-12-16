@@ -508,11 +508,13 @@
       PAD.appendChild(b); });
     var vbtn = function(lab, val, fn){   /* CAD-1168（翔伍 12/16「寸法がわからない」）：道具があっても、十字の横にいつも寸法を出す */ var b = mk("button", WB); b.type = "button"; b.innerHTML = "<span style='display:block;font-size:10.5px;font-weight:700;color:var(--sub,#5B6673)'>" + lab + "</span>" + Math.round(val).toLocaleString("ja-JP"); b.onclick = fn; row.appendChild(b); };
     var arr = function(t, fn){ var b = SL[t]; if (!b) return; b.className = ""; b.onclick = fn; };
+    var mid71 = function(fn){ var b = mk("button", WB + ";border-color:var(--ai,#2563B0);color:var(--ai,#2563B0)"); b.type = "button"; b.innerHTML = "<span style='display:block;font-size:10.5px;font-weight:700'>一発で</span>部屋の芯へ"; b.onclick = fn; row.appendChild(b); };   /* CAD-1171（翔伍「部屋の芯に一発でおけるボタンがほしい」） */
     if (kind === "sa"){
       var sg = (typeof hostSeg === "function" && o.host) ? hostSeg(o.host) : null; if (!sg) return;
       var L = Math.hypot(sg[1][0] - sg[0][0], sg[1][1] - sg[0][1]), ux = (sg[1][0] - sg[0][0]) / L, uy = (sg[1][1] - sg[0][1]) / L, rt = wallRight753(h, sg[0], ux, uy, (+o.pos || 0) + o.w / 2, 1000);
       var left = rt > 0 ? +o.pos : L - o.pos - o.w;
       vbtn("画面の左の端から", left, function(){ pad("画面の左の端から（mm）", "壁の端からドア・窓の端まで", left, function(v){ var np = rt > 0 ? v : L - v - o.w; res(moveSash753(o, np - (+o.pos || 0))); }); });
+      if (K3 && K3.sashMid) mid71(function(){ var np = K3.sashMid(o); if (np == null){ say("この部屋の壁の端が分からないので、芯が出せません"); return; } if (Math.abs(np - (+o.pos || 0)) < 1){ say("もう部屋の芯です"); return; } res(moveSash753(o, np - (+o.pos || 0))); });
       arr("◀", function(){ res(moveSash753(o, -STEP753 * rt)); }); arr("▶", function(){ res(moveSash753(o, STEP753 * rt)); });
     } else if (kind === "fx"){
       var A2 = K3 && K3.info("fx", o); if (!A2) return;
@@ -525,6 +527,7 @@
       var A3 = K3 && K3.info(kind, o), ax = floorAxes753(h, o.x, o.y, kind === "lt" ? 2300 : 0);
       if (A3 && A3.left != null) vbtn("図面の左の壁から", A3.left, function(){ pad("図面の左の壁から（mm）", "", A3.left, function(v){ res(K3.set(kind, o, "left", v)); }); });
       if (A3 && A3.top != null) vbtn("図面の上の壁から", A3.top, function(){ pad("図面の上の壁から（mm）", "", A3.top, function(v){ res(K3.set(kind, o, "top", v)); }); });
+      if (K3 && K3.mid && o.k !== "stair" && o.k !== "pillar" && o.k !== "dansa") mid71(function(){ var r = K3.mid(kind, o); res(r); });
       var mv = function(v){ return function(){ res(K3 ? K3.nudge(kind, o, v[0] * STEP753, v[1] * STEP753) : null); }; };
       arr("◀", mv([-ax.r[0], -ax.r[1]])); arr("▲", mv([ax.a[0], ax.a[1]])); arr("▼", mv([-ax.a[0], -ax.a[1]])); arr("▶", mv(ax.r));
     }
