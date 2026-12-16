@@ -182,7 +182,7 @@
       var cur = S[r.k] == null || S[r.k] === "" ? r.d : S[r.k]; if (r.b) cur = cur ? 1 : 0;
       box.appendChild(el("div", "font-size:12px;font-weight:800;color:#5B6673", r.n));
       var w = el("div", "display:flex;gap:6px;flex-wrap:wrap");
-      r.o.forEach(function(op){ var on = String(cur) === String(op[0]), b = el("button", BTN + (on ? ";border:2px solid var(--ai,#2563B0);background:#EAF2FB;color:#1E3A8A" : ""), (on ? "✓ " : "") + op[1]); b.type = "button";
+      r.o.forEach(function(op){ var on = String(cur) === String(op[0]), b = el("button", BTN + (on ? ";border:2px solid var(--ai,#2563B0);background:#EAF2FB;color:#1E3A8A" : ""), (on ? "✓ " : "") + op[1]); b.type = "button"; b.setAttribute("data-on1168", on ? "1" : "0");
         b.onclick = function(){ if (on){ ktSheetEnd980(); return; } var ch = {}; ch[r.k] = r.b ? !!op[0] : op[0]; apply(ch, r.n + "を「" + op[1] + "」にしました"); }; w.appendChild(b); });
       box.appendChild(w);
     });

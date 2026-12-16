@@ -227,9 +227,12 @@
       if ((where === "wall" || where === "floor") && window.KAKU3 && KAKU3.fin){ nfx++; btn(fx, where === "wall" ? "この面の仕上げ" : "仕上げ", GRY + ";flex:1 1 0", function(){ var pt = ptOf(h); closeBand(); if (where === "wall") KAKU3.fin.wall(pt, { from3d: true }); else KAKU3.fin.floor3d(pt, h.name || ""); watchSync(); }); }   /* CAD-744 */
       if (where === "wall" && window.ZOU935 && ZOU935.open){ nfx++; btn(fx, "巾木", GRY + ";flex:1 1 0", function(){ hbRoom1128(h); }); }   /* CAD-1122：巾木（種類・高さ・厚み・色をカタログの商品から） */
       if (where === "floor" && h.step && window.ZOU935){ nfx++; btn(fx, "上がり框", GRY + ";flex:1 1 0", function(){ closeBand(); ZOU935.open("kamachi", function(){ try { RITTAI.sync(); } catch(e){} }); }); btn(fx, "玄関巾木", GRY + ";flex:1 1 0", function(){ closeBand(); ZOU935.open("genkanHaba", function(){ try { RITTAI.sync(); } catch(e){} }); }); }   /* CAD-1127：段を触った時は框・玄関巾木 */
+      if (where === "wall" && !ub47 && typeof partFormSheet292 === "function"){ var pj68 = -1; try { pj68 = (S.parts2D || []).findIndex(function(q){ return q && q.nid && q.nid === h.wall; }); } catch(e){}   /* CAD-1168（翔伍 12/16「腰壁にしたいのにできん」）：立体の間仕切りでも、平面図と同じ［腰壁・垂れ壁］（形・高さ） */
+        if (pj68 >= 0){ nfx++; btn(fx, "腰壁・垂れ壁", GRY + ";flex:1 1 0", function(){ closeBand(); partFormSheet292(pj68); var iv68 = setInterval(function(){ var md = document.getElementById("modal"); if (md && !md.hidden) return; clearInterval(iv68); try { RITTAI.sync(); } catch(e){} }, 300); }); } }
       if (where === "wall" && window.ZOU935){ nfx++; btn(fx, "回り縁", GRY + ";flex:1 1 0", function(){ maw1127(h); }); }
       if (window.KAN1140 && KAN1140.from3d){ nfx++; btn(fx, "間接照明", GRY + ";flex:1 1 0", function(){ var pt = ptOf(h); closeBand(); KAN1140.from3d(h, pt); }); }   /* CAD-1141：間接照明（形を選ぶ→断面の絵で寸法・ライト。立体は夜に） */
       if (where === "floor"){ var dn24 = doorNear1124(h); if (dn24){ nfx++; btn(fx, "ドアの下", GRY + ";flex:1 1 0", function(){ foot1124(dn24.id, h); }); } }   /* CAD-1125：なしにしたドアでも、近くの床を触れば見切り・敷居を出せる */
+      if (nfx > 4){ fx.style.flexWrap = "wrap"; [].slice.call(fx.children).forEach(function(c){ c.style.flex = "1 1 30%"; }); }   /* CAD-1168：5つ以上は2段に */
       if (nfx){ b.appendChild(mk("div", "font-size:11px;font-weight:700;color:var(--sub,#5B6673)", "この" + nm + "を直す")); b.appendChild(fx); }
     });
   }
@@ -503,7 +506,7 @@
       var b = document.createElement("button"); b.type = "button"; if (a[0] === "c"){ b.className = "c"; b.innerHTML = STEP753 + "<br>mm"; b.onclick = function(){ STEP753 = STEP753 === 10 ? 91 : STEP753 === 91 ? 455 : 10; try { localStorage.setItem("k847step", STEP753); } catch(e){} b.innerHTML = STEP753 + "<br>mm"; say("1回に " + STEP753 + "mm ずつ動きます"); }; }
       else { b.textContent = a[0]; b.className = "off"; b.onclick = function(){ say(kind === "fx" ? "壁に付いている物は、壁に沿って（◀▶）と高さ（▲▼）だけ動きます" : "ドア・窓は壁に沿って（◀▶）だけ動きます"); }; SL[a[0]] = b; }
       PAD.appendChild(b); });
-    var vbtn = function(lab, val, fn){ if (tool755) return; var b = mk("button", WB); b.type = "button"; b.innerHTML = "<span style='display:block;font-size:10.5px;font-weight:700;color:var(--sub,#5B6673)'>" + lab + "</span>" + Math.round(val).toLocaleString("ja-JP"); b.onclick = fn; row.appendChild(b); };
+    var vbtn = function(lab, val, fn){   /* CAD-1168（翔伍 12/16「寸法がわからない」）：道具があっても、十字の横にいつも寸法を出す */ var b = mk("button", WB); b.type = "button"; b.innerHTML = "<span style='display:block;font-size:10.5px;font-weight:700;color:var(--sub,#5B6673)'>" + lab + "</span>" + Math.round(val).toLocaleString("ja-JP"); b.onclick = fn; row.appendChild(b); };
     var arr = function(t, fn){ var b = SL[t]; if (!b) return; b.className = ""; b.onclick = fn; };
     if (kind === "sa"){
       var sg = (typeof hostSeg === "function" && o.host) ? hostSeg(o.host) : null; if (!sg) return;

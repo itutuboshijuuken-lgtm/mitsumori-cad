@@ -87,7 +87,7 @@
     w.appendChild(el("div", "flex:0 0 76px;font-size:13px;font-weight:700;color:var(--sub,#5B6673)", title));
     opts.forEach(function(o){
       var on = o[0] === cur, b = el("button", "flex:1;min-width:0;min-height:44px;padding:0 4px;border-radius:10px;font:inherit;font-size:14px;font-weight:700;border:1px solid " + (on ? "var(--ai,#2563B0)" : "var(--line,#DCE3EB)") + ";background:" + (on ? "var(--ai,#2563B0)" : "var(--panel,#fff)") + ";color:" + (on ? "#fff" : "var(--ink,#18202A)"), o[1]);
-      b.type = "button"; b.setAttribute("data-v", String(o[0])); b.onclick = function(){ pick(o[0]); sheetDraw(); }; g.appendChild(b);
+      b.type = "button"; b.setAttribute("data-v", String(o[0])); b.setAttribute("aria-pressed", String(on)); b.setAttribute("data-on1168", on ? "2" : "0");   /* CAD-1168：白い地の決まりで青が消えるので、選んでいる印を付ける */ b.onclick = function(){ pick(o[0]); sheetDraw(); }; g.appendChild(b);
     });
     w.appendChild(g); return w;
   }
@@ -135,8 +135,8 @@
       rooms.forEach(function(r, i){ var b = el("button", BTN, r.name || ("部屋" + (i + 1))); b.type = "button"; b.onclick = function(){ sheetShow(false); jumpRoom(r.id); }; V.top.appendChild(b); V.chip[r.id] = b; });
       var bo1091 = el("button", BTN, "外"); bo1091.type = "button"; bo1091.id = "soto1091Chip"; bo1091.onclick = function(){ sheetShow(false); if (!outGo()) say("外に出られませんでした。", 2400); }; V.top.appendChild(bo1091); V.chipOut = bo1091;   /* CAD-1091：外に出る */
     }
-    if (V.chipOut){ V.chipOut.style.borderColor = SOTO.out ? "var(--ai,#2563B0)" : "var(--line,#DCE3EB)"; V.chipOut.style.color = SOTO.out ? "var(--ai,#2563B0)" : "var(--ink,#18202A)"; }
-    Object.keys(V.chip).forEach(function(id){ var on = id === fpRoom, b = V.chip[id]; b.style.borderColor = on ? "var(--ai,#2563B0)" : "var(--line,#DCE3EB)"; b.style.color = on ? "var(--ai,#2563B0)" : "var(--ink,#18202A)"; });
+    if (V.chipOut){ V.chipOut.style.borderColor = SOTO.out ? "var(--ai,#2563B0)" : "var(--line,#DCE3EB)"; V.chipOut.style.color = SOTO.out ? "var(--ai,#2563B0)" : "var(--ink,#18202A)"; V.chipOut.setAttribute("data-on1168", SOTO.out ? "1" : "0"); }
+    Object.keys(V.chip).forEach(function(id){ var on = id === fpRoom, b = V.chip[id]; b.style.borderColor = on ? "var(--ai,#2563B0)" : "var(--line,#DCE3EB)"; b.style.color = on ? "var(--ai,#2563B0)" : "var(--ink,#18202A)"; b.setAttribute("data-on1168", on ? "1" : "0"); });
     var cur = V.chip[fpRoom]; if (cur && V.chipCur !== fpRoom){ V.chipCur = fpRoom; try { V.top.scrollLeft = Math.max(0, cur.offsetLeft - 70); } catch(e){} }
   }
   function setup(){
