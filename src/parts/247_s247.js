@@ -43,7 +43,7 @@ function knDraw(svg, roomNm){
   var FL2 = two ? zT + Hd + 40 : 0, CE2 = two ? FL2 + S.ch2 : 0;
   var zKT = zT + Hk;                          /* 桁天（GLから） */
   var banT = S.floorKoho === "neda" ? 28 : 24;
-  var gbW = gbParse(S.gbW), gbC = gbParse(S.gbC);
+  var gbW = gbParse(S.gbW), gbC = gbParse(typeof gbCcur1186 === "function" ? gbCcur1186() : S.gbC);   /* CAD-1186 */
   var cutX = 1820;                            /* 室内側はここで断ち切る（基本） */
   /* CAD-396：屋根は roof() の物差しでタイプ別に描く。棟（top）の位置・高さは roof() の値そのまま。
      棟が断ち切りの近くにある時は、棟木が端に張り付かないよう、棟と下り側が見える所まで断ち切りを伸ばす */

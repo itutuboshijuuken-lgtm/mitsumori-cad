@@ -188,7 +188,7 @@
         if (d.m === "age" && d.fin !== "tatami") work("flAgeBase", "小上がり 下地・框（仕上げは別）", A, "㎡");
         if (d.m === "pura"){
           work("puraTsuka", "プラ束", Math.ceil(A * 1.33), "本");
-          work("puraObiki", "プラ束工法 大引き 90×90", Math.round(A / 0.91 * 10) / 10, "m");
+          work("puraObiki", "プラ束工法 大引き 105×105", Math.round(A / 0.91 * 10) / 10, "m");
           work("puraNeta", "プラ束工法 根太", Math.round(A / 0.455 * 10) / 10, "m");
           work("puraBan", "プラ束工法 床合板 24mm", A, "㎡");
         }

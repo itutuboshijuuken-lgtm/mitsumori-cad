@@ -122,7 +122,7 @@
     });
     Object.keys(MATS).forEach(function(k){
       var m = MATS[k]; if (!m || !m.color || !m.userData) return;
-      if (keys[k] && on){ if (!m.userData.b980) m.userData.b980 = { c: m.color.getHex(), map: m.map, r: m.roughness }; m.color.setHex(0xffffff); m.map = wk[k] ? brdTex980(bL, true, brdCol1178(S.gbW)) : brdTex980(1820, false, brdCol1178(S.gbC)); m.roughness = .95; m.needsUpdate = true; }
+      if (keys[k] && on){ if (!m.userData.b980) m.userData.b980 = { c: m.color.getHex(), map: m.map, r: m.roughness }; m.color.setHex(0xffffff); m.map = wk[k] ? brdTex980(bL, true, brdCol1178(S.gbW)) : brdTex980(1820, false, brdCol1178(typeof gbCcur1186 === "function" ? gbCcur1186() : S.gbC)); m.roughness = .95; m.needsUpdate = true; }
       else if (m.userData.b980){ var b = m.userData.b980; m.color.setHex(b.c); m.map = b.map; m.roughness = b.r; delete m.userData.b980; m.needsUpdate = true; }
     });
     ["base", "crown", "tsuke841", "ao", "domaHaba"].forEach(function(k){ var m = MATS[k]; if (m) m.visible = st >= 8; });   /* 巾木・廻り縁・付け柱・陰の帯はクロスの後 */
@@ -195,6 +195,8 @@
   /* ===== CAD-980 段階2：層を押して変える（翔伍 12/08「断熱を触ったら断熱を変えれる」「間柱30・45を全部45に」）=====
      骨組み・断熱・合板の部材を押す → その層の選ぶ板。選ぶと仕様と同じ記録（S.mabaSec など）を直す＝見積も同じ数で出る（二重に数えない）
      ボード（7）の時に壁・天井を押すと、ボードの種類（S.gbW・S.gbC） */
+  function kC1186(){ return S.mode === "zo" && !((S.fi || 0) > 0) ? "gbC1" : "gbC"; }
+  function dC1186(){ return kC1186() === "gbC1" ? "強化石膏ボード 12.5" : "石膏ボード 9.5"; }
   var KTO980 = {
     ma: function(){ return { t: "間柱", sub: "柱壁伏図・見積の間柱と同じです", quick: ["全部 45×105 にする", { mabaSec: "45x105", mabaKata: "all" }],
       rows: [{ n: "太さ", k: "mabaSec", d: "45x105", o: [["45x105", "45×105"], ["30x105", "30×105"], ["30x90", "30×90"], ["45x90", "45×90"]] },
@@ -207,7 +209,8 @@
     kiso: function(){ if (S.mode !== "zo") return { t: "基礎", sub: "リフォームは今ある基礎のままです", rows: [] };
       return { t: "基礎", sub: "基礎伏図・基礎断面・見積と同じです", rows: [{ n: "基礎の形", k: "kisoType", d: "beta", o: [["beta", "ベタ基礎"], ["nuno", "布基礎"]] }, { n: "高さ（GLから土台の下まで）", k: "kiso", d: 400, o: [[300, "300"], [400, "400"], [450, "450"], [500, "500"], [600, "600"]] }] }; },
     koya: function(){ return { t: "小屋組", sub: "小屋伏図・見積と同じです（小屋梁・飛び梁・束の並びは自動）", rows: [{ n: "母屋・棟木", k: "moya", d: 105, o: [[90, "90角"], [105, "105角"]] }, { n: "小屋束", k: "tsuka", d: 105, o: [[90, "90角"], [105, "105角"]] }] }; },
-    ten: function(){ return { t: "天井", sub: "見積の天井と同じです", rows: [{ n: "ボード", k: "gbC", d: "石膏ボード 9.5", o: GBC.map(function(v){ return [v, v.replace("石膏ボード ", "PB ")]; }) }, { n: "断熱", k: "danC", d: true, b: 1, o: [[1, "入れる"], [0, "入れない"]] }] }; },
+    /* CAD-1186：新築・増築の1階の天井は S.gbC1（基本＝強化石膏ボード 12.5） */
+    ten: function(){ return { t: "天井", sub: "見積の天井と同じです", rows: [{ n: "ボード", k: kC1186(), d: dC1186(), o: GBC.map(function(v){ return [v, v.replace("石膏ボード ", "PB ")]; }) }, { n: "断熱", k: "danC", d: true, b: 1, o: [[1, "入れる"], [0, "入れない"]] }] }; },
     suji: function(){ var rw = [{ n: "耐力壁", k: "tr", d: "suji", o: [["suji", "筋交い"], ["menzai", "面材（構造用合板）"]] }];
       if (S.tr !== "menzai") rw.push({ n: "筋交い", k: "suji", d: "kata", o: [["kata", "片筋交い"], ["tasuki", "たすき掛け"]] });
       return { t: "耐力壁", sub: "耐力壁の図・壁量の計算と同じです", rows: rw }; },
@@ -218,10 +221,10 @@
       return { t: "床の下地", sub: "床伏図・見積と同じです", rows: rw }; },
     dan: function(k){ var nm = { danW: "壁", danF: "床", danC: "天井" }[k], st = { danW: "グラスウール 105mm", danF: "押出法ポリスチレン", danC: "グラスウール 155mm" }[k], n2 = st; try { n2 = danName266(k, "") || st; } catch(e){}
       return { t: "断熱（" + nm + "）", sub: String(n2).replace(/^（|）$/g, "") + "。商品は、じゅうちゃんの定価データが届いたらカタログから選べるようにします", rows: [{ n: nm, k: k, d: true, b: 1, o: [[1, "入れる"], [0, "入れない"]] }] }; },
-    board: function(w){ var L = w ? GBW : GBC, k = w ? "gbW" : "gbC";
+    board: function(w){ var L = w ? GBW : GBC, k = w ? "gbW" : kC1186();
       var sub = "見積のボードと同じです";
-      if (w && window.BD998){ try { var f9 = (S.fi || 0) > 0 ? 2 : 1, L9 = BD998.len(f9, MODEL && MODEL.ch); sub = BD998.nm(L9) + "（" + L9 + "）：" + (S.mode === "rf" ? "床から天井まで" : "床から" + BD998.what(f9) + "の下＋30（" + Math.round(BD998.need(f9, MODEL && MODEL.ch)) + "）まで1枚") + "・見積と同じです"; } catch(e){} }   /* CAD-998 */
-      return { t: "ボード（" + (w ? "壁" : "天井") + "）", sub: sub, rows: [{ n: w ? "壁" : "天井", k: k, d: w ? "石膏ボード 12.5" : "石膏ボード 9.5", o: L.map(function(v){ return [v, v.replace("石膏ボード ", "PB ")]; }) }] }; }
+      if (w && window.BD998){ try { var f9 = (S.fi || 0) > 0 ? 2 : 1, L9 = BD998.len(f9, MODEL && MODEL.ch); sub = BD998.nm(L9) + "（" + L9 + "）：" + (S.mode === "rf" ? "リフォームは3×6を継いで貼る" : "床から" + BD998.what(f9) + "の下＋30（" + Math.round(BD998.need(f9, MODEL && MODEL.ch)) + "）まで1枚") + "・見積と同じです"; } catch(e){} }   /* CAD-998 */
+      return { t: "ボード（" + (w ? "壁" : "天井") + "）", sub: sub, rows: [{ n: w ? "壁" : "天井", k: k, d: w ? "石膏ボード 12.5" : dC1186(), o: L.map(function(v){ return [v, v.replace("石膏ボード ", "PB ")]; }) }] }; }
   };
   function partOf980(o){ var g = o, grp = ""; while (g){ if (g.name && /^kt_/.test(g.name)){ grp = g.name.slice(3); break; } g = g.parent; } var p = (o.material && o.material.userData && o.material.userData.part) || ""; return { grp: grp, part: p }; }
   function lit980(part){   /* 押した層の部材を青く光らせる（選ぶ板を閉じたら戻す） */

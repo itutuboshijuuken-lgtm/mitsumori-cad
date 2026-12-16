@@ -281,10 +281,10 @@ function kana884(C){
   if (S.shorei1181){ const nF = +S.floors || 1, upF = r => { const m = String(r.name).match(/^(\d)階/); return !!m && +m[1] < nF; };   /* 目地の鋼板は「上に床がある天井」だけ（2階建の1階）。屋根の下の天井は不要 */
     const cs = C.rows.filter(r => !r.grp && r.name && /天井/.test(r.name) && /ボード/.test(r.name) && !RX.test(r.name) && upF(r)).reduce((a, r) => { const m = String(r.qty || "").match(/([\d,]+)\s*枚/); return a + (m ? +m[1].replace(/,/g, "") : 0); }, 0);
     if (cs > 0){ const m = Math.ceil(cs * 1.82), pc = Math.ceil(m / 1.815), B = box1183(/省令準耐火構造向けT型/, pc, { qty: 25, price: 19000 }); add.push({name: "クラックガード 省令準耐火T型 1815（天井目地の鋼板 0.4×90・上に床がある天井のボード" + fmt(cs) + "枚の継ぎ目 " + m + "m）", qty: pc, unit: "本" + B.t, cost: B.cost}); }
-    const tW = (gbParse(S.gbW) || [])[1] || 0, tC = (gbParse(S.gbC) || [])[1] || 0, warn = [];
+    const tW = (gbParse(S.gbW) || [])[1] || 0, g1186 = gbCf1186(1), tC = (gbParse(g1186) || [])[1] || 0, warn = [];
     if (!(tW >= 12)) warn.push("壁のボードが " + S.gbW + "。省令準耐火は 12.5 以上（または 9.5 の2枚張り）");
-    if ((S.floors || 1) >= 2 && !/強化/.test(String(S.gbC || ""))) warn.push("2階建の1階の天井（上に床がある所）は 強化石膏ボード 12.5 以上（または 9.5 の2枚張り）。今は " + S.gbC);
-    else if (!(tC >= 12)) warn.push("天井のボードが " + S.gbC + "。省令準耐火は 12.5 以上（または 9.5 の2枚張り）");
+    if ((S.floors || 1) >= 2 && !/強化/.test(String(g1186))) warn.push("2階建の1階の天井（上に床がある所）は 強化石膏ボード 12.5 以上（または 9.5 の2枚張り）。今は " + g1186);
+    else if (!(tC >= 12)) warn.push("1階の天井のボードが " + g1186 + "。省令準耐火は 12.5 以上（または 9.5 の2枚張り）");
     if (warn.length) warn1181 = {name: "⚠ 省令準耐火の仕様に足りない所", spec: warn.join("／"), qty: "", cost: 0, zoNote: true, shorei1181: true}; }
   { const sa = C.rows.filter(r => !r.grp && r.name && /透湿|防水シート|ルーフィング|防湿|断熱/.test(r.name)).reduce((a, r) => { const m = String(r.qty || "").match(/([\d,.]+)\s*㎡/); return a + (m ? +m[1].replace(/,/g, "") : 0); }, 0);
     if (sa > 0){ const n = Math.max(1, Math.ceil(sa / 50)); add.push({name: "タッカーの針（ステープル）", qty: n, unit: "箱", cost: n * 900}); } }   /* シート・断熱 50㎡に1箱（仮 900円） */

@@ -105,7 +105,7 @@ const stepV = v => v === "M" ? "M" : +v;
 document.querySelectorAll("[data-step]").forEach(b => b.addEventListener("click", () => go(b.dataset.step === "1" && S.edges && S.mode !== "pt" ? 2 : stepV(b.dataset.step))));
 document.querySelectorAll("[data-go]").forEach(b => b.addEventListener("click", () => go(stepV(b.dataset.go))));
 function newProject(name){
-  const keep = {sp: S.sp, margin: S.margin, gbW: S.gbW, gbC: S.gbC, tr: S.tr, precut: S.precut, flType: S.flType, shokei: S.shokei, mode: S.mode};
+  const keep = {sp: S.sp, margin: S.margin, gbW: S.gbW, gbC: S.gbC, gbC1: S.gbC1, tr: S.tr, precut: S.precut, flType: S.flType, shokei: S.shokei, mode: S.mode};
   const id = "p" + Date.now().toString(36);
   PJ.list.unshift({id, name: name || "新しい現場", upd: Date.now()});
   S = Object.assign({}, DEF, keep, {sashes: [], extras: [], geya: [], parts2D: [], wallLines: [], genba: name || "", dan266: false, danNew266: true, flSync270: true, danFT: 0, danWT: 0, danCT: 0, danFMat: "xps", hariGrade: "E110"}); PJ.cur = id; save(); clearInk();   /* CAD-998（翔伍 12/08）：新しい現場の梁の等級は E110 が標準（綾羅木の実物＝米松 SD20 E110。E110 で計算すると2階床梁のいちばん大きい所が実物と同じ 330 になった）。前からある現場はそのまま */

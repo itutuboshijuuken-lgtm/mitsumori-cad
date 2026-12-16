@@ -329,7 +329,7 @@
       if (!cb && !wb) return;
       anyBoard = true;
       h += "<div class='pF'>" + esc390(rs.rm.lbl) + (rs.fl ? "（" + esc390(rs.fl) + "）" : "") + " <span class='pS'>" + n390(rs.rm.w) + "×" + n390(rs.rm.h) + "</span></div>";
-      if (cb) h += "<div class='pM'><b>天井ボード</b> <span class='pS'>" + esc390(S.gbC) + "（910×1,820）" + (cb.wallFirst ? "・壁先行" : "・天井先行") + "</span><br>" + piecesTxt390(cb) + "<br>合計 " + cb.tot + "枚</div>";
+      if (cb) h += "<div class='pM'><b>天井ボード</b> <span class='pS'>" + esc390(typeof gbCcur1186 === "function" ? gbCcur1186() : S.gbC) + "（910×1,820）" + (cb.wallFirst ? "・壁先行" : "・天井先行") + "</span><br>" + piecesTxt390(cb) + "<br>合計 " + cb.tot + "枚</div>";
       if (wb) h += "<div class='pM'><b>壁ボード</b> <span class='pS'>" + esc390(S.gbW) + "（910×" + n390(wb.gs) + "）</span><br>" + piecesTxt390(wb) + "<br>合計 " + wb.tot + "枚</div>";
     });
     if (!anyBoard) h += "<div class='pM'>（部屋が取れていないか、ボードの工事がありません）</div>";

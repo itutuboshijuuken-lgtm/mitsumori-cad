@@ -90,12 +90,12 @@
       opts: function(){ return [["910", "910（半間）"], ["1820", "1,820（1間）"]]; }, set: function(v){ setS("tsukeP841", v === "1820" ? 1820 : undefined); } },
     { id: "gbW", tab: "壁", show: function(){ return md() === "zo" || rfW() === "base" || rfW() === "board"; }, t: "壁のボード", sub: "3×6 1枚の単価", get: function(){ return S.gbW || "石膏ボード 12.5"; }, cols: 3,
       opts: function(){ return gbOpts(GBW); }, set: function(v){ setS("gbW", v); }, add: { kind: "board", key: "gbW" } },
-    { id: "danPW", tab: "断熱・気密", show: function(){ return md() === "zo" && !!S.danW; }, t: "壁の断熱材", sub: "立体の見た目と見積（アクリアは設計価格×掛率）", get: function(){ return S.danPW || "gw"; }, cols: 2,   /* CAD-1182 */
+    { id: "danPW", tab: "断熱・気密", show: function(){ return md() === "zo" && !!S.danW; }, t: "壁の断熱材", sub: "立体の見た目と見積（アクリアは設計価格×掛率）", get: function(){ return S.danPW || "acria_w"; }, cols: 2,   /* CAD-1182 */
       opts: function(){ return [["gw", "グラスウール（袋なし・黄）", ""], ["acria_w", "アクリアネクスト 14K（フィルム付き）", ""], ["acria_wa", "アクリアネクストα 20K（高性能）", ""], ["acria_wool", "アクリアウールα（袋なし・白）", ""], ["rw", "ロックウール", ""], ["spray", "吹付けウレタン", ""]]; }, set: function(v){ setS("danPW", v); } },
-    { id: "danPC", tab: "断熱・気密", show: function(){ return md() === "zo" && !!S.danC; }, t: "天井の断熱材", sub: "立体の見た目（色・表面）", get: function(){ return S.danPC || "gw"; }, cols: 2,
+    { id: "danPC", tab: "断熱・気密", show: function(){ return md() === "zo" && !!S.danC; }, t: "天井の断熱材", sub: "立体の見た目（色・表面）", get: function(){ return S.danPC || "acria_c"; }, cols: 2,
       opts: function(){ return [["gw", "グラスウール（袋なし・黄）", ""], ["acria_c", "アクリアマット 14K（フィルム付き）", ""], ["acria_ca", "アクリアマットα 20K（高性能）", ""], ["rw", "ロックウール", ""], ["cell", "セルロース（吹込み）", ""], ["spray", "吹付けウレタン", ""]]; }, set: function(v){ setS("danPC", v); } },
-    { id: "danPF", tab: "断熱・気密", show: function(){ return md() === "zo" && !!S.danF; }, t: "1階の床の断熱材", sub: "立体の見た目（色・表面）", get: function(){ return S.danPF || "xps_b"; }, cols: 2,
-      opts: function(){ return [["xps_b", "押出法PS（スタイロ・青）", ""], ["xps_p", "押出法PS（カネライト・ピンク）", ""], ["acria_f", "アクリアUボード（グラスウール板）", ""], ["spray", "吹付けウレタン", ""]]; }, set: function(v){ setS("danPF", v); } },
+    { id: "danPF", tab: "断熱・気密", show: function(){ return md() === "zo" && !!S.danF; }, t: "1階の床の断熱材", sub: "立体の見た目（色・表面）", get: function(){ return S.danPF || "xps_p"; }, cols: 2,
+      opts: function(){ return [["xps_p", "押出法PS（カネライト・ピンク）", ""], ["xps_b", "押出法PS（スタイロ・青）", ""], ["acria_f", "アクリアUボード（グラスウール板）", ""], ["spray", "吹付けウレタン", ""]]; }, set: function(v){ setS("danPF", v); } },
     { id: "kado1181", tab: "壁", show: function(){ return md() === "zo" || rfW() === "base" || rfW() === "board"; }, t: "窓・ドアの角の鉄板", sub: "ボード・クロスの割れ防止。窓 1か所8枚・ドア 4枚・間仕切りは両面", get: function(){ return S.kado1181 ? "on" : "off"; }, cols: 2,   /* CAD-1181 */
       opts: function(){ return [["off", "入れない", ""], ["on", "入れる", ""]]; }, set: function(v){ setS("kado1181", v === "on"); } },
     { block: "danW", tab: "壁", m: "rf", t: "壁の断熱", dan: "danW" },
@@ -114,7 +114,10 @@
       opts: function(){ return chOpts("ch"); }, set: chSet("ch") },
     { id: "ch2", tab: "天井", m: "zo", show: function(){ return S.floors === 2; }, t: "天井の高さ（2階）", get: function(){ return String(+S.ch2 || 2400); }, cols: 3, opts: function(){ return chOpts("ch2"); }, set: chSet("ch2") },
     { note: "rch1088", tab: "天井", m: null, html: function(){ return rchHtml1088(); }, sig: function(){ return rchSig1088(); } },   /* CAD-1088：部屋ごとの天井の高さ */
-    { id: "gbC", tab: "天井", show: function(){ return (S.rfCeilMat || "cloth") !== "lami" && (md() === "zo" || /^(base|board|frame)$/.test(rfC())); }, t: "天井のボード", sub: "3×6 1枚の単価", get: function(){ return S.gbC || "石膏ボード 9.5"; }, cols: 3,
+    /* CAD-1186（翔伍 12/16「1階の天井は強化ボード。平屋の時も強化ボード」）：新築・増築は1階の天井（S.gbC1・基本＝強化12.5）と2階の天井（S.gbC）を分ける */
+    { id: "gbC1", tab: "天井", show: function(){ return (S.rfCeilMat || "cloth") !== "lami" && md() === "zo"; }, t: function(){ return S.floors === 2 ? "1階の天井のボード" : "天井のボード"; }, sub: "3×6 1枚の単価（基本は強化）", get: function(){ return S.gbC1 || "強化石膏ボード 12.5"; }, cols: 3,
+      opts: function(){ return gbOpts(GBC); }, set: function(v){ setS("gbC1", v); }, add: { kind: "board", key: "gbC1" } },
+    { id: "gbC", tab: "天井", show: function(){ return (S.rfCeilMat || "cloth") !== "lami" && ((md() === "zo" && S.floors === 2) || (md() !== "zo" && /^(base|board|frame)$/.test(rfC()))); }, t: function(){ return md() === "zo" ? "2階の天井のボード" : "天井のボード"; }, sub: "3×6 1枚の単価", get: function(){ return S.gbC || "石膏ボード 9.5"; }, cols: 3,
       opts: function(){ return gbOpts(GBC); }, set: function(v){ setS("gbC", v); }, add: { kind: "board", key: "gbC" } },
     { id: "shorei1181", tab: "天井", show: function(){ return md() === "zo"; }, t: "省令準耐火", sub: "天井のボードの継ぎ目に鋼板（0.4×90）。ボードが足りない時は見積に警告", get: function(){ return S.shorei1181 ? "on" : "off"; }, cols: 2,   /* CAD-1181 */
       opts: function(){ return [["off", "しない", ""], ["on", "する", ""]]; }, set: function(v){ setS("shorei1181", v === "on"); } },
@@ -127,7 +130,7 @@
     { id: "ceilFrame", tab: "天井", pro: true, show: ceilDeep, t: "天井の下地", get: function(){ return S.ceilFrame === "lgs" ? "lgs" : "wood"; },
       opts: function(){ return [["wood", "木（野縁）"], ["lgs", "LGS（軽鉄）", pw("lgsCeil")]]; }, set: function(v){ setS("ceilFrame", v); } },
     { id: "tenjoSec", tab: "天井", pro: true, show: function(){ return ceilDeep() && ceilWood(); }, t: "野縁の太さ", sub: "縁・野縁受け・吊木も同じ材", get: function(){ return tjA840() + "x" + tjB840(); },
-      opts: function(){ return [["36x45", "36×45"], ["30x45", "30×45"]].map(function(o){ var a = o[0].split("x"); return [o[0], o[1], plm("tenjo", +a[0], +a[1])]; }); },
+      opts: function(){ return [["30x45", "30×45"], ["36x45", "36×45"]].map(function(o){ var a = o[0].split("x"); return [o[0], o[1], plm("tenjo", +a[0], +a[1])]; }); },
       set: function(v){ var a = v.split("x"); try { pushUndo(); } catch(e){} S.tenjoSec = +a[0]; if (+a[1] === 45) delete S.tenjoSecB; else S.tenjoSecB = +a[1]; after(); }, add: { kind: "lumber", key: "tenjoSec", sp: "tenjo" } },
     { id: "ceilKata", tab: "天井", pro: true, show: function(){ return ceilDeep() && ceilWood(); }, t: "野縁の流し方", get: function(){ return S.ceilKata === "chote" ? "chote" : "tante"; },
       opts: function(){ return [["tante", "短手に流す"], ["chote", "長手に流す"]]; }, set: function(v){ try { localStorage.setItem("gosei-ceilkata-v1", v); } catch(e){} setS("ceilKata", v); } },
@@ -176,7 +179,7 @@
       out.push({ v: a.v, label: a.label, def: a.label, P: a.P ? a.P : priceOfAdd(r, a), hid: M.hide.indexOf(a.v) >= 0, my: true });
     });
     out.forEach(function(o){ o.on = o.clone ? sc === o.clone.id && cur === o.base : (!sc || !out.some(function(q){ return q.clone && q.clone.id === sc && q.base === cur; })) && String(cur) === String(o.v); });
-    if (!out.some(function(o){ return o.on; }) && cur != null && cur !== "" && r.id !== "ch" && r.id !== "ch2"){ out.push({ v: String(cur), label: r.id === "gbW" || r.id === "gbC" ? gbShort(cur) : String(cur).replace("x", "×"), P: null, on: true }); }
+    if (!out.some(function(o){ return o.on; }) && cur != null && cur !== "" && r.id !== "ch" && r.id !== "ch2"){ out.push({ v: String(cur), label: r.id === "gbW" || r.id === "gbC" || r.id === "gbC1" ? gbShort(cur) : String(cur).replace("x", "×"), P: null, on: true }); }
     return out;
   }
   function priceOfAdd(r, a){

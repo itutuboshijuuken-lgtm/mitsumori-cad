@@ -26,13 +26,13 @@
     var h=row837(s.floors===2?"天井の高さ（1階）":"天井の高さ","ch",chO(s.ch||2400),s.ch||2400,"床から天井まで（mm）");
     if(s.floors===2) h+=row837("天井の高さ（2階）","ch2",chO(s.ch2||2400),s.ch2||2400);
     var lami=(s.rfCeilMat||"cloth")==="lami";
-    if(!lami) h+=row837("天井のボード","gbC",(typeof GBC!=="undefined"?GBC:["石膏ボード 9.5","石膏ボード 12.5"]).map(function(v){ return [v, v.replace("石膏ボード ","石膏 ").replace("強化石膏 ","強化 ")]; }),s.gbC||"石膏ボード 9.5");
+    if(!lami) h+=row837(s.mode==="zo"&&!((s.fi||0)>0)?"1階の天井のボード（基本は強化）":"天井のボード",s.mode==="zo"&&!((s.fi||0)>0)?"gbC1":"gbC",(typeof GBC!=="undefined"?GBC:["石膏ボード 9.5","石膏ボード 12.5"]).map(function(v){ return [v, v.replace("石膏ボード ","石膏 ").replace("強化石膏 ","強化 ")]; }),s.mode==="zo"&&!((s.fi||0)>0)?(s.gbC1||"強化石膏ボード 12.5"):(s.gbC||"石膏ボード 9.5"));   /* CAD-1186 */
     else h+=row837("ラミテンの厚み","lamiT",[[2,"2mm"],[3.2,"3.2mm"],[5.5,"5.5mm"]],s.lamiT||5.5,"ラミテンは化粧してある石膏ボード。クロスは貼らない");
     h+=row837("天井の断熱","danC",[[1,"入れる"],[0,"入れない"]],s.danC?1:0,"屋根のすぐ下の天井（グラスウール）");
     h+=row837("回り縁","rfMawari",[[1,"回す"],[0,"回さない（突きつけ）"]],s.rfMawari?1:0,"天井と壁の取り合いに回す見切り");
     if(exp837()){
       h+=row837("天井下地の種類","ceilFrame",[["wood","木下地（野縁）"],["lgs","LGS（軽鉄）"]],s.ceilFrame==="lgs"?"lgs":"wood");
-      if(s.ceilFrame!=="lgs"){ h+=row837("野縁の材","tenjoSec",[[36,"36×45（標準）"],[30,"30×45"]],s.tenjoSec===30?30:36);
+      if(s.ceilFrame!=="lgs"){ h+=row837("野縁の材","tenjoSec",[[30,"30×45（標準）"],[36,"36×45"]],s.tenjoSec===36?36:30);
         h+=row837("野縁の流し方","ceilKata",[["tante","短手に流す"],["chote","長手に流す"]],s.ceilKata==="chote"?"chote":"tante"); }
       h+=row837("天井ボードの割り付け","bdLay952",[["shin","芯割り"],["mamono","真物スタート"]],s.bdLay952==="mamono"?"mamono":"shin","芯割り＝通り芯で割って両端が同じ。真物スタート＝い・1の通り芯から真物");
     }

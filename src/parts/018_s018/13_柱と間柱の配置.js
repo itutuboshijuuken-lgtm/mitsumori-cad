@@ -1271,7 +1271,7 @@ function calc00(){
       if (sc.wc && window.WC1034) WC1034.mat(sc, {lum, work, fmt});   /* CAD-1034：壁を間柱からやり直す時の間柱 */
       if (ff === "frame" || ff === "new"){
         const JR = sc.jr();
-        lum("obiki", "大引", 90, 90, JR.raw.map(L => L - (+S.pil || 105) + 30), "90角・910間隔", false);   /* CAD-390：柱面間＋大入れ両端30（相手は柱・柱幅は S.pil） */
+        lum("obiki", "大引", 105, 105, JR.raw.map(L => L - (+S.pil || 105) + 30), "105角・910間隔", false);   /* CAD-1186（翔伍 12/16）：大引は105角が基本 */   /* CAD-390：柱面間＋大入れ両端30（相手は柱・柱幅は S.pil） */
         { const p = simplePrice("鋼製束"); rows.push({name: "鋼製束", spec: "910間隔", qty: `${JR.posts}本`, ...ap(p, JR.posts), fix: {kind: "simple", cat: "鋼製束", name: "鋼製束"}}); }
         sheet("構造用合板", 28, "床合板 28mm", 910, 1820, Math.ceil(a0 / 1.6562 * 1.05), `床 ${fmt(a0, 1)}㎡`);
       }
@@ -1283,8 +1283,8 @@ if (ff === "strip") sheet("構造用合板", 12, "床 下地合板 12mm（はが
 
 if (ff === "tat"){ joistFrame(sc, 45, "床 高さ合わせ 根太（畳との厚み差）"); sheet("構造用合板", 12, "床 下地合板 12mm（畳から床へ）", 910, 1820, Math.ceil(a0 / 1.6562 * 1.05), `床 ${fmt(a0, 1)}㎡`); }
       if (fc === "frame") tenjo(sc.ca || a0, "", sc.dim ? sc.dim[0] : 0, sc.dim ? sc.dim[1] : 0, sc.dim ? tjKata951(sc.lbl951, sc.dim[0], sc.dim[1], sc.sd954) : null, sc.sd954);
-      const [wc, wt] = gbParse(S.gbW), [cc, ct] = gbParse(S.gbC), gs = ch <= 2420 ? 2420 : 2730;
-      if (fw === "board" || fw === "base") sheet(wc, wt, `壁 ${S.gbW}（3×${gs === 2420 ? 8 : 9}）`, 910, gs, Math.ceil(sc.wallN / (0.91 * gs / 1000) * 1.05), `壁 ${fmt(sc.wallN, 1)}㎡（窓・ドアを引いた）`);
+      const [wc, wt] = gbParse(S.gbW), [cc, ct] = gbParse(S.gbC), gs = 1820;   /* CAD-1186（翔伍 12/16「リフォームは壁を基本6尺」）：リフォームの壁は3×6を継いで貼る（枚数は面積から） */
+      if (fw === "board" || fw === "base") sheet(wc, wt, `壁 ${S.gbW}（3×6）`, 910, gs, Math.ceil(sc.wallN / 1.6562 * 1.05), `壁 ${fmt(sc.wallN, 1)}㎡（窓・ドアを引いた）`);
       if (sc.cm === "lami" && fc !== "none") sheet("ラミテン", S.lamiT || 5.5, `天井 ラミテン ${S.lamiT || 5.5}mm（3×6）`, 910, 1820, Math.ceil((sc.ca || a0) / 1.6562 * 1.05), `天井 ${fmt(sc.ca || a0, 1)}㎡`);
       if ((fc === "board" || fc === "frame" || fc === "base") && !(CPANEL959[sc.cm] && fc !== "base")) sheet(cc, ct, `天井 ${S.gbC}（3×6）`, 910, 1820, Math.ceil((sc.ca || a0) / 1.6562 * 1.05), `天井 ${fmt(sc.ca || a0, 1)}㎡`);
     };
@@ -1723,6 +1723,7 @@ if (cut198 > 0){ const fo198 = Math.min(clOld, cut198); clOld -= fo198; clNew = 
   const [wc, wt] = gbParse(S.gbW), [cc, ct] = gbParse(S.gbC);
   [[1, S.ch, inner1], [2, S.ch2, inner2]].forEach(([f, ch, inner]) => {
     if (f === 2 && !two) return;
+    const gC1186 = gbCf1186(f), [cc, ct] = gbParse(gC1186);   /* CAD-1186：1階の天井は強化（基本） */
     /* CAD-998（翔伍 12/08）：壁のボードは床から「桁（1階は胴差）の下＋30」まで届くいちばん短い定尺（BD998）。6尺で継がない。
        枚数＝壁を910の幅で割った列の数（1列に1枚。上の余りは使わない）＝天井高までの壁の面積÷（0.91×天井高） */
     const B998 = window.BD998, gs = B998 ? B998.len(f, ch) : (ch <= 2420 ? 2420 : 2730), nd998 = B998 ? Math.round(B998.need(f, ch)) : gs, sh998 = B998 ? B998.short(f, ch) : 0, pre = two ? f + "階 " : "";
@@ -1730,7 +1731,7 @@ if (cut198 > 0){ const fo198 = Math.min(clOld, cut198); clOld -= fo198; clNew = 
     sheet(wc, wt, `${pre}壁 ${S.gbW}（${B998 ? B998.nm(gs) : "3×" + (gs === 2420 ? 8 : 9)}）`, 910, gs, col998, `壁 ${fmt(inner, 1)}㎡（窓を引いた）・床から${B998 ? B998.what(f) : "桁"}の下＋30＝${fmt(nd998)}まで1枚${sh998 ? `（${fmt(gs)}では${fmt(sh998)}足りない）` : ""}`);
     if (sh998 > 0){ const per998 = Math.max(1, Math.floor(1820 / (sh998 + 5))); sheet(wc, wt, `${pre}壁 ${S.gbW}（3×6・上の継ぎ足し）`, 910, 1820, Math.ceil(col998 / per998), `${fmt(sh998)}の切れ端を1枚から${per998}本`); }
     if (S.rfCeilMat === "lami") sheet("ラミテン", S.lamiT || 5.5, `${pre}天井 ラミテン ${S.lamiT || 5.5}mm（3×6）`, 910, 1820, Math.ceil(area / 1.6562 * 1.05), `天井 ${fmt(area, 1)}㎡（石膏ボード・クロスの代わり）`);   /* CAD-837：新築でもラミテン */
-    else if (!CM959[S.rfCeilMat]) sheet(cc, ct, `${pre}天井 ${S.gbC}（3×6）`, 910, 1820, Math.ceil(area / 1.6562 * 1.05), `天井 ${fmt(area, 1)}㎡`);   /* CAD-959：板張り・目透し・ジプトーンは石膏ボード無し */
+    else if (!CM959[S.rfCeilMat]) sheet(cc, ct, `${pre}天井 ${gC1186}（3×6）`, 910, 1820, Math.ceil(area / 1.6562 * 1.05), `天井 ${fmt(area, 1)}㎡`);   /* CAD-959：板張り・目透し・ジプトーンは石膏ボード無し */
   });
 
   GY.forEach(g => {
@@ -1744,10 +1745,10 @@ if (cut198 > 0){ const fo198 = Math.min(clOld, cut198); clOld -= fo198; clNew = 
     const ra = (g.L + 2 * S.keraba) * (g.d + S.noki) * g.n2 / 1e6;
     sheet("構造用合板", 12, "下屋 野地合板 12mm", 910, 1820, Math.ceil(ra / 1.6562 * 1.05), `屋根 ${fmt(ra, 1)}㎡`);
     if (wood) sheet("構造用合板", banT264, `下屋 床合板 ${banT264}mm`, 910, 1820, Math.ceil(g.L * g.d / 1e6 / 1.6562 * 1.05), `床 ${fmt(g.L * g.d / 1e6, 1)}㎡`);
-    const [wc2, wt2] = gbParse(S.gbW), [cc2, ct2] = gbParse(S.gbC), iw = (g.L + 2 * g.d) * S.ch / 1e6;
+    const [wc2, wt2] = gbParse(S.gbW), [cc2, ct2] = gbParse(gbCf1186(1)), iw = (g.L + 2 * g.d) * S.ch / 1e6;
     const gs998 = window.BD998 ? BD998.len(1, S.ch) : (S.ch <= 2420 ? 2420 : 2730);   /* CAD-998：下屋の壁も床から桁の下＋30まで1枚（枚数は910の列の数） */
     sheet(wc2, wt2, `下屋 壁 ${S.gbW}（${window.BD998 ? BD998.nm(gs998) : ""}）`, 910, gs998, Math.ceil(iw / (0.91 * Math.max(1, +S.ch || 2400) / 1000) * 1.05), `壁 ${fmt(iw, 1)}㎡`);
-    sheet(cc2, ct2, `下屋 天井 ${S.gbC}`, 910, 1820, Math.ceil(g.L * g.d / 1e6 / 1.6562 * 1.05), `天井 ${fmt(g.L * g.d / 1e6, 1)}㎡`);
+    sheet(cc2, ct2, `下屋 天井 ${gbCf1186(1)}`, 910, 1820, Math.ceil(g.L * g.d / 1e6 / 1.6562 * 1.05), `天井 ${fmt(g.L * g.d / 1e6, 1)}㎡`);
     work(roofKey(), roofLbl("下屋 屋根"), ra, "㎡");
     work("roofYaku", "下屋 雨押え（2階壁との取り合い）", g.L / 1000, "m");
     work("nokiten", "下屋 軒天", (g.L * S.noki + 2 * g.d * S.keraba) / 1e6, "㎡");
@@ -1911,7 +1912,11 @@ function cutTsuka(needs){ const bins = []; needs.slice().sort((a, b) => b - a).f
 function mabaSecP(){ return (S.mabaSec || "45x105").split("x").map(Number); }
 function mabaThinP(){ return [30, mabaSecP()[1]]; }
 /* CAD-840：材の太さを自分のボタンで変えられるように（野縁 a×b・根太 45×b）。今までの値（36・30／"45"・"60"）はそのまま同じ */
-function tjA840(){ const v = +S.tenjoSec; return v >= 15 && v <= 120 ? v : 36; }
+/* CAD-1186（翔伍 12/16「1階の天井は強化ボード。平屋の時も強化ボード」）：新築・増築の1階の天井のボードは S.gbC1（基本＝強化石膏ボード 12.5）。
+   2階建の2階の天井とリフォームは今まで通り S.gbC。f＝階（1・2） */
+function gbCf1186(f){ if (S.mode === "zo" && (+f || 1) === 1) return S.gbC1 || "強化石膏ボード 12.5"; return S.gbC || "石膏ボード 9.5"; }
+function gbCcur1186(){ return gbCf1186((S.fi || 0) > 0 ? 2 : 1); }
+function tjA840(){ const v = +S.tenjoSec; return v >= 15 && v <= 120 ? v : 30; }   /* CAD-1186（翔伍 12/16「野縁は30×45」）：基本を30×45に */
 function tjB840(){ const v = +S.tenjoSecB; return v >= 15 && v <= 120 ? v : 45; }
 function jsB840(){ const v = +S.joistSec; return v >= 30 && v <= 150 ? v : 45; }
 function gbParse(s){ if (/ケイカル板/.test(s)){ const m = s.match(/([\d.]+)/); return ["ケイカル板", m ? +m[1] : 6]; } if (/シージングボード/.test(s)){ const m = s.match(/([\d.]+)/); return ["シージングボード", m ? +m[1] : 9.5]; } if (/ラワン合板/.test(s)){ const m = s.match(/([\d.]+)/); return ["ラワン合板", m ? +m[1] : 5.5]; } if (/Mクロス/.test(s)){ const m = s.match(/([\d.]+)/); return ["Mクロス", m ? +m[1] : 9.5]; } const m = s.match(/(強化)?石膏ボード\s*([\d.]+)/); return [m && m[1] ? "強化石膏ボード" : "石膏ボード", m ? +m[2] : 12.5]; }

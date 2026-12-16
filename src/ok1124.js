@@ -40,8 +40,8 @@ var KWN = {taru: "垂木を壁に打つ", ma: "間柱を壁に打つ", ashi: "�
 var PRE = [
   {id: "taru", n: "垂木ころがし", d: "プラ束＋垂木＋合板12＋ラワン9", ok: {ts: "pura", tp: 910, ob: 0, nd: "45x45", np: 303, b1: "s12", b2: "r9", kw: "taru"}},
   {id: "ita2", n: "合板2枚（根太なし）", d: "プラ束＋合板12を2枚", ok: {ts: "pura", tp: 455, ob: 0, nd: "none", np: 303, b1: "s12", b2: "s12", kw: "taru"}},
-  {id: "obiki", n: "大引＋根太", d: "プラ束＋大引90＋垂木＋合板12", ok: {ts: "pura", tp: 910, ob: 90, nd: "45x45", np: 303, b1: "s12", b2: "none", kw: "taru"}},
-  {id: "atsu", n: "大引＋厚い合板", d: "プラ束＋大引90＋合板24", ok: {ts: "pura", tp: 910, ob: 90, nd: "none", np: 303, b1: "k24", b2: "none", kw: "taru"}},
+  {id: "obiki", n: "大引＋根太", d: "プラ束＋大引105＋垂木＋合板12", ok: {ts: "pura", tp: 910, ob: 105, nd: "45x45", np: 303, b1: "s12", b2: "none", kw: "taru"}},
+  {id: "atsu", n: "大引＋厚い合板", d: "プラ束＋大引105＋合板24", ok: {ts: "pura", tp: 910, ob: 105, nd: "none", np: 303, b1: "k24", b2: "none", kw: "taru"}},
   {id: "niju", n: "二重床（支持脚）", d: "支持脚＋PB20＋合板12", ok: {ts: "ashi", tp: 606, ob: 0, nd: "none", np: 303, b1: "pb20", b2: "s12", kw: "ashi"}},
   {id: "oa", n: "OAフロア（事務所）", d: "樹脂パネル＋タイルカーペット", ok: {ts: "oa", tp: 606, ob: 0, nd: "none", np: 303, b1: "none", b2: "none", kw: "cut", oh: 50}}
 ];
@@ -418,7 +418,7 @@ function open(o, opt, cb){   /* CAD-1130：1枚の画面 ①仕上げ（厚み�
         h += '<div class="lab">支える物</div>' + fc("ts", [["pura", "プラ束"], ["kou", "鋼製束", kouN ? "" : "カタログ待ち"], ["ashi", "支持脚", "二重床用"], ["none", "束なし", "土間にじか置き"]].filter(function(x){ return x[0] !== "kou" || kouN || cur.ts === "kou"; }), "g");
         if (cur.ts !== "ashi" && cur.ts !== "none") h += '<div class="lab">束の間隔</div>' + chips("tp", [[455, "455"], [606, "606"], [910, "910"]]);
         if (cur.ts !== "ashi"){
-          h += '<div class="lab">大引</div>' + fc("ob", [[0, "なし"], [90, "90角"], [105, "105角"]]);
+          h += '<div class="lab">大引</div>' + fc("ob", [[0, "なし"], [105, "105角"], [90, "90角"]]);
           h += '<div class="lab">根太（垂木）<small>幅×高さ</small></div>' + fc("nd", [["none", "なし"], ["45x45", "45×45"], ["45x60", "45×60"], ["36x45", "36×45"], ["30x40", "30×40"]]);
           if (cur.nd !== "none") h += '<div class="lab">根太の間隔</div>' + chips("np", [[303, "303"], [455, "455"]]);
         }

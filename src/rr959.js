@@ -165,7 +165,7 @@
       var dim = sc.dim && sc.dim[0] > 0 ? sc.dim : [3640, 3640], wf = dim[0] - PIL, hf = dim[1] - PIL, lo = Math.max(wf, hf), sh = Math.min(wf, hf);
       var along = S.obikiDir === "short" ? sh : lo, across = S.obikiDir === "short" ? lo : sh; if (along > 4000 && across <= 4000){ var t0 = along; along = across; across = t0; }
       if (o.neda) A.lum("taruki", "床根太（取り替え）", 45, 45, Array(o.neda).fill(Math.round(across)), "45×45・" + o.neda + "本×" + A.fmt(across) + "mm（傷んだ所だけ1本ずつ）", false);
-      if (o.obiki) A.lum("obiki", "大引（取り替え）", 90, 90, Array(o.obiki).fill(Math.round(along - PIL + 30)), "90角・" + o.obiki + "本（大入れ両端30）", false);
+      if (o.obiki) A.lum("obiki", "大引（取り替え）", 105, 105, Array(o.obiki).fill(Math.round(along - PIL + 30)), "105角・" + o.obiki + "本（大入れ両端30）", false);
       if (o.tsuka){ var p = A.simplePrice("鋼製束"); A.rows.push(Object.assign({name: "鋼製束（取り替え）", spec: o.tsuka + "本", qty: o.tsuka + "本"}, A.ap(p, o.tsuka), {fix: {kind: "simple", cat: "鋼製束", name: "鋼製束"}})); }
       var pl = Math.ceil(o.neda / 3) + o.obiki + Math.ceil(o.tsuka / 3);
       A.work("fukkyu", "床の一部はがし戻し（部材の取り替え）", pl, "か所", "根太3本で1か所・大引1本で1か所・束3本で1か所 ＝ " + pl + "か所");
@@ -173,7 +173,7 @@
     }
     if (P.rm.obiki){
       var JR = sc.jr();
-      A.lum("obiki", "大引", 90, 90, JR.raw.map(function(L){ return L - PIL + 30; }), "90角・910間隔", false);
+      A.lum("obiki", "大引", 105, 105, JR.raw.map(function(L){ return L - PIL + 30; }), "105角・910間隔", false);   /* CAD-1186：大引は105角が基本 */
       if (P.rm.tsuka){ var pp = A.simplePrice("鋼製束"); A.rows.push(Object.assign({name: "鋼製束", spec: "910間隔", qty: JR.posts + "本"}, A.ap(pp, JR.posts), {fix: {kind: "simple", cat: "鋼製束", name: "鋼製束"}})); }
     }
     if (P.rm.neda) A.joistFrame(sc, sec(Math.max(30, P.neH)), "床根太" + (P.neH < 30 ? "（※高さが合いません）" : P.neH !== NE ? "（高さ " + P.neH + "mm）" : ""));
@@ -336,7 +336,7 @@
         [0.15, 0.5, 0.85].forEach(function(f, b){ var x = Lx + Wd * f; g += rc(x - 9, 156, 18, 8, "#bab8b0") + rc(x - 5, 124, 10, 32, "#c9a66b", stI("tsuka", b), "tsuka", b); });
         g += '<rect x="' + Lx + '" y="164" width="' + Wd + '" height="8" fill="' + ((rr.gnd || "soil") === "con" ? "#b4b4ad" : "#a98f6c") + '"/>';
         lab(((rr.gnd || "soil") === "con" ? "床下：コンクリート" : "床下：土") , 168);
-        g += rc(Lx, 112, Wd, 12, "#c49a62", stI("obiki", 0), "obiki", 0); lab(nw("obiki") + "大引90", 118, cl("obiki"));
+        g += rc(Lx, 112, Wd, 12, "#c49a62", stI("obiki", 0), "obiki", 0); lab(nw("obiki") + "大引105", 118, cl("obiki"));
         lab(nw("tsuka") + "束", 140, cl("tsuka"));
         var nh = A && P.rm.neda && P.neH !== NE ? Math.max(4, 12 * P.neH / NE) : 12, y = 112 - nh;
         for (var i = 0; i < 10; i++) g += rc(Lx + i * (Wd - 12) / 9, y, 12, nh, "#e0bf86", stI("neda", i), "neda", i);
@@ -466,7 +466,7 @@
       root.add(m); return m;
     }
     function tag(text, p, cls){ tags.push({text: text, p: new T.Vector3(p[0], p[1], p[2]), cls: cls || ""}); }
-    var X = 2.73, Z = 1.82, Y_OB = 0.40, OB = 0.09, NEm = 0.045, Y_NE = Y_OB + OB, ZEND = {fin: 0.72, ply: 1.02, neda: 1.4};
+    var X = 2.73, Z = 1.82, Y_OB = 0.40, OB = 0.105, NEm = 0.045, Y_NE = Y_OB + OB, ZEND = {fin: 0.72, ply: 1.02, neda: 1.4};
     function buildFrame(y0, aft, st){
       [0.1, 0.91, 1.72].forEach(function(z){ [0.3, 1.21, 2.12].forEach(function(x){ box(x - 0.045, x + 0.045, y0, y0 + 0.12, z - 0.045, z + 0.045, 0xc9a66b, null, st); }); box(0, X, y0 + 0.12, y0 + 0.21, z - 0.045, z + 0.045, 0xc49a62, null, st); });
       for (var x = 0.05; x < X; x += 0.303) box(x - 0.0225, x + 0.0225, y0 + 0.21, y0 + 0.255, 0, 1.4, 0xe0bf86, null, st);
@@ -536,7 +536,7 @@
       tag(nw("fin") + finN.n + (finN.t >= 10 ? finN.t : ""), [X, y - finN.t / 2000, ZEND.fin], cl("fin"));
       tag(nw("ply") + plyN.n + plyN.t, [X, yP + plyN.t / 2000, ZEND.ply], cl("ply"));
       tag(nw("neda") + "根太" + Math.round(neH * 1000) + (A && P.rm.neda && P.neH !== NE ? "（高さ合わせ）" : ""), [X - 0.03, Y_NE + neH / 2, zN], cl("neda"));
-      tag(nw("obiki") + "大引90", [X, Y_OB + OB / 2, 1.72 + 0.045], cl("obiki"));
+      tag(nw("obiki") + "大引105", [X, Y_OB + OB / 2, 1.72 + 0.045], cl("obiki"));
       tag(nw("tsuka") + "束", [2.12, 0.26, 1.72 + 0.05], cl("tsuka"));
       if (A && P.adjM) tag("新 高さ合わせ " + (P.adjM.under ? P.adjM.neda : (P.adjM.neda || 0) + (P.adjM.ply || 0)) + "mm", [0, P.adjM.under ? Y_NE + neH + 0.01 : yP + plyN.t / 1000 + 0.01, ZEND.fin * 0.3], "b");
       return P;

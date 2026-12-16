@@ -546,9 +546,9 @@ function drw415(kind){
   else if (kind === "tenjo" || kind === "denki"){
     const F = planFrame415(); W = F.W; H = F.H + (kind === "denki" ? 120 : 60); g += planBase415(F);
     let rooms = []; try { rooms = roomsCalc().rooms || []; } catch(e){}
-    const gb = esc415(S.gbC || "石膏ボード 9.5"), cl = S.cloth === false ? "" : "＋クロス";
+    const gb = esc415(gbCcur1186()), cl = S.cloth === false ? "" : "＋クロス";
     rooms.forEach(r => { const c = F.P(r.p); g += tx415(c[0], c[1] - 6, roomLbl(r), 9, "middle", ";font-weight:700");
-      if (kind === "tenjo") g += tx415(c[0], c[1] + 5, "CH=" + fmt(+S.ch || 2400), 7) + tx415(c[0], c[1] + 14, (S.gbC || "石膏ボード9.5") + cl, 6); });
+      if (kind === "tenjo") g += tx415(c[0], c[1] + 5, "CH=" + fmt(+S.ch || 2400), 7) + tx415(c[0], c[1] + 14, (gbCcur1186()) + cl, 6); });
     const lights = S.lights || [];
     const sym416 = {
       light: (x, y, t) => `<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="4.2" fill="#fff" stroke="#111" stroke-width="0.9"/>` + tx415(x, y + 1.9, t || "CL", 4.6),   /* CAD-1110：ダウンライトは DL、レールは LR */
@@ -582,7 +582,7 @@ function drw415(kind){
       g += table415(rows, cw2, x0, y0, rh); leg.forEach((r, i) => { g += sym416[r[0]](x0 + cw2[0] / 2, y0 + rh * (i + 1) + rh / 2); });
       if (kind === "denki" && window.__e9 && window.EL1109){ const t9 = EL1109.table(window.__e9, x0, y0 + rh * rows.length + 8); g += t9.g; H += t9.h + 6; window.__e9 = null; } }   /* CAD-1110：回路表 */
     info = {title: kind === "tenjo" ? "天井伏図" : "電灯コンセント図", scale: "", s: F.s};
-    if (kind === "tenjo") g += tx415(4, F.H + 4 + 13 * leg.length + 26, `天井：${S.gbC || "石膏ボード9.5"}${cl}・天井高 ${fmt(+S.ch || 2400)}（部屋ごとの高さが違う所は室内図による）`, 7, "start");
+    if (kind === "tenjo") g += tx415(4, F.H + 4 + 13 * leg.length + 26, `天井：${gbCcur1186()}${cl}・天井高 ${fmt(+S.ch || 2400)}（部屋ごとの高さが違う所は室内図による）`, 7, "start");
   }
   else if (kind === "tjShita" || kind === "tjBoard"){
     /* CAD-951（Opus）：天井下地伏図・天井ボード割付図。本数・枚数はカット寸法・見積と同じ式（HB.__pc390.tj）。
@@ -676,7 +676,7 @@ function drw415(kind){
     const rows = [["室名", "床", "幅木", "壁", "廻り縁", "天井", "天井高"]];
     rooms.forEach(r => { const rec = recs.find(q => r.p[0] >= Math.min(q.x0, q.x1) && r.p[0] <= Math.max(q.x0, q.x1) && r.p[1] >= Math.min(q.y0, q.y1) && r.p[1] <= Math.max(q.y0, q.y1));
       const fl = rec ? (nmOf(rec.fk) || (rec.st || "").replace(/^fl:/, "")) : (S.floor === "doma" ? "土間コンクリート" : "フローリング");
-      rows.push([roomLbl(r), fl, /畳|土間/.test(fl) ? "畳寄せ" : "幅木", (S.gbW || "石膏ボード12.5") + (S.cloth === false ? "" : "＋クロス"), "廻り縁", (S.gbC || "石膏ボード9.5") + (S.cloth === false ? "" : "＋クロス"), fmt(+S.ch || 2400)]); });
+      rows.push([roomLbl(r), fl, /畳|土間/.test(fl) ? "畳寄せ" : "幅木", (S.gbW || "石膏ボード12.5") + (S.cloth === false ? "" : "＋クロス"), "廻り縁", (gbCcur1186()) + (S.cloth === false ? "" : "＋クロス"), fmt(+S.ch || 2400)]); });
     if (rows.length === 1) rows.push(["（部屋がありません）", "", "", "", "", "", ""]);
     const cw = [70, 110, 50, 120, 50, 120, 46]; W = cw.reduce((a, b) => a + b, 0) + 8; H = rows.length * 16 + 40;
     g += table415(rows, cw, 4, 6, 16) + tx415(4, rows.length * 16 + 22, "仕上げは仕様の設定による。部屋ごとの床は間取りで指定した物。", 7, "start");

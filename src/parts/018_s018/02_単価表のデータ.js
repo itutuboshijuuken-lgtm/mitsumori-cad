@@ -821,7 +821,10 @@ const DANCAT1184 = {
   xps_p: ["カネライトフォーム スーパーE-Ⅲ 45mm", 4640, "㎡", true, 45], xps_b: ["スタイロフォーム（カネライトE-Ⅲ同等の値段・目安）", 4640, "㎡", true, 45],
   spray: ["吹付けウレタン（材料＋施工・目安）", 4000, "㎡", false, 0]
 };
-function danCat1184(key){ const v = key === "danW" ? S.danPW : key === "danC" ? S.danPC : S.danPF; return v && DANCAT1184[v] ? DANCAT1184[v] : null; }
+/* CAD-1186（翔伍 12/16「アプリの基本に。床の断熱はカネライト、壁はアクリア、天井はアクリアの150」）：新築・増築で選んでいない時の商品 */
+const DANDEF1186 = {danW: "acria_w", danC: "acria_c", danF: "xps_p"};
+function danPV1186(key){ const v = key === "danW" ? S.danPW : key === "danC" ? S.danPC : S.danPF; return v || (S.mode === "zo" ? DANDEF1186[key] : ""); }
+function danCat1184(key){ const v = danPV1186(key); return v && DANCAT1184[v] ? DANCAT1184[v] : null; }
 function danPrice266(key){
   const w = workP(key), c84 = danCat1184(key);
   if (c84 && w.avg){   /* 選んだ商品の設計価格×掛率（施工込みの物は掛率なし）。比例の基準がある物は今の厚さで比例 */

@@ -283,7 +283,7 @@ function custShow(d){
   $("custApply").onclick = () => custApply(d, sh);
 }
 function custApply(d, sh){
-  const keep = {sp: S.sp, margin: S.margin, gbW: S.gbW, gbC: S.gbC, tr: S.tr, precut: S.precut, flType: S.flType};
+  const keep = {sp: S.sp, margin: S.margin, gbW: S.gbW, gbC: S.gbC, gbC1: S.gbC1, tr: S.tr, precut: S.precut, flType: S.flType};
   S = Object.assign({}, DEF, keep, {sashes: [], extras: [], geya: [], parts2D: [], wallLines: []});
   if (["zo", "rf", "pt"].includes(d.mode)) S.mode = d.mode;
   if (d.genba) S.genba = String(d.genba);

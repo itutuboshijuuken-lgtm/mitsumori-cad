@@ -10,7 +10,7 @@
        断熱の入る所 ＝ 仕様の S.danW・S.danF・S.danC（種類は danName266 の字で色分け）
      KOZO が使えない家（リフォーム・斜めの壁など）は、床組・基礎だけ今までの骨組み（CAD-968）と同じ決まりで作る
    ・窓台・まぐさは 105×45（翔伍 11/21）。根太 45×45 @303、根太の上の合板 12（翔伍 12/07）。剛床は合板 24（28も選べる S.plyG。翔伍 12/08）
-   ・大引は見積と同じ105角（リフォームの床は90角のまま）。小つなぎは S.koSec（105角・90角・45×60＝60の面を上）、天は大引とそろえる（CAD-985）
+   ・大引は見積と同じ105角（CAD-1186 リフォームの床も105角）。小つなぎは S.koSec（105角・90角・45×60＝60の面を上）、天は大引とそろえる（CAD-985）
    ・小屋組（小屋梁・飛び梁・束・母屋）は KOYA985（小屋伏図・見積と同じ並び。CAD-985）
    使い方：KT980.build(THREE) → 今の階の部品の組 {kiso, hone, ten, dan, danC, ply, sash}（mm×0.001、図面の座標そのまま。床＝0） */
 (function(){
@@ -32,7 +32,7 @@
     gw: { c: 0xf1d36a, k: "fluff" }, acria_w: { c: 0xf6f7f7, k: "film" }, acria_wa: { c: 0xf6f7f7, k: "film" }, acria_c: { c: 0xf6f7f7, k: "film" }, acria_ca: { c: 0xf6f7f7, k: "film" }, acria_wool: { c: 0xf4f4f1, k: "fluff" }, acria_f: { c: 0xf4f4f1, k: "board" },   /* アクリアは中身も白（旭ファイバーグラスの写真で確認 12/16）。昔のグラスウールは黄色 */
     rw: { c: 0xd6cdb9, k: "fluff" }, cell: { c: 0xbdb3a2, k: "fluff" }, spray: { c: 0xf2e6c6, k: "foam" }, xps_b: { c: 0x8ab8e6, k: "board" }, xps_p: { c: 0xf0a8b8, k: "board" }
   };
-  function danP(key){ var v = key === "danW" ? S.danPW : key === "danC" ? S.danPC : S.danPF; return v && DANP[v] ? DANP[v] : null; }
+  function danP(key){ var v = typeof danPV1186 === "function" ? danPV1186(key) : (key === "danW" ? S.danPW : key === "danC" ? S.danPC : S.danPF); return v && DANP[v] ? DANP[v] : null; }   /* CAD-1186：選んでいない時は基本の商品（新築・増築） */
   var DTEX = {};
   function danTex(T, kind){
     if (DTEX[kind]) return DTEX[kind];
@@ -107,14 +107,14 @@
     var two = S.floors === 2 && S.mode !== "rf", top2 = two && fi > 0 && !up;
     var ch = opt.ch > 0 ? +opt.ch : top2 ? num(S.ch2, num(S.ch, 2400)) : num(S.ch, 2400), fk = top2 ? (S.fuko2 != null ? +S.fuko2 : num(S.fuko, 100)) : num(S.fuko, 100), zb = ch + Math.max(fk, 40), KH = num(S.keta, 180);
     /* CAD-984：天井の下地はボードの厚み（gbC）だけ上から（下の天井下地の所に説明） */
-    var BTC = 9.5; try { var gp = gbParse(String(S.gbC || "")); if (gp && +gp[1] > 0) BTC = +gp[1]; } catch(e){}
+    var BTC = 9.5; try { var gp = gbParse(String(typeof gbCcur1186 === "function" ? gbCcur1186() : S.gbC || "")); if (gp && +gp[1] > 0) BTC = +gp[1]; } catch(e){}
     var chOfR = function(r){ var v = 0; try { v = +roomChOf(r) || 0; } catch(e){} return (v > 0 ? v : ch) + BTC; };
     var Q = null; if (low){ try { Q = (window.KOZO && KOZO.kiso) ? KOZO.kiso() : null; } catch(e){ Q = null; } if (Q && !Q.ok) Q = null; }
     var goushou = Q ? !!Q.goushou : (S.mode === "zo" && S.floorKoho !== "neda" && !!S.kisoNew), NH = S.joistSec === "60" ? 60 : 45;   /* 根太 45×45／45×60（仕様の joistSec） */
     var PG = String(S.plyG) === "28" ? 28 : 24;   /* CAD-985：剛床の合板（標準24・28も選べる。見積の床合板と同じ） */
     var gsF = !low || goushou;   /* CAD-995：この階の床が剛床（2階はいつも剛床） */
     var ZD = low ? (goushou ? -(PG + 12) : -(24 + NH)) : -(PG + 12);   /* 土台（2階は胴差・梁）の天＝床から。根太床：根太45＋合板12＋仕上げ12／剛床：合板24（28）＋仕上げ12 */
-    var OB = S.mode === "rf" ? 90 : 105, KS = String(S.koSec || "105"), KO = KS === "90" ? {w: 90, h: 90} : KS === "45x60" ? {w: 60, h: 45} : {w: 105, h: 105};   /* CAD-985：大引105角（リフォームは90角）。小つなぎ＝45×60は60の面を上 */
+    var OB = 105,   /* CAD-1186（翔伍 12/16「土台・大引はすべて105角を基本に」）：リフォームの床も105角 */ KS = String(S.koSec || "105"), KO = KS === "90" ? {w: 90, h: 90} : KS === "45x60" ? {w: 60, h: 45} : {w: 105, h: 105};   /* CAD-985：大引105角（リフォームは90角）。小つなぎ＝45×60は60の面を上 */
     var P = pts(), area2 = 0; P.forEach(function(p, i){ var q = P[(i + 1) % P.length]; area2 += p[0] * q[1] - q[0] * p[1]; });
     var OUTS = area2 > 0 ? 1 : -1;   /* 外向き＝(uy,−ux)×OUTS（左回りの外形なら左が中） */
     var F = {posts: [], studs: [], opStuds: [], runs: []}; try { F = framePos() || F; } catch(e){}
