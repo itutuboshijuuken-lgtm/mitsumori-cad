@@ -22,7 +22,10 @@
   var BS = "height:44px;padding:0 16px;border:1px solid var(--line,#DCE3EB);border-radius:10px;background:#fff;color:var(--ink,#18202A);font-size:15px;font-weight:700;font-family:inherit";
   function el(t, css, txt){ var e = document.createElement(t); if (css) e.style.cssText = css; if (txt != null) e.textContent = txt; return e; }
   function rit(){ return !!(window.RITTAI && RITTAI.isOpen && RITTAI.isOpen()); }
-  setInterval(function(){ try { if (rit() && RITTAI.button && (!BTN || !BTN.isConnected)) BTN = RITTAI.button("kirei1154", "綺麗に撮る", function(){ start(); }); } catch(e){} }, 1500);
+  /* CAD-1155：ボタンはいったん出さない（翔伍 12/16「綺麗に撮るはクオリティ低すぎ。あんなできならいらん」）。
+     床・壁を写真の素材に替えてから、もう一度出すか決める。中身（KIREI1154.start）はそのまま残す */
+  var SHOW = false;
+  setInterval(function(){ try { if (SHOW && rit() && RITTAI.button && (!BTN || !BTN.isConnected)) BTN = RITTAI.button("kirei1154", "綺麗に撮る", function(){ start(); }); } catch(e){} }, 1500);
 
   function toast(t){
     var root = document.getElementById("rittaiRoot") || document.body, d = el("div", "position:absolute;left:50%;top:40%;transform:translate(-50%,-50%);z-index:9999;background:rgba(24,32,42,.9);color:#fff;padding:12px 16px;border-radius:10px;font-size:14px;max-width:80%;text-align:center", t);
