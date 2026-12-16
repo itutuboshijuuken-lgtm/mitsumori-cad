@@ -368,6 +368,15 @@
       accC.quad(d.cf, [[x0 * K, y1, y0 * K], [x1 * K, y1, y0 * K], [x1 * K, y1, y2 * K], [x0 * K, y1, y2 * K]], [0, -1, 0], [[x0 * K, y0 * K], [x1 * K, y0 * K], [x1 * K, y2 * K], [x0 * K, y2 * K]], tc);
     }
   }
+  function aoCuts1158(a, b, L, ops){   /* CAD-1158：辺 a→b のうち、ドアの開口（ops＝壁の芯の上の [x0,y0,x1,y1]）に重ならない所だけを返す。開口が無い辺は null（今まで通り1本） */
+    if (!ops || !ops.length || L < 1) return null; var ux = (b[0] - a[0]) / L, uy = (b[1] - a[1]) / L, cs = [];
+    ops.forEach(function(o){ var d0 = Math.abs((o[0] - a[0]) * uy - (o[1] - a[1]) * ux), d1 = Math.abs((o[2] - a[0]) * uy - (o[3] - a[1]) * ux); if (d0 > 45 || d1 > 45) return;
+      var t0 = (o[0] - a[0]) * ux + (o[1] - a[1]) * uy, t1 = (o[2] - a[0]) * ux + (o[3] - a[1]) * uy, lo = Math.max(0, Math.min(t0, t1)), hi = Math.min(L, Math.max(t0, t1)); if (hi - lo > 5) cs.push([lo, hi]); });
+    if (!cs.length) return null;
+    cs.sort(function(p, q){ return p[0] - q[0]; }); var out = [], cur = 0;
+    cs.forEach(function(c){ if (c[0] - cur > 5) out.push([cur, c[0]]); cur = Math.max(cur, c[1]); }); if (L - cur > 5) out.push([cur, L]);
+    return out;
+  }
   function buildRoom(d){
     var acc = new Acc(), accC = new Acc(), pts = ring(d.poly), holes = d.holes.map(ring), all = pts.slice(), y1 = d.ch * K, tf = { k: "floor", room: d.id }, tc = { k: "ceil", room: d.id }, fm = "fl:" + d.fk;
     holes.forEach(function(hh){ all = all.concat(hh); });
@@ -389,7 +398,12 @@
       for (var i = 0; i < n; i++){
         var a = Q[i], b = Q[(i + 1) % n], dx = b[0] - a[0], dy = b[1] - a[1], L = Math.hypot(dx, dy); if (L < 1) continue;
         var nx = -dy / L * sg, ny = dx / L * sg, q = [[a[0] + nx * 62, a[1] + ny * 62], [b[0] + nx * 62, b[1] + ny * 62], [b[0] + nx * 300, b[1] + ny * 300], [a[0] + nx * 300, a[1] + ny * 300]], uvq = [[0, 0], [0, 0], [0, 1], [0, 1]];
-        if (!lvg) acc.quad("ao", q.map(function(p){ return [p[0] * K, z00 + .004, p[1] * K]; }), [0, 1, 0], uvq, null);
+        if (!lvg){   /* CAD-1158（翔伍 12/16「前直してもらったのにまたなってる。ドアの下だけフロアの明るさがちがう」）：ドアの開口の所は壁が無いので、床の陰の帯を切る（今までは開口にも帯が通り、ドアの所だけ床が暗く見えていた） */
+          var cu58 = aoCuts1158(a, b, L, d.dop);
+          if (!cu58) acc.quad("ao", q.map(function(p){ return [p[0] * K, z00 + .004, p[1] * K]; }), [0, 1, 0], uvq, null);
+          else cu58.forEach(function(iv){ var ux = dx / L, uy = dy / L, pa = [a[0] + ux * iv[0], a[1] + uy * iv[0]], pb = [a[0] + ux * iv[1], a[1] + uy * iv[1]];
+            acc.quad("ao", [[pa[0] + nx * 62, pa[1] + ny * 62], [pb[0] + nx * 62, pb[1] + ny * 62], [pb[0] + nx * 300, pb[1] + ny * 300], [pa[0] + nx * 300, pa[1] + ny * 300]].map(function(p){ return [p[0] * K, z00 + .004, p[1] * K]; }), [0, 1, 0], uvq, null); });
+        }
         if (!d.cho) accC.quad("ao", q.map(function(p){ return [p[0] * K, y1 - .0015, p[1] * K]; }), [0, -1, 0], uvq, null);
         else {   /* 階段の穴の所は、陰の帯を辺に沿って切る（Fable 695） */
           var hz = Math.abs(dx) > Math.abs(dy), e0 = hz ? Math.min(a[0], b[0]) : Math.min(a[1], b[1]), e1 = hz ? Math.max(a[0], b[0]) : Math.max(a[1], b[1]), c0 = (hz ? a[1] + ny * 62 : a[0] + nx * 62), c1 = (hz ? a[1] + ny * 300 : a[0] + nx * 300), iv = [[e0, e1]];

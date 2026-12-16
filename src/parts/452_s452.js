@@ -2034,10 +2034,24 @@
   }
   /* 立体から：床の一部分（触った点 pt を真ん中に、大きさを選ぶ） */
   function finFloor3d(pt, roomName){
-    var rows = [{ id: 0, title: "どこを変える", btns: [] }];
+    /* CAD-1157（翔伍 12/16「なんでこの部屋全部がないの？施工側お客さん側ならどうしたいか意識してつくりかえて」）
+       リフォームでは［この部屋の床をぜんぶ］が出ていなかった（触った所だけ）。床を変えたい時いちばん多いのは「この部屋ぜんぶ」、
+       次が「同じ床の部屋をそろえて」（LDK・ホール・廊下を同じフローリングに）、部分は「キッチンの足元だけCF」など。
+       並び：ぜんぶ → まとめて → 一部分。上に今の床を出す（職人は今の仕様を確かめ、お客さんは何が入っているか分かる） */
+    var rows = [{ id: 0, title: "どこを変える", btns: [] }], rm0 = null; try { rm0 = roomAt(pt[0], pt[1]); } catch(e){}
     /* CAD-943（L6）：種類は平面図の［床］と同じ絵の選び方（FL888.pick）。無い時は今までの文字の一覧 */
     var kindSheet744 = function(fn, hint){ if (window.FL888 && typeof FL888.pick === "function"){ $("modal").hidden = true; FL888.pick(function(d, spec){ fn(d.fk, FL888.nm(d.fk), spec, d); }, hint); } else KS744(function(fk, nm){ fn(fk, nm, null, null); }); };
-    if (HB && typeof HB.__ltSeg50 === "function" && !isRf()) rows[0].btns.push({ t: "この部屋の床をぜんぶ", fn: function(){ kindSheet744(function(fk, nm, spec943, d943){ $("modal").hidden = true; if (d943 && window.FL888 && FL888.wholeAt && FL888.wholeAt([pt[0], pt[1]], d943, spec943)){ redraw744(); say((roomName ? roomName + "の床を" : "床を") + nm + "にしました（戻すで戻せます）"); return; } var arm0 = HB.__floorArm; try { pushUndo(); HB.__floorArm = fk; HB.__ltSeg50([pt[0], pt[1]]); } catch(e){ warn("床ぜんぶ", e); } HB.__floorArm = arm0; redraw744(); say((roomName ? roomName + "の" : "") + "床を" + nm + "にしました（戻すで戻せます）"); }); } });
+    var fkAt = function(p){ var L = S.tatami || [], i, o; for (i = L.length - 1; i >= 0; i--){ o = L[i]; if (o && !o.rm && o.fk && o.fk !== "flAge" && p[0] >= o.x0 && p[0] <= o.x1 && p[1] >= o.y0 && p[1] <= o.y1) return o.fk; } return null; };
+    var fk0 = isRf() ? null : fkAt(pt), nm0 = fk0 && window.FL888 && FL888.nm ? FL888.nm(fk0) : "";
+    var wholeZo = function(fk, nm, spec943, d943, p, rn){ if (d943 && window.FL888 && FL888.wholeAt && FL888.wholeAt([p[0], p[1]], d943, spec943)) return true; var arm0 = HB.__floorArm; try { pushUndo(); HB.__floorArm = fk; HB.__ltSeg50([p[0], p[1]]); } catch(e){ warn("床ぜんぶ", e); } HB.__floorArm = arm0; return true; };
+    if (isRf() && rm0 && typeof roomFinSheet === "function") rows[0].btns.push({ t: "この部屋の床をぜんぶ", sub: "張り替え・重ね張り・床の材", fn: function(){ $("modal").hidden = true; roomFinSheet(rm0); } });
+    else if (HB && typeof HB.__ltSeg50 === "function") rows[0].btns.push({ t: "この部屋の床をぜんぶ", sub: nm0 ? "今の" + nm0 + "から替える" : "", fn: function(){ kindSheet744(function(fk, nm, spec943, d943){ $("modal").hidden = true; wholeZo(fk, nm, spec943, d943, pt); redraw744(); say((roomName ? roomName + "の床を" : "床を") + nm + "にしました（戻すで戻せます）"); }); } });
+    /* 同じ床の部屋をまとめて（新築・増築）：今この部屋と同じ床の部屋（畳・CF の部屋は、ちがう床なので入らない） */
+    var sibs = [];
+    if (!isRf() && fk0 && rm0 && window.FL888 && FL888.pick && FL888.wholeAt){ try { (roomsCalc().rooms || []).forEach(function(q){ if (q && q !== rm0 && q.p && fkAt(q.p) === fk0) sibs.push(q); }); } catch(e){ sibs = []; } }
+    if (sibs.length) rows[0].btns.push({ t: "同じ床の部屋もまとめて（" + (sibs.length + 1) + "部屋）", sub: [rm0].concat(sibs).map(function(q){ try { return roomNm(q) || "部屋"; } catch(e){ return "部屋"; } }).join("・") + "（今：" + nm0 + "）", fn: function(){ kindSheet744(function(fk, nm, spec943, d943){ $("modal").hidden = true; var n = 0;
+        if (wholeZo(fk, nm, spec943, d943, pt)) n++; sibs.forEach(function(q){ if (FL888.wholeAt([q.p[0], q.p[1]], d943, spec943)) n++; });
+        redraw744(); say(n + "部屋の床を" + nm + "にしました（戻すは1部屋ずつ戻ります）"); }); } });
     rows[0].btns.push({ t: "触った所だけ（一部分）", sub: (window.RITTAI && RITTAI.rect) ? "起点を決めて、指で引っ張って広げる" : "大きさを選んで、触った所を真ん中に", fn: function(){ kindSheet744(function(fk, nm, spec943){
       if (window.RITTAI && typeof RITTAI.rect === "function"){   /* CAD-755：Fable の「引っ張って決める」道具（翔伍 23:47） */
         $("modal").hidden = true;
@@ -2050,7 +2064,7 @@
         return;
       }
       size3d744(pt, fk, nm, { w: 1820, d: 910 }); }, "選んだら、立体で起点を決めて、指で引っ張って四角に広げます。"); } });
-    sheet744((roomName ? roomName + "の" : "") + "床の仕上げ", "", rows, null);
+    sheet744((roomName ? roomName + "の" : "") + "床の仕上げ", nm0 ? "今の床：" + nm0 : "", rows, null);
   }
   function size3d744(pt, fk, nm, cur){
     var W = [910, 1820, 2730, 3640], D = [600, 910, 1820, 2730];

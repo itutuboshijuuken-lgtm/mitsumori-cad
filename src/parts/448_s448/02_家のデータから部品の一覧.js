@@ -592,6 +592,9 @@
         });
       });
       M.dsl1077 = DSL1077.length;
+      /* CAD-1158：歩いて通れるドアの開口（壁の芯の上の線）を部屋に渡す。床の陰の帯を、開口の所で切るため（buildRoom の aoCuts1158） */
+      var dop58 = DSL1077.map(function(q){ return [Math.round(q.a[0] + q.ux * q.s0), Math.round(q.a[1] + q.uy * q.s0), Math.round(q.a[0] + q.ux * q.s1), Math.round(q.a[1] + q.uy * q.s1)]; });
+      if (dop58.length) M.units.forEach(function(u){ if (u.kind === "room" && u.d){ u.d.dop = dop58; u.sig = u.kind + JSON.stringify(u.d); } });
     })();
     /* 戸の警告（Fable 700）：開けた先に床が無い戸に、赤い印 */
     var DWN = []; try { DWN = doorWarnList(rd); } catch(e){ DWN = []; }
