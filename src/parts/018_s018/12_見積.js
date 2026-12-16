@@ -247,7 +247,7 @@ function calc(){
 /* CAD-884（翔伍 12/2「見積の金物代は一式でいい」「使いそうなものと数量予測して」）：
    釘・ビス・金物の行を1行「金物代（釘・ビス・金物）一式」にまとめる。金額は、使いそうな物と数量を予測して足した合計（内訳は小さく残す）。
    ・ケミカルアンカー（土台と基礎の緊結）はお客さんに説明する所なので、まとめずに残す。通気金物・笠木は材料なので残す。
-   ・ボードのビスは、ボードの枚数×25本（3.8×28 ロールビス）。床・壁の合板は、N50の釘が無い時だけ 枚数×30本（3.8×41）。 */
+   ・ボードのビスは、ピッチ150で1枚ごとに打つ本数を数え、箱で何箱いるか（CAD-1179）。床・壁の合板は、N50の釘が無い時だけ 枚数×30本（3.8×41）。 */
 function kana884(C){
   if (!C || !Array.isArray(C.rows)) return;
   const RX = /釘|ビス|ステープル|タッカー|ピン/, NO = /金物|ボルト|アンカー|緊結|プレート/;   /* 翔伍「金物代は釘とかビス、タッカー関係」。構造の金物（筋交い金物・ホールダウン等）はまとめない */
@@ -257,8 +257,18 @@ function kana884(C){
   const per = (re, def) => { const it = PR.items.find(x => x.cat === "ビス" && re.test(x.name || "")); return it ? unitP(it) : def; };
   const sheets = re => C.rows.filter(r => !r.grp && r.name && re.test(r.name) && !RX.test(r.name)).reduce((a, r) => { const m = String(r.qty || "").match(/([\d,]+)\s*枚/); return a + (m ? +m[1].replace(/,/g, "") : 0); }, 0);
   const add = [];
-  const nb = sheets(/石膏ボード|ボード/);
-  if (nb > 0){ const n = nb * 25, u = per(/3\.8×28/, 1.2); add.push({name: "ボード用ビス 3.8×28", qty: n, cost: Math.round(n * u)}); }
+  /* CAD-1179（翔伍 12/16「ビスピッチは150で、家全体でビスが何本いって、箱買いするなら何箱いるか」）：
+     前は「ボード1枚×25本」の目安。ボード1枚ごとに、実際に打つ本数で数える（ピッチ S.bisP・なければ150）：
+     壁＝幅910を柱・間柱（455）の3列 ×（長さ÷ピッチ＋1）／天井＝野縁（303）と直交して張る：野縁を渡る列（長さ÷303＋1）×（幅÷ピッチ＋1）＋長い辺の継ぎ目（受けの木を入れて150ピッチ）の残り。
+     箱は単価表の「ロール連結ビス 3.8×28」の入り数（なければ2000本）で、何箱いるか。金額は箱で買った値段 */
+  { const PIT = +S.bisP > 0 ? +S.bisP : 150, BR = C.rows.filter(r => !r.grp && r.name && /ボード|ケイカル/.test(r.name) && !RX.test(r.name) && !/合板/.test(r.name));
+    let nb = 0, n = 0;
+    BR.forEach(r => { const m = String(r.qty || "").match(/([\d,]+)\s*枚/); if (!m) return; const k = +m[1].replace(/,/g, ""), f = r.fix || {}, nm = r.name + " " + (r.spec || "");
+      const LN = {6: 1820, 8: 2420, 9: 2730, 10: 3030}, mm = nm.match(/3×(\d+)/), L = +f.len > 0 ? +f.len : (mm && LN[mm[1]]) || 1820, W = +f.w > 0 ? +f.w : (/メーター/.test(nm) ? 1000 : 910);
+      const nob = Math.floor(L / 303) + 1, one = /天井/.test(nm) ? nob * (Math.ceil(W / PIT) + 1) + 2 * Math.max(0, Math.ceil(L / PIT) + 1 - nob) : (Math.floor(W / 455) + 1) * (Math.ceil(L / PIT) + 1);   /* 天井：野縁の上（303ごと）に150ピッチ＋長い辺の継ぎ目は受けの木に150ピッチ（翔伍 12/16） */
+      nb += k; n += k * one; });
+    if (n > 0){ const bx = PR.items.find(x => x.cat === "ビス" && /3\.8×28/.test(x.name || "")), q = bx && +bx.qty > 1 ? +bx.qty : 2000, boxes = Math.ceil(n / q), bp = bx ? +bx.price || 0 : 0;
+      add.push({name: "ボード用ビス 3.8×28（ピッチ" + PIT + "・ボード" + fmt(nb) + "枚）", qty: n, unit: "本＝" + boxes + "箱（" + fmt(q) + "本入り）", cost: bp ? boxes * bp : Math.round(n * per(/3\.8×28/, 1.2))}); } }
   if (!hit.some(r => /N50/.test(r.name))){ const ng = sheets(/合板/); if (ng > 0){ const n = ng * 30, u = per(/3\.8×41/, 1.75); add.push({name: "合板用ビス 3.8×41", qty: n, cost: Math.round(n * u)}); } }
   { const sa = C.rows.filter(r => !r.grp && r.name && /透湿|防水シート|ルーフィング|防湿|断熱/.test(r.name)).reduce((a, r) => { const m = String(r.qty || "").match(/([\d,.]+)\s*㎡/); return a + (m ? +m[1].replace(/,/g, "") : 0); }, 0);
     if (sa > 0){ const n = Math.max(1, Math.ceil(sa / 50)); add.push({name: "タッカーの針（ステープル）", qty: n, unit: "箱", cost: n * 900}); } }   /* シート・断熱 50㎡に1箱（仮 900円） */

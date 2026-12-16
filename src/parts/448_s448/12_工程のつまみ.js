@@ -28,8 +28,11 @@
     g.fillStyle = col; g.fillRect(0, 0, 256, 512);
     for (var i = 0; i < 2600; i++){ g.fillStyle = "rgba(" + (r() < .5 ? "255,255,255" : "120,112,100") + "," + (r() * .07).toFixed(3) + ")"; g.fillRect(r() * 256, r() * 512, 2, 2); }
     g.fillStyle = "rgba(110,104,95,.55)"; g.fillRect(0, 0, 256, 2); if (!noV) g.fillRect(0, 0, 2, 512);   /* ボードの継ぎ目（910×L）。壁の縦の継ぎ目は CAD-1176 で壁ごとに線を引く（bj1176） */
-    var sy = 56 * 1820 / L;   /* ビスは長さが変わっても約200間隔 */
-    g.fillStyle = "rgba(90,86,80,.5)"; for (var y = 18; y < 512; y += sy) [12, 128, 244].forEach(function(x){ g.fillRect(x - 1.5, y - 1.5, 3, 3); });   /* ビス */
+    /* CAD-1180（翔伍 12/16「天井は303ピッチで野縁入れるから。ボードのビスの間隔違うよ」）：
+       天井＝野縁（303ごと・ボードの長い方と直交）の上に、150ピッチでビス。壁のビスは bj1176 が実際の柱・間柱の上に150ピッチで打つ（絵柄には描かない） */
+    if (!noV){ g.fillStyle = "rgba(90,86,80,.55)"; var dot = function(xm, ym){ g.fillRect(xm / 910 * 256 - 1.5, Math.min(509, Math.max(3, ym / L * 512)) - 1.5, 3, 3); };
+      for (var ym = 0; ym <= L + 1; ym += 303) for (var xm = 165; xm < 800; xm += 150) dot(xm, ym);   /* 野縁の上（303ごと）に150ピッチ */
+      for (var yj = 15; yj < L; yj += 150){ dot(15, yj); dot(895, yj); }   /* 長い辺の継ぎ目：受けの木に150ピッチ（両側のボード） */ }
     var t = new T.CanvasTexture(c); t.wrapS = t.wrapT = T.RepeatWrapping; t.repeat.set(1 / .91, 1000 / L); if ("colorSpace" in t) t.colorSpace = T.SRGBColorSpace; t.anisotropy = 4;
     return (BTEX980[key] = t);
   }
@@ -85,13 +88,23 @@
         (SS[1] || []).forEach(function(g){
           if (!g || g.m === "ext" || g.m === "ubw") return; var ga = Math.max(g.s0, 0), gb = Math.min(g.s1, d.len); if (!(gb - ga > 200)) return;   /* 面の範囲は壁の長さの中だけ（端なしの面がある） */
           var top = Math.min(d.top, g.ch > 0 ? g.ch : d.top), z0 = d.z0 || 0, t = sd * (d.th / 2 + 1.5);
+          var JF = [];
           JC.filter(function(v){ return (v > ga + 20 && v < gb - 20) || (Math.abs(v - ga) <= 20 && Math.abs(ga) < 1 && sA < -1) || (Math.abs(v - gb) <= 20 && Math.abs(gb - d.len) < 1 && sB > d.len + 1); }).forEach(function(sj){   /* 壁の端の継ぎ目は、その先に壁が続く時だけ */
             var segs = [[z0, top]];
             ops.forEach(function(o){ if (!(sj > o.s0 + 1 && sj < o.s1 - 1)) return; var nx = []; segs.forEach(function(v){ if (o.z1 <= v[0] || o.z0 >= v[1]){ nx.push(v); return; } if (o.z0 > v[0]) nx.push([v[0], o.z0]); if (o.z1 < v[1]) nx.push([o.z1, v[1]]); }); segs = nx; });
             DBG.push([d.id, sd, Math.round(sj)]);
+            JF.push(sj);
             segs.forEach(function(v){ if (v[1] - v[0] < 20) return; var w = 2.5;
               pt(d, sj - w, t, v[0]); pt(d, sj + w, t, v[0]); pt(d, sj + w, t, v[1]); pt(d, sj - w, t, v[0]); pt(d, sj + w, t, v[1]); pt(d, sj - w, t, v[1]); });
           });
+          /* CAD-1180：壁のビス＝柱・間柱の上に、床から75・150ピッチ。継ぎ目の柱は両側のボードに（継ぎ目から15）、面の端（入隅）は端から15。窓・ドアの所には打たない */
+          var cols = [], near = function(v){ return JF.some(function(j){ return Math.abs(j - v) < 40; }); };
+          JF.forEach(function(j){ cols.push(j - 15, j + 15); });
+          sup.forEach(function(q){ if (q > ga + 40 && q < gb - 40 && !near(q)) cols.push(q); });
+          cols.push(ga + 15, gb - 15);
+          cols.forEach(function(sc){ if (sc < ga + 5 || sc > gb - 5) return;
+            for (var zz = z0 + 75; zz < top - 20; zz += 150){ var inOp = ops.some(function(o){ return sc > o.s0 - 5 && sc < o.s1 + 5 && zz > o.z0 - 5 && zz < o.z1 + 5; }); if (inOp) continue; var r = 4;
+              pt(d, sc - r, t, zz - r); pt(d, sc + r, t, zz - r); pt(d, sc + r, t, zz + r); pt(d, sc - r, t, zz - r); pt(d, sc + r, t, zz + r); pt(d, sc - r, t, zz + r); } });
         });
       });
     });
