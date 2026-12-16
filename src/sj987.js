@@ -56,7 +56,7 @@
     var ss = []; st.bad.forEach(function(b){ sideSegs(st, b).forEach(function(sg){ if (ss.indexOf(sg) < 0) ss.push(sg); }); });
     if (ss.length){ var ovK = fl === 2 ? "braces406f2" : "braces406", had = S[ovK] ? JSON.parse(JSON.stringify(S[ovK])) : undefined;
       var B = trial(fl, function(){ S[ovK] = S[ovK] || {}; ss.forEach(function(sg){ S[ovK][sg.id] = "menzai"; }); }, function(){ if (had === undefined) delete S[ovK]; else S[ovK] = had; }, base);
-      if (B.ok) out.list.push({k: "menzai", t: "窓の横の狭い壁を構造用合板にする", d: B.d, ids: ss.map(function(sg){ return sg.id; }), ovK: ovK,
+      if (B.ok) out.list.push({k: "menzai", t: "窓の横の狭い壁を面材にする", d: B.d, ids: ss.map(function(sg){ return sg.id; }), ovK: ovK,
         why: "柱の間 " + ss.map(function(sg){ return f0(sg.L); }).join("・") + " は筋交いが入らないが、面材なら600以上で耐力壁になる。柱は227.5のまま"}); }
     return out;
   }

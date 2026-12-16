@@ -68,7 +68,7 @@ function wallReq406(fl){
    面材のパターンは外まわりの開口の無い区間が面材（倍率2.5）。足りない分は筋交いを自動で置く。
    自動の置き方は四分割法（建設省告示1352号）：X方向・Y方向それぞれ、両端の1/4の帯の壁量充足率が1を超えるよう先に置き、残りを角に近い所から。
    使う人がタップで決めた区間は S.braces406[区間id]（"none"|"kata"|"tasuki"|"menzai"）。見積の筋交いの本数・N値・耐力壁図は全部ここから。 */
-const WALLF406 = {none: 0, kata: 2.0, tasuki: 4.0, menzai: 2.5, menzaiKata: 4.5};
+const WALLF406 = {none: 0, kata: 2.0, tasuki: 4.0, get menzai(){ return typeof mzBai1189 === "function" ? mzBai1189() : 2.5; }, get menzaiKata(){ return (typeof mzBai1189 === "function" ? mzBai1189() : 2.5) + 2.0; }};   /* CAD-1189：面材の倍率は選んだ面材（タイガーEXボード2.3・ハイパー2.7・合板2.5） */
 /* CAD-416（Opus）：階ごとの間取り。別の階の間取り（S.fl[k].snap）があれば、その階のデータを一時的に差し替えて計算し、すぐ元に戻す。
    階が1つだけ・別の階の保管が無い時は今まで通り（総2階＝1階と同じ並び）。戻す時は元の S を丸ごと元の値に入れ直す。 */
 function withFloor416(fl, fn){
@@ -236,7 +236,7 @@ function sujiWall(){
     col120: two && S.roofW !== "light" && S.roofW !== "slate" && S.gaiheki === "nuri", q: WS.q, unplaced: WS.unplaced};
   if (WS.segs.length){
     const per1 = 182;
-    return Object.assign(base, {n: WS.n, nx: WS.nx, ny: WS.ny, menzai: S.tr === "menzai", mx: WS.mx, my: WS.my, hx: WS.mx * 2.5, hy: WS.my * 2.5, haveX: WS.have.x, haveY: WS.have.y, have: Math.min(WS.have.x, WS.have.y)});
+    return Object.assign(base, {n: WS.n, nx: WS.nx, ny: WS.ny, menzai: S.tr === "menzai", mx: WS.mx, my: WS.my, hx: WS.mx * WALLF406.menzai, hy: WS.my * WALLF406.menzai, haveX: WS.have.x, haveY: WS.have.y, have: Math.min(WS.have.x, WS.have.y)});
   }
   const nx = Math.ceil(rq.rx * 1.2 / 182 - 1e-9), ny = Math.ceil(rq.ry * 1.2 / 182 - 1e-9);
   let n = Math.max(4, nx + ny); if (S.suji === "tasuki" && n % 2) n++;
@@ -796,7 +796,7 @@ function drw415(kind){
     fls.forEach(fl => { const w = D[fl].rq.wd; ["x", "y"].forEach(d => r2.push([d === "x" ? fl : "", d.toUpperCase(), f2(w[d] / cw), f3(cw / 100), f3(w[d] / 100)])); });
     g += table415(r2, [26, 30, 80, 120, 90], xL, yL, 13); yL += r2.length * 13 + 18;
     g += lab(xL, yL, "耐力壁存在壁量算定表"); yL += 5;
-    const KN = {kata: ["W3", "片筋かい", 2.0], tasuki: ["W4", "たすき", 4.0], menzai: ["M", "面材", 2.5], menzaiKata: ["M+W3", "面材＋筋かい", 4.5]};
+    const KN = {kata: ["W3", "片筋かい", 2.0], tasuki: ["W4", "たすき", 4.0], menzai: ["M", "面材", WALLF406.menzai], menzaiKata: ["M+W3", "面材＋筋かい", WALLF406.menzaiKata]};
     const r3 = [["階", "方向", "記号", "倍率", "長さ（m）", "箇所", "壁量（m）", "合計（m）"]];
     fls.forEach(fl => { ["x", "y"].forEach(d => { const grp = {};
       D[fl].WS.segs.filter(sg => sg.dirX === (d === "x") && KN[sg.kind]).forEach(sg => { const k = sg.kind + "|" + Math.round(sg.L); grp[k] = grp[k] || {kind: sg.kind, L: Math.round(sg.L), n: 0}; grp[k].n++; });

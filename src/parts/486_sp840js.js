@@ -148,6 +148,9 @@
     { block: "kisoH", tab: "外まわり", m: "zo", t: "基礎の立ち上がり（GLから）", ids: ["kisoCh", "kisoBeta", "colBox"] },
     { block: "gai", tab: "外まわり", m: "zo", t: "外壁", ids: ["ghSeg", "ghHint", "gaiBox", "ashBox"] },
     { block: "tr", tab: "外まわり", m: "zo", pro: true, t: "耐力壁", ids: ["trSeg", "trBox"] },
+    /* CAD-1189（翔伍 12/16）：外壁の耐力面材の種類。壁倍率が違うので壁量の計算も変わる */
+    { id: "mzK1189", tab: "外まわり", show: function(){ return md() === "zo" && (S.tr === "menzai" || S.tr === "suji"); }, t: "外壁の面材", sub: "壁倍率が違うので壁量の計算も変わります", get: function(){ return mzKey1189(); }, cols: 1,
+      opts: function(){ return [["tex", "タイガーEXボード 9.5（吉野石膏・倍率2.3）", ""], ["thx", "タイガーEXハイパー 9.5（吉野石膏・倍率2.7）", ""], ["gohan", "構造用合板 9mm（倍率2.5）", ""]]; }, set: function(v){ setS("mzK1189", v); } },
     { block: "pc", tab: "外まわり", m: "zo", pro: true, t: "構造材の出し方", ids: ["pcSeg", "pcHint"] },
     { block: "sp", tab: "外まわり", m: "zo", pro: true, t: "部材ごとの木", ids: ["spList"] },
     { block: "rg", tab: "外まわり", m: "zo", pro: true, t: "地域区分（断熱の厚さ）", ids: ["danRegion266"] },

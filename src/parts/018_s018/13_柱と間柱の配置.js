@@ -1704,18 +1704,19 @@ if (cut198 > 0){ const fo198 = Math.min(clOld, cut198); clOld -= fo198; clNew = 
   }
   /* CAD-987：筋交いの家で、壁を押して面材（構造用合板）にした所の合板。今までは値段に入っていなかった（窓の柱を227.5にずらした時の「面材にする」手の値段にも使う） */
   if (S.tr === "suji" && S.mode === "zo" && !PT){ try { (two ? [1, 2] : [1]).forEach(fl => { const W = wallSegs406(fl), mz = (W.segs || []).filter(sg => sg.user && (sg.kind === "menzai" || sg.kind === "menzaiKata")); if (!mz.length) return;
-      const h = two ? (fl === 1 ? 105 + Lc + S.dosa : Lc2 + S.keta) : 105 + Hk, sl = h > 2730 ? 3030 : 2730, cnt = mz.reduce((a, sg) => a + Math.ceil(sg.L / 910 - 1e-6), 0);
-      sheet("構造用合板", 9, `${two ? fl + "階 " : ""}耐力面材 構造用合板 9mm（面材にした壁）`, 910, sl, cnt, `筋交いの家で、面材にした壁 ${mz.length}か所・3×${sl === 3030 ? 10 : 9}`); }); } catch(e){} }
+      const MZ = mz1189(), h = two ? (fl === 1 ? 105 + Lc + S.dosa : Lc2 + S.keta) : 105 + Hk, sl = MZ.len || (h > 2730 ? 3030 : 2730), cnt = mz.reduce((a, sg) => a + Math.ceil(sg.L / 910 - 1e-6), 0);
+      sheet(MZ.cat, MZ.t, `${two ? fl + "階 " : ""}耐力面材 ${MZ.n}（面材にした壁）`, 910, sl, cnt, `筋交いの家で、面材にした壁 ${mz.length}か所・3×${sl === 3030 ? 10 : 9}`); }); } catch(e){} }
   if (S.tr === "menzai"){
     const hs = two ? [105 + Lc + S.dosa, Lc2 + S.keta] : [105 + Hk];
     let nails = 0;
     const perW = S.noWall >= 0 && S.edges[S.noWall] ? per - S.edges[S.noWall].v : per;
+    const MZ = mz1189();   /* CAD-1189：選んだ面材（基本＝タイガーEXボード 9.5mm・910×3030） */
     hs.forEach((h, i) => {
-      const sl = h > 2730 ? 3030 : 2730, cnt = Math.ceil(perW / 910);
-      sheet("構造用合板", 9, `${two ? (i + 1) + "階 " : ""}耐力面材 構造用合板 9mm（3×${sl === 3030 ? 10 : 9}）`, 910, sl, cnt, `外まわり ${fmt(perW / 1000, 1)}m${perW !== per ? "（壁のない辺を除く）" : ""}`);
+      const sl = MZ.len || (h > 2730 ? 3030 : 2730), cnt = Math.ceil(perW / 910);
+      sheet(MZ.cat, MZ.t, `${two ? (i + 1) + "階 " : ""}耐力面材 ${MZ.n}（3×${sl === 3030 ? 10 : 9}・倍率${MZ.bai}）`, 910, sl, cnt, `外まわり ${fmt(perW / 1000, 1)}m${perW !== per ? "（壁のない辺を除く）" : ""}`);
       nails += cnt * (3 * (Math.ceil(sl / 150) + 1) + 2 * (Math.ceil(910 / 150) - 1));
     });
-    if (kata && S.parapet && paraEffH > 0){ const cntP = Math.ceil((D + 2 * W) / 910); sheet("構造用合板", 9, "パラペット 耐力面材 構造用合板 9mm", 910, paraEffH, cntP, `桁から天端まで・3方 ${fmt((D + 2 * W) / 1000, 1)}m`); nails += cntP * (3 * (Math.ceil(paraEffH / 150) + 1) + 2 * (Math.ceil(910 / 150) - 1)); }
+    if (kata && S.parapet && paraEffH > 0){ const cntP = Math.ceil((D + 2 * W) / 910); sheet(MZ.cat, MZ.t, `パラペット 耐力面材 ${MZ.n}`, 910, paraEffH, cntP, `桁から天端まで・3方 ${fmt((D + 2 * W) / 1000, 1)}m`); nails += cntP * (3 * (Math.ceil(paraEffH / 150) + 1) + 2 * (Math.ceil(910 / 150) - 1)); }
     const np = (() => { const it = PR.items.find(x => x.cat === "釘" && /N50/.test(x.name || "")); return it ? {p: unitP(it), it, avg: !!it.kari} : simplePrice("釘"); })(),   /* CAD-882：合板の釘はN50の箱で */ per1 = np && !np.avg && np.it.qty > 1 ? np.it.qty : 0, boxes = per1 ? Math.ceil(nails / per1) : 0;
     rows.push({name: "釘 N50", spec: `150間隔`, qty: `${fmt(nails)}本${boxes ? `（${boxes}箱）` : ""}`, cost: np ? (per1 ? boxes * np.it.price : np.p * nails) : null, miss: !np, avg: np && np.avg, fix: {kind: "simple", cat: "釘", name: "釘 N50"}});
   }

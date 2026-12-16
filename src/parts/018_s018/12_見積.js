@@ -235,7 +235,7 @@ function calc(){
         const base = `${w.two ? "2階建の1階" : "平屋"}・${roofNm410()}屋根・${S.gaiheki === "nuri" ? "塗り壁" : S.gaiheki === "metal" ? "金属サイディング" : "サイディング等"} ${w.coef}cm/㎡ × 床面積${fmt(w.area, 1)}㎡ ＝ 必要壁量${fmt(w.req)}cm（縦・横それぞれ・2025年の新基準）`;
         const windT = w.wind ? `。風の力（見付面積×${+S.windC || 50}）の方が大きいので 横${fmt(w.rx)}・縦${fmt(w.ry)}cmで計算` : "";
         const colT = w.col120 ? "　⚠ 2階建の1階・瓦＋塗り壁は、1階の柱（杉）は120角が目安です（ヒノキ等の強い材なら105角でも可の場合あり）" : "";
-        const tail = windT + (w.menzai ? ` → 面材（倍率2.5）で 横${fmt(w.hx)}・縦${fmt(w.hy)}cm${n > 0 ? `、足りない分は筋交い${n}本（横${w.nx}・縦${w.ny}）` : "で足ります"}（余裕1.2倍）` : ` → 筋交い${n}本${S.sujiN == null ? "（余裕1.2倍）" : "（手で入れた本数）"}`);
+        const tail = windT + (w.menzai ? ` → 面材（${mz1189().n}・倍率${mzBai1189()}）で 横${fmt(w.hx)}・縦${fmt(w.hy)}cm${n > 0 ? `、足りない分は筋交い${n}本（横${w.nx}・縦${w.ny}）` : "で足ります"}（余裕1.2倍）` : ` → 筋交い${n}本${S.sujiN == null ? "（余裕1.2倍）" : "（手で入れた本数）"}`);
         const row = {name: w.menzai ? "耐力面材＋筋交い（壁量）" : "筋交い（壁量）", spec: base + (S.solar ? "・太陽光パネルあり" : "") + tail, qty: "", cost: 0, note: (w.q && w.q.x && w.q.y ? `四分割法 横${w.q.x.ok ? "OK" : "NG"}・縦${w.q.y.ok ? "OK" : "NG"}（耐力壁図）` : "簡易計算") + colT + (() => { try { const NV = nValue406(); return (NV.unplaced > 0 ? `　⚠ 筋交いを置ける壁が${NV.unplaced}本分足りません。たすき掛けか耐力面材にしてください` : "") + (NV.over > 0 ? `　⚠ 金物の強さが足りない柱が${NV.over}か所あります（N値5.6超・構造計算が必要）` : "") + (NV.n ? `　柱頭・柱脚の金物はN値計算（耐力壁図の配置から）` : ""); } catch(e){ return ""; } })(), sjNote: true, zoNote: true};
         let last = -1; C.rows.forEach((r, i) => { if (r.zoNote) last = i; });
         if (last >= 0) C.rows.splice(last + 1, 0, row); else C.rows.unshift({grp: "ご注意"}, row);
