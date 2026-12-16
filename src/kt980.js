@@ -26,7 +26,35 @@
     return false;
   }
   function sillOf(cat, h, s){ if (s != null && isFinite(+s)) return +s; return (/玄関|勝手口|室内ドア|クローゼット|開口|掃き出し/.test(String(cat || ""))) ? 0 : Math.max(0, 2030 - (+h || 0)); }
+  /* CAD-1182（翔伍 12/16「断熱材もカタログから選んで入れるものに近い色に。アクリアは白いフィルムが巻いてあるから見た目は白い。今はロックウールの綿みたい」「吹付けならどうするつもり」「1階の床断熱もだよ」）：
+     仕様で選んだ断熱材の商品（S.danPW・S.danPC・S.danPF）で、色と表面の絵柄を変える。選んでいない時は今まで通り */
+  var DANP = {
+    gw: { c: 0xf1d36a, k: "fluff" }, acria_w: { c: 0xf6f7f7, k: "film" }, acria_c: { c: 0xf6f7f7, k: "film" }, acria_wool: { c: 0xf4f4f1, k: "fluff" }, acria_f: { c: 0xf4f4f1, k: "board" },   /* アクリアは中身も白（旭ファイバーグラスの写真で確認 12/16）。昔のグラスウールは黄色 */
+    rw: { c: 0xd6cdb9, k: "fluff" }, cell: { c: 0xbdb3a2, k: "fluff" }, spray: { c: 0xf2e6c6, k: "foam" }, xps_b: { c: 0x8ab8e6, k: "board" }, xps_p: { c: 0xf0a8b8, k: "board" }
+  };
+  function danP(key){ var v = key === "danW" ? S.danPW : key === "danC" ? S.danPC : S.danPF; return v && DANP[v] ? DANP[v] : null; }
+  var DTEX = {};
+  function danTex(T, kind){
+    if (DTEX[kind]) return DTEX[kind];
+    var c = document.createElement("canvas"); c.width = c.height = 128; var g = c.getContext("2d"), seed = 7, rnd = function(){ seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
+    g.fillStyle = "#ffffff"; g.fillRect(0, 0, 128, 128);
+    if (kind === "film"){   /* 防湿フィルムの袋：白くて、たるんだしわと光り */
+      for (var i = 0; i < 14; i++){ var y = rnd() * 128, gr = g.createLinearGradient(0, y - 6, 0, y + 6); gr.addColorStop(0, "rgba(0,0,0,0)"); gr.addColorStop(.5, "rgba(120,125,130,.10)"); gr.addColorStop(1, "rgba(255,255,255,0)"); g.fillStyle = gr; g.fillRect(0, y - 6, 128, 12); }
+      for (var j = 0; j < 6; j++){ g.fillStyle = "rgba(255,255,255,.5)"; g.fillRect(rnd() * 128, 0, 2 + rnd() * 3, 128); }
+      g.fillStyle = "rgba(40,110,190,.75)"; g.font = "bold 11px sans-serif"; g.fillText("Aclear α", 20, 40); g.fillText("Aclear α", 70, 104);   /* 袋の青い印刷（ロゴ・表示） */
+      g.strokeStyle = "rgba(40,110,190,.45)"; g.lineWidth = 1; g.strokeRect(84, 20, 30, 22); g.strokeRect(14, 76, 30, 22); g.fillStyle = "rgba(40,110,190,.35)"; [24, 29, 34].forEach(function(yy){ g.fillRect(87, yy, 24, 1.5); g.fillRect(17, yy + 56, 24, 1.5); });
+    } else if (kind === "fluff"){   /* 綿（グラスウール・ロックウール）：細かいむら */
+      for (var f = 0; f < 2600; f++){ var v = rnd(); g.fillStyle = v < .5 ? "rgba(0,0,0," + (rnd() * .12).toFixed(3) + ")" : "rgba(255,255,255," + (rnd() * .25).toFixed(3) + ")"; g.fillRect(rnd() * 128, rnd() * 128, 1 + rnd() * 3, 1 + rnd() * 2); }
+    } else if (kind === "foam"){   /* 吹付けの泡：ふくらんだでこぼこ */
+      for (var b = 0; b < 160; b++){ var x = rnd() * 128, yy = rnd() * 128, r = 4 + rnd() * 12, rg = g.createRadialGradient(x - r * .3, yy - r * .3, 1, x, yy, r); rg.addColorStop(0, "rgba(255,255,255,.55)"); rg.addColorStop(.7, "rgba(255,255,255,0)"); rg.addColorStop(1, "rgba(110,90,50,.16)"); g.fillStyle = rg; g.beginPath(); g.arc(x, yy, r, 0, Math.PI * 2); g.fill(); }
+    } else {   /* 板：ほぼ平ら */
+      for (var q = 0; q < 400; q++){ g.fillStyle = "rgba(0,0,0," + (rnd() * .04).toFixed(3) + ")"; g.fillRect(rnd() * 128, rnd() * 128, 2, 2); }
+    }
+    var t = new T.CanvasTexture(c); t.wrapS = t.wrapT = T.RepeatWrapping; t.repeat.set(kind === "film" ? 1 : 2, kind === "film" ? 1 : 2); if ("colorSpace" in t) t.colorSpace = T.SRGBColorSpace;
+    return (DTEX[kind] = t);
+  }
   function danCol(key){
+    var P1182 = danP(key); if (P1182) return P1182.c;
     var n = ""; try { n = danName266(key, "") || ""; } catch(e){}
     if (/カネライト|ピンク/.test(n)) return 0xf0a8b8;
     if (/押出|ポリスチレン|スタイロ|フクフォーム|フェノール|ウレタン|PS/.test(n)) return 0x8ab8e6;
@@ -43,7 +71,7 @@
     var info = {src: {}, n: {}, dan: {w: false, f: false, c: false}};
     var PART = {}; Object.keys(COL).forEach(function(k){ PART[COL[k]] = k; });
     /* c＝色、または [色, 部材の名前]。部材の名前は、押した時にどの層か知るため（RITTAI の工程のつまみ） */
-    function mat(c, op){ var part = ""; if (Array.isArray(c)){ part = c[1]; c = c[0]; } var k = c + "|" + (op || 1) + "|" + part; if (!MATS[k]){ MATS[k] = new T.MeshStandardMaterial({color: c, roughness: 0.82, metalness: 0, transparent: !!op && op < 1, opacity: op || 1, depthWrite: !(op && op < 1)}); MATS[k].userData.part = part || PART[c] || ""; } return MATS[k]; }
+    function mat(c, op){ var part = ""; if (Array.isArray(c)){ part = c[1]; c = c[0]; } var k = c + "|" + (op || 1) + "|" + part; if (!MATS[k]){ MATS[k] = new T.MeshStandardMaterial({color: c, roughness: 0.82, metalness: 0, transparent: !!op && op < 1, opacity: op || 1, depthWrite: !(op && op < 1)}); MATS[k].userData.part = part || PART[c] || ""; if (/^dan[WCF]$/.test(part)){ var dp = danP(part); if (dp){ MATS[k].map = danTex(T, dp.k); MATS[k].roughness = dp.k === "film" ? .55 : dp.k === "board" ? .7 : .95; } } } return MATS[k]; }   /* CAD-1182：断熱材の表面 */
     function cnt(k){ info.n[k] = (info.n[k] || 0) + 1; }
     /* 四角（図面の x0〜x1・y0〜y1、高さ z0〜z1） */
     function box(g, x0, x1, y0, y1, z0, z1, c, op){

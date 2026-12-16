@@ -8,7 +8,7 @@
   function red980(kind, x, y){ var r = null; try { r = window.roomAt(x, y); } catch(e){} if (!r) return false; var e = null; try { e = roomFinOf(r); } catch(x2){} var rr = e && e.rr, si = rr && rr.sel ? ["fin", "ply", "neda", "obiki", "tsuka"].indexOf(rr.sel) : -1; return kind === "neda" ? si >= 2 : kind === "obiki" ? si >= 3 : kind === "tsuka" ? si >= 4 : false; }
   function sk980(){
     if (!window.KT980 || !MODEL || !scene || !T) return null;
-    var sig = ""; try { sig = JSON.stringify([MODEL.rev, MODEL.fi, MODEL.pid, S.danW || 0, S.danF || 0, S.danC || 0, JSON.stringify(S.dk1006 || null), S.tr || "", S.kisoType || "", S.floor || "", S.ch || 0, S.fuko || 0, S.colPe || 0, S.colPi || 0, (S.sashes || []).length, (S.parts2D || []).length, S.mabaSec || "", S.mabaKata || "", S.floorKoho || "", S.joistSec || "", S.suji || "", JSON.stringify(S.roomFin || []), S.rfMawari ? 1 : 0]); } catch(e){ sig = String(Math.random()); }
+    var sig = ""; try { sig = JSON.stringify([MODEL.rev, MODEL.fi, MODEL.pid, S.danW || 0, S.danF || 0, S.danC || 0, S.danPW || "", S.danPC || "", S.danPF || "", JSON.stringify(S.dk1006 || null), S.tr || "", S.kisoType || "", S.floor || "", S.ch || 0, S.fuko || 0, S.colPe || 0, S.colPi || 0, (S.sashes || []).length, (S.parts2D || []).length, S.mabaSec || "", S.mabaKata || "", S.floorKoho || "", S.joistSec || "", S.suji || "", JSON.stringify(S.roomFin || []), S.rfMawari ? 1 : 0]); } catch(e){ sig = String(Math.random()); }
     if (SK980 && SKSIG980 === sig) return SK980;
     if (SK980){ scene.remove(SK980.root); try { KT980.dispose(SK980.G); } catch(e){} SK980 = null; }
     SKSIG980 = sig;
