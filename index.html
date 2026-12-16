@@ -51103,11 +51103,67 @@ body #st2 #zRow button:is(#zUndoBtn,#zRedoBtn):disabled{opacity:.6}
     var c = document.createElement("canvas"); c.width = 256; c.height = 512; var g = c.getContext("2d"), r = rng(980);
     g.fillStyle = "#e7e4dd"; g.fillRect(0, 0, 256, 512);
     for (var i = 0; i < 2600; i++){ g.fillStyle = "rgba(" + (r() < .5 ? "255,255,255" : "120,112,100") + "," + (r() * .07).toFixed(3) + ")"; g.fillRect(r() * 256, r() * 512, 2, 2); }
-    g.fillStyle = "rgba(110,104,95,.55)"; g.fillRect(0, 0, 256, 2); g.fillRect(0, 0, 2, 512);   /* ボードの継ぎ目（910×L） */
+    g.fillStyle = "rgba(110,104,95,.55)"; g.fillRect(0, 0, 256, 2);   /* ボードの横の継ぎ目（L ごと）。縦の継ぎ目は CAD-1176 で壁ごとに線を引く（bj1176） */
     var sy = 56 * 1820 / L;   /* ビスは長さが変わっても約200間隔 */
     g.fillStyle = "rgba(90,86,80,.5)"; for (var y = 18; y < 512; y += sy) [12, 128, 244].forEach(function(x){ g.fillRect(x - 1.5, y - 1.5, 3, 3); });   /* ビス */
     var t = new T.CanvasTexture(c); t.wrapS = t.wrapT = T.RepeatWrapping; t.repeat.set(1 / .91, 1000 / L); if ("colorSpace" in t) t.colorSpace = T.SRGBColorSpace; t.anisotropy = 4;
     return (BTEX980[L] = t);
+  }
+  /* CAD-1176（翔伍 12/16「サッシずらしたら柱位置もずれないと。ボードの継ぎ目がおかしい」）：
+     前は縦の継ぎ目を壁の絵柄で「壁の始まりから910ごと」に描いていたので、柱と関係なく窓の上を横切っていた。
+     翔伍の決まり（12/07「継ぎ目は窓の近くから910で数えてよい」・12/08「継ぎ目は柱に乗せる」）で、壁の面ごとに線を引く：
+     ① 窓・ドアの両脇の柱（framePos の柱・間柱で、開口の端に一番近い物）には必ず継ぎ目
+     ② そこから910ごと（近くの柱・間柱があれば、その上に寄せる）。窓の無い面は今まで通り壁の始まりから910ごと
+     ③ 窓・ドアの開いている所には線を引かない。ボード（工程7）の時だけ出す */
+  var BJ1176 = null, BJSIG1176 = "";
+  function bjPos1176(a, b, sup, ops){
+    var snap = function(v){ var best = null; sup.forEach(function(q){ if (Math.abs(q - v) <= 60 && (best == null || Math.abs(q - v) < Math.abs(best - v))) best = q; }); return best == null ? v : best; };
+    var R = [];
+    ops.forEach(function(o){ var l = null, r = null; sup.forEach(function(q){ if (q <= o.s0 + 1 && q >= o.s0 - 400 && (l == null || q > l)) l = q; if (q >= o.s1 - 1 && q <= o.s1 + 400 && (r == null || q < r)) r = q; }); R.push(l == null ? o.s0 : l, r == null ? o.s1 : r); });
+    R = R.filter(function(v){ return v > a + 50 && v < b - 50; }).sort(function(x, y){ return x - y; });
+    var J = R.slice(), s;
+    if (!R.length){ for (s = Math.ceil((a + 1) / 910) * 910; s < b - 50; s += 910) J.push(snap(s)); }
+    else {
+      for (s = R[0] - 910; s > a + 50; s -= 910) J.push(snap(s));
+      for (var i = 0; i < R.length; i++){ var lim = i + 1 < R.length ? R[i + 1] : b; for (s = R[i] + 910; s < lim - 150; s += 910) J.push(snap(s)); }
+    }
+    J.sort(function(x, y){ return x - y; }); var out = [];
+    J.forEach(function(v){ if (v > a + 50 && v < b - 50 && (!out.length || v - out[out.length - 1] > 20)) out.push(v); });
+    return out;
+  }
+  function bj1176(){
+    var want = STEP980 === 7 && !!MODEL && !!T;
+    if (!want){ if (BJ1176) BJ1176.visible = false; return; }
+    var sig = ""; try { sig = JSON.stringify([MODEL.rev, MODEL.fi, MODEL.pid, (S.sashes || []).map(function(q){ return [q.pos, q.w]; })]); } catch(e){ sig = String(Math.random()); }
+    if (BJ1176 && BJSIG1176 === sig && BJ1176.parent){ BJ1176.visible = true; return; }
+    if (BJ1176){ if (BJ1176.parent) BJ1176.parent.remove(BJ1176); try { BJ1176.geometry.dispose(); BJ1176.material.dispose(); } catch(e){} BJ1176 = null; }
+    BJSIG1176 = sig;
+    var F = { posts: [], studs: [], opStuds: [] }; try { F = framePos() || F; } catch(e){}
+    var P = [], par = null, KK = 0.001; var DBG = []; window.__bj1176 = DBG;   /* 検査用：引いた線 */
+    var pt = function(d, s, t, z){ P.push((d.a[0] + d.ux * s - d.uy * t) * KK, z * KK, (d.a[1] + d.uy * s + d.ux * t) * KK); };
+    MODEL.units.forEach(function(u){
+      if (u.kind !== "wall" || !u.d || u.d.ghost || u.d.form === "open") return; var d = u.d;
+      if (!par && UNITS[u.key] && UNITS[u.key].obj) par = UNITS[u.key].obj.parent;
+      var sup = []; (F.posts || []).concat(F.studs || [], F.opStuds || []).forEach(function(q){ if (!q) return; var dx = q.x - d.a[0], dy = q.y - d.a[1], s0 = dx * d.ux + dy * d.uy, n = Math.abs(dx * d.uy - dy * d.ux); if (n < 40 && s0 > -60 && s0 < d.len + 60) sup.push(s0); });
+      var ops = (d.ops || []).concat(d.xop || []).filter(function(o){ return o && !o.gone && o.s1 > o.s0; });
+      [[1, d.sp], [-1, d.sm]].forEach(function(SS){ var sd = SS[0];
+        (SS[1] || []).forEach(function(g){
+          if (!g || g.m === "ext" || g.m === "ubw") return; var ga = Math.max(g.s0, 0), gb = Math.min(g.s1, d.len); if (!(gb - ga > 200)) return;   /* 面の範囲は壁の長さの中だけ（端なしの面がある） */
+          var top = Math.min(d.top, g.ch > 0 ? g.ch : d.top), z0 = d.z0 || 0, t = sd * (d.th / 2 + 1.5);
+          bjPos1176(ga, gb, sup, ops.filter(function(o){ return o.s1 > ga && o.s0 < gb; })).forEach(function(sj){
+            var segs = [[z0, top]];
+            ops.forEach(function(o){ if (!(sj > o.s0 + 1 && sj < o.s1 - 1)) return; var nx = []; segs.forEach(function(v){ if (o.z1 <= v[0] || o.z0 >= v[1]){ nx.push(v); return; } if (o.z0 > v[0]) nx.push([v[0], o.z0]); if (o.z1 < v[1]) nx.push([o.z1, v[1]]); }); segs = nx; });
+            DBG.push([d.id, sd, Math.round(sj), segs.map(function(v){ return [Math.round(v[0]), Math.round(v[1])]; }), Math.round(ga), Math.round(gb), Math.round(d.len), d.a.map(Math.round), [d.ux, d.uy].map(function(x){ return Math.round(x * 100) / 100; })]);
+            segs.forEach(function(v){ if (v[1] - v[0] < 20) return; var w = 2.5;
+              pt(d, sj - w, t, v[0]); pt(d, sj + w, t, v[0]); pt(d, sj + w, t, v[1]); pt(d, sj - w, t, v[0]); pt(d, sj + w, t, v[1]); pt(d, sj - w, t, v[1]); });
+          });
+        });
+      });
+    });
+    if (!P.length || !par) return;
+    var geo = new T.BufferGeometry(); geo.setAttribute("position", new T.BufferAttribute(new Float32Array(P), 3));
+    var m = new T.MeshBasicMaterial({ color: 0x8c8479, side: T.DoubleSide, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
+    BJ1176 = new T.Mesh(geo, m); BJ1176.name = "bj1176"; BJ1176.renderOrder = 2; par.add(BJ1176);
   }
   function brdLen980(){ try { return window.BD998 ? BD998.len((S.fi || 0) > 0 ? 2 : 1, MODEL && MODEL.ch) : 1820; } catch(e){ return 1820; } }
   function mat980(st){
@@ -51142,6 +51198,7 @@ body #st2 #zRow button:is(#zUndoBtn,#zRedoBtn):disabled{opacity:.6}
       else o.visible = full || ((u.d && u.d.k === "stair") ? st >= 2 : st >= 8);
     });
     if (OUTG) OUTG.children.forEach(function(c){ if (c.userData && c.userData.roof980) c.visible = full || st >= 5; });
+    try { bj1176(); } catch(e){ warn("ボードの継ぎ目を描けませんでした", e); }   /* CAD-1176 */
     mat980(st);
     KTD980 = !full;
     try { outVis(); } catch(e){}
@@ -69227,7 +69284,7 @@ window.AREA816 = { get: function(){
 <script id="upd855">
 /* CAD-855：新しい版へ自動で切り替える。公開のたびに、この番号と version.json の番号をそろえる */
 (function(){
-  var V = "CAD-1175", K = "cadUpd855";
+  var V = "CAD-1176", K = "cadUpd855";
   window.APP_VER = V;
   function num(v){ var m = String(v || "").match(/(\d+)/); return m ? +m[1] : 0; }
   function go(v){ try { if (typeof save === "function") save(); } catch(e){} try { sessionStorage.setItem(K, v); } catch(e){} var c = ""; try { c = new URLSearchParams(location.search).get("cat") || ""; } catch(e){} location.replace(location.pathname + "?v=" + encodeURIComponent(v) + (c ? "&cat=" + encodeURIComponent(c) : "") + location.hash); }
