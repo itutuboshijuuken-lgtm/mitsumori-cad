@@ -75,7 +75,7 @@ function roomStats(ch){
     });
     const x0 = R.b.x0 + Math.min(...xs) * st, x1 = R.b.x0 + (Math.max(...xs) + 1) * st, y0 = R.b.y0 + Math.min(...ys) * st, y1 = R.b.y0 + (Math.max(...ys) + 1) * st;
     const e = roomFinOf(r) || {};
-    return {r, cid: r.cid, area: r.area, per: pr, bb: {x0, x1, y0, y1, w: x1 - x0, h: y1 - y0}, f: e.f || S.rfFloor, rr: e.rr || null, wc: e.wc || null, cl: e.cl || null, w: e.w || S.rfWall, c: e.c || S.rfCeil, ft: e.t || "", wm: e.wm || "", cm: e.cm || "", cc: e.cc || "", mw: e.mw || "", open: 0, cut: 0, doors: 0, tat: 0, zcut: 0, wall: 0};
+    return {r, cid: r.cid, area: r.area, per: pr, bb: {x0, x1, y0, y1, w: x1 - x0, h: y1 - y0}, f: e.f || S.rfFloor, rr: e.rr || null, wc: e.wc || null, cl: e.cl || null, w: e.w || S.rfWall, c: e.c || S.rfCeil, ft: e.t || "", tk: e.tk388 || "" /* CAD-1162：床の1画面で選んだ商品 */, wm: e.wm || "", cm: e.cm || "", cc: e.cc || "", mw: e.mw || "", open: 0, cut: 0, doors: 0, tat: 0, zcut: 0, wall: 0};
   });
   const sa = ms.reduce((a, m) => a + m.area, 0), sp = ms.reduce((a, m) => a + m.per, 0);
   const ka = sa > 0 ? polyA / sa : 1, kp = sp > 0 ? (per0 + 2 * partLen) / sp : 1;

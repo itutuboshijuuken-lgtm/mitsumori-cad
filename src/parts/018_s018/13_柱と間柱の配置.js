@@ -522,6 +522,8 @@ function calc00(){
     winAcc694(work);   /* CAD-694 */
   }
   const FTN = {flComp: "フローリング", flSheet: "フローリング", floorFin: "フロアタイル", flHerring: "ヘリンボーン", flCarpet: "タイルカーペット", flMuku: "無垢板15mm", flMuku30: "無垢板30mm", flCF: "CF", flDoma: "土間", flOki: "置き床", flAge: "小上がり"};
+  /* CAD-1162：部屋で選んだ商品が、その部屋の床の種類と合う時だけ使う（種類を後で替えた時に、前の種類の商品の値段にしない） */
+  function tkOk1162(tk, ft){ if (!tk || typeof tkEntry388 !== "function") return null; const e = tkEntry388(tk), t = ft || S.flType || "floorFin"; return e && (e.fk === t || (e.fk === "flComp" && (t === "flSheet" || t === "flHerring"))) ? tk : null; }
   function floorFin(a, pre, ft, tkid388){
     const ty = ft || S.flType || "floorFin";
     const nm275 = (ty === "flComp" || ty === "flSheet") && S.flColor === "light" ? "フローリング張り（明るい）" : (ty === "flComp" || ty === "flSheet") && S.flColor === "dark" ? "フローリング張り（濃い）" : null;
@@ -1236,7 +1238,7 @@ function calc00(){
     } else {
       roomStats(ch).forEach(m => {
         const poly = [[m.bb.x0, m.bb.y0], [m.bb.x1, m.bb.y0], [m.bb.x1, m.bb.y1], [m.bb.x0, m.bb.y1]];
-        scopes.push({label: `${roomLbl(m.r)}　${fmt(m.area, 1)}㎡`, cid: m.cid, area: m.area, ca: m.ca, wallN: m.wall, ff: m.f, rp: (m.rr && (m.f !== "none" || (m.rr.yk && Object.keys(m.rr.yk).some(k => m.rr.yk[k]))) && window.RR959) ? RR959.plan(m.rr, m.area) : null,   /* CAD-959：3Dで選んだ床。CAD-965：床は工事なしでも床下だけ選んだ部屋は入れる */ fw: m.w, fc: m.c, wc: m.wc, cl: m.cl, ft: m.ft, wm: m.wm || S.rfWallMat, cm: m.cm || S.rfCeilMat, ccur: m.cc || S.rfCeilCur || "board", maw: m.mw ? m.mw === "yes" : !!S.rfMawari, tat: m.tat, zcut: m.zcut || 0, hid: hideFin1111(m.bb), nhb: noHaba1116(m.bb), ecu: cuts198.roomFloor[m.cid] || 0, ccW: cuts198.roomW[m.cid] || 0, ccC: cuts198.roomC[m.cid] || 0, perOki: m.per, perHab: Math.max(0, m.per - uchiDed958(m)), uchi958: uchiDed958(m) > 0, dim: (q => [q.w, q.h])(coreBB951(m)), sd954: sides954(coreBB951(m)), lbl951: roomLbl(m.r), hab: {cut: m.cut, doors: m.doors, bb: m.bb}, jr: () => joistRuns(m.bb.w >= m.bb.h, poly, m.bb)});
+        scopes.push({label: `${roomLbl(m.r)}　${fmt(m.area, 1)}㎡`, cid: m.cid, area: m.area, ca: m.ca, wallN: m.wall, ff: m.f, rp: (m.rr && (m.f !== "none" || (m.rr.yk && Object.keys(m.rr.yk).some(k => m.rr.yk[k]))) && window.RR959) ? RR959.plan(m.rr, m.area) : null,   /* CAD-959：3Dで選んだ床。CAD-965：床は工事なしでも床下だけ選んだ部屋は入れる */ fw: m.w, fc: m.c, wc: m.wc, cl: m.cl, ft: m.ft, tk: m.tk, wm: m.wm || S.rfWallMat, cm: m.cm || S.rfCeilMat, ccur: m.cc || S.rfCeilCur || "board", maw: m.mw ? m.mw === "yes" : !!S.rfMawari, tat: m.tat, zcut: m.zcut || 0, hid: hideFin1111(m.bb), nhb: noHaba1116(m.bb), ecu: cuts198.roomFloor[m.cid] || 0, ccW: cuts198.roomW[m.cid] || 0, ccC: cuts198.roomC[m.cid] || 0, perOki: m.per, perHab: Math.max(0, m.per - uchiDed958(m)), uchi958: uchiDed958(m) > 0, dim: (q => [q.w, q.h])(coreBB951(m)), sd954: sides954(coreBB951(m)), lbl951: roomLbl(m.r), hab: {cut: m.cut, doors: m.doors, bb: m.bb}, jr: () => joistRuns(m.bb.w >= m.bb.h, poly, m.bb)});
         { const rq1033 = (m.rr && m.rr.rect && m.f !== "none" && window.RR959 && RR959.rectA) ? RR959.rectA(m.r, m.rr.rect) : null;   /* CAD-1033：床は一部だけ（四角）。床の量はその広さ・天井と壁は部屋ぜんぶのまま */
           if (rq1033){ const sc9 = scopes[scopes.length - 1]; sc9.ca = m.ca || m.area; sc9.area = rq1033.a; sc9.rp = RR959.plan(m.rr, rq1033.a); sc9.tat = 0; sc9.zcut = 0; sc9.ecu = 0; sc9.perOki = 2 * (rq1033.w + rq1033.h);   /* CAD-1124：ほかの部屋と同じ mm にそろえる（/1000 で m になっていて、置き床の壁際の材が1本しか出なかった） */ sc9.dim = [rq1033.w, rq1033.h]; sc9.jr = () => joistRuns(rq1033.w >= rq1033.h, rq1033.poly, rq1033.bb); sc9.label += `（床は一部 ${fmt(rq1033.a, 1)}㎡）`; } }
       });
@@ -1307,7 +1309,7 @@ if (ff === "tat"){ joistFrame(sc, 45, "床 高さ合わせ 根太（畳との厚
       if (sc.rp && sc.rp.finKind === "tatami"){ const n9 = Math.ceil(jo958(sc.area)); if (n9 > 0) work("tatamiNew", "畳 新調" + (S.tatami958 ? `（${tatSize958()[0]}）` : ""), n9, "帖", `${fmt(sc.area, 1)}㎡ → ${n9}帖`); return; }   /* CAD-959：あとの床が畳 */
       if (sc.rp && !sc.rp.finNew) return;   /* CAD-959：部材の取り替えだけ・工事なし */
       if (sc.ff === "oki" && sc.rp && sc.rp.ok && sc.rp.ok.nf) return;   /* CAD-1124：置き床で「仕上げは張らない（板のまま）」 */
-      if (sc.ff !== "none" && fa > 0.05) floorFin(fa, "", sc.ft); };   // CAD-192: 土間・浴室ゾーンの足元は仕上げから引く（zo と同じ考え）。CAD-198: 付随物側で払う床（ecu）も引く
+      if (sc.ff !== "none" && fa > 0.05) floorFin(fa, "", sc.ft, tkOk1162(sc.tk, sc.ft)); };   /* CAD-1162：リフォームの部屋で選んだ商品（床の1画面）は、その商品の定価で */   // CAD-192: 土間・浴室ゾーンの足元は仕上げから引く（zo と同じ考え）。CAD-198: 付随物側で払う床（ecu）も引く
     const scHabaki = sc => { if ((sc.rp ? (sc.rp.finNew && sc.rp.finKind !== "tatami") : sc.ff !== "none") || sc.fw !== "none"){ HB.__uchi958 = !!sc.uchi958; habakiMikiri(sc.perHab, 1, sc.hab, sc.nhb || 0); HB.__uchi958 = false; } };
     const scMawari = sc => { if (sc.maw && sc.fc !== "none") maw1127(sc.perHab / 1000, `天井のまわり${sc.uchi958 ? "（内々）" : ""}`); };
     const scCloth = sc => {

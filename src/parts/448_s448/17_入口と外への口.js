@@ -56,8 +56,8 @@
     floorTex: function(fk){ var k = FLOORS[fk] || FLOORS.floorFin, d = k[0] && TEXDEF[k[0]]; if (!d) return null;
       var c = document.createElement("canvas"); c.width = c.height = d[0];
       d[2](c.getContext("2d"), d[0], rng(d[3] || (d[0] * 31 + k[0].length * 977 + k[0].charCodeAt(0) * 13)));
-      var ph = TEXIMG[k[0]]; if (ph && ph.img && ph.full){ c.width = c.height = 512; if (imgDraw945(c, k[0])) return { canvas: c, mm: ph.m * 1000, name: k[0] }; }   /* CAD-1157：写真の床は平面図も同じ写真 */
-      return { canvas: c, mm: d[1] * 1000, name: k[0] }; },
+      var ph = TEXIMG[k[0]]; if (ph && ph.img && ph.full){ c.width = c.height = 512; if (imgDraw945(c, k[0])) return { canvas: c, mm: ph.m * 1000, name: k[0], ph: 1 }; }   /* CAD-1157：写真の床は平面図も同じ写真 */
+      return { canvas: c, mm: d[1] * 1000, name: k[0], wait: (ph && ph.full && !ph.img) ? 1 : 0 /* CAD-1162：写真がまだ読めていない（床の1画面の見本は、読めたら作り直す） */ }; },
     /* CAD-839：材料の見本の絵（立体と同じ絵×同じ色）。仕上げを選ぶボタンに付ける。px＝見本の大きさ。だいたい 60cm 四方を見せる */
     /* CAD-839：カタログの商品の見本（立体と同じ柄を、その商品の色にしたもの）。tx＝柄（wtRelief など）、hx＝"#rrggbb" */
     swatchTx: function(tx, hx, px){ px = px || 96; tx = ({ grainV: "wtPanel", tileS: "wtStone" })[tx] || tx || "cloth"; var d = TEXDEF[tx]; if (!d || !/^#[0-9a-f]{6}$/i.test(hx || "")) return null;

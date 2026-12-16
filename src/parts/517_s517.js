@@ -645,6 +645,7 @@
        今選んでいる部屋（部屋の帯が出ている部屋）の時だけ、その部屋から始める */
     var now893 = null; try { now893 = (window.KAKU3 && KAKU3.roomNow) ? KAKU3.roomNow() : null; } catch(e){}
     cur = { room: (lastRoom && now893 != null && String(now893) === String(lastRoom.cid)) ? lastRoom : null };
+    if (cur.room && cur.room.p && window.FP1162 && FP1162.open && FP1162.open(cur.room.p.slice(), roomName(cur.room), { ctx: "plan" })) return;   /* CAD-1162：部屋を選んでいる時は、床の1画面（立体と同じ）。部屋を選んでいない時は今まで通り（種類を選んで、タップ・囲んで置く） */
     home888();
   }
   function mountBtn(){
@@ -664,5 +665,5 @@
   function wholeAt943(pt, d, spec){ var r = null; try { r = roomAt(pt[0], pt[1]); } catch(e){} if (!r) return false; if (!applyWhole(r, d.fk)) return false; stamp(r, d.fk, spec); return true; }
   function pickFk961(fk, cb){ stopPlace(); stopWatch893(); cur = { room: null, cb: cb, hint943: "" };   /* CAD-961：仕様の［商品を選ぶ］は、その材料の色・商品の段から */
     if (fk === "flComp" || fk === "flHerring") color888(fk); else if (fk === "floorFin") tile888(); else if (fk === "flCF") cfTone888(); else home888(); }
-  window.FL888 = { pickFk: pickFk961, pick: pick943, specRec: specRec943, wholeAt: wholeAt943, nm: function(fk){ return nmOf(fk); }, open: open888, flash: flashBtn, state: function(){ return place ? { fk: place.d.fk, drag: place.drag ? { moved: place.drag.moved, w: Math.round(Math.abs(place.drag.x1 - place.drag.x0)), h: Math.round(Math.abs(place.drag.y1 - place.drag.y0)) } : null } : null; } };
+  window.FL888 = { place: function(d, spec){ stopPlace(); stopWatch893(); cur = { room: null }; startPlace(d, spec); } /* CAD-1162：床の1画面の［一部分だけ］（平面図で囲む・タップで置く） */, home: function(){ stopPlace(); stopWatch893(); cur = { room: null }; home888(); }, pickFk: pickFk961, pick: pick943, cfTones: function(){ return CF_TONES.slice(); }, cfStd: cfStdEntry, cfHex: function(pat){ var id = String(pat || "").split("|")[0], t = CF_TONES.filter(function(q){ return q.id === id; })[0]; return t ? t.base.toLowerCase() : null; } /* CAD-1162：CFの色み（床の1画面・立体の色） */, specRec: specRec943, wholeAt: wholeAt943, nm: function(fk){ return nmOf(fk); }, open: open888, flash: flashBtn, state: function(){ return place ? { fk: place.d.fk, drag: place.drag ? { moved: place.drag.moved, w: Math.round(Math.abs(place.drag.x1 - place.drag.x0)), h: Math.round(Math.abs(place.drag.y1 - place.drag.y0)) } : null } : null; } };
 })();

@@ -1678,7 +1678,8 @@
     if ((only === "w" || only === "c") && window.KC1106){ KC1106.open(r, only); return; }   /* CAD-1106（翔伍 12/14）：［壁］［天井］は「1画面で決める」 */
     var back = function(){ setTimeout(function(){ finRoom(only); }, 0); }, wc = !!(window.WCAT828 && WCAT828.pick);
     var rows = [{ id: 0, title: "床", btns: [] }, { id: 1, title: "壁", btns: [] }, { id: 2, title: "天井", btns: [] }];
-    if (isRf() && typeof roomFinSheet === "function") rows[0].btns.push({ t: "床ぜんぶ", sub: "張り替え・重ね張りなど", fn: function(){ $("modal").hidden = true; roomFinSheet(r); } });
+    if (window.FP1162 && FP1162.open && r.p) rows[0].btns.push({ t: "床ぜんぶ", sub: isRf() ? "色・種類・張り替え／重ね張り" : "色・種類を押すとすぐ変わる", fn: function(){ FP1162.open(r.p.slice(), roomNm(r), { ctx: "room" }); } });   /* CAD-1162：床の1画面 */
+    else if (isRf() && typeof roomFinSheet === "function") rows[0].btns.push({ t: "床ぜんぶ", sub: "張り替え・重ね張りなど", fn: function(){ $("modal").hidden = true; roomFinSheet(r); } });
     else if (HB && typeof HB.__ltSeg50 === "function") rows[0].btns.push({ t: "床ぜんぶ", sub: "平面図の床は、下の［床］ボタンから変えます", fn: function(){ $("modal").hidden = true; if (window.FL888) FL888.flash(); } });   /* CAD-888：平面図の床の入口は［床］ボタンに一本化（翔伍 12/03） */
     rows[0].btns.push({ t: "床の一部分だけ", sub: "キッチンの足元だけCF など。指でなぞって囲む", fn: function(){ kindSheet744(function(fk, nm){ $("modal").hidden = true; startRect744(fk, nm); }); } });
     if (window.FLON1100 && !FLON1100()) rows[0].btns = [];   /* CAD-1100：床の表示がオフの時は、床の項目を出さない（翔伍「オフにしてる時はゆかはいじれない、ゆかに関する設定もでてこない」） */
@@ -2033,7 +2034,22 @@
     ] }], null);
   }
   /* 立体から：床の一部分（触った点 pt を真ん中に、大きさを選ぶ） */
+  /* CAD-1162：床の一部分（立体で起点を決めて引っ張る）。床の1画面（FP1162）からも呼ぶ */
+  function part3d744(pt, fk, nm, spec943){
+      if (window.RITTAI && typeof RITTAI.rect === "function"){   /* CAD-755：Fable の「引っ張って決める」道具（翔伍 23:47） */
+        $("modal").hidden = true;
+        RITTAI.rect({ kind: "floor", x: pt[0], y: pt[1], name: nm, fk: fk }, function(r){ if (!r) return; var R = function(v){ return Math.round(v / 5) * 5; };
+          var rc5 = { x0: R(r.x0), y0: R(r.y0), x1: R(r.x1), y1: R(r.y1) };
+          if (!putRect744(rc5, fk, nm)) return;
+          var rec = null; for (var q = (S.tatami || []).length - 1; q >= 0; q--){ var tq = S.tatami[q]; if (tq && tq.part && Math.abs(tq.x0 - rc5.x0) <= 230 && Math.abs(tq.y0 - rc5.y0) <= 230 && Math.abs(tq.x1 - rc5.x1) <= 230 && Math.abs(tq.y1 - rc5.y1) <= 230){ rec = tq; break; } }   /* CAD-758：分け直しで切れ端が後ろに足される事がある（Fable の指摘）。置いた四角と同じ座標の記録を探す。CAD-1077：壁の面で置いた辺は壁の芯まで広がるので、各辺 230 までのずれは同じ物とみる */
+          if (!rec) return; if (spec943 && window.FL888 && FL888.specRec){ FL888.specRec(rec, spec943); try { save(); } catch(e){} redraw744(); }   /* CAD-943：選んだ色・商品・高さを、その範囲に */
+          merge755(rec, r.same); if (r.openLen > 0 && !r.sameBase) askMikiri755(rec, r.openLen); });
+        return;
+      }
+      size3d744(pt, fk, nm, { w: 1820, d: 910 });
+  }
   function finFloor3d(pt, roomName){
+    if (window.FP1162 && FP1162.open && FP1162.open(pt, roomName, { ctx: "3d" })) return;   /* CAD-1162：床の1画面（翔伍 12/16 OK） */
     /* CAD-1157（翔伍 12/16「なんでこの部屋全部がないの？施工側お客さん側ならどうしたいか意識してつくりかえて」）
        リフォームでは［この部屋の床をぜんぶ］が出ていなかった（触った所だけ）。床を変えたい時いちばん多いのは「この部屋ぜんぶ」、
        次が「同じ床の部屋をそろえて」（LDK・ホール・廊下を同じフローリングに）、部分は「キッチンの足元だけCF」など。
@@ -2052,18 +2068,7 @@
     if (sibs.length) rows[0].btns.push({ t: "同じ床の部屋もまとめて（" + (sibs.length + 1) + "部屋）", sub: [rm0].concat(sibs).map(function(q){ try { return roomNm(q) || "部屋"; } catch(e){ return "部屋"; } }).join("・") + "（今：" + nm0 + "）", fn: function(){ kindSheet744(function(fk, nm, spec943, d943){ $("modal").hidden = true; var n = 0;
         if (wholeZo(fk, nm, spec943, d943, pt)) n++; sibs.forEach(function(q){ if (FL888.wholeAt([q.p[0], q.p[1]], d943, spec943)) n++; });
         redraw744(); say(n + "部屋の床を" + nm + "にしました（戻すは1部屋ずつ戻ります）"); }); } });
-    rows[0].btns.push({ t: "触った所だけ（一部分）", sub: (window.RITTAI && RITTAI.rect) ? "起点を決めて、指で引っ張って広げる" : "大きさを選んで、触った所を真ん中に", fn: function(){ kindSheet744(function(fk, nm, spec943){
-      if (window.RITTAI && typeof RITTAI.rect === "function"){   /* CAD-755：Fable の「引っ張って決める」道具（翔伍 23:47） */
-        $("modal").hidden = true;
-        RITTAI.rect({ kind: "floor", x: pt[0], y: pt[1], name: nm, fk: fk }, function(r){ if (!r) return; var R = function(v){ return Math.round(v / 5) * 5; };
-          var rc5 = { x0: R(r.x0), y0: R(r.y0), x1: R(r.x1), y1: R(r.y1) };
-          if (!putRect744(rc5, fk, nm)) return;
-          var rec = null; for (var q = (S.tatami || []).length - 1; q >= 0; q--){ var tq = S.tatami[q]; if (tq && tq.part && Math.abs(tq.x0 - rc5.x0) <= 230 && Math.abs(tq.y0 - rc5.y0) <= 230 && Math.abs(tq.x1 - rc5.x1) <= 230 && Math.abs(tq.y1 - rc5.y1) <= 230){ rec = tq; break; } }   /* CAD-758：分け直しで切れ端が後ろに足される事がある（Fable の指摘）。置いた四角と同じ座標の記録を探す。CAD-1077：壁の面で置いた辺は壁の芯まで広がるので、各辺 230 までのずれは同じ物とみる */
-          if (!rec) return; if (spec943 && window.FL888 && FL888.specRec){ FL888.specRec(rec, spec943); try { save(); } catch(e){} redraw744(); }   /* CAD-943：選んだ色・商品・高さを、その範囲に */
-          merge755(rec, r.same); if (r.openLen > 0 && !r.sameBase) askMikiri755(rec, r.openLen); });
-        return;
-      }
-      size3d744(pt, fk, nm, { w: 1820, d: 910 }); }, "選んだら、立体で起点を決めて、指で引っ張って四角に広げます。"); } });
+    rows[0].btns.push({ t: "触った所だけ（一部分）", sub: (window.RITTAI && RITTAI.rect) ? "起点を決めて、指で引っ張って広げる" : "大きさを選んで、触った所を真ん中に", fn: function(){ kindSheet744(function(fk, nm, spec943){ part3d744(pt, fk, nm, spec943); }, "選んだら、立体で起点を決めて、指で引っ張って四角に広げます。"); } });
     sheet744((roomName ? roomName + "の" : "") + "床の仕上げ", nm0 ? "今の床：" + nm0 : "", rows, null);
   }
   function size3d744(pt, fk, nm, cur){
@@ -2581,7 +2586,7 @@
       part839: function(p, it, cat){ wall3d755 = true; cur839 = cat || null; placePart839(it, p, null); },
       face839: function(p, it){ var K2 = window.KAKU2, r = (K2 && K2.acc829) ? K2.acc829(p, "cat") : { ok: false };
         if (r.ok && r.fi >= 0 && S.fx[r.fi]){ S.fx[r.fi].pat = "cat"; S.fx[r.fi].cat = catOf839(it); try { save(); } catch(e){} redraw744(); return { ok: true }; }
-        return { ok: false, why: r.why }; }, floor3d: function(p, nm){ return finFloor3d(p, nm); }, stopRect: function(){ stopRect744(); }, startRect: function(fk, nm){ startRect744(fk || "flCF", nm || "CF"); }, arm: function(fk){ return arm810Set(fk || null); }, armed: function(){ return arm810 ? arm810.fk : null; }, tracing: function(){ return !!rect744; }, stroke: function(){ return rect744 ? (rect744.sp || []) : null; }, aim: function(){ return rect744 ? fromPlan813(rect744.stage === "aim" ? rect744.aim : rect744.org) : null; } },   /* CAD-744。CAD-795：なぞって囲む（startRect） */
+        return { ok: false, why: r.why }; }, floor3d: function(p, nm){ return finFloor3d(p, nm); }, part3d: function(p, fk, nm, spec){ return part3d744(p, fk, nm, spec); }, stopRect: function(){ stopRect744(); }, startRect: function(fk, nm){ startRect744(fk || "flCF", nm || "CF"); }, arm: function(fk){ return arm810Set(fk || null); }, armed: function(){ return arm810 ? arm810.fk : null; }, tracing: function(){ return !!rect744; }, stroke: function(){ return rect744 ? (rect744.sp || []) : null; }, aim: function(){ return rect744 ? fromPlan813(rect744.stage === "aim" ? rect744.aim : rect744.org) : null; } },   /* CAD-744。CAD-795：なぞって囲む（startRect） */
     v: VER, stage: "描く3",
     state: function(){ return { attached: !!A, usable: usable(), editing: editing, pad: padOpen(), edge: (typeof HB !== "undefined" && HB) ? HB.__edgeSel : null, unknown: unk() }; },
     open: open, edgeAt: function(x, y){ return A ? edgeAt([x, y]) : -1; }, dimEdgeAt: function(x, y){ return A ? dimEdgeAt([x, y]) : -1; },

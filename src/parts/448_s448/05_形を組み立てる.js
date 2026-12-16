@@ -378,7 +378,7 @@
     return out;
   }
   function buildRoom(d){
-    var acc = new Acc(), accC = new Acc(), pts = ring(d.poly), holes = d.holes.map(ring), all = pts.slice(), y1 = d.ch * K, tf = { k: "floor", room: d.id }, tc = { k: "ceil", room: d.id }, fm = "fl:" + d.fk;
+    var acc = new Acc(), accC = new Acc(), pts = ring(d.poly), holes = d.holes.map(ring), all = pts.slice(), y1 = d.ch * K, tf = { k: "floor", room: d.id }, tc = { k: "ceil", room: d.id }, fm = "fl:" + d.fk + (d.hex && d.fk !== "tatami" ? d.hex : "");
     holes.forEach(function(hh){ all = all.concat(hh); });
     function v2(p){ return new T.Vector2(p[0], p[1]); }
     var tris = T.ShapeUtils.triangulateShape(pts.map(v2), holes.map(function(hh){ return hh.map(v2); }));

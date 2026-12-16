@@ -14,6 +14,7 @@
   function floorKind(room, base){
     var f = room.fin || null;
     if (f && f.f === "none") return "none";
+    if (f && f.rr && f.rr.aft === "tatami" && f.f && f.f !== "none") return "tatami";   /* CAD-1162：リフォームで「あとの床＝畳」の部屋は畳に見せる（今までは前の種類の床のまま見えていた） */
     if (f && f.t) return f.t === "flSheet" ? "flComp" : f.t;
     var m = nameMat(room.name || room.label || "");
     if (m === "Bt") return "ub";
@@ -313,6 +314,7 @@
       holes.forEach(function(h){ a -= Math.abs(polyArea(h)); });
       var d = { id: r.id, poly: r.poly, holes: holes, ch: r.ch || rd.ch, fk: fk, cf: isUb(r) ? "ubc" : (r.fin && r.fin.c === "none") ? "bare" : ((window.WCAT828 && WCAT828.mat(r.cid, "c")) || "ceil") };
       if (fk === "flDoma"){ M.doma = 1; if (DH > 0) RLV[r.id] = -DH; }
+      try { var te61 = r.fin && r.fin.tk388 && typeof tkEntry388 === "function" ? tkEntry388(r.fin.tk388) : null, hx61 = te61 && (te61.fk === fk || (te61.fk === "flComp" && fk === "flHerring")) && window.tkHex827 ? tkHex827(r.fin.tk388) : null; if (hx61) d.hex = hx61; if (!d.hex && fk === "flCF" && r.fin && r.fin.pat888 && window.FL888 && FL888.cfHex){ var hc61r = FL888.cfHex(r.fin.pat888); if (hc61r) d.hex = hc61r; } } catch(e){}   /* CAD-1162：リフォームの部屋で選んだ床の商品の色 */
       var rxs = r.poly.map(function(p){ return p[0]; }), rys = r.poly.map(function(p){ return p[1]; }), rbb = [Math.min.apply(null, rxs), Math.min.apply(null, rys), Math.max.apply(null, rxs), Math.max.apply(null, rys)];
       if (vertOf(r.poly, holes, rbb)){ d.fr = 1; RFR[r.id] = 1; }   /* 板の向き（fr＝南北に流す）：アプリ共通の物差しに合わせる（Fable 693） */
       var rq = ring(r.poly); if (fk === "tatami" && rq.length === 4 && !holes.length && axisPoly([rq])) { d.ins = sideIns(rbb[0], rbb[1], rbb[2], rbb[3], RLV[r.id] || 0); if (d.ins.yz) d.yz = d.ins.yz; NOHABA1116.push({x0: rbb[0], y0: rbb[1], x1: rbb[2], y1: rbb[3]}); }   /* 四角い畳の部屋：畳を敷く。CAD-1114：壁の無い所の畳寄せ（yz） */
@@ -514,7 +516,7 @@
       } else if (t.list === "tatami"){
         if (![t.x0, t.y0, t.x1, t.y1].every(fin)) return;
         var rw2 = (t.raw && typeof t.raw === "object") ? t.raw : {};
-        d = { id: id, list: "tatami", k: (t.kind === "flAge" || t.kind === "flOki") ? (FLOORS[rw2.fin] ? rw2.fin : (t.kind === "flAge" ? "tatami" : t.kind)) : t.kind /* CAD-895：置き床も上の仕上げで */, x0: t.x0, y0: t.y0, x1: t.x1, y1: t.y1 }; var sn897 = SN897.get(t); if (sn897){ d.x0 = sn897[0]; d.y0 = sn897[1]; d.x1 = sn897[2]; d.y1 = sn897[3]; }   /* CAD-897：壁まで届かせた土間・小上がりは、仕上げも壁まで */ try { var hx827b = window.tkHex827 && tkHex827(rw2.tk388); if (hx827b && d.k !== "tatami") d.hex = hx827b; } catch(e){}   /* CAD-827：カタログの床の色 */ if (rw2.mk){ var me = []; try { me = mkEdges(t, d); } catch(e){ me = []; } if (me.length) d.mke = me; }   /* 小上がりは、上の仕上げ（畳・フローリングなど）で張る */
+        d = { id: id, list: "tatami", k: (t.kind === "flAge" || t.kind === "flOki") ? (FLOORS[rw2.fin] ? rw2.fin : (t.kind === "flAge" ? "tatami" : t.kind)) : t.kind /* CAD-895：置き床も上の仕上げで */, x0: t.x0, y0: t.y0, x1: t.x1, y1: t.y1 }; var sn897 = SN897.get(t); if (sn897){ d.x0 = sn897[0]; d.y0 = sn897[1]; d.x1 = sn897[2]; d.y1 = sn897[3]; }   /* CAD-897：壁まで届かせた土間・小上がりは、仕上げも壁まで */ try { var hx827b = window.tkHex827 && tkHex827(rw2.tk388); if (hx827b && d.k !== "tatami") d.hex = hx827b; } catch(e){} try { if (!d.hex && d.k === "flCF" && rw2.pat888 && window.FL888 && FL888.cfHex){ var hc61 = FL888.cfHex(rw2.pat888); if (hc61) d.hex = hc61; } } catch(e){}   /* CAD-1162：CFは選んだ色み */   /* CAD-827：カタログの床の色 */ if (rw2.mk){ var me = []; try { me = mkEdges(t, d); } catch(e){ me = []; } if (me.length) d.mke = me; }   /* 小上がりは、上の仕上げ（畳・フローリングなど）で張る */
         var tz2 = lvOf(M, (t.x0 + t.x1) / 2, (t.y0 + t.y1) / 2); if (tz2) d.z = tz2;
         /* CAD-914（Fable）：土間・小上がりの範囲に重なる「ほかの床の仕上げ」は、重なった所を描かない。残りは、その場所の床の高さで張る。
            今までは床の四角1枚を「真ん中の高さ」で平らに張っていたので、土間を置いた時に壁ぎわへ残った細い床（切り分けの残り）が、土間の上に浮いて見えていた（玄関ドアの足元の木の帯。翔伍 12/05）。

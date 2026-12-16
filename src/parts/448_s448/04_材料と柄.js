@@ -179,10 +179,11 @@
       im.onload = function(){ o.img = im; var t = TEXS[k]; if (t && t.image && imgDraw945(t.image, k)){ t.repeat.set(1 / o.m, 1 / o.m); t.needsUpdate = true; } if (o.full){ try { photoFl1157(k); } catch(e){} } try { ask(); } catch(e){} };   /* CAD-1159：絵がまだ無い・作り直された時も、床の材料を写真に替える */
       im.src = b + o.f;
       ["n", "r"].forEach(function(q){ if (!o[q]) return; var j = new Image(); j.crossOrigin = "anonymous";   /* CAD-1157：凹凸・つやの絵 */
-        j.onload = function(){ var tq = new T.Texture(j); tq.wrapS = tq.wrapT = T.RepeatWrapping; tq.repeat.set(1 / o.m, 1 / o.m); tq.anisotropy = 4; tq.needsUpdate = true; o[q + "T"] = tq; try { photoFl1157(k); } catch(e){} try { ask(); } catch(e){} };
+        j.onload = function(){ o[q + "I"] = j; nrTex1162(o, q); try { photoFl1157(k); } catch(e){} try { ask(); } catch(e){} };   /* CAD-1162：立体（three.js）を開く前に読めた時は、絵だけ持っておく（前は T が無くて止まり、凹凸・つやが付かなかった） */
         j.src = b + o[q]; }); }); } catch(e){} })();
+  function nrTex1162(o, q){ if (o[q + "T"] || !o[q + "I"] || !T) return o[q + "T"] || null; var tq = new T.Texture(o[q + "I"]); tq.wrapS = tq.wrapT = T.RepeatWrapping; tq.repeat.set(1 / o.m, 1 / o.m); tq.anisotropy = 4; tq.needsUpdate = true; return (o[q + "T"] = tq); }
   function nrSet1157(m, k){   /* CAD-1157：床の材料に、写真の凹凸・つやを付ける（両方そろってから） */
-    var o = TEXIMG[k]; if (!m || !o || !o.img || !o.nT || !o.rT) return;
+    var o = TEXIMG[k]; if (o){ nrTex1162(o, "n"); nrTex1162(o, "r"); } if (!m || !o || !o.img || !o.nT || !o.rT) return;
     if (m.normalMap !== o.nT){ m.normalMap = o.nT; m.roughnessMap = o.rT; m.roughness = 1; m.needsUpdate = true; }
   }
   function photoFl1157(k){   /* CAD-1157：写真が読めたら、もう作ってある床の材料（色を選んだ床も）を写真に替える */
