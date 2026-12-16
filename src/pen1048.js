@@ -74,5 +74,22 @@
     clearTimeout(tmOut); tmOut = setTimeout(function(){ if (el) el.style.display = "none"; }, 190);
   }
   function shown(){ return !!(el && el.style.display !== "none" && wrap.style.opacity === "1"); }
-  window.PEN1048 = { v: 4, on: on, left: left, set: set, begin: begin, dock: dock, end: end, shown: shown, img: IMG, art: artOf };
+  /* CAD-1169（翔伍 12/16「同じ物押した時とか、何か置こうとしてる時イラストで手に持ってる様に表示して何つけようとしてるかわかりやすくして」）：
+     付けようとしている物の名前の札を、つかむ手（ピンセット）が持っている絵。下の帯の左に置く（図面には被せない）。物ごとの絵が届いたら差し替える */
+  function holdArt(name){
+    var W = 120, H = 80, D = 3, c = document.createElement("canvas"); c.width = W * D; c.height = H * D; c.style.cssText = "flex:0 0 auto;width:" + W + "px;height:" + H + "px;display:block";
+    c.setAttribute("role", "img"); c.setAttribute("aria-label", (name || "") + "を持っています");
+    var t = String(name || "").replace(/^同じ物：/, "").replace(/（.*?）/g, "").trim(), L = [t.slice(0, 5), t.slice(5, 10) + (t.length > 10 ? "…" : "")].filter(Boolean);
+    var draw = function(){
+      var g = c.getContext("2d"), d = IMG.grab, im = rawImg("grab"), k = 0.33; g.setTransform(D, 0, 0, D, 0, 0); g.clearRect(0, 0, W, H);
+      g.save(); g.translate(5, 30); g.rotate(-0.12); g.fillStyle = "#fff"; g.strokeStyle = "#2563B0"; g.lineWidth = 2;   /* 札 */
+      g.beginPath(); if (g.roundRect) g.roundRect(0, -24, 58, L.length > 1 ? 34 : 24, 6); else g.rect(0, -24, 58, L.length > 1 ? 34 : 24); g.fill(); g.stroke();
+      g.fillStyle = "#1E3A8A"; g.font = "800 11px 'Hiragino Sans','Noto Sans JP',sans-serif"; g.textAlign = "center"; g.textBaseline = "middle";
+      L.forEach(function(s, i){ g.fillText(s, 29, -12 + i * 13); }); g.restore();
+      if (im._ok) g.drawImage(im, 54 - d.tx * k, 26 - d.ty * k, d.w * k, d.h * k);   /* つかむ手の先を札の右下に */
+    };
+    var im0 = rawImg("grab"); draw(); if (!im0._ok) im0.addEventListener("load", function(){ im0._ok = true; draw(); });
+    return c;
+  }
+  window.PEN1048 = { v: 5, holdArt: holdArt, on: on, left: left, set: set, begin: begin, dock: dock, end: end, shown: shown, img: IMG, art: artOf };
 })();

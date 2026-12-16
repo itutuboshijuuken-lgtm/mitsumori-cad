@@ -292,7 +292,7 @@
       if (!el){ el = document.createElement("div"); el.id = "ren839"; document.body.appendChild(el); }
       var w = cur.mode === "ceil" ? "天井" : "壁";
       el.innerHTML = '<div class="t">続けて貼る：' + w + 'を触ると同じ物を貼ります<b></b></div><button type="button">終わる</button>';
-      el.querySelector("b").textContent = cur.label || ""; el.querySelector("button").onclick = function(){ stop(); say("続けて貼るのを終わりました"); };
+      el.querySelector("b").textContent = cur.label || ""; try { if (window.PEN1048 && PEN1048.holdArt){ var ha69 = PEN1048.holdArt(cur.label || ""); ha69.style.width = "90px"; ha69.style.height = "60px"; el.insertBefore(ha69, el.firstChild); } } catch(e){}   /* CAD-1169 */ el.querySelector("button").onclick = function(){ stop(); say("続けて貼るのを終わりました"); };
     }
     function start(o){ cur = o || null; bar(); }
     function stop(){ cur = null; bar(); }
@@ -568,6 +568,7 @@
   function hold(sp){
     showBand(function(b){
       var t = mk("div", "display:flex;gap:6px;align-items:center");
+      try { if (window.PEN1048 && PEN1048.holdArt) t.appendChild(PEN1048.holdArt(sp.label)); } catch(e){}   /* CAD-1169：何を持っているか、手の絵で */
       t.appendChild(mk("div", "flex:1 1 auto;min-width:0;font-size:13px;font-weight:800;color:var(--ink,#18202A);overflow:hidden;text-overflow:ellipsis;white-space:nowrap", sp.label + (sp.put ? "：置きたい所をタップで続けて置く" : "：壁をタップで続けて付く")));
       btn(t, "終わり", GRY, function(){ try { KAKU2.off(); } catch(e){} closeBand(); }); b.appendChild(t);
     });
