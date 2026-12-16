@@ -274,12 +274,13 @@ function kana884(C){
      ① 窓・ドアの角の鉄板（ボード・クロスの割れ防止）：窓＝4つの角に2枚ずつ（1か所8枚）、ドア＝上の2つの角に2枚ずつ（4枚）。間仕切りは両面、外壁は内側だけ
      ② 省令準耐火：天井のボードの継ぎ目に鋼板 0.4×90（住宅金融支援機構の仕様。当て木30×38の代わり）。長さ＝天井のボードの枚数×1.82m（長い辺の継ぎ目） */
   let warn1181 = null; const putWarn1181 = () => { if (!warn1181) return; const gi = C.rows.findIndex(r => r.grp && /ご注意/.test(r.grp)); if (gi >= 0) C.rows.splice(gi + 1, 0, warn1181); else C.rows.unshift({grp: "ご注意"}, warn1181); };   /* 一覧を差し替えた後に入れる */
-  const unit1181 = re => { const it = PR.items.find(x => re.test(x.name || "")); return it ? +it.price || 0 : 0; };
+  const box1183 = (re, n, df) => { const it = PR.items.find(x => re.test(x.name || "")) || df; if (!it) return { cost: 0, t: "" };   /* 単価表に無い時（前からの人）は df＝奥地建産の値段 */ const q = +it.qty > 1 ? +it.qty : 1, b = Math.ceil(n / q); return { cost: q > 1 ? b * (+it.price || 0) : n * (+it.price || 0), t: q > 1 ? "＝" + b + "箱（" + q + "本入り）" : "" }; };   /* CAD-1183：箱で買う値段 */
   if (S.kado1181){ let nk = 0, nw = 0, nd = 0; const FL = Array.isArray(S.fl) && S.fl.length ? S.fl.map((f, i) => i === (S.fi || 0) ? (S.sashes || []) : ((f && f.snap && f.snap.sashes) || [])) : [S.sashes || []];
     FL.forEach(L => L.forEach(q => { if (!q || !q.host) return; const win = /窓|サッシ|FIX|ＦＩＸ/.test(String(q.cat || "") + String(q.name || "")), faces = q.host.t === "p" ? 2 : 1; nk += (win ? 8 : 4) * faces; if (win) nw++; else nd++; }));
-    if (nk > 0) add.push({name: "開口部の角の鉄板（割れ防止・窓" + nw + "か所×8・ドア" + nd + "か所×4・間仕切りは両面）", qty: nk, unit: "枚", cost: nk * unit1181(/開口部の角の鉄板/)}); }
-  if (S.shorei1181){ const cs = C.rows.filter(r => !r.grp && r.name && /天井/.test(r.name) && /ボード/.test(r.name) && !RX.test(r.name)).reduce((a, r) => { const m = String(r.qty || "").match(/([\d,]+)\s*枚/); return a + (m ? +m[1].replace(/,/g, "") : 0); }, 0);
-    if (cs > 0){ const m = Math.ceil(cs * 1.82); add.push({name: "天井目地の鋼板 0.4×90（省令準耐火・天井のボード" + fmt(cs) + "枚の継ぎ目）", qty: m, unit: "m", cost: m * unit1181(/天井目地の鋼板/)}); }
+    if (nk > 0){ const B = box1183(/クラックガード I型/, nk, { qty: 50, price: 8600 }); add.push({name: "クラックガード I型（開口部の角の鉄板・割れ防止・窓" + nw + "か所×8・ドア" + nd + "か所×4・間仕切りは両面）", qty: nk, unit: "枚" + B.t, cost: B.cost}); } }
+  if (S.shorei1181){ const nF = +S.floors || 1, upF = r => { const m = String(r.name).match(/^(\d)階/); return !!m && +m[1] < nF; };   /* 目地の鋼板は「上に床がある天井」だけ（2階建の1階）。屋根の下の天井は不要 */
+    const cs = C.rows.filter(r => !r.grp && r.name && /天井/.test(r.name) && /ボード/.test(r.name) && !RX.test(r.name) && upF(r)).reduce((a, r) => { const m = String(r.qty || "").match(/([\d,]+)\s*枚/); return a + (m ? +m[1].replace(/,/g, "") : 0); }, 0);
+    if (cs > 0){ const m = Math.ceil(cs * 1.82), pc = Math.ceil(m / 1.815), B = box1183(/省令準耐火構造向けT型/, pc, { qty: 25, price: 19000 }); add.push({name: "クラックガード 省令準耐火T型 1815（天井目地の鋼板 0.4×90・上に床がある天井のボード" + fmt(cs) + "枚の継ぎ目 " + m + "m）", qty: pc, unit: "本" + B.t, cost: B.cost}); }
     const tW = (gbParse(S.gbW) || [])[1] || 0, tC = (gbParse(S.gbC) || [])[1] || 0, warn = [];
     if (!(tW >= 12)) warn.push("壁のボードが " + S.gbW + "。省令準耐火は 12.5 以上（または 9.5 の2枚張り）");
     if ((S.floors || 1) >= 2 && !/強化/.test(String(S.gbC || ""))) warn.push("2階建の1階の天井（上に床がある所）は 強化石膏ボード 12.5 以上（または 9.5 の2枚張り）。今は " + S.gbC);

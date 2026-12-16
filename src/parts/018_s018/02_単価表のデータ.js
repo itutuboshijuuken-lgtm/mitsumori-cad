@@ -745,8 +745,8 @@ if ((PR.fixVer || 0) < 6){
     {name: "ロール連結ビス ハイ&ロー 3.8×28（100本×20巻）RV28GWH", cat: "ビス", len: 28, unit: "箱", qty: 2000, price: 2380},
     {name: "ロール連結ビス ハイ&ロー 3.8×32（100本×20巻）RV32GWH", cat: "ビス", len: 32, unit: "箱", qty: 2000, price: 2580},
     {name: "ロール連結ビス ハイ&ロー 3.8×41（100本×20巻）RV41GWH", cat: "ビス", len: 41, unit: "箱", qty: 2000, price: 3480},
-    {name: "開口部の角の鉄板（ボード・クロスの割れ防止）", cat: "金物", unit: "枚", qty: 1, price: 0, kari: true},   /* CAD-1181：単価は単価表で（仮 0円） */
-    {name: "天井目地の鋼板 0.4×90（省令準耐火）", cat: "金物", unit: "m", qty: 1, price: 0, kari: true},
+    {name: "クラックガード I型 500mm（開口部の角の鉄板・割れ防止）奥地建産 CGI50050 50本入", cat: "金物", unit: "箱", qty: 50, price: 8600},   /* CAD-1183：奥地建産オンラインショップ 12/16 確認（板厚0.4・税の表記なし） */
+    {name: "クラックガード 省令準耐火構造向けT型 幅90×1815mm（天井目地の鋼板）奥地建産 FCGT181525 25本入", cat: "金物", unit: "箱", qty: 25, price: 19000},   /* 同上。905mm 25本 15,000円／1815mm 15本 15,000円 もある */
     {name: "ロール連結ビス シルバーコース 3.8×28 GW28", cat: "ビス", len: 28, unit: "箱", qty: 2000, price: 2480},
     {name: "ロール連結ビス シルバーコース 3.8×32 GW32", cat: "ビス", len: 32, unit: "箱", qty: 2000, price: 2680}
   ].forEach(n => { if (!PR.items.some(it => it.name === n.name)) PR.items.push(Object.assign({sp: "", t: 0, w: 0, my: 1, src: src882}, n)); });
