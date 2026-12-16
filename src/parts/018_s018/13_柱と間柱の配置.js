@@ -424,6 +424,16 @@ function calc00(){
     if (cnt <= 0) return;
     rows.push({name, spec, qty: `${cnt}枚`, ...ap(sheetPrice(cat, tk, w, l), cnt), fix: {kind: "sheet", cat, t: tk, w, len: l, name}});
   }
+  /* CAD-1191：透湿防水シート（商品×掛率）・通気胴縁（厚みを選ぶ）・手間を分けて拾う。材工の値段を自分で入れている時は今まで通り1行（二重にしない） */
+  function sheetDob1191(a, nm){
+    if (!(a > 0)) return;
+    if (!workP("sheet").avg){ work("sheet", nm, a, "㎡"); return; }
+    const t = TS1191[tsKey1191()]; let R = 65; try { R = +tkRatePct379("旭・デュポン", "透湿防水シート") || 65; } catch(e){}
+    const up = Math.round(t[1] * R / 100), n = Math.ceil(a * 1.1 / 50), T = dobT1191(), sfx = nm.replace("透湿防水シート・胴縁", "");
+    rows.push({name: `透湿防水シート${sfx}（${t[0]}）`, spec: `${fmt(a, 1)}㎡（重ね1割増し）÷1本50㎡ ＝ ${n}本 × ${fmt(up)}円（設計価格${fmt(t[1])}円×掛率${R}%）`, qty: `${n}本`, cost: up * n, avg: true, q: n});
+    lum("tenjo", `通気胴縁${sfx}`, T, 45, Array(Math.ceil(a / 0.455 / 3.9 * 1.1)).fill(4000), `${T}×45・455間隔（通気層${T}mm）`, false);
+    work("sheetWk1191", `透湿防水シート張り・胴縁打ち（手間）${sfx}`, a, "㎡");
+  }
   const TSUBO200 = new Set(["flComp", "flCompO", "floorFin", "flHerring", "flMuku", "flMuku12", "flMuku30", "flCF", "flCFD", "flCFS", "flCFP", "flCFC", "flCarpet", "flOki", "flOkiS", "flOkiSS", "flOkiK", "flOkiD", "yakisugi"]);   // CAD-200: 坪で注文する材料（床の仕上げ材と焼杉）のキー
   function work(key, name, qty, unit, spec){
   if (key === "flSheet") key = "flComp";
@@ -854,7 +864,7 @@ function calc00(){
         const a = Math.max(0, e.w * e.h - (e.minus || 0));
         if (e.k === "gaiheki"){
           if (e.kaitai) tear("kaitaiG", "外壁 撤去", a, "gaiheki");
-          if (e.sheet) work("sheet", "透湿防水シート・胴縁", a, "㎡");
+          if (e.sheet) sheetDob1191(a, "透湿防水シート・胴縁");   /* CAD-1191 */
           if (e.mizu) work("mizukiri", "外壁 水切り", e.w, "m", `張り替える面の下端 ${fmt(e.w, 1)}m × ${fmt(workP("mizukiri").p)}円`);
           if (e.type === "siding"){ work("siding", "外壁 サイディング", a, "㎡"); work("yakumono", "外壁 コーナー役物", a, "㎡"); work("caulk", "外壁 コーキング（目地）", a, "㎡"); }
           else if (e.type === "yakisugi"){ work("yakisugi", "外壁 焼杉", a, "㎡"); work("yakumono", "外壁 役物", a, "㎡"); }
@@ -1828,7 +1838,7 @@ if (cut198 > 0){ const fo198 = Math.min(clOld, cut198); clOld -= fo198; clNew = 
   { const b958 = (per * (S.floor === "doma" ? F - 1 : F) || 0) + PI1.lenFloor * 2; let d958 = 0; if (S.floor !== "doma"){ try { d958 = roomStats(S.ch).reduce((a, m) => a + uchiDed958(m), 0); } catch(e){} }   /* CAD-958：分かる部屋の分だけ内々に */
     HB.__uchi958 = d958 > 0; habakiMikiri(Math.max(b958 * 0.5, b958 - d958), F, undefined, noHaba1116()); HB.__uchi958 = false; }   /* CAD-292: 幅木・見切りは床に届く形だけ */
   partNewRows(S.ch);
-  if (S.gaiheki !== "nuri") work("sheet", "透湿防水シート・胴縁" + gaiSfx, wallNet, "㎡");
+  if (S.gaiheki !== "nuri") sheetDob1191(wallNet, "透湿防水シート・胴縁" + gaiSfx);   /* CAD-1191：シート・胴縁・手間を分けて */
   { const gaiTate = S.gaiheki !== "nuri" && (S.gaiDir || (S.gaiheki === "yakisugi" ? "tate" : "yoko")) === "tate", on = (i, f) => !(S.gaiMode === "pick" && S.gaiFace && S.gaiFace[i + "-" + f] === false);
     let dL = 0, mL = 0;
     S.edges.forEach((e, i) => { if (i === S.house) return; if (on(i, 1)) dL += e.v; if (two && S.gaiheki !== "nuri" && (S.gaiMid === "yes" || (S.gaiMid !== "no" && gaiTate)) && on(i, 2)) mL += e.v; });

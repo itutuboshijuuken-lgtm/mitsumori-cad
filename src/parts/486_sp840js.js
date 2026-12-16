@@ -148,6 +148,11 @@
     { block: "kisoH", tab: "外まわり", m: "zo", t: "基礎の立ち上がり（GLから）", ids: ["kisoCh", "kisoBeta", "colBox"] },
     { block: "gai", tab: "外まわり", m: "zo", t: "外壁", ids: ["ghSeg", "ghHint", "gaiBox", "ashBox"] },
     { block: "tr", tab: "外まわり", m: "zo", pro: true, t: "耐力壁", ids: ["trSeg", "trBox"] },
+    /* CAD-1191（翔伍 12/16「分けて拾おう。シート遮熱とかもあるし、胴縁も厚みとかあるし」） */
+    { id: "tsK1191", tab: "外まわり", show: function(){ return gaiSheet1191(); }, t: "透湿防水シート", sub: "タイベックの設計価格×掛率。1本1m×50m", get: function(){ return tsKey1191(); }, cols: 1,
+      opts: function(){ return [["tyH", "タイベック ハウスラップ（ハード）", ""], ["tyS", "タイベック ハウスラップ ソフト", ""], ["tySv", "タイベック シルバー（遮熱）", ""]]; }, set: function(v){ setS("tsK1191", v); } },
+    { id: "dobT1191", tab: "外まわり", show: function(){ return gaiSheet1191(); }, t: "通気胴縁の厚み", sub: "通気層の厚み。455間隔", get: function(){ return String(dobT1191()); }, cols: 3,
+      opts: function(){ return [["15", "15×45"], ["18", "18×45"], ["21", "21×45"]].map(function(o){ return [o[0], o[1], plm("tenjo", +o[0], 45)]; }); }, set: function(v){ setS("dobT1191", +v); } },
     /* CAD-1189（翔伍 12/16）：外壁の耐力面材の種類。壁倍率が違うので壁量の計算も変わる */
     { id: "mzK1189", tab: "外まわり", show: function(){ return md() === "zo" && (S.tr === "menzai" || S.tr === "suji"); }, t: "外壁の面材", sub: "壁倍率が違うので壁量の計算も変わります", get: function(){ return mzKey1189(); }, cols: 1,
       opts: function(){ return [["tex", "タイガーEXボード 9.5（吉野石膏・倍率2.3）", ""], ["thx", "タイガーEXハイパー 9.5（吉野石膏・倍率2.7）", ""], ["gohan", "構造用合板 9mm（倍率2.5）", ""]]; }, set: function(v){ setS("mzK1189", v); } },
@@ -169,6 +174,7 @@
   function tabsNow(){ var m = md(); return m === "pt" ? ["その他"] : m === "zo" ? ["床", "壁", "天井", "断熱・気密", "建具", "外まわり", "その他"] : ["床", "壁", "天井", "建具", "部屋ごと", "その他"]; }
   function inMode(r){ var m = md(); if (m === "pt") return r.tab === "その他" && (r.block === "ex" || r.id === "bisou"); return !r.m || r.m === m; }
   function vis(r){ if (!inMode(r)) return false; if (r.pro && !pro()) return false; try { return !r.show || !!r.show(); } catch(e){ return false; } }
+  function gaiSheet1191(){ try { return (md() === "zo" && S.gaiheki !== "nuri") || (S.extras || []).some(function(e){ return e && e.k === "gaiheki" && e.sheet; }); } catch(e){ return false; } }
   function T(r){ return typeof r.t === "function" ? r.t() : r.t; }
 
   /* ---------- ボタン（自分の名前・隠す・足した物） ---------- */
