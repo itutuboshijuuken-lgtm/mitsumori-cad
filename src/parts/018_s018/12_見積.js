@@ -270,15 +270,30 @@ function kana884(C){
     if (n > 0){ const bx = PR.items.find(x => x.cat === "ビス" && /3\.8×28/.test(x.name || "")), q = bx && +bx.qty > 1 ? +bx.qty : 2000, boxes = Math.ceil(n / q), bp = bx ? +bx.price || 0 : 0;
       add.push({name: "ボード用ビス 3.8×28（ピッチ" + PIT + "・ボード" + fmt(nb) + "枚）", qty: n, unit: "本＝" + boxes + "箱（" + fmt(q) + "本入り）", cost: bp ? boxes * bp : Math.round(n * per(/3\.8×28/, 1.2))}); } }
   if (!hit.some(r => /N50/.test(r.name))){ const ng = sheets(/合板/); if (ng > 0){ const n = ng * 30, u = per(/3\.8×41/, 1.75); add.push({name: "合板用ビス 3.8×41", qty: n, cost: Math.round(n * u)}); } }
+  /* CAD-1181（翔伍 12/16）：仕様で「入れる」を選んだ時だけ。
+     ① 窓・ドアの角の鉄板（ボード・クロスの割れ防止）：窓＝4つの角に2枚ずつ（1か所8枚）、ドア＝上の2つの角に2枚ずつ（4枚）。間仕切りは両面、外壁は内側だけ
+     ② 省令準耐火：天井のボードの継ぎ目に鋼板 0.4×90（住宅金融支援機構の仕様。当て木30×38の代わり）。長さ＝天井のボードの枚数×1.82m（長い辺の継ぎ目） */
+  let warn1181 = null; const putWarn1181 = () => { if (!warn1181) return; const gi = C.rows.findIndex(r => r.grp && /ご注意/.test(r.grp)); if (gi >= 0) C.rows.splice(gi + 1, 0, warn1181); else C.rows.unshift({grp: "ご注意"}, warn1181); };   /* 一覧を差し替えた後に入れる */
+  const unit1181 = re => { const it = PR.items.find(x => re.test(x.name || "")); return it ? +it.price || 0 : 0; };
+  if (S.kado1181){ let nk = 0, nw = 0, nd = 0; const FL = Array.isArray(S.fl) && S.fl.length ? S.fl.map((f, i) => i === (S.fi || 0) ? (S.sashes || []) : ((f && f.snap && f.snap.sashes) || [])) : [S.sashes || []];
+    FL.forEach(L => L.forEach(q => { if (!q || !q.host) return; const win = /窓|サッシ|FIX|ＦＩＸ/.test(String(q.cat || "") + String(q.name || "")), faces = q.host.t === "p" ? 2 : 1; nk += (win ? 8 : 4) * faces; if (win) nw++; else nd++; }));
+    if (nk > 0) add.push({name: "開口部の角の鉄板（割れ防止・窓" + nw + "か所×8・ドア" + nd + "か所×4・間仕切りは両面）", qty: nk, unit: "枚", cost: nk * unit1181(/開口部の角の鉄板/)}); }
+  if (S.shorei1181){ const cs = C.rows.filter(r => !r.grp && r.name && /天井/.test(r.name) && /ボード/.test(r.name) && !RX.test(r.name)).reduce((a, r) => { const m = String(r.qty || "").match(/([\d,]+)\s*枚/); return a + (m ? +m[1].replace(/,/g, "") : 0); }, 0);
+    if (cs > 0){ const m = Math.ceil(cs * 1.82); add.push({name: "天井目地の鋼板 0.4×90（省令準耐火・天井のボード" + fmt(cs) + "枚の継ぎ目）", qty: m, unit: "m", cost: m * unit1181(/天井目地の鋼板/)}); }
+    const tW = (gbParse(S.gbW) || [])[1] || 0, tC = (gbParse(S.gbC) || [])[1] || 0, warn = [];
+    if (!(tW >= 12)) warn.push("壁のボードが " + S.gbW + "。省令準耐火は 12.5 以上（または 9.5 の2枚張り）");
+    if ((S.floors || 1) >= 2 && !/強化/.test(String(S.gbC || ""))) warn.push("2階建の1階の天井（上に床がある所）は 強化石膏ボード 12.5 以上（または 9.5 の2枚張り）。今は " + S.gbC);
+    else if (!(tC >= 12)) warn.push("天井のボードが " + S.gbC + "。省令準耐火は 12.5 以上（または 9.5 の2枚張り）");
+    if (warn.length) warn1181 = {name: "⚠ 省令準耐火の仕様に足りない所", spec: warn.join("／"), qty: "", cost: 0, zoNote: true, shorei1181: true}; }
   { const sa = C.rows.filter(r => !r.grp && r.name && /透湿|防水シート|ルーフィング|防湿|断熱/.test(r.name)).reduce((a, r) => { const m = String(r.qty || "").match(/([\d,.]+)\s*㎡/); return a + (m ? +m[1].replace(/,/g, "") : 0); }, 0);
     if (sa > 0){ const n = Math.max(1, Math.ceil(sa / 50)); add.push({name: "タッカーの針（ステープル）", qty: n, unit: "箱", cost: n * 900}); } }   /* シート・断熱 50㎡に1箱（仮 900円） */
-  if (!hit.length && !add.length) return;
+  if (!hit.length && !add.length){ putWarn1181(); return; }
   const sum0 = hit.reduce((a, r) => a + (r.cost || 0), 0), sumA = add.reduce((a, r) => a + r.cost, 0);
   const parts = hit.map(r => r.name + (r.qty ? " " + r.qty : "")).concat(add.map(r => r.name + " " + fmt(r.qty) + (r.unit || "本")));
   const row = {name: "金物代（釘・ビス・タッカー）", spec: "一式（" + parts.join("・") + "）", qty: "一式", cost: sum0 + sumA, kana884: true, avg: hit.some(r => r.avg)};
   if (first < 0) first = keep.length;
   keep.splice(first, 0, row);
-  C.rows = keep;
+  C.rows = keep; putWarn1181();
   if (sumA && typeof C.genka === "number"){ C.genka += sumA; if (typeof C.mitsu === "number") C.mitsu += sumA / (1 - (S.margin || 0) / 100); }
 }
 function calcFloor(extra){

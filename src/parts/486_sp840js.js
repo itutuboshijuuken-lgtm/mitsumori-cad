@@ -90,6 +90,8 @@
       opts: function(){ return [["910", "910（半間）"], ["1820", "1,820（1間）"]]; }, set: function(v){ setS("tsukeP841", v === "1820" ? 1820 : undefined); } },
     { id: "gbW", tab: "壁", show: function(){ return md() === "zo" || rfW() === "base" || rfW() === "board"; }, t: "壁のボード", sub: "3×6 1枚の単価", get: function(){ return S.gbW || "石膏ボード 12.5"; }, cols: 3,
       opts: function(){ return gbOpts(GBW); }, set: function(v){ setS("gbW", v); }, add: { kind: "board", key: "gbW" } },
+    { id: "kado1181", tab: "壁", show: function(){ return md() === "zo" || rfW() === "base" || rfW() === "board"; }, t: "窓・ドアの角の鉄板", sub: "ボード・クロスの割れ防止。窓 1か所8枚・ドア 4枚・間仕切りは両面", get: function(){ return S.kado1181 ? "on" : "off"; }, cols: 2,   /* CAD-1181 */
+      opts: function(){ return [["off", "入れない", ""], ["on", "入れる", ""]]; }, set: function(v){ setS("kado1181", v === "on"); } },
     { block: "danW", tab: "壁", m: "rf", t: "壁の断熱", dan: "danW" },
     { id: "mabaSec", tab: "壁", pro: true, t: "間柱の太さ", sub: "新しく立てる壁", get: function(){ return S.mabaSec || "45x105"; }, cols: 4,
       opts: function(){ return ["45x105", "30x105", "30x90", "45x90"].map(function(v){ var a = v.split("x"); return [v, a[0] + "×" + a[1], plm("mabashira", +a[0], +a[1])]; }); },
@@ -108,6 +110,8 @@
     { note: "rch1088", tab: "天井", m: null, html: function(){ return rchHtml1088(); }, sig: function(){ return rchSig1088(); } },   /* CAD-1088：部屋ごとの天井の高さ */
     { id: "gbC", tab: "天井", show: function(){ return (S.rfCeilMat || "cloth") !== "lami" && (md() === "zo" || /^(base|board|frame)$/.test(rfC())); }, t: "天井のボード", sub: "3×6 1枚の単価", get: function(){ return S.gbC || "石膏ボード 9.5"; }, cols: 3,
       opts: function(){ return gbOpts(GBC); }, set: function(v){ setS("gbC", v); }, add: { kind: "board", key: "gbC" } },
+    { id: "shorei1181", tab: "天井", show: function(){ return md() === "zo"; }, t: "省令準耐火", sub: "天井のボードの継ぎ目に鋼板（0.4×90）。ボードが足りない時は見積に警告", get: function(){ return S.shorei1181 ? "on" : "off"; }, cols: 2,   /* CAD-1181 */
+      opts: function(){ return [["off", "しない", ""], ["on", "する", ""]]; }, set: function(v){ setS("shorei1181", v === "on"); } },
     { id: "lamiT", tab: "天井", show: function(){ return S.rfCeilMat === "lami" && (md() === "zo" || rfC() !== "none"); }, t: "ラミテンの厚み", sub: "化粧してある石膏ボード（クロスは貼らない）", get: function(){ return String(+S.lamiT || 5.5); },
       opts: function(){ return [2, 3.2, 5.5].map(function(t){ return [String(t), t + "mm", psh("ラミテン", t)]; }); }, set: function(v){ setS("lamiT", +v); }, add: { kind: "thick", cat: "ラミテン", key: "lamiT", unit: "mm" } },
     { block: "danC", tab: "天井", m: "rf", t: "天井の断熱", dan: "danC" },
