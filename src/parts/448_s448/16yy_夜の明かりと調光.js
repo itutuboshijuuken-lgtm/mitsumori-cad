@@ -18,6 +18,7 @@
        ほかの照明は試し（器具が調光でなくても暗くして見られる。見積は変わらない）。調光なしの間接照明があるのに100%未満にしたら「調光なし（試し）」 */
   var NL1151 = { made: false, sp: [], pt: [], fx: [], flux: 0, area: 0, bounce: 0, row: null, raf: 0, asg: false };
   var LMK1151 = .028, NSP1151 = 12, NPT1151 = 6;
+  var BNK1164 = window.__bnk || .0018;   /* CAD-1165：部屋じゅうに回る照り返し（白い壁・天井は光の7〜8割を返すので、本物の部屋は隅まで明るい）。.00015 では影が強すぎた（翔伍 12/16「実際より影がありすぎる」） */
   var KEL1151 = { 2700: 0xffc690, 3500: 0xffdcb8, 5000: 0xfff4ea };
   var LFX1151 = { pendant: 1, spot: 1, sconce: 1, duct: 1 };
   function nlArea1151(P){ var s = 0; if (!Array.isArray(P)) return 0; for (var i = 0, j = P.length - 1; i < P.length; j = i++) s += (P[j][0] + P[i][0]) * (P[j][1] - P[i][1]); return Math.abs(s) / 2 / 1e6; }
@@ -76,7 +77,7 @@
     var on = !!KN1140.on, dm = KN1140.dimO == null ? 1 : KN1140.dimO, lit = on && !(typeof SOTO !== "undefined" && SOTO && SOTO.out);   /* 外に出ている間は、器具の光を止める */
     NL1151.sp.forEach(function(s){ var f = s.userData.f, b = s.userData.b; s.intensity = lit && f ? nlCd1151(f) * dm : lit && b ? b.lm * .45 / (2 * Math.PI) * LMK1151 * dm : 0; });
     NL1151.pt.forEach(function(p){ var f = p.userData.f; p.intensity = lit && f ? f.lm / (4 * Math.PI) * LMK1151 * dm : 0; });
-    NL1151.bounce = lit && NL1151.area > 0 ? Math.min(.2, NL1151.flux * dm / NL1151.area * .00015) : 0;   /* 隅のほのかな明るさ：6畳に3500lm で約 .05（照り返しは上の Spot） */
+    NL1151.bounce = lit && NL1151.area > 0 ? Math.min(.9, NL1151.flux * dm / NL1151.area * BNK1164) : 0;   /* 隅のほのかな明るさ：6畳に3500lm で約 .05（照り返しは上の Spot） */
     var lm = MATS.lamp; if (lm){ if (lm.userData.c1151 == null) lm.userData.c1151 = lm.color.getHex();
       if (on && dm > .02){ lm.color.setHex(0xfff0dc); lm.color.multiplyScalar(1 + 3 * dm); } else if (on) lm.color.setHex(0x8d9399); else lm.color.setHex(lm.userData.c1151); }   /* 夜は器具の光る面を明るく（消した時は灰色） */
     if (MATS.pool) MATS.pool.visible = !on && QUAL === "hq";   /* 昼の「光の輪」は、夜は本物の光で */
