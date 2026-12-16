@@ -493,6 +493,7 @@
         if (!w || w.state === "remove" || !t.side || !fin(t.u)) return;
         d = { id: id, list: "fx", k: t.kind, shape: t.shape || "pt", state: t.state, a: w.a, ux: w.ux, uy: w.uy, th: w.th, wlen: w.len, side: t.side, u: t.u, z: t.z || 0, len: t.len, hgt: t.hgt, v: t.v, top: roomCh(t.room) };
         if (t.raw && /^(sq|blk|tog)$/.test(t.raw.dz || "")) d.dz = t.raw.dz;   /* CAD-929：スイッチのデザイン */
+        if (t.kind === "kpanel" && t.raw && t.raw.kpj === "caulk") d.kpj = "caulk";   /* CAD-1166：キッチンパネルの継ぎ目（コーキング／ジョイナー） */
         if (t.kind !== "accent" && t.raw && t.raw.cat && /^#[0-9a-f]{6}$/i.test(t.raw.cat.hex || "")) d.mk = "wc:" + (t.raw.cat.tx || "cloth") + ":" + t.raw.cat.hex.toLowerCase();   /* CAD-839：カタログから選んだエコカラット・タイルなどは、その商品の色・柄 */
         if (d.shape === "area" || d.shape === "wall"){ var ct = arr(sashBy[w.id]).filter(function(q){ return q.state !== "remove" && fin(q.u) && q.w > 0 && q.h > 0; }).map(function(q){ return [q.u, q.u + q.w, q.sill || 0, (q.sill || 0) + q.h]; }); if (ct.length) d.cut = ct; }   /* その壁の窓・ドアの範囲（Fable 694） */
       } else if (t.list === "lights"){

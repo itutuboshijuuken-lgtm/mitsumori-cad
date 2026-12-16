@@ -203,6 +203,9 @@
       if (d.bw && !d.kf){   /* 壁付け：キッチンパネル・吊戸棚・レンジフード（CAD-929：形を対面・アイランドにしたら壁ぎわでも吊るすフード） */
         var u0 = Math.min(1500, ch - 900), u1 = Math.min(ch - 20, u0 + 700), e = hc - 470, nU = Math.max(1, Math.round((e + w / 2) / 450)), uw = (e + w / 2) / nU;
         box(-w / 2, w / 2, tb - 2, tb + 6, zt, u0, "kpanel");
+        (function(){ var nj = Math.ceil(w / 910 - .05), j;   /* CAD-1166：キッチンパネルの見切り（上・両端）とジョイナー */
+          box(-w / 2, w / 2, tb + 6, tb + 7.6, u0 - 6, u0, "aluI"); box(-w / 2, -w / 2 + 5, tb + 6, tb + 7.6, zt, u0, "aluI"); box(w / 2 - 5, w / 2, tb + 6, tb + 7.6, zt, u0, "aluI");
+          for (j = 1; j < nj; j++){ var qx = -w / 2 + 910 * j; box(qx - 2.5, qx + 2.5, tb + 6, tb + 7.4, zt, u0, "aluI"); } })();
         if (e + w / 2 > 300){ box(-w / 2, e, tb, tb + 360, u0, u1, "cab"); for (i = 0; i < nU; i++) box(-w / 2 + i * uw + 3, -w / 2 + (i + 1) * uw - 3, tb + 360, tb + 376, u0 + 4, u1 - 4, cF); }
         box(hc - 450, Math.min(w / 2, hc + 450), tb, tb + 560, u0 + 60, u0 + 180, "steel"); box(hc - 170, hc + 170, tb, tb + 300, u0 + 180, ch - 2, "steel");
       } else {     /* 対面・アイランド：天井から下がるフード */
@@ -253,11 +256,12 @@
       fbox(acc, FR0, x1 - o - w, x1 - o, y0 + o + w, y1 - o - w, z0, z1, mk, tag);
     }
     if (d.k === "floor"){
-      var F = 18, G = 3, alongX = hx >= hy, L = Math.min(140, (alongX ? hx : hy) * .5);
+      /* CAD-1166：取っ手は［回す］の向き（d.dir）の辺に。n＝下の辺（今までと同じ）→e＝左→s＝上→w＝右（押すたびに90°）。翔伍 12/16「回す押しても取手の位置かわらない」 */
+      var F = 18, G = 3, SD = ({ n: [0, 1], e: [-1, 0], s: [0, -1], w: [1, 0] })[d.dir] || [0, 1], alongX = SD[1] !== 0, L = Math.min(140, (alongX ? hx : hy) * .5), OF = F + G + 55;
       ring(3, 4.8, "hatch839", 0, F);
       ring(3, 3.9, "cut", F, G);
-      if (alongX){ var cy = y1 - F - G - 55; fbox(acc, FR0, d.x - L / 2, d.x + L / 2, cy - 16, cy + 16, 3, 3.9, "cut", tag); fbox(acc, FR0, d.x - L / 2 + 12, d.x + L / 2 - 12, cy - 6, cy + 6, 3, 4.3, "hatch839", tag); }
-      else { var cx = x1 - F - G - 55; fbox(acc, FR0, cx - 16, cx + 16, d.y - L / 2, d.y + L / 2, 3, 3.9, "cut", tag); fbox(acc, FR0, cx - 6, cx + 6, d.y - L / 2 + 12, d.y + L / 2 - 12, 3, 4.3, "hatch839", tag); }
+      if (alongX){ var cy = SD[1] > 0 ? y1 - OF : y0 + OF; fbox(acc, FR0, d.x - L / 2, d.x + L / 2, cy - 16, cy + 16, 3, 3.9, "cut", tag); fbox(acc, FR0, d.x - L / 2 + 12, d.x + L / 2 - 12, cy - 6, cy + 6, 3, 4.3, "hatch839", tag); }
+      else { var cx = SD[0] > 0 ? x1 - OF : x0 + OF; fbox(acc, FR0, cx - 16, cx + 16, d.y - L / 2, d.y + L / 2, 3, 3.9, "cut", tag); fbox(acc, FR0, cx - 6, cx + 6, d.y - L / 2 + 12, d.y + L / 2 - 12, 3, 4.3, "hatch839", tag); }
     } else {
       var c = d.ch; if (!(c > 1000)) return false;
       ring(c - 4, c - .4, "hatch839", 0, 14);
@@ -390,6 +394,16 @@
         else if (k === "curtbox") on(a2, b2, top - Math.min(d.hgt || 150, 400), top, 140, "cap");
         else {   /* 窓・ドアの所をよけて張る（Fable 694）：開口の端で升目に切り、開口に入る升は張らない */
           var H = (d.cut || []).filter(function(c){ return c[0] < b2 - 1 && c[1] > a2 + 1 && c[2] < z1 - 1 && c[3] > z + 1; }), dp = k === "accent" ? 3 : 8, mk3 = d.mk || AREAM[k] || "under";
+          if (k === "kpanel" && b2 - a2 > 40 && z1 - z > 40){   /* CAD-1166：キッチンパネルと分かるように、見積と同じ決まりで継ぎ目と見切りを描く（板 910×2420。枚数の少ない向き。
+               継ぎ目＝ジョイナー（銀）かコーキング（白っぽい細い線）。上は天井・吊戸棚の下、下はカウンター・床ならコーキング、それ以外と両端は銀の見切り）。翔伍 12/16「キッチンパネルなのかクロスなのかわからない」 */
+            var KW = b2 - a2, KH = z1 - z, kv = Math.ceil(KW / 910) * Math.ceil(KH / 2420) <= Math.ceil(KW / 2420) * Math.ceil(KH / 910), kc = kv ? Math.ceil(KW / 910) : Math.ceil(KW / 2420), kr = kv ? Math.ceil(KH / 2420) : Math.ceil(KH / 910), kj;
+            var kin = function(q0, q1, r0, r1){ return !H.some(function(c){ return q1 > c[0] - 4 && q0 < c[1] + 4 && r1 > c[2] && r0 < c[3]; }); }, JM = d.kpj === "caulk" ? "cap" : "aluI", JD = d.kpj === "caulk" ? dp + .6 : dp + 1.4;
+            var kBot = (z >= 780 && z <= 950) || z <= 5, kTop = z1 >= top - 20 || Math.abs(z1 - Math.min(1500, top - 900)) <= 30;
+            on(a2, a2 + 5, z, z1, dp + 1.6, "aluI"); on(b2 - 5, b2, z, z1, dp + 1.6, "aluI");
+            on(a2, b2, z1 - (kTop ? 2 : 6), z1, kTop ? dp + .6 : dp + 1.6, kTop ? "cap" : "aluI"); on(a2, b2, z, z + (kBot ? 2 : 6), kBot ? dp + .6 : dp + 1.6, kBot ? "cap" : "aluI");
+            for (kj = 1; kj < kc; kj++){ var qx = a2 + Math.min(KW, kj * (kv ? 910 : 2420)); if (qx < b2 - 20 && kin(qx - 3, qx + 3, z, z1)) on(qx - 2.5, qx + 2.5, z, z1, JD, JM); }
+            for (kj = 1; kj < kr; kj++){ var qz = z + kj * (kv ? 2420 : 910); if (qz < z1 - 20 && kin(a2, b2, qz - 3, qz + 3)) on(a2, b2, qz - 2.5, qz + 2.5, JD, JM); }
+          }
           if (!H.length) on(a2, b2, z, z1, dp, mk3);
           else {
             var xs = [a2, b2], zs = [z, z1], xi, zi;
