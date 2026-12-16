@@ -90,10 +90,10 @@
       opts: function(){ return [["910", "910（半間）"], ["1820", "1,820（1間）"]]; }, set: function(v){ setS("tsukeP841", v === "1820" ? 1820 : undefined); } },
     { id: "gbW", tab: "壁", show: function(){ return md() === "zo" || rfW() === "base" || rfW() === "board"; }, t: "壁のボード", sub: "3×6 1枚の単価", get: function(){ return S.gbW || "石膏ボード 12.5"; }, cols: 3,
       opts: function(){ return gbOpts(GBW); }, set: function(v){ setS("gbW", v); }, add: { kind: "board", key: "gbW" } },
-    { id: "danPW", tab: "断熱・気密", show: function(){ return md() === "zo" && !!S.danW; }, t: "壁の断熱材", sub: "立体の見た目（色・表面）。見積の単価は今まで通り", get: function(){ return S.danPW || "gw"; }, cols: 2,   /* CAD-1182 */
-      opts: function(){ return [["gw", "グラスウール（袋なし・黄）", ""], ["acria_w", "アクリアネクスト（フィルム付き）", ""], ["acria_wool", "アクリアウール（袋なし・白）", ""], ["rw", "ロックウール", ""], ["spray", "吹付けウレタン", ""]]; }, set: function(v){ setS("danPW", v); } },
+    { id: "danPW", tab: "断熱・気密", show: function(){ return md() === "zo" && !!S.danW; }, t: "壁の断熱材", sub: "立体の見た目と見積（アクリアは設計価格×掛率）", get: function(){ return S.danPW || "gw"; }, cols: 2,   /* CAD-1182 */
+      opts: function(){ return [["gw", "グラスウール（袋なし・黄）", ""], ["acria_w", "アクリアネクスト 14K（フィルム付き）", ""], ["acria_wa", "アクリアネクストα 20K（高性能）", ""], ["acria_wool", "アクリアウールα（袋なし・白）", ""], ["rw", "ロックウール", ""], ["spray", "吹付けウレタン", ""]]; }, set: function(v){ setS("danPW", v); } },
     { id: "danPC", tab: "断熱・気密", show: function(){ return md() === "zo" && !!S.danC; }, t: "天井の断熱材", sub: "立体の見た目（色・表面）", get: function(){ return S.danPC || "gw"; }, cols: 2,
-      opts: function(){ return [["gw", "グラスウール（袋なし・黄）", ""], ["acria_c", "アクリアマット（フィルム付き）", ""], ["rw", "ロックウール", ""], ["cell", "セルロース（吹込み）", ""], ["spray", "吹付けウレタン", ""]]; }, set: function(v){ setS("danPC", v); } },
+      opts: function(){ return [["gw", "グラスウール（袋なし・黄）", ""], ["acria_c", "アクリアマット 14K（フィルム付き）", ""], ["acria_ca", "アクリアマットα 20K（高性能）", ""], ["rw", "ロックウール", ""], ["cell", "セルロース（吹込み）", ""], ["spray", "吹付けウレタン", ""]]; }, set: function(v){ setS("danPC", v); } },
     { id: "danPF", tab: "断熱・気密", show: function(){ return md() === "zo" && !!S.danF; }, t: "1階の床の断熱材", sub: "立体の見た目（色・表面）", get: function(){ return S.danPF || "xps_b"; }, cols: 2,
       opts: function(){ return [["xps_b", "押出法PS（スタイロ・青）", ""], ["xps_p", "押出法PS（カネライト・ピンク）", ""], ["acria_f", "アクリアUボード（グラスウール板）", ""], ["spray", "吹付けウレタン", ""]]; }, set: function(v){ setS("danPF", v); } },
     { id: "kado1181", tab: "壁", show: function(){ return md() === "zo" || rfW() === "base" || rfW() === "board"; }, t: "窓・ドアの角の鉄板", sub: "ボード・クロスの割れ防止。窓 1か所8枚・ドア 4枚・間仕切りは両面", get: function(){ return S.kado1181 ? "on" : "off"; }, cols: 2,   /* CAD-1181 */

@@ -807,13 +807,22 @@ function danT266(key){
   return DANLEG266[key];
 }
 function danMat266(){ return S.dan266 && S.danFMat === "fuku" ? "fuku" : "xps"; }
+/* CAD-1184（翔伍 12/16「アクリアの今の値段を調べて、選んだ断熱材で見積の値段が変わるように」→「そりゃそうやろ」）：
+   旭ファイバーグラス 規格表 2025年11月版（設計価格・税抜・円/坪）。仕様で商品を選んだ時、単価を自分で入れていなければ 設計価格÷3.3058×掛率 で㎡単価 */
+const DANCAT1184 = {
+  acria_w: ["アクリアネクスト 14K 105mm", 8180], acria_wa: ["アクリアネクストα 20K 105mm", 12240], acria_wool: ["アクリアウールα 20K 105mm", 10500],
+  acria_c: ["アクリアマット 14K 155mm", 11350], acria_ca: ["アクリアマットα 20K 155mm", 16560], acria_f: ["アクリアUボードピンレスα 36K 105mm", 17520]
+};
+function danCat1184(key){ const v = key === "danW" ? S.danPW : key === "danC" ? S.danPC : S.danPF; return v && DANCAT1184[v] ? DANCAT1184[v] : null; }
 function danPrice266(key){
-  const w = workP(key);
+  const w = workP(key), c84 = danCat1184(key);
+  if (c84 && w.avg){ let r = 65; try { r = +tkRatePct379("旭ファイバーグラス", "断熱材") || 65; } catch(e){} return {p: Math.round(c84[1] / 3.3058 * r / 100 / 10) * 10, avg: false, cat1184: c84[0]}; }   /* 選んだ商品の設計価格×掛率 */
   if (!w.avg || !danActive266()) return w;
   const b = DANBASE266[key];
   return {p: Math.round(b[0] * danT266(key) / b[1] / 10) * 10, avg: true};
 }
 function danName266(key, name){
+  { const c84 = danCat1184(key); if (c84) return name + "（" + c84[0] + "）"; }   /* CAD-1184：選んだ商品の名前 */
   if (!danActive266()) return name;
   const t = danT266(key);
   if (key === "danF") return name + (danMat266() === "fuku" ? `（フクフォーム ${t}mm）` : `（押出法PS ${t}mm）`);

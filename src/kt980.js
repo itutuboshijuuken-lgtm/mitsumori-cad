@@ -29,7 +29,7 @@
   /* CAD-1182（翔伍 12/16「断熱材もカタログから選んで入れるものに近い色に。アクリアは白いフィルムが巻いてあるから見た目は白い。今はロックウールの綿みたい」「吹付けならどうするつもり」「1階の床断熱もだよ」）：
      仕様で選んだ断熱材の商品（S.danPW・S.danPC・S.danPF）で、色と表面の絵柄を変える。選んでいない時は今まで通り */
   var DANP = {
-    gw: { c: 0xf1d36a, k: "fluff" }, acria_w: { c: 0xf6f7f7, k: "film" }, acria_c: { c: 0xf6f7f7, k: "film" }, acria_wool: { c: 0xf4f4f1, k: "fluff" }, acria_f: { c: 0xf4f4f1, k: "board" },   /* アクリアは中身も白（旭ファイバーグラスの写真で確認 12/16）。昔のグラスウールは黄色 */
+    gw: { c: 0xf1d36a, k: "fluff" }, acria_w: { c: 0xf6f7f7, k: "film" }, acria_wa: { c: 0xf6f7f7, k: "film" }, acria_c: { c: 0xf6f7f7, k: "film" }, acria_ca: { c: 0xf6f7f7, k: "film" }, acria_wool: { c: 0xf4f4f1, k: "fluff" }, acria_f: { c: 0xf4f4f1, k: "board" },   /* アクリアは中身も白（旭ファイバーグラスの写真で確認 12/16）。昔のグラスウールは黄色 */
     rw: { c: 0xd6cdb9, k: "fluff" }, cell: { c: 0xbdb3a2, k: "fluff" }, spray: { c: 0xf2e6c6, k: "foam" }, xps_b: { c: 0x8ab8e6, k: "board" }, xps_p: { c: 0xf0a8b8, k: "board" }
   };
   function danP(key){ var v = key === "danW" ? S.danPW : key === "danC" ? S.danPC : S.danPF; return v && DANP[v] ? DANP[v] : null; }
