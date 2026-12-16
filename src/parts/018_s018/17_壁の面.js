@@ -104,6 +104,14 @@ function faceSvg(F, fi){
       h += `<rect x="${Math.min(xa, xb)}" y="${Hc - sill - st547 - sa.h}" width="${Math.abs(xb - xa)}" height="${sa.h}" fill="${door ? "#C9A36B" : "#A9C8E6"}" stroke="#3E4A57" stroke-width="${U * 1.5}"/>`;
     });
   });
+  /* CAD-1172（翔伍 12/16「立面図でも置く時とかマス目が出た方がわかりやすそう」→455のマス）：置く・選んで動かす間だけ、柱・間柱の位置の縦線と、床から455ごとの横線を薄く出す（物より後ろ） */
+  try { if (fxPending || (sel && sel.t === "fx" && S.fx[sel.i])){ let g72 = "";
+    (F.pieces || []).forEach(pc => { const wl = fxWall(gF, pc.k); if (!wl) return; const xs = []; let ps = []; try { ps = fxPostsOn1119(pc.k); } catch(e){}
+      if (ps.length) ps.forEach(q => xs.push(pr([wl.a[0] + wl.ux * q.t, wl.a[1] + wl.uy * q.t]) - po));
+      else { const WL = Math.hypot((wl.b ? wl.b[0] : wl.a[0] + wl.ux * (wl.L || 0)) - wl.a[0], (wl.b ? wl.b[1] : wl.a[1] + wl.uy * (wl.L || 0)) - wl.a[1]) || wl.L || 0; for (let t = 0; t <= WL + 1; t += 455) xs.push(pr([wl.a[0] + wl.ux * t, wl.a[1] + wl.uy * t]) - po); }
+      xs.forEach(x => { if (x >= pc.x0 - 1 && x <= pc.x1 + 1) g72 += `<path d="M ${x} 0 V ${Hc}"/>`; });
+      for (let z = 455; z < Hc; z += 455) g72 += `<path d="M ${pc.x0} ${Hc - z} H ${pc.x1}"/>`; });
+    if (g72) h += `<g data-grid1172="1" stroke="#7FA6D3" stroke-width="${U * .8}" stroke-dasharray="${U * 4} ${U * 3}" fill="none" opacity=".75">${g72}</g>`; } } catch(e){}
   h += fxSvgFace189(gF, backs, F);
   const selected = sel && sel.t==="fx" && S.fx[sel.i];
   if(selected && selected.k!=="accent"){

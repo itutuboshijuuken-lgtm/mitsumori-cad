@@ -262,6 +262,8 @@
     thBar.innerHTML = '<div style="flex:1 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:13px;font-weight:800">' + lab + "</div>";
     var mk = function(t, fn, on){ var b = document.createElement("button"); b.type = "button"; b.textContent = t; b.style.cssText = B; if (on){ b.style.background = "#E6EFFA"; b.style.borderColor = "var(--ai,#2563B0)"; b.style.color = "var(--ai,#2563B0)"; } b.onclick = fn; thBar.appendChild(b); return b; };
     if (kind === "fx"){ /* 帯の動かす段で全部（位置・高さ・矢印・消す） */ }
+    if (kind === "lt" && o.k !== "rail") mk("並べる", function(){ var bx = document.createElement("div"); bx.style.cssText = "position:absolute;left:0;right:0;bottom:calc(100% + 6px);display:flex;flex-wrap:wrap;gap:6px;padding:8px;border-radius:12px;background:#fff;border:1px solid var(--line,#DCE3EB);box-shadow:0 4px 14px rgba(0,0,0,.18)"; thBar.appendChild(bx);   /* CAD-1172 */
+      arrangePick1172(bx, "lt", o, function(r){ if (bx.parentNode) bx.parentNode.removeChild(bx); if (!r) return; if (r.ok === false){ try { toast(r.why); } catch(e){} return; } try { toast(r.n + "灯を等間隔に並べました（" + r.cols + "×" + r.rows + "・戻すで戻せます）"); } catch(e){} reopenThing(); }); });
     if ((kind === "lt" || kind === "k") && o.k !== "stair" && o.k !== "pillar" && o.k !== "dansa") mk("部屋の芯へ", function(){ var r = mid1171(); if (r && r.ok === false && r.why){ try { toast(r.why); } catch(e){} } else reopenThing(); });   /* CAD-1171 */
     else if (kind === "lt"){
       if (isRf()) ["new", "remove", "swap"].forEach(function(a){ mk(ACT[a], function(){ setAct(a); }, (o.act || "new") === a); });
@@ -448,7 +450,30 @@
     if (lo === 0 && hi === Lh) return null;
     var np = Math.round((lo + hi) / 2 - o.w / 2); return Math.max(0, Math.min(Lh - o.w, np));
   }
+  /* CAD-1172（翔伍 12/16 ダウンライトの通り・「数を選ぶと等間隔に並ぶ」）：選んだ照明と同じ種類の照明を、その部屋に n 灯、等間隔（壁からは間の半分）に並べ直す。
+     足りない分は選んだ物を写して足し、多い分は消す（戻すで戻せる）。長い方に列を多く */
+  var LAY1172 = { 1: [1, 1], 2: [2, 1], 3: [3, 1], 4: [2, 2], 6: [3, 2], 8: [4, 2], 9: [3, 3], 12: [4, 3] };
+  function arrange1172(n){
+    var A2 = adjInfo(), o = thObj; if (!A2 || A2.fx || !o || !LAY1172[n]) return { ok: false, why: "並べられません" };
+    if (A2.L == null || A2.R == null || A2.T == null || A2.B == null) return { ok: false, why: "まわりの壁が見つからないので、並べられません" };
+    var W = A2.R - A2.L, D = A2.B - A2.T, cr = LAY1172[n].slice(); if (W < D) cr = [cr[1], cr[0]];
+    var P = []; for (var j = 0; j < cr[1]; j++) for (var i = 0; i < cr[0]; i++) P.push([Math.round((A2.L + W * (i + .5) / cr[0]) / 5) * 5, Math.round((A2.T + D * (j + .5) / cr[1]) / 5) * 5]);
+    var same = (S.lights || []).filter(function(q){ return q && q.k === o.k && (q.act || "new") !== "remove" && q.x > A2.L && q.x < A2.R && q.y > A2.T && q.y < A2.B; });
+    if (same.indexOf(o) < 0) same.unshift(o); else { same.splice(same.indexOf(o), 1); same.unshift(o); }
+    pushUndo();
+    P.forEach(function(p, k){ var q = same[k]; if (!q){ q = JSON.parse(JSON.stringify(o)); delete q.nid; S.lights.push(q); } q.x = p[0]; q.y = p[1]; });
+    same.slice(P.length).forEach(function(q){ var ix = S.lights.indexOf(q); if (ix >= 0) S.lights.splice(ix, 1); });
+    try { save(); } catch(e){} try { if (typeof drawPlan === "function") drawPlan(); } catch(e){}
+    return { ok: true, n: P.length, cols: cr[0], rows: cr[1] };
+  }
+  function arrangePick1172(box, kind, obj, done){   /* 数の札を並べる（立体と平面図で同じ見た目） */
+    box.textContent = ""; var B = "flex:1 1 0;min-width:40px;min-height:44px;border-radius:10px;border:1px solid var(--ai,#2563B0);background:#fff;font:inherit;font-size:15px;font-weight:800;color:var(--ai,#2563B0)";
+    var lab = document.createElement("div"); lab.style.cssText = "flex:1 1 100%;font-size:12px;font-weight:800;color:var(--sub,#5B6673)"; lab.textContent = "部屋に何灯？（等間隔に並べます。壁からは間の半分）"; box.appendChild(lab);
+    [2, 3, 4, 6, 8, 9].forEach(function(n){ var b = document.createElement("button"); b.type = "button"; b.style.cssText = B; b.textContent = n + "灯"; b.onclick = function(){ var r = withThing753(kind, obj, function(){ return arrange1172(n); }); done(r); }; box.appendChild(b); });
+    var x = document.createElement("button"); x.type = "button"; x.style.cssText = B.replace("var(--ai,#2563B0);background:#fff", "var(--line,#DCE3EB);background:#fff").replace("color:var(--ai,#2563B0)", "color:var(--ink,#18202A)"); x.textContent = "やめる"; x.onclick = function(){ done(null); }; box.appendChild(x);
+  }
   var ADJ753 = {
+    arrangePick: arrangePick1172,
     mid: function(kind, obj){ return withThing753(kind, obj, mid1171); },
     sashMid: sashMid1171,
     info: function(kind, obj){ return withThing753(kind, obj, adjInfo); },

@@ -527,6 +527,9 @@
       var A3 = K3 && K3.info(kind, o), ax = floorAxes753(h, o.x, o.y, kind === "lt" ? 2300 : 0);
       if (A3 && A3.left != null) vbtn("図面の左の壁から", A3.left, function(){ pad("図面の左の壁から（mm）", "", A3.left, function(v){ res(K3.set(kind, o, "left", v)); }); });
       if (A3 && A3.top != null) vbtn("図面の上の壁から", A3.top, function(){ pad("図面の上の壁から（mm）", "", A3.top, function(v){ res(K3.set(kind, o, "top", v)); }); });
+      if (kind === "lt" && o.k !== "rail" && K3 && K3.arrangePick){ var ab72 = mk("button", WB + ";border-color:var(--ai,#2563B0);color:var(--ai,#2563B0)"); ab72.type = "button"; ab72.innerHTML = "<span style='display:block;font-size:10.5px;font-weight:700'>等間隔に</span>並べる"; row.appendChild(ab72);   /* CAD-1172 */
+        ab72.onclick = function(){ var bx = mk("div", "display:flex;flex-wrap:wrap;gap:6px;width:100%;padding:8px;border-radius:12px;background:#F3F7FC;border:1px solid var(--line,#DCE3EB)"); wrap.parentNode.insertBefore(bx, wrap); wrap.style.display = "none";
+          K3.arrangePick(bx, kind, o, function(r){ bx.remove(); wrap.style.display = ""; if (!r) return; if (r.ok === false){ say(r.why); return; } say(r.n + "灯を等間隔に並べました（" + r.cols + "×" + r.rows + "・戻すで戻せます）"); res(r); }); }; }
       if (K3 && K3.mid && o.k !== "stair" && o.k !== "pillar" && o.k !== "dansa") mid71(function(){ var r = K3.mid(kind, o); res(r); });
       var mv = function(v){ return function(){ res(K3 ? K3.nudge(kind, o, v[0] * STEP753, v[1] * STEP753) : null); }; };
       arr("◀", mv([-ax.r[0], -ax.r[1]])); arr("▲", mv([ax.a[0], ax.a[1]])); arr("▼", mv([-ax.a[0], -ax.a[1]])); arr("▶", mv(ax.r));

@@ -1228,6 +1228,15 @@
       S2("rect", { x: nx2 - ex64[0], y: ny2 - ex64[1], width: 2 * ex64[0], height: 2 * ex64[1], fill: "rgba(198,40,40,.15)", stroke: "#C62828", "stroke-width": 1.5, "stroke-dasharray": "6 4", "vector-effect": "non-scaling-stroke" });
       say("⚠ 家の外には置けません（" + name59({ t: "k", i: drag.i }) + "は部屋の中の物です。離すと元の所に戻ります）"); return;
     }
+    if (drag.t0 === "lt"){ try {   /* CAD-1172（翔伍 12/16「ダウンライトもバラバラに置けてしまうから通りとか」）：同じ部屋のほかの照明と縦・横がそろう所に吸い付き、通りの点線を出す（立体と同じ） */
+      var th72 = (window.MADO && MADO.read().things) || [], me72 = th72.filter(function(t){ return t.list === "lights" && t.i === drag.i; })[0], M72 = 80, gx = null, gy = null, ox = [], oy = [];
+      th72.forEach(function(t){ if (t.list !== "lights" || t === me72 || t.state === "remove" || typeof t.x !== "number") return; if (me72 && me72.room != null && t.room !== me72.room) return;
+        if (Math.abs(t.x - nx2) < M72 && (gx == null || Math.abs(t.x - nx2) < Math.abs(gx - nx2))) gx = t.x; if (Math.abs(t.y - ny2) < M72 && (gy == null || Math.abs(t.y - ny2) < Math.abs(gy - ny2))) gy = t.y; ox.push(t); });
+      if (gx != null) nx2 = gx; if (gy != null) ny2 = gy;
+      var dl72 = function(x1, y1, x2, y2){ S2("line", { x1: x1, y1: y1, x2: x2, y2: y2, stroke: "#2563B0", "stroke-width": 1.2, "stroke-dasharray": "14 4 2 4", "vector-effect": "non-scaling-stroke" }); };
+      if (gx != null){ var ys = ox.filter(function(t){ return t.x === gx; }).map(function(t){ return t.y; }).concat([ny2]); dl72(gx, Math.min.apply(null, ys) - 300, gx, Math.max.apply(null, ys) + 300); pita62("lx" + gx); }
+      if (gy != null){ var xs = ox.filter(function(t){ return t.y === gy; }).map(function(t){ return t.x; }).concat([nx2]); dl72(Math.min.apply(null, xs) - 300, gy, Math.max.apply(null, xs) + 300, gy); pita62("ly" + gy); }
+    } catch(e){} }
     drag.to = { x: nx2, y: ny2 };
     if (drag.t0 === "k"){ var ex = (typeof tkExt === "function") ? tkExt(o) : [300, 300]; freeDims55(nx2, ny2, ex[0], ex[1], "");   /* CAD-1055 */ S2("rect", { x: nx2 - ex[0], y: ny2 - ex[1], width: 2 * ex[0], height: 2 * ex[1], fill: "rgba(37,99,176,.15)", stroke: "#2563B0", "stroke-width": 1.5, "vector-effect": "non-scaling-stroke" }); }
     else { S2("circle", { cx: nx2, cy: ny2, r: o.k === "down" ? 100 : 200, fill: "rgba(37,99,176,.15)", stroke: "#2563B0", "stroke-width": 1.5, "vector-effect": "non-scaling-stroke" }); freeDims55(nx2, ny2, 0, 0, "照明の真ん中まで、"); }   /* CAD-1055 */

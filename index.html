@@ -11969,6 +11969,14 @@ function faceSvg(F, fi){
       h += `<rect x="${Math.min(xa, xb)}" y="${Hc - sill - st547 - sa.h}" width="${Math.abs(xb - xa)}" height="${sa.h}" fill="${door ? "#C9A36B" : "#A9C8E6"}" stroke="#3E4A57" stroke-width="${U * 1.5}"/>`;
     });
   });
+  /* CAD-1172（翔伍 12/16「立面図でも置く時とかマス目が出た方がわかりやすそう」→455のマス）：置く・選んで動かす間だけ、柱・間柱の位置の縦線と、床から455ごとの横線を薄く出す（物より後ろ） */
+  try { if (fxPending || (sel && sel.t === "fx" && S.fx[sel.i])){ let g72 = "";
+    (F.pieces || []).forEach(pc => { const wl = fxWall(gF, pc.k); if (!wl) return; const xs = []; let ps = []; try { ps = fxPostsOn1119(pc.k); } catch(e){}
+      if (ps.length) ps.forEach(q => xs.push(pr([wl.a[0] + wl.ux * q.t, wl.a[1] + wl.uy * q.t]) - po));
+      else { const WL = Math.hypot((wl.b ? wl.b[0] : wl.a[0] + wl.ux * (wl.L || 0)) - wl.a[0], (wl.b ? wl.b[1] : wl.a[1] + wl.uy * (wl.L || 0)) - wl.a[1]) || wl.L || 0; for (let t = 0; t <= WL + 1; t += 455) xs.push(pr([wl.a[0] + wl.ux * t, wl.a[1] + wl.uy * t]) - po); }
+      xs.forEach(x => { if (x >= pc.x0 - 1 && x <= pc.x1 + 1) g72 += `<path d="M ${x} 0 V ${Hc}"/>`; });
+      for (let z = 455; z < Hc; z += 455) g72 += `<path d="M ${pc.x0} ${Hc - z} H ${pc.x1}"/>`; });
+    if (g72) h += `<g data-grid1172="1" stroke="#7FA6D3" stroke-width="${U * .8}" stroke-dasharray="${U * 4} ${U * 3}" fill="none" opacity=".75">${g72}</g>`; } } catch(e){}
   h += fxSvgFace189(gF, backs, F);
   const selected = sel && sel.t==="fx" && S.fx[sel.i];
   if(selected && selected.k!=="accent"){
@@ -52081,9 +52089,11 @@ body #st2 #zRow button:is(#zUndoBtn,#zRedoBtn):disabled{opacity:.6}
     if (!fin(tp) || !fin(tq)) return;
     if (SQ.ph === "pt"){
       L = sqLim(s[0], s[1]); np = clamp(tp, Math.min(L.p0, s[0]), Math.max(L.p1, s[0])); L = sqLim(np, s[1]); nq = clamp(tq, Math.min(L.q0, s[1]), Math.max(L.q1, s[1]));
-      L = sqLim(np, nq); if (np >= L.p0 && np <= L.p1) np = sqSnap(np, L.p0, L.p1, SQ.gp, null, cn[0] ? e[0] : 0, cn[0] ? e[1] : 0);
-      L = sqLim(np, nq); if (nq >= L.q0 && nq <= L.q1) nq = sqSnap(nq, L.q0, L.q1, SQ.gq, null, cn[1] ? e[2] : 0, cn[1] ? e[3] : 0);
+      var al72 = SQ.al && SQ.kind === "ceil" ? SQ.al : null;
+      L = sqLim(np, nq); if (np >= L.p0 && np <= L.p1) np = sqSnap(np, L.p0, L.p1, al72 ? SQ.gp.concat(al72.x) : SQ.gp, null, cn[0] ? e[0] : 0, cn[0] ? e[1] : 0);
+      L = sqLim(np, nq); if (nq >= L.q0 && nq <= L.q1) nq = sqSnap(nq, L.q0, L.q1, al72 ? SQ.gq.concat(al72.y) : SQ.gq, null, cn[1] ? e[2] : 0, cn[1] ? e[3] : 0);
       SQ.s = [np, nq]; SQ.c = [np, nq];
+      if (al72){ var hk72 = (al72.x.indexOf(np) >= 0 ? "x" + np : "") + (al72.y.indexOf(nq) >= 0 ? "y" + nq : ""); if (hk72 && hk72 !== SQ.alHit){ try { if (window.SND1047 && SND1047.on()) SND1047.play("pita"); } catch(x){} } SQ.alHit = hk72; }   /* CAD-1172：通りにそろったら「ピタッ」 */
     } else {
       A = sqFit(tp, tq, 0); B = sqFit(tp, tq, 1);
       SQ.c = Math.hypot(A[0] - tp, A[1] - tq) <= Math.hypot(B[0] - tp, B[1] - tq) ? A : B;
@@ -52300,6 +52310,9 @@ body #st2 #zRow button:is(#zUndoBtn,#zRedoBtn):disabled{opacity:.6}
     function quad(a, b, fill){ var poly = path([a, [b[0], a[1]], b, [a[0], b[1]]], true); if (poly && poly.length >= 3 && fill) LPP911.push([1, poly, +fill]); if (poly && poly.length >= 3 && fill) h += '<path d="' + dOf(poly, true) + '" fill="' + SQC + '" fill-opacity="' + fill + '" stroke="none"/>'; line(a, [b[0], a[1]]); line(a, [a[0], b[1]]); return [line([a[0], b[1]], b), line([b[0], a[1]], b)]; }
     if (SQ.ph === "pt"){
       if (e[0] + e[1] > 1 || e[2] + e[3] > 1) quad([s[0] - e[0], s[1] - e[2]], [s[0] + e[1], s[1] + e[3]], ".14");   /* 動かす物の外形 */
+      if (SQ.al && SQ.kind === "ceil"){ var LA72 = sqLim(s[0], s[1]);   /* CAD-1172：ほかの照明とそろった通り（部屋の端から端まで、細い点線） */
+        if (SQ.al.x.indexOf(s[0]) >= 0 && isFinite(LA72.q0) && isFinite(LA72.q1)) line([s[0], LA72.q0 - e[2]], [s[0], LA72.q1 + e[3]], true);
+        if (SQ.al.y.indexOf(s[1]) >= 0 && isFinite(LA72.p0) && isFinite(LA72.p1)) line([LA72.p0 - e[0], s[1]], [LA72.p1 + e[1], s[1]], true); }
       sqDims().forEach(function(it){
         if (it.abs) return;
         var from = it.axis ? [s[0], it.side ? s[1] + it.e1 : s[1] - it.e0] : [it.side ? s[0] + it.e1 : s[0] - it.e0, s[1]], to = it.axis ? [s[0], it.side ? it.hi : it.lo] : [it.side ? it.hi : it.lo, s[1]], mp = line(from, to, true);
@@ -52540,6 +52553,10 @@ body #st2 #zRow button:is(#zUndoBtn,#zRedoBtn):disabled{opacity:.6}
       an = [d.x, d.y]; ex = [an[0] - bb.x0, bb.x1 - an[0], an[1] - bb.y0, bb.y1 - an[1]];
       o = sqNew("move", (d.list === "lights" || (d.list === "tenken" && TKH[d.k] && TKH[d.k][0] < 0)) ? "ceil" : "floor", opt, cb); o.skip = key;   /* CAD-1022（翔伍 12/08 動画「全然だめ。思う通りに動かない」）：天井点検口は天井の面で動かす（床の面で動かしていたので、見上げて指を動かしても付いてこなかった） */
       if (!sqPlane(o, { x: an[0], y: an[1] })) return null;
+      if (d.list === "lights"){ try {   /* CAD-1172（翔伍 12/16「ダウンライトもバラバラに置けてしまうから通りとか自動で出して欲しい」）：同じ部屋のほかの照明と縦・横がそろう所に吸い付く */
+        var th72 = (window.MADO && MADO.read().things) || [], me72 = th72.filter(function(t){ return t.list === "lights" && String(t.id) === String(opt.id); })[0];
+        o.al = { x: [], y: [] }; th72.forEach(function(t){ if (t.list !== "lights" || t === me72 || t.state === "remove" || !fin(t.x) || !fin(t.y)) return; if (me72 && me72.room != null && t.room !== me72.room) return; o.al.x.push(t.x); o.al.y.push(t.y); });
+      } catch(e){ o.al = null; } }
     }
     for (i = 0; i < 4; i++) ex[i] = Math.max(0, Math.round(ex[i]));
     var lt1023 = !!(d && d.list === "lights");   /* CAD-1023：照明は大きくても芯（引掛シーリングの位置）までの寸法 */
@@ -55700,6 +55717,15 @@ body #st2 #zRow button:is(#zUndoBtn,#zRedoBtn):disabled{opacity:.6}
       S2("rect", { x: nx2 - ex64[0], y: ny2 - ex64[1], width: 2 * ex64[0], height: 2 * ex64[1], fill: "rgba(198,40,40,.15)", stroke: "#C62828", "stroke-width": 1.5, "stroke-dasharray": "6 4", "vector-effect": "non-scaling-stroke" });
       say("⚠ 家の外には置けません（" + name59({ t: "k", i: drag.i }) + "は部屋の中の物です。離すと元の所に戻ります）"); return;
     }
+    if (drag.t0 === "lt"){ try {   /* CAD-1172（翔伍 12/16「ダウンライトもバラバラに置けてしまうから通りとか」）：同じ部屋のほかの照明と縦・横がそろう所に吸い付き、通りの点線を出す（立体と同じ） */
+      var th72 = (window.MADO && MADO.read().things) || [], me72 = th72.filter(function(t){ return t.list === "lights" && t.i === drag.i; })[0], M72 = 80, gx = null, gy = null, ox = [], oy = [];
+      th72.forEach(function(t){ if (t.list !== "lights" || t === me72 || t.state === "remove" || typeof t.x !== "number") return; if (me72 && me72.room != null && t.room !== me72.room) return;
+        if (Math.abs(t.x - nx2) < M72 && (gx == null || Math.abs(t.x - nx2) < Math.abs(gx - nx2))) gx = t.x; if (Math.abs(t.y - ny2) < M72 && (gy == null || Math.abs(t.y - ny2) < Math.abs(gy - ny2))) gy = t.y; ox.push(t); });
+      if (gx != null) nx2 = gx; if (gy != null) ny2 = gy;
+      var dl72 = function(x1, y1, x2, y2){ S2("line", { x1: x1, y1: y1, x2: x2, y2: y2, stroke: "#2563B0", "stroke-width": 1.2, "stroke-dasharray": "14 4 2 4", "vector-effect": "non-scaling-stroke" }); };
+      if (gx != null){ var ys = ox.filter(function(t){ return t.x === gx; }).map(function(t){ return t.y; }).concat([ny2]); dl72(gx, Math.min.apply(null, ys) - 300, gx, Math.max.apply(null, ys) + 300); pita62("lx" + gx); }
+      if (gy != null){ var xs = ox.filter(function(t){ return t.y === gy; }).map(function(t){ return t.x; }).concat([nx2]); dl72(Math.min.apply(null, xs) - 300, gy, Math.max.apply(null, xs) + 300, gy); pita62("ly" + gy); }
+    } catch(e){} }
     drag.to = { x: nx2, y: ny2 };
     if (drag.t0 === "k"){ var ex = (typeof tkExt === "function") ? tkExt(o) : [300, 300]; freeDims55(nx2, ny2, ex[0], ex[1], "");   /* CAD-1055 */ S2("rect", { x: nx2 - ex[0], y: ny2 - ex[1], width: 2 * ex[0], height: 2 * ex[1], fill: "rgba(37,99,176,.15)", stroke: "#2563B0", "stroke-width": 1.5, "vector-effect": "non-scaling-stroke" }); }
     else { S2("circle", { cx: nx2, cy: ny2, r: o.k === "down" ? 100 : 200, fill: "rgba(37,99,176,.15)", stroke: "#2563B0", "stroke-width": 1.5, "vector-effect": "non-scaling-stroke" }); freeDims55(nx2, ny2, 0, 0, "照明の真ん中まで、"); }   /* CAD-1055 */
@@ -56193,6 +56219,8 @@ body #st2 #zRow button:is(#zUndoBtn,#zRedoBtn):disabled{opacity:.6}
     thBar.innerHTML = '<div style="flex:1 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:13px;font-weight:800">' + lab + "</div>";
     var mk = function(t, fn, on){ var b = document.createElement("button"); b.type = "button"; b.textContent = t; b.style.cssText = B; if (on){ b.style.background = "#E6EFFA"; b.style.borderColor = "var(--ai,#2563B0)"; b.style.color = "var(--ai,#2563B0)"; } b.onclick = fn; thBar.appendChild(b); return b; };
     if (kind === "fx"){ /* 帯の動かす段で全部（位置・高さ・矢印・消す） */ }
+    if (kind === "lt" && o.k !== "rail") mk("並べる", function(){ var bx = document.createElement("div"); bx.style.cssText = "position:absolute;left:0;right:0;bottom:calc(100% + 6px);display:flex;flex-wrap:wrap;gap:6px;padding:8px;border-radius:12px;background:#fff;border:1px solid var(--line,#DCE3EB);box-shadow:0 4px 14px rgba(0,0,0,.18)"; thBar.appendChild(bx);   /* CAD-1172 */
+      arrangePick1172(bx, "lt", o, function(r){ if (bx.parentNode) bx.parentNode.removeChild(bx); if (!r) return; if (r.ok === false){ try { toast(r.why); } catch(e){} return; } try { toast(r.n + "灯を等間隔に並べました（" + r.cols + "×" + r.rows + "・戻すで戻せます）"); } catch(e){} reopenThing(); }); });
     if ((kind === "lt" || kind === "k") && o.k !== "stair" && o.k !== "pillar" && o.k !== "dansa") mk("部屋の芯へ", function(){ var r = mid1171(); if (r && r.ok === false && r.why){ try { toast(r.why); } catch(e){} } else reopenThing(); });   /* CAD-1171 */
     else if (kind === "lt"){
       if (isRf()) ["new", "remove", "swap"].forEach(function(a){ mk(ACT[a], function(){ setAct(a); }, (o.act || "new") === a); });
@@ -56379,7 +56407,30 @@ body #st2 #zRow button:is(#zUndoBtn,#zRedoBtn):disabled{opacity:.6}
     if (lo === 0 && hi === Lh) return null;
     var np = Math.round((lo + hi) / 2 - o.w / 2); return Math.max(0, Math.min(Lh - o.w, np));
   }
+  /* CAD-1172（翔伍 12/16 ダウンライトの通り・「数を選ぶと等間隔に並ぶ」）：選んだ照明と同じ種類の照明を、その部屋に n 灯、等間隔（壁からは間の半分）に並べ直す。
+     足りない分は選んだ物を写して足し、多い分は消す（戻すで戻せる）。長い方に列を多く */
+  var LAY1172 = { 1: [1, 1], 2: [2, 1], 3: [3, 1], 4: [2, 2], 6: [3, 2], 8: [4, 2], 9: [3, 3], 12: [4, 3] };
+  function arrange1172(n){
+    var A2 = adjInfo(), o = thObj; if (!A2 || A2.fx || !o || !LAY1172[n]) return { ok: false, why: "並べられません" };
+    if (A2.L == null || A2.R == null || A2.T == null || A2.B == null) return { ok: false, why: "まわりの壁が見つからないので、並べられません" };
+    var W = A2.R - A2.L, D = A2.B - A2.T, cr = LAY1172[n].slice(); if (W < D) cr = [cr[1], cr[0]];
+    var P = []; for (var j = 0; j < cr[1]; j++) for (var i = 0; i < cr[0]; i++) P.push([Math.round((A2.L + W * (i + .5) / cr[0]) / 5) * 5, Math.round((A2.T + D * (j + .5) / cr[1]) / 5) * 5]);
+    var same = (S.lights || []).filter(function(q){ return q && q.k === o.k && (q.act || "new") !== "remove" && q.x > A2.L && q.x < A2.R && q.y > A2.T && q.y < A2.B; });
+    if (same.indexOf(o) < 0) same.unshift(o); else { same.splice(same.indexOf(o), 1); same.unshift(o); }
+    pushUndo();
+    P.forEach(function(p, k){ var q = same[k]; if (!q){ q = JSON.parse(JSON.stringify(o)); delete q.nid; S.lights.push(q); } q.x = p[0]; q.y = p[1]; });
+    same.slice(P.length).forEach(function(q){ var ix = S.lights.indexOf(q); if (ix >= 0) S.lights.splice(ix, 1); });
+    try { save(); } catch(e){} try { if (typeof drawPlan === "function") drawPlan(); } catch(e){}
+    return { ok: true, n: P.length, cols: cr[0], rows: cr[1] };
+  }
+  function arrangePick1172(box, kind, obj, done){   /* 数の札を並べる（立体と平面図で同じ見た目） */
+    box.textContent = ""; var B = "flex:1 1 0;min-width:40px;min-height:44px;border-radius:10px;border:1px solid var(--ai,#2563B0);background:#fff;font:inherit;font-size:15px;font-weight:800;color:var(--ai,#2563B0)";
+    var lab = document.createElement("div"); lab.style.cssText = "flex:1 1 100%;font-size:12px;font-weight:800;color:var(--sub,#5B6673)"; lab.textContent = "部屋に何灯？（等間隔に並べます。壁からは間の半分）"; box.appendChild(lab);
+    [2, 3, 4, 6, 8, 9].forEach(function(n){ var b = document.createElement("button"); b.type = "button"; b.style.cssText = B; b.textContent = n + "灯"; b.onclick = function(){ var r = withThing753(kind, obj, function(){ return arrange1172(n); }); done(r); }; box.appendChild(b); });
+    var x = document.createElement("button"); x.type = "button"; x.style.cssText = B.replace("var(--ai,#2563B0);background:#fff", "var(--line,#DCE3EB);background:#fff").replace("color:var(--ai,#2563B0)", "color:var(--ink,#18202A)"); x.textContent = "やめる"; x.onclick = function(){ done(null); }; box.appendChild(x);
+  }
   var ADJ753 = {
+    arrangePick: arrangePick1172,
     mid: function(kind, obj){ return withThing753(kind, obj, mid1171); },
     sashMid: sashMid1171,
     info: function(kind, obj){ return withThing753(kind, obj, adjInfo); },
@@ -60711,6 +60762,9 @@ body #st2 #zRow button:is(#zUndoBtn,#zRedoBtn):disabled{opacity:.6}
       var A3 = K3 && K3.info(kind, o), ax = floorAxes753(h, o.x, o.y, kind === "lt" ? 2300 : 0);
       if (A3 && A3.left != null) vbtn("図面の左の壁から", A3.left, function(){ pad("図面の左の壁から（mm）", "", A3.left, function(v){ res(K3.set(kind, o, "left", v)); }); });
       if (A3 && A3.top != null) vbtn("図面の上の壁から", A3.top, function(){ pad("図面の上の壁から（mm）", "", A3.top, function(v){ res(K3.set(kind, o, "top", v)); }); });
+      if (kind === "lt" && o.k !== "rail" && K3 && K3.arrangePick){ var ab72 = mk("button", WB + ";border-color:var(--ai,#2563B0);color:var(--ai,#2563B0)"); ab72.type = "button"; ab72.innerHTML = "<span style='display:block;font-size:10.5px;font-weight:700'>等間隔に</span>並べる"; row.appendChild(ab72);   /* CAD-1172 */
+        ab72.onclick = function(){ var bx = mk("div", "display:flex;flex-wrap:wrap;gap:6px;width:100%;padding:8px;border-radius:12px;background:#F3F7FC;border:1px solid var(--line,#DCE3EB)"); wrap.parentNode.insertBefore(bx, wrap); wrap.style.display = "none";
+          K3.arrangePick(bx, kind, o, function(r){ bx.remove(); wrap.style.display = ""; if (!r) return; if (r.ok === false){ say(r.why); return; } say(r.n + "灯を等間隔に並べました（" + r.cols + "×" + r.rows + "・戻すで戻せます）"); res(r); }); }; }
       if (K3 && K3.mid && o.k !== "stair" && o.k !== "pillar" && o.k !== "dansa") mid71(function(){ var r = K3.mid(kind, o); res(r); });
       var mv = function(v){ return function(){ res(K3 ? K3.nudge(kind, o, v[0] * STEP753, v[1] * STEP753) : null); }; };
       arr("◀", mv([-ax.r[0], -ax.r[1]])); arr("▲", mv([ax.a[0], ax.a[1]])); arr("▼", mv([-ax.a[0], -ax.a[1]])); arr("▶", mv(ax.r));
@@ -69140,7 +69194,7 @@ window.AREA816 = { get: function(){
 <script id="upd855">
 /* CAD-855：新しい版へ自動で切り替える。公開のたびに、この番号と version.json の番号をそろえる */
 (function(){
-  var V = "CAD-1171", K = "cadUpd855";
+  var V = "CAD-1172", K = "cadUpd855";
   window.APP_VER = V;
   function num(v){ var m = String(v || "").match(/(\d+)/); return m ? +m[1] : 0; }
   function go(v){ try { if (typeof save === "function") save(); } catch(e){} try { sessionStorage.setItem(K, v); } catch(e){} var c = ""; try { c = new URLSearchParams(location.search).get("cat") || ""; } catch(e){} location.replace(location.pathname + "?v=" + encodeURIComponent(v) + (c ? "&cat=" + encodeURIComponent(c) : "") + location.hash); }

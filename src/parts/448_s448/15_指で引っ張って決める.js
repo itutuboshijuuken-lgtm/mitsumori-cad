@@ -83,9 +83,11 @@
     if (!fin(tp) || !fin(tq)) return;
     if (SQ.ph === "pt"){
       L = sqLim(s[0], s[1]); np = clamp(tp, Math.min(L.p0, s[0]), Math.max(L.p1, s[0])); L = sqLim(np, s[1]); nq = clamp(tq, Math.min(L.q0, s[1]), Math.max(L.q1, s[1]));
-      L = sqLim(np, nq); if (np >= L.p0 && np <= L.p1) np = sqSnap(np, L.p0, L.p1, SQ.gp, null, cn[0] ? e[0] : 0, cn[0] ? e[1] : 0);
-      L = sqLim(np, nq); if (nq >= L.q0 && nq <= L.q1) nq = sqSnap(nq, L.q0, L.q1, SQ.gq, null, cn[1] ? e[2] : 0, cn[1] ? e[3] : 0);
+      var al72 = SQ.al && SQ.kind === "ceil" ? SQ.al : null;
+      L = sqLim(np, nq); if (np >= L.p0 && np <= L.p1) np = sqSnap(np, L.p0, L.p1, al72 ? SQ.gp.concat(al72.x) : SQ.gp, null, cn[0] ? e[0] : 0, cn[0] ? e[1] : 0);
+      L = sqLim(np, nq); if (nq >= L.q0 && nq <= L.q1) nq = sqSnap(nq, L.q0, L.q1, al72 ? SQ.gq.concat(al72.y) : SQ.gq, null, cn[1] ? e[2] : 0, cn[1] ? e[3] : 0);
       SQ.s = [np, nq]; SQ.c = [np, nq];
+      if (al72){ var hk72 = (al72.x.indexOf(np) >= 0 ? "x" + np : "") + (al72.y.indexOf(nq) >= 0 ? "y" + nq : ""); if (hk72 && hk72 !== SQ.alHit){ try { if (window.SND1047 && SND1047.on()) SND1047.play("pita"); } catch(x){} } SQ.alHit = hk72; }   /* CAD-1172：通りにそろったら「ピタッ」 */
     } else {
       A = sqFit(tp, tq, 0); B = sqFit(tp, tq, 1);
       SQ.c = Math.hypot(A[0] - tp, A[1] - tq) <= Math.hypot(B[0] - tp, B[1] - tq) ? A : B;
@@ -302,6 +304,9 @@
     function quad(a, b, fill){ var poly = path([a, [b[0], a[1]], b, [a[0], b[1]]], true); if (poly && poly.length >= 3 && fill) LPP911.push([1, poly, +fill]); if (poly && poly.length >= 3 && fill) h += '<path d="' + dOf(poly, true) + '" fill="' + SQC + '" fill-opacity="' + fill + '" stroke="none"/>'; line(a, [b[0], a[1]]); line(a, [a[0], b[1]]); return [line([a[0], b[1]], b), line([b[0], a[1]], b)]; }
     if (SQ.ph === "pt"){
       if (e[0] + e[1] > 1 || e[2] + e[3] > 1) quad([s[0] - e[0], s[1] - e[2]], [s[0] + e[1], s[1] + e[3]], ".14");   /* 動かす物の外形 */
+      if (SQ.al && SQ.kind === "ceil"){ var LA72 = sqLim(s[0], s[1]);   /* CAD-1172：ほかの照明とそろった通り（部屋の端から端まで、細い点線） */
+        if (SQ.al.x.indexOf(s[0]) >= 0 && isFinite(LA72.q0) && isFinite(LA72.q1)) line([s[0], LA72.q0 - e[2]], [s[0], LA72.q1 + e[3]], true);
+        if (SQ.al.y.indexOf(s[1]) >= 0 && isFinite(LA72.p0) && isFinite(LA72.p1)) line([LA72.p0 - e[0], s[1]], [LA72.p1 + e[1], s[1]], true); }
       sqDims().forEach(function(it){
         if (it.abs) return;
         var from = it.axis ? [s[0], it.side ? s[1] + it.e1 : s[1] - it.e0] : [it.side ? s[0] + it.e1 : s[0] - it.e0, s[1]], to = it.axis ? [s[0], it.side ? it.hi : it.lo] : [it.side ? it.hi : it.lo, s[1]], mp = line(from, to, true);
@@ -542,6 +547,10 @@
       an = [d.x, d.y]; ex = [an[0] - bb.x0, bb.x1 - an[0], an[1] - bb.y0, bb.y1 - an[1]];
       o = sqNew("move", (d.list === "lights" || (d.list === "tenken" && TKH[d.k] && TKH[d.k][0] < 0)) ? "ceil" : "floor", opt, cb); o.skip = key;   /* CAD-1022（翔伍 12/08 動画「全然だめ。思う通りに動かない」）：天井点検口は天井の面で動かす（床の面で動かしていたので、見上げて指を動かしても付いてこなかった） */
       if (!sqPlane(o, { x: an[0], y: an[1] })) return null;
+      if (d.list === "lights"){ try {   /* CAD-1172（翔伍 12/16「ダウンライトもバラバラに置けてしまうから通りとか自動で出して欲しい」）：同じ部屋のほかの照明と縦・横がそろう所に吸い付く */
+        var th72 = (window.MADO && MADO.read().things) || [], me72 = th72.filter(function(t){ return t.list === "lights" && String(t.id) === String(opt.id); })[0];
+        o.al = { x: [], y: [] }; th72.forEach(function(t){ if (t.list !== "lights" || t === me72 || t.state === "remove" || !fin(t.x) || !fin(t.y)) return; if (me72 && me72.room != null && t.room !== me72.room) return; o.al.x.push(t.x); o.al.y.push(t.y); });
+      } catch(e){ o.al = null; } }
     }
     for (i = 0; i < 4; i++) ex[i] = Math.max(0, Math.round(ex[i]));
     var lt1023 = !!(d && d.list === "lights");   /* CAD-1023：照明は大きくても芯（引掛シーリングの位置）までの寸法 */
