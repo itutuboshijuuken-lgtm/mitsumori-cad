@@ -6,8 +6,8 @@
      ・外の面：アプリの側（src/soto1091.js）が、面（1辺×階）と、足りない外壁の皮（階の間・2階）を渡す。
        ここは「描く」と「指で押した面を返す」だけ（面積・見積は知らない）。
      ・高さは、1階の床（FL＝0）から。外の工事の間と外にいる間は、1階の家にしておく（2階は皮で見せる）。 */
-  var SOTO = { out: false, show: false, pick: null, end: null, faces: [], skins: [], lids: [], mark: null, up: 0, upCh: 0, H: null, rm: null, ring: null, mats: null, hint: 0 };
-  var SOTO_OFF = 76, SOTO_YARD = 3400;
+  var SOTO = { out: false, show: false, pick: null, end: null, faces: [], skins: [], lids: [], parts: [], gut: [], dsp: [], mark: null, up: 0, upCh: 0, H: null, rm: null, ring: null, mats: null, hint: 0 };
+  var SOTO_OFF = 76, SOTO_YARD = 3400, SOTO_TOL = 24;   /* CAD-1161：線の部品（破風・鼻隠し・雨樋・軒天）は、指から24px以内なら拾う */
   function sotoRing(){ if (!MODEL) return null; if (SOTO.rm !== MODEL){ SOTO.rm = MODEL; SOTO.ring = MODEL.outl ? ring(MODEL.outl) : null; } return SOTO.ring; }
   function sotoOutAt(x, y){ var O = sotoRing(); return !!(O && O.length > 2 && !inPoly(x, y, O)); }
   function sotoOn(){ return !!(SOTO.out || SOTO.show) && !!MODEL && !(MODEL.fi > 0); }   /* 外の見え方（屋根・皮）にするか */
@@ -88,6 +88,14 @@
     if (!MODEL || MODEL.fi > 0 || !fp) return false;
     var ray = sotoRay(cx, cy); if (!ray) return false;
     var f = SOTO.pick ? sotoFaceAt(ray) : null, o = ray.ray.origin, d = ray.ray.direction, t, gx, gy;
+    if (SOTO.pick && SOTO.parts.length){   /* CAD-1161：破風・鼻隠し・雨樋・軒天・屋根を、押した物そのままで選ぶ（壁より手前の物だけ） */
+      var C = sotoPartAt(cx, cy, ray), fz = f ? f.t / K : Infinity, ar = C.filter(function(c){ return !c.ln; }), aMin = ar.length ? Math.min.apply(null, ar.map(function(c){ return c.z; })) : Infinity;
+      var lim = Math.min(fz, aMin) + 150, ks = [], hid = [];   /* 屋根・壁の向こうに隠れている物は選ばない（150mm までは同じ所とみなす）。隠れていても指の近くの物は「ちがう時」に出す */
+      C.filter(function(c){ return c.ln; }).sort(function(a, b){ return a.d - b.d || a.z - b.z; }).forEach(function(c){ var L = c.z <= lim ? ks : hid; if (ks.indexOf(c.k) < 0 && hid.indexOf(c.k) < 0) L.push(c.k); });
+      var best = ks.length ? ks[0] : (ar.length && aMin < fz) ? ar.filter(function(c){ return c.z === aMin; })[0].k : null;
+      if (best){ var alt = ks.filter(function(k){ return k !== best; }); hid.concat(ar.map(function(c){ return c.k; })).forEach(function(k){ if (k !== best && alt.indexOf(k) < 0) alt.push(k); }); if (f && alt.indexOf(f.face.id) < 0) alt.push(f.face.id);
+        try { SOTO.pick(best, { alt: alt.slice(0, 3), sx: Math.round(cx), sy: Math.round(cy), view: VIEW }); } catch(e){ warn("外の部品の知らせ先で、うまくいきませんでした", e); } return true; }
+    }
     if (f){ try { SOTO.pick(f.face.id, { u: f.u, z: f.z, sx: Math.round(cx), sy: Math.round(cy), view: VIEW }); } catch(e){ warn("外の面の知らせ先で、うまくいきませんでした", e); } return true; }
     if (!(d.y < -1e-4)) return !!SOTO.pick && SOTO.out;   /* 空をタップ */
     t = (GL * K - o.y) / d.y; if (!(t > 0)) return false;
@@ -109,8 +117,49 @@
     } finally { if (want && !s0 && RF.show3d) RF.show3d(false); }
     return tris;
   }
+  /* ===== CAD-1161：外の部品（アプリの側 src/soto1091.js が形を渡す）=====
+     parts：[{k, ln:[[x0,y0,z0,x1,y1,z1]…]（画面で近い線を拾う）, pg:[[[x,y,z]…]…]（指の先で当たる面）}]（mm・1階の床から）
+     gut：雨樋（軒の線 a→b と外向き n）。dsp：竪樋（g＝軒樋の端、w＝壁ぎわの位置、z1＝上、z0＝地面） */
+  function sotoTri(pg){ var out = []; arr(pg).forEach(function(P){ if (!Array.isArray(P) || P.length < 3) return; var ids = []; try { ids = T.ShapeUtils.triangulateShape(P.map(function(q){ return new T.Vector2(q[0], q[1]); }), []); } catch(e){ ids = []; } if (!ids.length && P.length === 4) ids = [[0, 1, 2], [0, 2, 3]]; ids.forEach(function(t){ out.push([P[t[0]], P[t[1]], P[t[2]]].map(function(q){ return new T.Vector3(q[0] * K, q[2] * K, q[1] * K); })); }); }); return out; }
+  function sotoPartAt(cx, cy, ray){   /* 指の先の部品の候補：線は画面で近い順（d＝px）、面は当たった物。z＝目からの長さ（mm） */
+    var res = []; if (!SOTO.parts.length || !cam || !V || !V.cvs) return res;
+    var rc = V.cvs.getBoundingClientRect(), o = ray.ray.origin, v = new T.Vector3(), tv = new T.Vector3();
+    var scr = function(x, y, z){ v.set(x * K, z * K, y * K); var dd = v.distanceTo(o) / K; v.project(cam); return [rc.left + (v.x + 1) / 2 * rc.width, rc.top + (1 - v.y) / 2 * rc.height, dd, v.z]; };
+    SOTO.parts.forEach(function(p){
+      var bd = Infinity, bz = 0;
+      p.ln.forEach(function(sg){   /* 線を細かく分けて（150mm ごと）、画面でいちばん近い所と、そこまでの長さ（遠近で、長い線の途中は端の平均より近い） */
+        var n = Math.max(8, Math.ceil(Math.hypot(sg[3] - sg[0], sg[4] - sg[1], sg[5] - sg[2]) / 150)), pv = null, i;
+        for (i = 0; i <= n; i++){ var tq = i / n, A = scr(sg[0] + (sg[3] - sg[0]) * tq, sg[1] + (sg[4] - sg[1]) * tq, sg[2] + (sg[5] - sg[2]) * tq); if (!(A[3] < 1 && A[3] > -1)){ pv = null; continue; }
+          if (pv){ var dx = A[0] - pv[0], dy = A[1] - pv[1], L2 = dx * dx + dy * dy, tt = L2 > 0 ? clamp(((cx - pv[0]) * dx + (cy - pv[1]) * dy) / L2, 0, 1) : 0, dd = Math.hypot(pv[0] + dx * tt - cx, pv[1] + dy * tt - cy);
+            if (dd < bd){ bd = dd; bz = pv[2] + (A[2] - pv[2]) * tt; } }
+          pv = A; } });
+      if (bd <= SOTO_TOL) res.push({ k: p.k, d: bd, z: bz, ln: 1 });
+      if (p.pg.length){ if (!p.tri) p.tri = sotoTri(p.pg); var hit = null;
+        p.tri.forEach(function(t3){ var r = ray.ray.intersectTriangle(t3[0], t3[1], t3[2], false, tv); if (r){ var dd = r.distanceTo(o) / K; if (hit === null || dd < hit) hit = dd; } });
+        if (hit !== null) res.push({ k: p.k, d: 0, z: hit, ln: 0 }); }
+    });
+    return res;
+  }
+  function sotoBox(P, c, ax, ay, az){   /* 箱：中心 c と、半分の大きさの3つの向き（mm。平面の x・y と高さ z） */
+    var Vv = [], i; for (i = 0; i < 8; i++){ var sx = i & 1 ? 1 : -1, sy = i & 2 ? 1 : -1, sz = i & 4 ? 1 : -1; Vv.push([c[0] + ax[0] * sx + ay[0] * sy + az[0] * sz, c[1] + ax[1] * sx + ay[1] * sy + az[1] * sz, c[2] + ax[2] * sx + ay[2] * sy + az[2] * sz]); }
+    [[0, 1, 3, 2], [4, 6, 7, 5], [0, 4, 5, 1], [2, 3, 7, 6], [0, 2, 6, 4], [1, 5, 7, 3]].forEach(function(f){ var a = Vv[f[0]], b = Vv[f[1]], c2 = Vv[f[2]], d = Vv[f[3]]; [a, b, c2, a, c2, d].forEach(function(q){ P.push(q[0] * K, q[2] * K, q[1] * K); }); });
+  }
+  function sotoGut(G){   /* 雨樋：軒樋（軒の線の前に下げる）と竪樋（壁ぎわを地面まで）。両面の材（向きで消えないように） */
+    if (!sotoOn() || (!SOTO.gut.length && !SOTO.dsp.length)) return 0;
+    var P = [];
+    SOTO.gut.forEach(function(g){ var a = g.a, b = g.b, n = g.n, L = Math.hypot(b[0] - a[0], b[1] - a[1]); if (!(L > 50)) return; var ux = (b[0] - a[0]) / L, uy = (b[1] - a[1]) / L, z = (a[2] + b[2]) / 2;
+      sotoBox(P, [(a[0] + b[0]) / 2 + n[0] * 70, (a[1] + b[1]) / 2 + n[1] * 70, z - 120], [ux * L / 2, uy * L / 2, 0], [n[0] * 55, n[1] * 55, 0], [0, 0, 48]); });
+    SOTO.dsp.forEach(function(d){ var g = d.g, w = d.w, z1 = d.z1, z0 = d.z0, dx = w[0] - g[0], dy = w[1] - g[1], L = Math.hypot(dx, dy);
+      if (L > 30) sotoBox(P, [(g[0] + w[0]) / 2, (g[1] + w[1]) / 2, z1], [dx / 2 + (dx / L) * 30, dy / 2 + (dy / L) * 30, 0], [-dy / L * 30, dx / L * 30, 0], [0, 0, 30]);
+      if (z1 - z0 > 100) sotoBox(P, [w[0], w[1], (z0 + z1) / 2], [30, 0, 0], [0, 30, 0], [0, 0, (z1 - z0) / 2]); });
+    if (!P.length) return 0;
+    var g2 = new T.BufferGeometry(); g2.setAttribute("position", new T.Float32BufferAttribute(P, 3)); g2.computeVertexNormals();
+    if (!SOTO.gutM) SOTO.gutM = new T.MeshStandardMaterial({ color: 0x4b4038, roughness: .55, metalness: .05, side: T.DoubleSide });
+    var me = new T.Mesh(g2, SOTO.gutM); me.name = "soto-toi"; me.castShadow = true; G.add(me); return P.length / 9;
+  }
   function sotoSkins(G, roofOk){
-    if (!sotoOn() || (!SOTO.skins.length && !SOTO.lids.length)) return 0;
+    var gt = 0; try { gt = sotoGut(G); } catch(e){ warn("雨樋を作れませんでした", e); }
+    if (!sotoOn() || (!SOTO.skins.length && !SOTO.lids.length)) return gt;
     var acc = new Acc(), GP = [], off = SOTO_OFF;
     SOTO.skins.forEach(function(s){
       var n3 = [s.n[0], 0, s.n[1]], at = -off;
@@ -139,6 +188,7 @@
       if (!SOTO.lidM) SOTO.lidM = new T.MeshStandardMaterial({ color: 0x6f747b, roughness: .85, metalness: .05, side: T.DoubleSide });
       var lm = new T.Mesh(lg, SOTO.lidM); lm.name = "soto-lid"; lm.castShadow = false; G.add(lm); tris += LP.length / 9;
     }
+    tris += gt;
     if (GP.length){
       var g = new T.BufferGeometry(); g.setAttribute("position", new T.Float32BufferAttribute(GP, 3)); g.computeVertexNormals();
       if (!SOTO.glass) SOTO.glass = new T.MeshStandardMaterial({ color: 0x7f97aa, roughness: .22, metalness: .25, side: T.DoubleSide });
@@ -147,24 +197,33 @@
     return tris;
   }
   /* --- 選んだ面の色（塗りつぶし・縦の線・軒の帯）。選び直すたびに、ここだけ作り直す --- */
-  function sotoMat(col, op){ var k = col + ":" + op; if (!SOTO.mats) SOTO.mats = Object.create(null); if (SOTO.mats[k]) return SOTO.mats[k]; var m = SOTO.mats[k] = new T.MeshBasicMaterial({ color: col, transparent: true, opacity: op, depthWrite: false, side: T.DoubleSide, fog: false }); if (KN1140.on){ m.userData.c1151 = m.color.getHex(); m.color.multiplyScalar(.35); } return m; }   /* CAD-1151：夜は暗く */
+  function sotoMat(col, op, nd){ var k = col + ":" + op + (nd ? ":nd" : ""); if (!SOTO.mats) SOTO.mats = Object.create(null); if (SOTO.mats[k]) return SOTO.mats[k]; var m = SOTO.mats[k] = new T.MeshBasicMaterial({ color: col, transparent: true, opacity: op, depthWrite: false, depthTest: !nd, side: T.DoubleSide, fog: false }); if (KN1140.on){ m.userData.c1151 = m.color.getHex(); m.color.multiplyScalar(.35); } return m; }   /* CAD-1151：夜は暗く */
   function sotoQuad(P, f, u0, u1, z0, z1, off){
     if (u1 - u0 < 1 || z1 - z0 < 1) return;
     var ax = f.a[0] + f.n[0] * off, ay = f.a[1] + f.n[1] * off, x0 = (ax + f.ux * u0) * K, y0 = (ay + f.uy * u0) * K, x1 = (ax + f.ux * u1) * K, y1 = (ay + f.uy * u1) * K;
     P.push(x0, z0 * K, y0, x1, z0 * K, y1, x1, z1 * K, y1, x0, z0 * K, y0, x1, z1 * K, y1, x0, z1 * K, y0);
   }
+  function sotoPoly(P, Q){   /* 3D の多角形（mm）を三角に。4つまでは扇、それより多い時は平面で割る */
+    if (!Q || Q.length < 3) return; var ids = [], i;
+    if (Q.length <= 4){ for (i = 1; i < Q.length - 1; i++) ids.push([0, i, i + 1]); }
+    else { try { ids = T.ShapeUtils.triangulateShape(Q.map(function(q){ return new T.Vector2(q[0], q[1]); }), []); } catch(e){ ids = []; } }
+    ids.forEach(function(t){ t.forEach(function(k){ var q = Q[k]; P.push(q[0] * K, q[2] * K, q[1] * K); }); });
+  }
   function sotoMarks(){
     if (SOTO.H){ if (scene) scene.remove(SOTO.H); SOTO.H.traverse(function(o){ if (o.geometry) try { o.geometry.dispose(); } catch(e){} }); SOTO.H = null; }
     if (!scene || !T || !MODEL || !sotoOn() || !SOTO.mark) return;
-    var by = Object.create(null), put = function(col, op){ var k = col + ":" + op; return (by[k] || (by[k] = { col: col, op: op, P: [] })).P; };
+    var by = Object.create(null), put = function(col, op, nd){ var k = col + ":" + op + (nd ? ":nd" : ""); return (by[k] || (by[k] = { col: col, op: op, nd: !!nd, P: [] })).P; };
+    var MK = SOTO.mark, FM = (MK.f || MK.q || MK.hl) ? (MK.f || {}) : MK;   /* CAD-1161：新しい形（f＝面の印、q＝部品の四角、hl＝押した物）。古い形（面の id → 印）もそのまま読む */
+    arr(MK.q).forEach(function(g){ var P = put(g.c, g.o != null ? g.o : .7); arr(g.q).forEach(function(Q){ sotoPoly(P, Q); }); });
+    arr(MK.hl).forEach(function(g){ var P = put(g.c != null ? g.c : 0xFFC400, g.o != null ? g.o : .92, true); arr(g.q).forEach(function(Q){ sotoPoly(P, Q); }); });
     SOTO.faces.forEach(function(f){
-      var m = SOTO.mark[f.id], n, i, u; if (!m) return;
+      var m = FM[f.id], n, i, u; if (!m) return;
       if (m.fill != null) sotoQuad(put(m.fill, .52), f, -SOTO_OFF, f.L + SOTO_OFF, f.z0, f.z1, SOTO_OFF + 14);
       if (m.lines != null){ n = Math.max(1, Math.round(f.L / 3030)); for (i = 0; i <= n; i++){ u = clamp(f.L * i / n - 35, 0, Math.max(0, f.L - 70)); sotoQuad(put(m.lines, .95), f, u, u + 70, f.z0, f.z1, SOTO_OFF + 20); } }
       arr(m.bars).forEach(function(c, k){ sotoQuad(put(c, .96), f, -SOTO_OFF, f.L + SOTO_OFF, f.z1 - 170 * (k + 1) + 20, f.z1 - 170 * k, SOTO_OFF + 26); });   /* 軒の帯：上から順に */
     });
     var G = new T.Group(); G.name = "soto-marks";
-    Object.keys(by).forEach(function(k){ var q = by[k]; if (!q.P.length) return; var g = new T.BufferGeometry(); g.setAttribute("position", new T.Float32BufferAttribute(q.P, 3)); var me = new T.Mesh(g, sotoMat(q.col, q.op)); me.renderOrder = 12; me.frustumCulled = false; G.add(me); });
+    Object.keys(by).forEach(function(k){ var q = by[k]; if (!q.P.length) return; var g = new T.BufferGeometry(); g.setAttribute("position", new T.Float32BufferAttribute(q.P, 3)); var me = new T.Mesh(g, sotoMat(q.col, q.op, q.nd)); me.renderOrder = q.nd ? 14 : 12; me.frustumCulled = false; G.add(me); });
     SOTO.H = G; scene.add(G);
   }
   /* --- アプリの側から使う口 --- */
@@ -173,6 +232,8 @@
     o = o || {};
     SOTO.faces = arr(o.faces).filter(function(f){ return f && f.a && f.b && f.n; }).map(sotoNorm); SOTO.skins = arr(o.skins).filter(function(f){ return f && f.a && f.b && f.n; }).map(sotoNorm);
     SOTO.up = fin(o.up) && o.up > 0 ? o.up : 0; SOTO.upCh = fin(o.upCh) ? o.upCh : 0;
+    SOTO.parts = arr(o.parts).filter(function(p){ return p && p.k; }).map(function(p){ return { k: String(p.k), ln: arr(p.ln).filter(function(sg){ return Array.isArray(sg) && sg.length === 6 && sg.every(fin); }), pg: arr(p.pg).filter(function(P){ return Array.isArray(P) && P.length > 2; }), tri: null }; });   /* CAD-1161 */
+    SOTO.gut = arr(o.gut).filter(function(g){ return g && Array.isArray(g.a) && Array.isArray(g.b) && Array.isArray(g.n); }); SOTO.dsp = arr(o.dsp).filter(function(d){ return d && Array.isArray(d.g) && Array.isArray(d.w) && fin(d.z0) && fin(d.z1); });
     SOTO.lids = arr(o.lids).filter(function(l){ return l && Array.isArray(l.P) && l.P.length > 2 && fin(l.z); }).map(function(l){ return { P: l.P.map(function(q){ return [+q[0], +q[1]]; }), z: +l.z, fb: !!l.fb }; });
     if (V && V.open && R && sotoOn()) sotoRefresh();   /* 外の見え方の時だけ作り直す（中にいる間は、何も変わらない） */
     return SOTO.faces.length;

@@ -147,7 +147,10 @@
     dragLook: function(){ return !noDrag(); },   /* 検査用（Fable 692）：絵をなぞって見回せる状態か */
     out: function(o){ o = o || {}; var ok = outGo(o.x, o.y, fin(o.yaw) ? o.yaw * Math.PI / 180 : undefined); if (ok) renderNow(); return ok; },   /* CAD-1091：外に出る（場所を渡さなければ、玄関の正面） */
     isOut: function(){ return !!SOTO.out; },
-    soto: { set: sotoSet, show: sotoShow, mark: sotoMarkSet, state: function(){ return { show: SOTO.show, out: SOTO.out, on: sotoOn(), faces: SOTO.faces.length, skins: SOTO.skins.length, up: SOTO.up, marks: SOTO.H ? SOTO.H.children.length : 0 }; },
+    soto: { set: sotoSet, show: sotoShow, mark: sotoMarkSet, state: function(){ return { show: SOTO.show, out: SOTO.out, on: sotoOn(), faces: SOTO.faces.length, skins: SOTO.skins.length, up: SOTO.up, marks: SOTO.H ? SOTO.H.children.length : 0, parts: SOTO.parts.length, gut: SOTO.gut.length }; },
+      proj: function(L){ if (!cam || !V || !V.cvs) return null; try { place(); cam.updateMatrixWorld(true); } catch(e){} var rc = V.cvs.getBoundingClientRect(), v = new T.Vector3(); return arr(L).map(function(q){ v.set(q[0] * K, q[2] * K, q[1] * K).project(cam); return [rc.left + (v.x + 1) / 2 * rc.width, rc.top + (1 - v.y) / 2 * rc.height, v.z > -1 && v.z < 1 ? 1 : 0]; }); },   /* CAD-1161：3Dの点（mm）→ 画面の点（なぞる時に使う） */
+      cvs: function(){ return V && V.cvs ? V.cvs.getBoundingClientRect() : null; },
+      pickDbg: function(cx, cy){ var ray = sotoRay(cx, cy); if (!ray) return null; var f = sotoFaceAt(ray); return { f: f ? { id: f.face.id, t: Math.round(f.t / K) } : null, c: sotoPartAt(cx, cy, ray).map(function(c){ return { k: c.k, d: Math.round(c.d), z: Math.round(c.z), ln: c.ln }; }) }; },   /* 検査用 */
       at: function(cx, cy){ var ry = sotoRay(cx, cy), f = ry ? sotoFaceAt(ry) : null; return f ? { id: f.face.id, u: f.u, z: f.z } : null; },   /* 検査用：その点の外の面 */
       tap: function(cx, cy){ return sotoTap(cx, cy); } },
     outside: outInfo,   /* 検査用（CAD-688）：外まわり（地面・基礎・塀など）の外形 */

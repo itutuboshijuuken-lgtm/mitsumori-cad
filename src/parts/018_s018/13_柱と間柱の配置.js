@@ -905,7 +905,17 @@ function calc00(){
         work("kanamono", "柱の金物", e.n, "本"); work("kariuke", "仮受け（ジャッキ・束）", e.n, "か所");
         if (e.fukkyu) work("fukkyu", "周辺の床・壁 解体復旧", e.n, "か所");
         const w = workP("hashiraNk"); crew("大工手間（柱差し替え）", {n: e.n * w.p, avg: w.avg, key: "hashiraNk"});
-      } else if (e.k === "caulk"){ work("caulkM", "コーキング打ち替え", e.len, "m"); ash(e); }
+      } else if (e.k === "caulk"){ if (e.len > 0) work("caulkM", "コーキング打ち替え", e.len, "m"); if (e.mashi > 0) work("caulkMashi", "コーキング 増し打ち", e.mashi, "m"); ash(e);   /* CAD-1161：増し打ち */
+      } else if (e.k === "kabeCover"){   /* CAD-1161：外壁の重ね張り（今の外壁の上に、金属サイディングを張る。撤去なし） */
+        const a = Math.max(0, e.w * e.h - (e.minus || 0));
+        work("kabeCover", "外壁 重ね張り（カバー工法）", a, "㎡");
+        if (e.minus > 0){ const cm = Math.sqrt(e.minus) * 4 * 1.1; work("caulkM", "窓まわり コーキング", cm, "m", `引いた窓まわり ${fmt(cm, 1)}m（目安） × ${fmt(workP("caulkM").p)}円`); }
+        ash(e);
+      } else if (e.k === "futai1156"){   /* CAD-1161：破風・鼻隠しの板金巻き・取り替え、雨樋の補修 */
+        if (e.maki > 0) work("hafuMaki", "破風・鼻隠し 板金巻き", e.maki, "m");
+        if (e.kae > 0) work("hafuKae", "破風・鼻隠し 取り替え", e.kae, "m");
+        if (e.toiFix > 0) work("toiFix", "雨樋 補修（金具・継ぎ手）", e.toiFix, "か所");
+        ash(e); }
       else if (e.k === "ashi"){ ash(e); }
       else if (e.k === "furo"){
         const fa = e.L * e.W;
