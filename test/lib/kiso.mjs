@@ -120,7 +120,8 @@ export async function openIe(browser, base, kiroku, opt = {}) {
           else if (url.startsWith(base) && /index\.html$|\/$/.test(url.split("?")[0])) where = map ? map((f.location ? f.location.lineNumber : 0) + 1) : "index";
           else where = url.split("?")[0].split("/").pop() || url.slice(0, 40);
           if (where !== "(見回り)" && where !== "mimawari") {
-            const key = where + "｜" + (f.functionName || "(名無し)") + "｜" + d.replace(/\d+(\.\d+)?/g, "#").replace(/\s+/g, " ").slice(0, 110);
+            /* 保存がいっぱい（QuotaExceededError）は、どの部材が先に当たるかが毎回変わるので1つの鍵にまとめる */
+            const key = /QuotaExceeded/.test(d) ? "（保存の入れ物）｜（どこか）｜QuotaExceededError：端末の保存がいっぱいで書けない" : where + "｜" + (f.functionName || "(名無し)") + "｜" + d.replace(/\d+(\.\d+)?/g, "#").replace(/\s+/g, " ").slice(0, 110);
             const o = h.kakureta.get(key) || { n: 0, phases: new Set() }; o.n++; o.phases.add(h.phase); h.kakureta.set(key, o); h.nKakureta++;
           }
         }

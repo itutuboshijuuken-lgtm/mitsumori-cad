@@ -33,7 +33,7 @@ export function hoka(K) {
 /* 前の回の結果と比べて「新しい／続いている（何日目）／直った」 */
 export function tsuika(out, prev) {
   const P = new Map(((prev && prev.L) || []).map(f => [f.key, f]));
-  const now = new Date().toISOString().slice(0, 10);
+  const now = new Date().toLocaleDateString("sv-SE", { timeZone: "Asia/Tokyo" });
   out.forEach(f => { const p = P.get(f.key); f.hajime = p ? (p.hajime || now) : now; f.atarashii = !p; });
   const naotta = [...P.values()].filter(p => !out.some(f => f.key === p.key) && p.kyu !== "kiroku");
   return naotta;

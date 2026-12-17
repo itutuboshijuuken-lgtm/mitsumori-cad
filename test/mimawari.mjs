@@ -14,6 +14,9 @@ import { Kekka, kaku } from "./lib/kekka.mjs";
 import * as A1 from "./ami/01_hiraku.mjs";
 import * as A2 from "./ami/02_suuji.mjs";
 import * as A3 from "./ami/03_kami.mjs";
+import * as A0 from "./ami/00_data.mjs";
+import * as A2b from "./ami/02b_kimari.mjs";
+import { dataDir } from "./lib/kiso.mjs";
 
 const argv = process.argv.slice(2);
 const has = k => argv.includes(k);
@@ -54,6 +57,7 @@ if (ALL || KIJUN) ["kami", "rittai", "gamen"].forEach(a => AMI_ON.add(a));
 else for (const [re, nets] of Object.entries(kankei)) { if (re.startsWith("_")) continue; const R = new RegExp(re); if (changed.some(f => R.test(f))) nets.forEach(n => AMI_ON.add(n)); }
 const K = new Kekka();
 const ban = A1.okiba(K);
+const dataN = A0.run(dataDir(), K).n;
 const sha = dataSha();
 const sotoOk = new Set(readT(path.join(TEST, "soto.txt")).split("\n").map(s => s.trim()).filter(s => s && !s.startsWith("#")));
 const html = readT(path.join(ROOT, "index.html"));
@@ -71,10 +75,12 @@ async function hitoie(it) {
     h.phase = "開く";
     await boot(h, S.base);
     const a = await A2.atsume(h, S.base);
+    const mono = await A2b.atsume(h);
     const L = await A3.atsume(h, { kuwashiku: AMI_ON.has("kami") });
     h.phase = "おわり";
     A1.ie(h, it, K, sotoOk);
     A2.kimari(a, it, K);
+    A2b.mikata(a, mono, it, K);
     A3.mikata(L, it, K);
     if (KIJUN) { const b1 = A2.kijunKaku(a, it, sha, RIYU), b2 = A3.kijunKaku(L, it); [b1, b2].filter(Boolean).forEach(b => kijunBun.push(b)); }
     else A2.kijun(a, it, K, sha);

@@ -42,13 +42,20 @@
     return L;
   }
   function kamiClose(){ var box = document.getElementById("dz411"); if (box){ box.style.display = "none"; box.innerHTML = ""; } document.body.classList.remove("dzPrint411"); }
+  /* 全部の階の物（今の階は S、ほかの階は控え S.fl[i].snap） */
+  function zenkai(k){
+    var out = [];
+    if (Array.isArray(S.fl) && S.fl.length > 1) S.fl.forEach(function(f, i){ var L = i === (S.fi || 0) ? S[k] : (f && f.snap ? f.snap[k] : null); (L || []).forEach(function(x){ out.push([i + 1, x]); }); });
+    else (S[k] || []).forEach(function(x){ out.push([1, x]); });
+    return out;
+  }
   /* 家の中身（数を比べる元） */
   function mono(){
     var R = q(function(){ return roomsCalc().rooms; }, []) || [];
     return {
       heya: R.map(function(r){ return {name: String(r.label || r.name || ""), menseki: num(r.area)}; }),
-      tategu: q(function(){ return (S.sashes || []).filter(function(s){ return s && s.drawn !== false; }).map(function(s){ return {cat: s.cat || "", name: s.name || "", w: s.w, h: s.h}; }); }, []),
-      shomei: q(function(){ return (S.lights || []).map(function(l){ return {k: l.k, act: l.act || "new"}; }); }, []),
+      tategu: q(function(){ return zenkai("sashes").filter(function(a){ return a[1] && a[1].drawn !== false; }).map(function(a){ var s = a[1]; return {kai: a[0], cat: s.cat || "", name: s.name || "", w: s.w, h: s.h, st: s.st || "new"}; }); }, []),
+      shomei: q(function(){ return zenkai("lights").map(function(a){ return {kai: a[0], k: a[1].k, act: a[1].act || "new"}; }); }, []),
       setsubi: q(function(){ return (S.extras || []).map(function(x){ return {k: x.k, n: x.n || 1}; }); }, []),
       kai: q(function(){ return Array.isArray(S.fl) ? S.fl.length : 1; }, 1), mode: q(function(){ return S.mode; }, "")
     };
