@@ -1,0 +1,60 @@
+# 見回り（CAD-1193 Opus 12/18。設計 test/見回りの設計.md §7）
+# 「配る」が終わるたび（main に入った時・data 枝に入った時）に速い見回り、毎晩 2:30 に全部。
+# 結果は枝 mimawari の kekka.md（毎回1コミットだけに作り直す）。見つけても失敗にしない（英語の失敗メールを出さない）。
+name: 見回り
+on:
+  workflow_run:
+    workflows: ["配る"]
+    types: [completed]
+  schedule:
+    - cron: "30 17 * * *"   # 日本の 2:30
+  workflow_dispatch:
+    inputs:
+      zenbu:
+        description: "全部の網を回す"
+        type: boolean
+        default: false
+permissions:
+  contents: write
+concurrency:
+  group: mimawari
+  cancel-in-progress: true
+jobs:
+  mimawari:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 100
+      - uses: actions/checkout@v4
+        with:
+          ref: data
+          path: _data
+          sparse-checkout: data
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: 道具を入れる
+        run: |
+          npm i --no-save --no-package-lock playwright@1.63.0
+          sudo apt-get update -q && sudo apt-get install -y -q fonts-noto-cjk >/dev/null
+          echo "MIMAWARI_DATA_SHA=$(git -C _data rev-parse --short HEAD)" >> "$GITHUB_ENV"
+      - name: 前の回の結果
+        run: |
+          mkdir -p test/out
+          git fetch -q --depth=1 origin mimawari 2>/dev/null && git show origin/mimawari:kekka.json > test/out/kekka.json || true
+      - name: 見回り
+        env:
+          CI: "1"
+          MIMAWARI_DATA: ${{ github.workspace }}/_data/data
+        run: node test/mimawari.mjs --ci ${{ (github.event_name == 'schedule' || inputs.zenbu) && '--all' || '' }}
+      - name: 結果を置く
+        if: always()
+        run: |
+          cd test/out
+          [ -f kekka.md ] || echo "見回りが動きませんでした（ログを見てください）" > kekka.md
+          rm -rf .git _data && git init -q -b mimawari
+          git add -A . && git -c user.name="見回り" -c user.email="mimawari@users.noreply.github.com" commit -q -m "見回り $(head -1 kekka.md | cut -c1-60)"
+          git push -q -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" mimawari

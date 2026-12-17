@@ -10,7 +10,7 @@ import { minify as minHtml } from "html-minifier-terser";
 import { minify as minJs } from "terser";
 
 const [, , SRC, OUT] = process.argv;
-const SKIP = new Set(["src", "tools", "test", ".github", ".git", "README.md", "node_modules", "package.json", "package-lock.json", "_data", "_site"]);
+const SKIP = new Set(["src", "tools", "test", ".github", ".git", "README.md", "CLAUDE.md", ".gitignore", "node_modules", "package.json", "package-lock.json", "_data", "_site"]);
 const TERSER = { compress: { passes: 1 }, mangle: true, format: { comments: false } };
 
 async function walk(rel) {

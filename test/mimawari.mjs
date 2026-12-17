@@ -1,0 +1,113 @@
+#!/usr/bin/env node
+// 見回り（CAD-1193 Opus 12/18。設計 test/見回りの設計.md）
+// 使い方：
+//   node test/mimawari.mjs                    速い見回り（公開の前）。きれいなら1行
+//   node test/mimawari.mjs --all              全部の網
+//   node test/mimawari.mjs --kijun "理由"     控えを作り直す（出た文をコミットの「見積の差：」に）
+//   node test/mimawari.mjs --ie <ファイル>    その家だけ（［おかしい］の報告もこれで）
+//   node test/mimawari.mjs --ie-ireru <ファイル> <名前> [種類]   家を基準の家に入れる（個人の情報を抜く）
+import fs from "node:fs";
+import path from "node:path";
+import { ROOT, TEST, OUT, readJ, readT, git, loadPlaywright, chromePath, startServer, scriptMap, openIe, boot, dataSha } from "./lib/kiso.mjs";
+import { ieList, ieRecord, kirei, IE } from "./lib/ie.mjs";
+import { Kekka, kaku } from "./lib/kekka.mjs";
+import * as A1 from "./ami/01_hiraku.mjs";
+import * as A2 from "./ami/02_suuji.mjs";
+import * as A3 from "./ami/03_kami.mjs";
+
+const argv = process.argv.slice(2);
+const has = k => argv.includes(k);
+const val = k => { const i = argv.indexOf(k); return i >= 0 ? argv[i + 1] : null; };
+const CI = !!process.env.CI || has("--ci");
+const t0 = Date.now();
+
+/* ---------- 家を入れる ---------- */
+if (has("--ie-ireru")) {
+  const [, file, name, kind] = argv.slice(argv.indexOf("--ie-ireru"));
+  let rec = readJ(file, null);
+  if (rec && rec.kiroku) rec = rec.kiroku;   /* ［おかしい］の報告ファイル */
+  if (!rec || typeof rec !== "object") { console.log("家の記録が読めません：" + file); process.exit(2); }
+  const { kiroku, otoshita, ayashii } = kirei(rec);
+  const key = (name || "ie").replace(/[^\w-]/g, "") || ("ie" + Date.now().toString(36));
+  const L = ieList(), k2 = L.some(x => x.key === key) ? key + Date.now().toString(36).slice(-3) : key;
+  fs.writeFileSync(path.join(IE, k2 + ".json"), JSON.stringify(kiroku));
+  L.push({ key: k2, name: name || k2, file: k2 + ".json", kind: kind || "", hayai: false });
+  fs.writeFileSync(path.join(IE, "一覧.json"), JSON.stringify(L, null, 1) + "\n");
+  console.log(`入れた：${k2}（抜いた項目 ${otoshita.join("・") || "なし"}）` + (ayashii.length ? `　⚠ まだ残っているかも：${ayashii.join("・")}（手で確かめる）` : ""));
+  process.exit(0);
+}
+
+/* ---------- 見回り ---------- */
+const ALL = has("--all"), KIJUN = has("--kijun"), RIYU = val("--kijun") || "";
+let houses = ieList();
+const only = val("--ie");
+if (only) {
+  if (fs.existsSync(only)) { let r = readJ(only, {}); if (r.kiroku) r = r.kiroku; houses = [{ key: "_tsuika", name: path.basename(only), rec: r, hayai: true }]; }
+  else houses = houses.filter(x => x.key === only || x.name === only);
+} else if (!ALL && !KIJUN) houses = houses.filter(x => x.hayai !== false);
+
+const K = new Kekka();
+const ban = A1.okiba(K);
+const sha = dataSha();
+const sotoOk = new Set(readT(path.join(TEST, "soto.txt")).split("\n").map(s => s.trim()).filter(s => s && !s.startsWith("#")));
+const html = readT(path.join(ROOT, "index.html"));
+const map = scriptMap(html);
+const S = await startServer(ROOT);
+const pw = loadPlaywright();
+const browser = await pw.chromium.launch({ executablePath: chromePath(), headless: true, args: ["--no-sandbox", "--disable-dev-shm-usage", "--use-angle=swiftshader", "--enable-unsafe-swiftshader"] });
+const allKak = new Map(), kijunBun = [], jikan = [];
+
+async function hitoie(it) {
+  const rec = it.rec || it.kiroku || ieRecord(it);
+  const h = await openIe(browser, S.base, rec, { map, seed: 777 });
+  const ts = Date.now();
+  try {
+    h.phase = "開く";
+    await boot(h, S.base);
+    const a = await A2.atsume(h, S.base);
+    const L = await A3.atsume(h);
+    h.phase = "おわり";
+    A1.ie(h, it, K, sotoOk);
+    A2.kimari(a, it, K);
+    A3.mikata(L, it, K);
+    if (KIJUN) { const b1 = A2.kijunKaku(a, it, sha, RIYU), b2 = A3.kijunKaku(L, it); [b1, b2].filter(Boolean).forEach(b => kijunBun.push(b)); }
+    else A2.kijun(a, it, K, sha);
+  } catch (e) {
+    K.add("開くか", "tomeru", "ochita|" + it.key + "|" + String(e.message).split("\n")[0].replace(/\d+/g, "#").slice(0, 80), `見回りの途中で止まった（${h.phase}）：${String(e.message).split("\n")[0].slice(0, 160)}`, it.name);
+  } finally {
+    for (const [k, o] of h.kakureta) { const g = allKak.get(k) || { n: 0, max: 0, ie: new Set(), phases: new Set() }; g.n += o.n; g.max = Math.max(g.max, o.n); g.ie.add(it.name); o.phases.forEach(p => g.phases.add(p)); allKak.set(k, g); }
+    jikan.push(`${it.name} ${Math.round((Date.now() - ts) / 1000)}秒`);
+    await h.close();
+  }
+}
+/* 2軒ずつ並べて回す */
+const q = houses.slice(); const workers = [];
+for (let w = 0; w < Math.min(+(val("--heiretsu") || 2), q.length); w++) workers.push((async () => { while (q.length) await hitoie(q.shift()); })());
+await Promise.all(workers);
+await browser.close(); await S.close();
+
+let kk;
+if (KIJUN) {
+  const n = A1.kakuretaKaku(allKak, RIYU);
+  kk = A1.kakureta(allKak, K, {});
+  const msg = (kijunBun.length ? "見積の差：" + kijunBun.join("　") : "見積の差：なし") + `（控えを作り直した：${RIYU || "理由なし"}・隠れたエラー ${n}か所）`;
+  fs.mkdirSync(OUT, { recursive: true }); fs.writeFileSync(path.join(OUT, "kijun.txt"), msg + "\n");
+  fs.appendFileSync(path.join(TEST, "kijun", "rireki.txt"), `${new Date().toISOString().slice(0, 16)}｜${ban}｜${RIYU || "理由なし"}｜${kijunBun.join("　") || "差なし"}\n`);
+  console.log(msg);
+} else kk = A1.kakureta(allKak, K, {});
+/* この7日の集計（バグの帳面） */
+const log = git("log", "--since=7.days", "--format=%B%x00", "origin/main");
+const commits = log.split("\0").filter(s => s.trim());
+const gata = commits.filter(c => /型[:：]/.test(c)).length, ami = commits.filter(c => /網[:：](?!\s*なし)/.test(c)).length, modori = commits.filter(c => /(またなって|前直した|直したのに|前も直して|また出て)/.test(c)).length;
+const prev = readJ(path.join(OUT, "kekka.json"), null);
+const meta = { hi: new Date().toLocaleString("ja-JP", { timeZone: "Asia/Tokyo", month: "numeric", day: "numeric", hour: "2-digit", minute: "2-digit" }), ban, data: sha, shurui: KIJUN ? "控え" : ALL ? "全部" : only ? "1軒" : "速い", byo: Math.round((Date.now() - t0) / 1000), ie: houses.map(x => x.name), jikan, shakkin: kk.shakkin, shakkinMae: prev && prev.meta ? prev.meta.shakkin : null, shukei: `翔伍が見つけた ${gata}件／網に足した ${ami}件／同じバグの戻り ${modori}件`, naottaKakureta: kk.naotta.length };
+if (kk.naotta.length) K.note(`隠れたエラーが ${kk.naotta.length}か所 消えた（直った）：控えから外すには --kijun`);
+const R = kaku(K, meta);
+const show = R.out.filter(f => f.kyu !== "kiroku");
+if (!show.length) console.log(`見回り きれい（${houses.length}軒・${meta.byo}秒・借金 ${kk.shakkin}）`);
+else {
+  console.log(R.head);
+  show.slice(0, 10).forEach((f, i) => console.log(`${i + 1}.【${f.ami}】${f.kyu === "tomeru" ? "［止める級］" : ""}${f.ie ? f.ie + "：" : ""}${f.t.slice(0, 200)}`));
+  if (show.length > 10) console.log(`ほか ${show.length - 10}件（くわしくは test/out/kekka.md）`);
+}
+process.exit(CI ? 0 : (R.n.tomeru ? 1 : 0));

@@ -69433,7 +69433,7 @@ window.AREA816 = { get: function(){
 <script id="upd855">
 /* CAD-855：新しい版へ自動で切り替える。公開のたびに、この番号と version.json の番号をそろえる */
 (function(){
-  var V = "CAD-1192", K = "cadUpd855";
+  var V = "CAD-1193", K = "cadUpd855";
   window.APP_VER = V;
   function num(v){ var m = String(v || "").match(/(\d+)/); return m ? +m[1] : 0; }
   function go(v){ try { if (typeof save === "function") save(); } catch(e){} try { sessionStorage.setItem(K, v); } catch(e){} var c = ""; try { c = new URLSearchParams(location.search).get("cat") || ""; } catch(e){} location.replace(location.pathname + "?v=" + encodeURIComponent(v) + (c ? "&cat=" + encodeURIComponent(c) : "") + location.hash); }
@@ -79463,5 +79463,96 @@ function act(k, v){
 
 window.FP1162 = { open: open, state: function(){ if (!ST) return null; var r = roomOfPt(ST.pt); return r ? { ctx: ST.ctx, scope: ST.scope, sibs: (ST.sibs || []).map(function(q){ return q.nm; }), now: stateOf(r), d: ST.d, base: ST.base } : null; },
   toneOf: toneOf, colOpts: colOpts };
+})();
+</script>
+<script id="mimawari">
+// @block mimawari
+/* 見回りの口（CAD-1193 Opus 12/18。設計 test/見回りの設計.md §4）
+   見回り（test/mimawari.mjs）がアプリを見る時は、この口だけを使う。アプリの中の関数名を見回りが直接呼ばない＝画面を作り替えても見回りが壊れない。
+   中の名前が変わった時は、ここだけ直す。口の関数は「読むだけ」。家を変えてよいのは open・tsukuru・modosu・susumeru だけ。
+   画面・操作・見積には何も足していない（エラーを覚えておく見張りだけ。表には出ない）。 */
+(function(){
+  "use strict";
+  var q = function(fn, d){ try { var v = fn(); return v === undefined ? d : v; } catch(e){ return d; } };
+  var num = function(v){ var n = Number(v); return isFinite(n) ? Math.round(n * 100) / 100 : v; };
+  /* アプリが自分で覚えるエラー（画面まで届いた物だけ。黙って続ける所の物は、見回りがブラウザの道具で数える） */
+  var ERR = [];
+  var keep = function(kind, msg, src){ try { if (ERR.length >= 50) ERR.shift(); ERR.push({k: kind, m: String(msg || "").slice(0, 300), s: String(src || "").slice(0, 120), t: Date.now()}); } catch(e){} };
+  try {
+    window.addEventListener("error", function(ev){ keep("error", ev && (ev.message || (ev.error && ev.error.message)), ev && ev.filename ? ev.filename.split("/").pop() + ":" + ev.lineno : ""); });
+    window.addEventListener("unhandledrejection", function(ev){ var r = ev && ev.reason; keep("promise", r && (r.message || r), ""); });
+  } catch(e){}
+
+  /* 見積：画面・PDF と同じ calc() の行を、工事の札ごとに */
+  function mitsumori(){
+    var C = calc(), koji = "", out = [], mk0 = 1 / (1 - ((S && S.margin) || 0) / 100);   /* 行に mk が無い時（あとから足す金物代など）は、calc と同じく工事の利益率 */
+    (C.rows || []).forEach(function(r){
+      if (!r) return;
+      if (r.grp){ koji = String(r.grp).replace(/^■\s*/, ""); return; }
+      out.push({koji: koji, name: r.name == null ? "" : String(r.name), spec: r.spec == null ? "" : String(r.spec).replace(/\s+/g, " "), qty: r.qty == null ? "" : String(r.qty), genka: num(r.cost), uri: num((+r.cost || 0) * (r.mk || mk0)), note: r.note ? String(r.note).replace(/\s+/g, " ") : "", chui: !!(r.zoNote || r.intNote || r.sjNote)});
+    });
+    return {rows: out, genka: num(C.genka), mitsu: num(C.mitsu), genkaReal: num(C.genkaReal), nobeT: num(C.nobeT), tsubo: num(C.tsubo), area: num(C.area)};
+  }
+  /* 見積の前のチェック（画面と同じ物） */
+  function chui(){ return (HB.__check434() || []).map(function(o){ return {lv: o.lv || 1, t: String(o.t || "")}; }); }
+  /* 図面集（ぜんぶ）：画面と同じ dzOpen411 で作って、紙を読む。keep の時は開いたまま（見回りが紙の中を測る）。 */
+  function kami(opt){
+    opt = opt || {};
+    var all0 = window.__dzAll1113; window.__dzAll1113 = true;
+    try { dzOpen411(); } finally { window.__dzAll1113 = all0; }
+    var box = document.getElementById("dz411"); if (!box) return [];
+    var names = box.querySelectorAll(".dzActName"), L = [];
+    box.querySelectorAll(".dzSheet").forEach(function(sh, i){
+      var t = names[i] ? names[i].textContent : "", m = t.match(/^(\S+)\s+(.*)$/), svg = sh.querySelector("svg.dzSvg");
+      L.push({no: m ? m[1] : t, name: m ? m[2] : "", ok: !/この図面は、まだ描けません/.test(sh.textContent), sen: svg ? svg.querySelectorAll("line,path,polyline,polygon,rect,circle,ellipse").length : 0, ji: svg ? svg.querySelectorAll("text").length : 0});
+    });
+    if (!opt.keep) kamiClose();
+    return L;
+  }
+  function kamiClose(){ var box = document.getElementById("dz411"); if (box){ box.style.display = "none"; box.innerHTML = ""; } document.body.classList.remove("dzPrint411"); }
+  /* 家の中身（数を比べる元） */
+  function mono(){
+    var R = q(function(){ return roomsCalc().rooms; }, []) || [];
+    return {
+      heya: R.map(function(r){ return {name: String(r.label || r.name || ""), menseki: num(r.area)}; }),
+      tategu: q(function(){ return (S.sashes || []).filter(function(s){ return s && s.drawn !== false; }).map(function(s){ return {cat: s.cat || "", name: s.name || "", w: s.w, h: s.h}; }); }, []),
+      shomei: q(function(){ return (S.lights || []).map(function(l){ return {k: l.k, act: l.act || "new"}; }); }, []),
+      setsubi: q(function(){ return (S.extras || []).map(function(x){ return {k: x.k, n: x.n || 1}; }); }, []),
+      kai: q(function(){ return Array.isArray(S.fl) ? S.fl.length : 1; }, 1), mode: q(function(){ return S.mode; }, "")
+    };
+  }
+  /* 読み込みが落ち着くまで（カタログ・絵）：新しい読み込みが ms の間なければ終わり */
+  function ready(ms, max){
+    ms = ms || 1200; max = max || 20000;
+    return new Promise(function(res){
+      var t0 = Date.now(), n0 = -1, tq = Date.now();
+      (function tick(){
+        var n = q(function(){ return performance.getEntriesByType("resource").length; }, 0);
+        if (n !== n0){ n0 = n; tq = Date.now(); }
+        if (Date.now() - tq >= ms || Date.now() - t0 >= max) return res({ok: Date.now() - t0 < max, yonda: n});
+        setTimeout(tick, 200);
+      })();
+    });
+  }
+  window.MIMAWARI = {
+    ver: 1,
+    /* 現場1つ分の記録を仮の現場「見回り」として開く（ページを開き直す）。翔伍の現場一覧のほかの現場には触らない */
+    open: function(kiroku){
+      var id = "mimawari";
+      localStorage.setItem("zochiku-p-" + id, JSON.stringify(kiroku || {}));
+      var P = q(function(){ return JSON.parse(localStorage.getItem("zochiku-projects-v1")); }, null) || {list: []};
+      P.list = (P.list || []).filter(function(x){ return x && x.id !== id; }).concat([{id: id, name: "見回り", mode: (kiroku && kiroku.mode) || "zo", upd: Date.now()}]);
+      P.cur = id; localStorage.setItem("zochiku-projects-v1", JSON.stringify(P));
+      location.reload();
+    },
+    ready: ready,
+    mitsumori: mitsumori,
+    chui: chui,
+    kami: kami, kamiClose: kamiClose,
+    mono: mono,
+    kiroku: function(){ return JSON.parse(JSON.stringify(S)); },
+    hozon: function(){ try { save(); return true; } catch(e){ return false; } },
+    errors: function(){ return ERR.slice(); }
+  };
 })();
 </script>
