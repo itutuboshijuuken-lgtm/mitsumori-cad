@@ -78,6 +78,8 @@
       location.reload();
     },
     ready: ready,
+    /* 後から読むカタログ（造作材など）が読めたか。読めない時（電波なし）は見回りが時間で切る */
+    ready0: function(){ return q(function(){ return !window.ZOU935 || ZOU935.ready; }, true); },
     mitsumori: mitsumori,
     chui: chui,
     kami: kami, kamiClose: kamiClose,

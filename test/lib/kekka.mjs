@@ -8,7 +8,7 @@ const ORDER = { tomeru: 0, shiraseru: 1, kiroku: 2 };
 /* 見つけた物：{ami, kyu, key, t, ie?} */
 export class Kekka {
   constructor() { this.L = []; this.meta = {}; this.memo = []; }
-  add(ami, kyu, key, t, ie) { this.L.push({ ami, kyu, key, t: String(t).slice(0, 400), ie: ie || "" }); }
+  add(ami, kyu, key, t, ie, grp) { this.L.push({ ami, kyu, key, t: String(t).slice(0, 400), ie: ie || "", grp: grp || "" }); }
   note(t) { this.memo.push(t); }
 }
 /* 見逃し帳：鍵｜理由｜日付（理由の無い行は無効） */
@@ -41,7 +41,11 @@ export function tsuika(out, prev) {
 export function kaku(K, meta) {
   fs.mkdirSync(OUT, { recursive: true });
   const prev = readJ(path.join(OUT, "kekka.json"), null);
-  const { out, hide, shakkin } = hoka(K);
+  const { out: out0, hide, shakkin } = hoka(K);
+  /* 同じ元（grp）の物は1行にまとめる：「…（ほか N軒）」 */
+  const out = [], G = new Map();
+  out0.forEach(f => { if (!f.grp) return out.push(f); const g = G.get(f.grp); if (!g) { const c = Object.assign({}, f, { ies: [f.ie] }); G.set(f.grp, c); out.push(c); } else if (!g.ies.includes(f.ie)) g.ies.push(f.ie); });
+  out.forEach(f => { if (f.ies && f.ies.length > 1) { f.t = f.t + `（${f.ies.length}軒：${f.ies.slice(0, 3).join("・")}${f.ies.length > 3 ? "ほか" : ""}）`; f.ie = ""; f.key = "grp|" + f.grp; } });
   meta.shakkinFu = shakkin.length;
   const naotta = tsuika(out, prev);
   const n = { tomeru: 0, shiraseru: 0, kiroku: 0 }; out.forEach(f => n[f.kyu]++);

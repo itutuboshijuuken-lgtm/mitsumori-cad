@@ -90,6 +90,10 @@ export async function openIe(browser, base, kiroku, opt = {}) {
   const page = await ctx.newPage();
   page.setDefaultTimeout(60000);
   const h = { ctx, page, perr: [], cerr: [], soto: new Set(), kakureta: new Map(), phase: "hiraku", nKakureta: 0, dlg: [] };
+  h.inflight = 0; h.lastNet = Date.now();
+  page.on("request", () => { h.inflight++; h.lastNet = Date.now(); });
+  const done = () => { h.inflight = Math.max(0, h.inflight - 1); h.lastNet = Date.now(); };
+  page.on("requestfinished", done); page.on("requestfailed", done);
   page.on("dialog", d => { h.dlg.push(d.message().slice(0, 80)); d.dismiss().catch(() => {}); });
   page.on("pageerror", e => h.perr.push({ phase: h.phase, m: String(e.message || e).split("\n")[0].slice(0, 200) }));
   page.on("console", m => { if (m.type() === "error") { const t = m.text(); if (!/Failed to load resource|net::ERR_/.test(t)) h.cerr.push({ phase: h.phase, m: t.slice(0, 200) }); } });
@@ -131,11 +135,24 @@ export async function openIe(browser, base, kiroku, opt = {}) {
   return h;
 }
 
+/* 通信が quiet ミリ秒止まるまで待つ（カタログ・絵が届くまで） */
+export async function waitIdle(h, quiet = 1500, max = 30000) {
+  const t0 = Date.now();
+  while (Date.now() - t0 < max) { if (h.inflight === 0 && Date.now() - h.lastNet >= quiet) return true; await sleep(150); }
+  return false;
+}
 /* アプリが開いて落ち着くまで */
 export async function boot(h, base, file = "index.html") {
   const t0 = Date.now();
   await h.page.goto(base + file, { waitUntil: "load", timeout: 120000 });
   await h.page.waitForFunction(() => window.MIMAWARI && typeof calc === "function" && typeof S === "object", null, { timeout: 60000 });
-  await h.page.evaluate(() => MIMAWARI.ready(1500, 25000));
+  await jumbi(h);
   return Date.now() - t0;
+}
+/* 後から読む物（造作材 1.5秒・床 1.5秒・置き床 4秒…の時計）が全部動いて、通信が止まるまで */
+export async function jumbi(h) {
+  await h.page.waitForFunction(() => performance.now() > 5500, null, { timeout: 60000, polling: 250 }).catch(() => {});
+  await waitIdle(h, 1500, 30000);
+  await h.page.waitForFunction(() => MIMAWARI.ready0 ? MIMAWARI.ready0() : true, null, { timeout: 15000, polling: 250 }).catch(() => {});
+  await waitIdle(h, 800, 15000);
 }

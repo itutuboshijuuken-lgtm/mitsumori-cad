@@ -46,6 +46,12 @@ if (only) {
   else houses = houses.filter(x => x.key === only || x.name === only);
 } else if (!ALL && !KIJUN) houses = houses.filter(x => x.hayai !== false);
 
+/* 直した部材に関係する網（test/kankei.json）。--all・--kijun は全部 */
+const kankei = readJ(path.join(TEST, "kankei.json"), {});
+const changed = (process.env.MIMAWARI_DIFF != null ? process.env.MIMAWARI_DIFF : git("diff", "--name-only", "origin/main") + "\n" + git("diff", "--name-only", "HEAD~1", "HEAD")).split(/\s+/).filter(Boolean);
+const AMI_ON = new Set((val("--ami") || "").split(",").filter(Boolean));
+if (ALL || KIJUN) ["kami", "rittai", "gamen"].forEach(a => AMI_ON.add(a));
+else for (const [re, nets] of Object.entries(kankei)) { if (re.startsWith("_")) continue; const R = new RegExp(re); if (changed.some(f => R.test(f))) nets.forEach(n => AMI_ON.add(n)); }
 const K = new Kekka();
 const ban = A1.okiba(K);
 const sha = dataSha();
@@ -65,7 +71,7 @@ async function hitoie(it) {
     h.phase = "開く";
     await boot(h, S.base);
     const a = await A2.atsume(h, S.base);
-    const L = await A3.atsume(h);
+    const L = await A3.atsume(h, { kuwashiku: AMI_ON.has("kami") });
     h.phase = "おわり";
     A1.ie(h, it, K, sotoOk);
     A2.kimari(a, it, K);
@@ -100,7 +106,7 @@ const log = git("log", "--since=7.days", "--format=%B%x00", "origin/main");
 const commits = log.split("\0").filter(s => s.trim());
 const gata = commits.filter(c => /型[:：]/.test(c)).length, ami = commits.filter(c => /網[:：](?!\s*なし)/.test(c)).length, modori = commits.filter(c => /(またなって|前直した|直したのに|前も直して|また出て)/.test(c)).length;
 const prev = readJ(path.join(OUT, "kekka.json"), null);
-const meta = { hi: new Date().toLocaleString("ja-JP", { timeZone: "Asia/Tokyo", month: "numeric", day: "numeric", hour: "2-digit", minute: "2-digit" }), ban, data: sha, shurui: KIJUN ? "控え" : ALL ? "全部" : only ? "1軒" : "速い", byo: Math.round((Date.now() - t0) / 1000), ie: houses.map(x => x.name), jikan, shakkin: kk.shakkin, shakkinMae: prev && prev.meta ? prev.meta.shakkin : null, shukei: `翔伍が見つけた ${gata}件／網に足した ${ami}件／同じバグの戻り ${modori}件`, naottaKakureta: kk.naotta.length };
+const meta = { ami: [...AMI_ON].join(","), hi: new Date().toLocaleString("ja-JP", { timeZone: "Asia/Tokyo", month: "numeric", day: "numeric", hour: "2-digit", minute: "2-digit" }), ban, data: sha, shurui: KIJUN ? "控え" : ALL ? "全部" : only ? "1軒" : "速い", byo: Math.round((Date.now() - t0) / 1000), ie: houses.map(x => x.name), jikan, shakkin: kk.shakkin, shakkinMae: prev && prev.meta ? prev.meta.shakkin : null, shukei: `翔伍が見つけた ${gata}件／網に足した ${ami}件／同じバグの戻り ${modori}件`, naottaKakureta: kk.naotta.length };
 if (kk.naotta.length) K.note(`隠れたエラーが ${kk.naotta.length}か所 消えた（直った）：控えから外すには --kijun`);
 const R = kaku(K, meta);
 const show = R.out.filter(f => f.kyu !== "kiroku");

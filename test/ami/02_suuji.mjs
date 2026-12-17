@@ -1,14 +1,20 @@
 // 網2　数字（設計 §6 網2）：控えと比べる＋どの家でも成り立つ決まり
 import * as KJ from "../lib/kijun.mjs";
-import { boot } from "../lib/kiso.mjs";
+import { waitIdle, jumbi } from "../lib/kiso.mjs";
 
 const AMI = "数字";
 /* ページの中で集める（E3：2回数えて同じ・数える前後で家の記録が変わらない） */
 export async function atsume(h, base) {
   const p = h.page;
   h.phase = "見積";
+  const tm = () => p.evaluate(() => { try { return MIMAWARI.mitsumori(); } catch (e) { return { err: String((e && e.message) || e).slice(0, 160), rows: [] }; } });
+  /* 1回目の見積で読み込むカタログがあるので、届くのを待ってから数え直す（1回目と違えば「後から変わる」） */
+  /* 落ち着くまで数え直す（同じ答えが2回続くまで。最大6回） */
+  const antei = async () => { const first = await tm(); let prev = first; for (let i = 0; i < 6; i++) { await waitIdle(h, 1500, 20000); await new Promise(r => setTimeout(r, 400)); const cur = await tm(); if (same(prev, cur)) return { first, stable: cur, n: i + 1 }; prev = cur; } return { first, stable: prev, n: 7 }; };
+  const st = await antei(), M0 = st.first;
   const a = await p.evaluate(() => { const tm = () => { try { return MIMAWARI.mitsumori(); } catch (e) { return { err: String((e && e.message) || e).slice(0, 160), rows: [] }; } };
     const k0 = JSON.stringify(MIMAWARI.kiroku()); const M1 = tm(); const k1 = JSON.stringify(MIMAWARI.kiroku()); const M2 = tm(); return { M1, M2, kiroku: k0 === k1, k0len: k0.length }; });
+  a.M0 = M0;
   h.phase = "注意";
   a.C = await p.evaluate(() => { try { return MIMAWARI.chui(); } catch (e) { return [{ lv: 9, t: "（チェックが動かない：" + String((e && e.message) || e).slice(0, 100) + "）" }]; } });
   /* E4：保存して開き直しても同じ見積 */
@@ -16,12 +22,13 @@ export async function atsume(h, base) {
   await p.evaluate(() => MIMAWARI.hozon());
   await p.reload({ waitUntil: "load" });
   await p.waitForFunction(() => window.MIMAWARI && typeof calc === "function", null, { timeout: 60000 });
-  await p.evaluate(() => MIMAWARI.ready(1200, 20000));
+  await jumbi(h);
   h.phase = "見積";
-  a.M3 = await p.evaluate(() => { try { return MIMAWARI.mitsumori(); } catch (e) { return { err: String((e && e.message) || e).slice(0, 160), rows: [] }; } });
+  a.M3 = (await antei()).stable;
   return a;
 }
-const same = (A, B) => JSON.stringify(A.rows.map(r => [r.koji, r.name, r.qty, r.genka])) === JSON.stringify(B.rows.map(r => [r.koji, r.name, r.qty, r.genka])) && Math.abs(A.mitsu - B.mitsu) < 1;
+const same = (A, B) => !!A && !!B && !A.err === !B.err && _same(A, B);
+const _same = (A, B) => JSON.stringify(A.rows.map(r => [r.koji, r.name, r.qty, r.genka])) === JSON.stringify(B.rows.map(r => [r.koji, r.name, r.qty, r.genka])) && Math.abs(A.mitsu - B.mitsu) < 1;
 function ichigyo(A, B) { const L = KJ.mitsuSa(KJ.mitsuLines(A), KJ.mitsuLines(B)).kawari; return L.slice(0, 4).join("／") + (L.length > 4 ? `ほか${L.length - 4}` : ""); }
 
 const errKey = m => String(m).replace(/\d+/g, "#").slice(0, 90);
@@ -40,6 +47,7 @@ export function kimari(a, it, K) {
   });
   [...new Set(bad)].forEach(b => K.add(AMI, "shiraseru", "E1|" + ie + "|" + b.replace(/\d+/g, "#"), "見積におかしな値：" + b, ie));
   if (a.M2.err || a.M3.err) K.add(AMI, "shiraseru", "calc2|" + it.key, "1回目は数えられた見積が、2回目・開き直した後に数えられない：" + (a.M2.err || a.M3.err), ie);
+  if (!a.M0.err && !same(a.M0, a.M1)) K.add(AMI, "kiroku", "ato|" + it.key, "開いてすぐの見積と、カタログが届いた後の見積が違う：" + ichigyo(a.M0, a.M1), ie);
   /* E2 合計＝行の足し算 */
   const sg = M.rows.reduce((s, r) => s + (+r.genka || 0), 0), su = M.rows.reduce((s, r) => s + (+r.uri || 0), 0);
   if (Math.abs(sg - M.genka) >= 1) K.add(AMI, "shiraseru", "E2|" + ie + "|genka", `原価の合計 ${KJ.yen(M.genka)}円 が、行の足し算 ${KJ.yen(sg)}円 と合わない`, ie);
