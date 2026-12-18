@@ -39,7 +39,9 @@
   var HP = 52.5, BD = 12.5, MW = 910, BIG = 3000;
   var DEF = { conv: "kekomi", kk: "ura", soto: "board", T: 30, p: 20, t: 9, d: 15, st: 21, sd: 11, fin: 12 };
   var LIM = { T: [15, 60], p: [0, 40], t: [3, 30], d: [5, 40], st: [9, 45], sd: [3, 30], fin: [0, 40] };
-  function st(){ try { return (typeof S !== "undefined" && S) ? S : null; } catch(e){ return null; } }
+  /* CAD-1202：巻物（makimono.html）からも使う。巻物は家の記録 S を持たないので、use() で渡された入れ物（kd1199 と save）を使う */
+  var ST = null;
+  function st(){ if (ST) return ST; try { return (typeof S !== "undefined" && S && !(S instanceof Element)) ? S : null; } catch(e){ return null; } }
   function conf(){
     var s = (st() && st().kd1199) || {}, c = {}, k;
     for (k in DEF) c[k] = DEF[k];
@@ -487,7 +489,7 @@
     var row = function(ttl, key, opts){ return '<div style="margin-top:12px;font-weight:700">' + ttl + '</div><div style="display:flex;flex-wrap:wrap;gap:6px;margin-top:5px">' + opts.map(function(o){ return '<button type="button" data-k="' + key + '" data-v="' + o[0] + '" style="' + BT(C[key] === o[0]) + '">' + o[1] + '</button>'; }).join("") + '</div>'; };
     var num = function(key, lb){ return '<label style="display:flex;flex-direction:column;gap:3px;font-size:12px;color:#555">' + lb + '<input data-n="' + key + '" type="number" inputmode="decimal" value="' + fm(C[key]) + '" style="font-size:16px;padding:7px 8px;border-radius:8px;border:1.5px solid #ccc;width:100%;box-sizing:border-box;color:#111"></label>'; };
     var h = '<div style="display:flex;align-items:center;margin-bottom:4px"><b style="flex:1;font-size:17px">階段の納め（回りの柱と段板）</b><button type="button" data-x style="font-size:15px;padding:8px 14px;border-radius:8px;border:1px solid #ccc;background:#fff;color:#111">閉じる</button></div>';
-    h += '<div style="font-size:12px;color:#555">蹴上げ・段数・2段廻りか3段廻りかは、図面の階段から読んでいます。寸法はピッタリ（逃げなし）で出します。</div>';
+    h += '<div style="font-size:12px;color:#555">' + (ST ? "蹴上げ・回りの形は、巻物の欄で入れた物です。" : "蹴上げ・段数・2段廻りか3段廻りかは、図面の階段から読んでいます。") + '寸法はピッタリ（逃げなし）で出します。</div>';
     h += row("放射の線（柱の芯から出る線）", "conv", [["kekomi", "蹴込芯（蹴込み板の芯）"], ["hana", "段鼻芯（段鼻）"]]);
     h += row("蹴込み板", "kk", [["ura", "段板の上に乗る"], ["omote", "段板の後ろに付く"]]);
     h += '<div style="font-size:12px;color:#555;margin-top:4px">' + (C.kk === "omote" ? "段板は蹴込み板の表で止まる。" : "段板は蹴込み板の裏まで延びる。") + '</div>';
@@ -496,7 +498,7 @@
     h += '<div style="display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:12px">' + (C.soto === "ate" ? "" : num("st", "ささらの厚み") + num("sd", "ささらへ差し込む深さ")) + num("d", "柱へ差し込む深さ") + num("T", "踏板の厚み") + num("p", "段鼻の出") + num("t", "蹴込み板の厚み") + num("fin", "1階の床の仕上げの厚み") + '</div>';
     h += '<div data-err style="font-size:13px;color:#C62828;min-height:18px;margin-top:6px"></div>';
     var ov = ovl(h), err = ov.querySelector("[data-err]");
-    var put = function(k, v){ try { if (typeof pushUndo === "function") pushUndo(); } catch(e){} s.kd1199 = s.kd1199 || {}; if (v === DEF[k]) delete s.kd1199[k]; else s.kd1199[k] = v; try { if (typeof save === "function") save(); } catch(e){} try { redo(); } catch(e){} };
+    var put = function(k, v){ if (!ST){ try { if (typeof pushUndo === "function") pushUndo(); } catch(e){} } s.kd1199 = s.kd1199 || {}; if (v === DEF[k]) delete s.kd1199[k]; else s.kd1199[k] = v; try { if (ST){ if (ST.save) ST.save(); } else if (typeof save === "function") save(); } catch(e){} try { redo(); } catch(e){} };
     ov.querySelector("[data-x]").onclick = function(){ ov.remove(); };
     ov.querySelectorAll("[data-k]").forEach(function(b){ b.onclick = function(){ put(b.dataset.k, b.dataset.v); ov.remove(); pick(redo); }; });
     ov.querySelectorAll("[data-n]").forEach(function(inp){ inp.onchange = function(){ var k = inp.dataset.n, v = parseFloat(inp.value);
@@ -506,7 +508,7 @@
   }
   /* host を渡すと、その中に描く（大工用の画面の中。CAD-1200）。無ければ下から出る画面 */
   function view(pi, mode0, host){
-    var P = posts(), post = P[pi]; if (!post) return;
+    var post = (pi && typeof pi === "object") ? pi : posts()[pi]; if (!post) return;   /* CAD-1202：巻物からは柱（post）をそのまま渡す */
     var cur = null, mode = mode0 || "p", ov = host ? null : ovl('<div data-body></div>'), body = host || ov.querySelector("[data-body]");
     var draw = function(){
       var C = conf(), G = build(post, C), L = G.list; if (cur == null || !L[cur]) cur = L[0].straight && L[1] ? 1 : 0;
@@ -550,5 +552,5 @@
         b2.onclick = function(){ view(pi, ty); }; a.insertBefore(b2, b1.nextSibling); }
     });
   }
-  window.KAIDAN = { ver: 1, conf: conf, posts: posts, build: build, list: list, sheet: sheet, bar: bar, pick: pick, view: view };
+  window.KAIDAN = { ver: 2, conf: conf, posts: posts, build: build, list: list, sheet: sheet, bar: bar, pick: pick, view: view, use: function(o){ ST = o || null; } };
 })();
