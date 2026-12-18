@@ -86,7 +86,7 @@
     M798.innerHTML = '<div class="m798sc">' + pinBar
       + '<h4>見積・カタログ・図面</h4><div class="m798tray m798g6">' + hA + "</div>"
       + (cust || !window.MK815 ? "" : '<h4>お金の決まり</h4>' + MK815.menuCard())   /* CAD-815：利益率・掛け率を目立つ所に（翔伍「分かりにくい。もっと目立つ所に」） */
-      + (cust || !window.DAIKU1200 ? "" : '<h4>大工用</h4><div class="m798tray m798g6 m798b">' + T("daiku", "pillar", "大工用", "刻み・継手・階段の欠き", "s6") + "</div>")   /* CAD-1200（翔伍 12/18「普通に現場やってる時にも見たい。大工用をメニューの中に」） */
+      + (cust || !window.DAIKU1200 ? "" : '<h4>大工用</h4><div class="m798tray m798g6 m798b">' + T("daiku", "pillar", "大工用", "巻物・刻み・階段の欠き", "s6") + "</div>")   /* CAD-1200（翔伍 12/18「普通に現場やってる時にも見たい。大工用をメニューの中に」） */
       + '<h4>この家</h4><div class="m798tray m798g6 m798b">' + hB + "</div>"
       + '<h4>切り替え</h4><div class="m798card">' + hC + "</div>"
       + '<h4>そのほか</h4><div class="m798etc">' + hD + "</div></div>"

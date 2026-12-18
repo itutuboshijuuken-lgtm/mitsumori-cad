@@ -16,8 +16,11 @@ self.addEventListener("fetch", function(e){
   var u = new URL(q.url), same = u.origin === self.location.origin, raw = u.hostname === "raw.githubusercontent.com";
   if (!same && !raw) return;
   e.respondWith(new Promise(function(done){
-    var fin = false, key = q.mode === "navigate" ? "./index.html" : q;
-    var fromCache = function(){ return caches.match(key, {ignoreSearch: q.mode === "navigate"}).then(function(r){ return r || caches.match(q, {ignoreSearch: true}); }); };
+    /* CAD-1201：「アプリ本体を開く時」だけ index.html としてしまう。同じ場所にある別アプリ（巻物 makimono.html・見積帳 mitsumoricho.html）を開いた時まで
+       index.html の名前でしまうと、電波の無い所でCADを開いた時に巻物・見積帳が出てしまう */
+    var nav = q.mode === "navigate" && /(\/|\/index\.html)$/.test(u.pathname);
+    var fin = false, key = nav ? "./index.html" : q;
+    var fromCache = function(){ return caches.match(key, {ignoreSearch: nav}).then(function(r){ return r || caches.match(q, {ignoreSearch: true}); }); };
     var t = setTimeout(function(){ fromCache().then(function(r){ if (r && !fin){ fin = true; done(r); } }); }, 4000);
     fetch(q).then(function(r){
       if (r && (r.ok || r.type === "opaque")){ var cp = r.clone(); caches.open(C).then(function(c){ c.put(key, cp); }); }

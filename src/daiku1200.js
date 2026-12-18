@@ -4,21 +4,33 @@
    ・［階段］＝kaidan.js（回り階段の柱の欠き・回りの段板。1段ずつ）
    ・［刻み］＝kakou.js の rows()（番付・長さ・材・両端の継手・仕口。［継手・仕口を選ぶ］も同じ画面）
    ・［補修の継手］＝rk1113.js の list()（リフォームの根継ぎ・柱の取り替え・土台差し替え）
-   kakou.js・kaidan.js がまだ読めていない時は、読み込みを急がせて待つ。記録（S）は増やさない。 */
+   kakou.js・kaidan.js がまだ読めていない時は、読み込みを急がせて待つ。記録（S）は増やさない。
+   CAD-1201：［巻物］を足した（翔伍 12/18「メニューの中に日頃みれる様に。巻物を入れ込む様なイメージ。別アプリとして出すけど、書類みたいに同じ様なアプリにみせる」）
+   ・巻物は別アプリのファイル makimono.html のまま（1つだけ）。ここでは fetch して iframe の srcdoc で開く（書類と同じ形。iframe の src で開かない＝sw.js のしまい場所を汚さない）
+   ・CADの中で開いた時に白い画面にするのは makimono.html の側（親に DAIKU1200 があれば html.in-cad。黒金の <style id="kurokin"> を外す）
+   ・巻物は家に関係なく、いつでも出る。最後に見ていたタブを覚える（localStorage daiku1200-tab。家の記録 S には入れない）
+   ・電波の無い現場でも開ける様に、アプリを開いて少ししたら makimono.html を1回取りに行く（sw.js がしまう） */
 (function(){
   "use strict";
   if (window.DAIKU1200) return;
-  var box = null, tab = null, post = 0;
+  var box = null, tab = null, post = 0, MK = null, mkBusy = null;
+  try { tab = localStorage.getItem("daiku1200-tab") || null; } catch(e){}
+  function mkLoad(){   /* 巻物のファイルを読む（1回読んだら覚えておく） */
+    if (MK) return Promise.resolve(MK);
+    if (!mkBusy) mkBusy = fetch("makimono.html").then(function(r){ if (!r.ok) throw new Error("makimono " + r.status); return r.text(); }).then(function(t){ if (t.indexOf("memoView") < 0 && t.indexOf("triView") < 0) throw new Error("makimono"); MK = t; mkBusy = null; return t; }, function(e){ mkBusy = null; throw e; });
+    return mkBusy;
+  }
   function esc(v){ return String(v == null ? "" : v).replace(/[&<>"]/g, function(c){ return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]; }); }
   function fi(v){ return Math.round(+v || 0).toLocaleString("ja-JP"); }
   function stairs(){ try { return window.KAIDAN ? KAIDAN.posts() : []; } catch(e){ return []; } }
   function kizami(){ try { if (!window.KAKOU || S.mode === "rf") return null; var D = KAKOU.rows(); return D && D.R && D.R.length ? D : null; } catch(e){ return null; } }
   function hosyu(){ try { return window.RK1113 && S.mode === "rf" ? RK1113.list() : []; } catch(e){ return []; } }
   function tabs(){
-    var T = [];
+    var T = [["maki", "巻物"]];
     if (stairs().length) T.push(["kaidan", "階段"]);
     if (kizami()) T.push(["kizami", "刻み（継手・仕口）"]);
     if (hosyu().length) T.push(["hosyu", "補修の継手"]);
+    if (T.length === 1) T.push(["hint", "階段・刻み"]);   /* この家にまだ無い時：どうすれば出るかを書く */
     return T;
   }
   function css(){
@@ -36,7 +48,9 @@
       + "#daiku1200 table.dk-t{width:100%;border-collapse:collapse;font-size:14px}#daiku1200 table.dk-t th{font-size:12px;color:#5B6673;font-weight:700;text-align:left;padding:4px 4px;border-bottom:1.5px solid #9AA6B2}"
       + "#daiku1200 table.dk-t td{padding:7px 4px;border-bottom:1px solid #E4E9EF;vertical-align:top;line-height:1.4}#daiku1200 table.dk-t td.n{text-align:right;white-space:nowrap;font-weight:700}#daiku1200 tr.warn td{color:#C62828}"
       + "#daiku1200 .dk-card{border:1px solid #DCE3EB;border-radius:12px;padding:10px 12px;margin:8px 0}#daiku1200 .dk-card b{font-size:16px}#daiku1200 .dk-card div{font-size:14px;line-height:1.6}"
-      + "#daiku1200 .dk-leg{display:grid;grid-template-columns:auto 1fr;gap:2px 10px;font-size:14px;background:#F5F6F8;border-radius:10px;padding:8px 10px;margin:6px 0}#daiku1200 .dk-leg span:nth-child(odd){color:#5B6673}";
+      + "#daiku1200 .dk-leg{display:grid;grid-template-columns:auto 1fr;gap:2px 10px;font-size:14px;background:#F5F6F8;border-radius:10px;padding:8px 10px;margin:6px 0}#daiku1200 .dk-leg span:nth-child(odd){color:#5B6673}"
+      + "#daiku1200.mk{overflow:hidden;display:flex;flex-direction:column}#daiku1200.mk .dk-top{position:static;flex:none}#daiku1200.mk .dk-body{flex:1;min-height:0;padding:0 0 env(safe-area-inset-bottom,0px)}"
+      + "#daiku1200 iframe.dk-mk{width:100%;height:100%;border:0;display:block;background:#fff}#daiku1200.mk .dk-note{padding:12px}";
     document.head.appendChild(st);
   }
   function close(){ if (box){ box.remove(); box = null; } }
@@ -45,14 +59,29 @@
     var T = tabs(), body = box.querySelector(".dk-body"), tb = box.querySelector(".dk-tabs");
     if (!T.some(function(t){ return t[0] === tab; })) tab = T.length ? T[0][0] : null;
     tb.innerHTML = T.map(function(t){ return '<button type="button" data-t="' + t[0] + '" aria-pressed="' + (t[0] === tab) + '">' + t[1] + "</button>"; }).join("");
-    tb.querySelectorAll("[data-t]").forEach(function(b){ b.onclick = function(){ tab = b.dataset.t; draw(); box.scrollTop = 0; }; });
-    if (!tab){
-      body.innerHTML = '<div class="dk-note" style="font-size:15px">まだ見せる物がありません。<br>・階段：図面に回り階段（2段廻り・3段廻り）を置くと、柱の欠きと回りの段板が出ます。<br>・刻み：新築・増築で家の外形と間取りを描くと、番付と継手・仕口の一覧が出ます。<br>・補修の継手：リフォームで部屋の［壁］の絵から根継ぎ・柱の取り替え・土台差し替えを選ぶと出ます。</div>';
+    tb.querySelectorAll("[data-t]").forEach(function(b){ b.onclick = function(){ tab = b.dataset.t; try { localStorage.setItem("daiku1200-tab", tab); } catch(e){} draw(); box.scrollTop = 0; }; });
+    box.classList.toggle("mk", tab === "maki");
+    if (tab === "maki") return drawMaki(body);
+    if (tab === "hint"){
+      body.innerHTML = '<div class="dk-note" style="font-size:15px">この家には、まだ階段・刻みの図がありません。<br>・階段：図面に回り階段（2段廻り・3段廻り）を置くと、柱の欠きと回りの段板が出ます。<br>・刻み：新築・増築で家の外形と間取りを描くと、番付と継手・仕口の一覧が出ます。<br>・補修の継手：リフォームで部屋の［壁］の絵から根継ぎ・柱の取り替え・土台差し替えを選ぶと出ます。</div>';
       return;
     }
     if (tab === "kaidan") return drawKaidan(body);
     if (tab === "kizami") return drawKizami(body);
     return drawHosyu(body);
+  }
+  function drawMaki(body){
+    var old = body.querySelector("iframe.dk-mk"); if (old) return;   /* もう開いている（描き直しで計算の途中を消さない） */
+    body.innerHTML = '<div class="dk-note">巻物を開いています…</div>';
+    mkLoad().then(function(t){
+      if (!box || tab !== "maki") return;
+      var f = document.createElement("iframe"); f.className = "dk-mk"; f.title = "伍星住建巻物"; f.setAttribute("allow", "clipboard-write");
+      f.srcdoc = t; body.innerHTML = ""; body.appendChild(f);
+    }, function(){
+      if (!box || tab !== "maki") return;
+      body.innerHTML = '<div class="dk-note" style="font-size:15px">巻物を読み込めませんでした。<br>電波のある所で一度開くと、次からは電波が無くても開けます。<br><br><button type="button" class="dk-act" data-re>もう一度</button></div>';
+      var b = body.querySelector("[data-re]"); if (b) b.onclick = function(){ draw(); };
+    });
   }
   function drawKaidan(body){
     var P = stairs(); if (post >= P.length) post = 0;
@@ -98,5 +127,7 @@
     };
     wait();
   }
+  /* 電波の無い現場でも巻物を開ける様に、アプリを開いて少ししたら1回取りに行く（sw.js がしまっておく）。お客さん用の画面では取らない */
+  setTimeout(function(){ try { if (window.SHARE722 && SHARE722.role() === "cust") return; mkLoad().catch(function(){}); } catch(e){} }, 15000);
   window.DAIKU1200 = { open: open, close: close, tabs: tabs };
 })();
