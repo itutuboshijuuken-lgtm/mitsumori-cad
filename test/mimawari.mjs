@@ -72,7 +72,7 @@ const pw = loadPlaywright();
 const browser = await pw.chromium.launch({ executablePath: chromePath(), env: FONT_ENV, headless: true, args: ["--no-sandbox", "--disable-dev-shm-usage", "--use-angle=swiftshader", "--enable-unsafe-swiftshader"] });
 const allKak = new Map(), kijunBun = [], jikan = [], rittaiMemo = [], botan = new Set();
 const PREV = readJ(path.join(OUT, "kekka.json"), {}), PM = PREV.meta || {}, ENV = { kasanari: Object.assign({}, PM.kasanari || {}), zumen: Object.assign({}, PM.zumen || {}), ryo: Object.assign({}, PM.ryo || {}) };
-const ROBOT = ALL ? ["kakunin", "mihon-rf"] : ["kakunin"];
+const ROBOT = val("--robot-ie") ? val("--robot-ie").split(",") : ALL ? ["kakunin", "mihon-rf", "rf-2heya"] : ["kakunin"];
 
 /* もう1回り（WebKit＝iPhone に近いブラウザ・配る形＝縮めた完成品）：見積・紙の一覧が控えと同じか、エラーで止まらないか */
 async function hitoieKarui(it, P) {
@@ -111,7 +111,7 @@ async function hitoie(it) {
     else { A2.kijun(a, it, K, sha); if (R4) A4.mikata(R4, it, K, { ci: CI, prev: PM.ryo && PM.ryo[it.key] }); }
     if (R4 && R4.ryo) ENV.ryo[it.key] = R4.ryo;
     if (Z) { if (KIJUN) A6.kijunKaku(it, Z); else A6.zumenMikata(it, Z, K, { ci: CI, prev: PM.zumen ? PM.zumen[it.key] : null }); ENV.zumen[it.key] = Z.n + "｜" + Z.ji; }
-    if (AMI_ON.has("gamen") && !KIJUN && ROBOT.includes(it.key)) { const rb = await A6.robot(h, it, K, ALL ? { maxKai: +(val("--robot") || 150), made: Date.now() + 4 * 60000, botan } : { maxKai: 30, made: Date.now() + 90000, botan }); rittaiMemo.push(`${it.name}：ロボットが ${rb.kai}回押した（画面 ${rb.gamen}）`); }
+    if (AMI_ON.has("gamen") && !KIJUN && ROBOT.includes(it.key)) { const rb = await A6.robot(h, it, K, (ALL || val("--robot")) ? { maxKai: +(val("--robot") || 150), made: Date.now() + (+(val("--robot-fun") || 4)) * 60000, botan, fukasa: +(val("--fukasa") || 3) } : { maxKai: 30, made: Date.now() + 90000, botan }); rittaiMemo.push(`${it.name}：ロボットが ${rb.kai}回押した（画面 ${rb.gamen}）`); }
     if (R4 && !R4.err) rittaiMemo.push(`${it.name}：部屋 ${R4.heya.length}・透け ${R4.more.length}本・抜け ${R4.nuke.length}・二重 ${R4.niju.length}`);
   } catch (e) {
     K.add("開くか", "tomeru", "ochita|" + it.key + "|" + String(e.message).split("\n")[0].replace(/\d+/g, "#").slice(0, 80), `見回りの途中で止まった（${h.phase}）：${String(e.message).split("\n")[0].slice(0, 160)}`, it.name);

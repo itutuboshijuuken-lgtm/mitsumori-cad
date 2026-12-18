@@ -17,7 +17,7 @@ async function sokutei() {
   const ray = (L, from, dir, far) => { rc.set(from, dir.clone().normalize()); rc.near = 0; rc.far = far; return rc.intersectObjects(L, false); };
   const nm = x => (x.name || (x.parent && x.parent.name) || x.geometry && x.geometry.type || "板").slice(0, 24);
   const nij = (hits, where) => {   /* 同じ所に2枚：0.5mm 以内に、ちがう不透明の板が2枚（ずらしの設定なし） */
-    for (let i = 0; i + 1 < hits.length && i < 3; i++) { const a = hits[i], b = hits[i + 1]; if (b.distance - a.distance > 0.0005) break; if (a.object === b.object) continue;
+    for (let i = 0; i + 1 < hits.length && i < 3; i++) { const a = hits[i], b = hits[i + 1]; if (b.distance - a.distance > 0.0001) break;   /* 0.1mm 以内＝本当に同じ面（壁の端の1mmのめり込みは見えないので数えない） */ if (a.object === b.object) continue;
       const ma = Array.isArray(a.object.material) ? a.object.material[0] : a.object.material, mb = Array.isArray(b.object.material) ? b.object.material[0] : b.object.material;
       if (!ma || !mb || ma.transparent || mb.transparent || ma.depthWrite === false || mb.depthWrite === false || ma.polygonOffset || mb.polygonOffset) continue;
       return where + "（" + nm(a.object) + "／" + nm(b.object) + "）"; }

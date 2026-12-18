@@ -161,7 +161,7 @@ function items(o, G){
   if (b.ts === "oa"){
     var np0 = cl(a * 4 * 1.03);
     L.push({t: "work", key: "oaPanel1124", name: pr + "置き床 OAフロア 置き敷きパネル 500角 H" + b.oh, q: a * 1.03, unit: "㎡", sp: F(a * 1.03, 1) + "㎡（切る分3%増し・約" + np0 + "枚）", pv: "OAフロアのパネル（500角・高さ" + b.oh + "）：約" + np0 + "枚"});
-    L.push({t: "work", key: "oaSheet1124", name: pr + "置き床 OAフロア 下地シート", q: a * 1.05, unit: "㎡", sp: F(a * 1.05, 1) + "㎡（5%増し）", pv: "下地シート：" + F(a * 1.05, 1) + "㎡"});
+    L.push({t: "work", key: "oaSheet1124", name: pr + "置き床 OAフロア 下地シート", q: a * 1.05, unit: "㎡", sp: F(a, 1) + "㎡ ＋5%＝" + F(a * 1.05, 1) + "㎡", pv: "下地シート：" + F(a * 1.05, 1) + "㎡"});
     if (b.kw === "stand"){ var ns = cl(g.per / 500); L.push({t: "work", key: "oaStand1124", name: pr + "置き床 OAフロア 壁際の補助脚", q: ns, unit: "個", sp: "壁ぎわ " + F(g.per / 1000, 1) + "m・500ごと ＝ " + ns + "個", pv: "壁際の補助脚：" + ns + "個"}); }
     return L;
   }
@@ -206,7 +206,7 @@ function items(o, G){
   var nSh = cl(a / 1.6562 * 1.05), two2 = b.b2 !== "none";
   var bd = function(k, tag){ var B = BD[k];
     if (k === "pb20"){ var nB = cl(a / 1.092 * 1.05); L.push({t: "work", key: "okiBan", name: pr + "置き床 下地 パーティクルボード20mm" + tag, q: nB, unit: "枚", sp: nB + "枚（600×1820・5%増し）", pv: "パーティクルボード20（600×1820）：" + nB + "枚"}); }
-    else L.push({t: "sheet", cat: B.cat, tk: B.t, name: pr + "置き床 下地 " + B.n + "mm" + tag, w: 910, l: 1820, n: nSh, sp: "床 " + F(a, 1) + "㎡（5%増し）", pv: B.n + "（3×6）：" + nSh + "枚"}); };
+    else L.push({t: "sheet", cat: B.cat, tk: B.t, name: pr + "置き床 下地 " + B.n + "mm" + tag, w: 910, l: 1820, n: nSh, sp: "床 " + F(a, 1) + "㎡ ＋5%", pv: B.n + "（3×6）：" + nSh + "枚"}); };
   bd(b.b1, two2 ? "（1枚目）" : ""); if (two2) bd(b.b2, "（2枚目）");
   return L;
 }

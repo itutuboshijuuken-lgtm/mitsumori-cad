@@ -99,6 +99,12 @@
     /* 試しの1手：明かりを1つ足す（戻すの控えを取ってから。指で置いた時と同じく pushUndo を通す） */
     akariTasu: function(x, y){ pushUndo(); S.lights = (S.lights || []).concat([{k: "down", x: x, y: y, act: "new", nid: "lmm" + Date.now().toString(36)}]); try { save(); } catch(e){} try { undoUi(); } catch(e){} return S.lights.length; },
     errors: function(){ return ERR.slice(); },
+    /* 画面：図面の点（mm）が画面のどこか（ロボットが部屋・壁を指で押す時に使う）。図面が見えていなければ null */
+    gamen: {
+      xy: function(x, y){ var sv = document.getElementById("k2Ov") || document.getElementById("k3Ov"); if (!sv) return null; var M = sv.getScreenCTM(); if (!M) return null; var r = sv.getBoundingClientRect(); if (r.width < 50) return null; return [M.a * x + M.c * y + M.e, M.b * x + M.d * y + M.f]; },
+      heya: function(){ return q(function(){ return (S.roomNames || []).map(function(r){ return {name: r.name, p: r.p}; }); }, []); },
+      kabe: function(){ return q(function(){ var P = pts(), L = []; P.forEach(function(p, i){ var n = P[(i + 1) % P.length]; L.push({name: "外壁" + (i + 1), p: [(p[0] + n[0]) / 2, (p[1] + n[1]) / 2]}); }); (S.parts2D || []).forEach(function(z, i){ L.push({name: "間仕切り" + (i + 1), p: [(z.x1 + z.x2) / 2, (z.y1 + z.y2) / 2]}); }); return L; }, []); }
+    },
     /* ［おかしい所を知らせる］（CAD-1196）：その時の家の記録・直前の5手（戻すの控え）・版・覚えているエラーを1つのファイルにして、
        iPhone の共有で Claude に渡す。受け取った Claude は node test/mimawari.mjs --ie <ファイル> でそのまま見回りにかけられる（説明を書かなくても同じ家で試せる） */
     okashii: function(){

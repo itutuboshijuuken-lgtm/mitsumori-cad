@@ -557,12 +557,12 @@ function calc00(){
         const labW388 = workP(labKey388);
         const matU388 = tk388 ? tkUnit379(tk388) : (WORK.find(x => x[0] === matKey388)[4] - WORK.find(x => x[0] === labKey388)[4]);
         const tb388 = `（${(a / 3.305785).toFixed(1)}坪）`;
-        rows.push({name: tk388 ? `${baseNm388}（材料：${tk388.name}）` : `${baseNm388}（材料）`, spec: tk388 ? `${fmt(a, 1)}㎡${tb388}（5%増し） × ${fmt(matU388)}円（定価${fmt(tk388.price)}円/㎡ × 掛率${fmt(tkRatePct379(tk388.maker), 1)}%・${tk388.maker}）` : `${fmt(a, 1)}㎡${tb388}（5%増し） × ${fmt(matU388)}円`, qty: "", cost: a * matU388 * 1.05, avg: !tk388, miss: !matU388, fix: tk388 ? {kind: "teika379", maker: tk388.maker} : {kind: "work", key: matKey388}, q: a});
-        rows.push({name: `${baseNm388}（張り手間）`, spec: `${fmt(a, 1)}㎡${tb388}（5%増し） × ${fmt(labW388.p)}円`, qty: "", cost: a * labW388.p * 1.05, avg: labW388.avg, miss: !labW388.p, fix: {kind: "work", key: labKey388}, q: a});
+        rows.push({name: tk388 ? `${baseNm388}（材料：${tk388.name}）` : `${baseNm388}（材料）`, spec: tk388 ? `${fmt(a, 1)}㎡${tb388} ＋5%＝${fmt(a * 1.05, 1)}㎡ × ${fmt(matU388)}円（定価${fmt(tk388.price)}円/㎡ × 掛率${fmt(tkRatePct379(tk388.maker), 1)}%・${tk388.maker}）` : `${fmt(a, 1)}㎡${tb388} ＋5%＝${fmt(a * 1.05, 1)}㎡ × ${fmt(matU388)}円`, qty: "", cost: a * matU388 * 1.05, avg: !tk388, miss: !matU388, fix: tk388 ? {kind: "teika379", maker: tk388.maker} : {kind: "work", key: matKey388}, q: a});
+        rows.push({name: `${baseNm388}（張り手間）`, spec: `${fmt(a, 1)}㎡${tb388} ＋5%＝${fmt(a * 1.05, 1)}㎡ × ${fmt(labW388.p)}円`, qty: "", cost: a * labW388.p * 1.05, avg: labW388.avg, miss: !labW388.p, fix: {kind: "work", key: labKey388}, q: a});
         return;
       }
     }
-    work(ty, baseNm388, a, "㎡", `${fmt(a, 1)}㎡（5%増し） × ${fmt(workP(ty).p)}円`); rows[rows.length - 1].cost *= 1.05;
+    work(ty, baseNm388, a, "㎡", `${fmt(a, 1)}㎡ ＋5%＝${fmt(a * 1.05, 1)}㎡ × ${fmt(workP(ty).p)}円`); rows[rows.length - 1].cost *= 1.05;
   }
   const atFloor = s => /室内ドア|クローゼット|玄関|勝手口|掃き出し/.test(s.cat) || (s.cat === "開口" && s.h >= 2000);
   let pm755 = false;   /* CAD-755：床の一部分の見切り材は1回だけ数える */
@@ -574,7 +574,8 @@ function calc00(){
     return e;
   }
   function zouPick936(kind){
-    if (!window.ZOU935) return null; const e = zouFloor936(), mk = e ? mk926(e.maker) : "noda";   /* CAD-939：床なし・データの無いメーカーはノダ（じゅうちゃんのノダの造作材 12/07） */
+    if (!window.ZOU935) return null;
+    if (!ZOU935.ready && !window.__zouAsk1197 && ZOU935.load){ window.__zouAsk1197 = 1; try { ZOU935.load(); } catch(e){} }   /* CAD-1197：見積を開いたのに造作材がまだ（開いて1.5秒の待ち）なら、すぐ読む（読めたら見積を描き直す＝483 の redraw） */ const e = zouFloor936(), mk = e ? mk926(e.maker) : "noda";   /* CAD-939：床なし・データの無いメーカーはノダ（じゅうちゃんのノダの造作材 12/07） */
     let z = ZOU935.pick(kind, mk, e);
     if (!(z && z.fam.length) && mk !== "noda"){ z = ZOU935.pick(kind, "noda", e); if (z && z.fam.length) z.kari = `・床（${e.maker}）の${kind === "habaki" ? "巾木" : "見切り"}のデータがまだ無いのでノダ` + z.kari; }
     return z && z.fam.length ? z : null;
@@ -646,7 +647,7 @@ function calc00(){
     lum("tenjo", "置き床 際根太", 36, 45, Array(Math.ceil(perim / 3900)).fill(4000), `36×45・壁ぎわ ${fmt(perim / 1000, 1)}m`, false);
     sheet("構造用合板", 12, "置き床 捨て貼り合板 12mm", 910, 1820, Math.ceil(a / 1.6562 * 1.05), `床 ${fmt(a, 1)}㎡`);
   }
-  function dan(key, name, a){ if (S[key] && a > 0){ const pr266 = danPrice266(key); rows.push({name: danName266(key, name), spec: `${fmt(a, 1)}㎡（5%増し） × ${fmt(pr266.p)}円`, qty: "", cost: pr266.p * a * 1.05, avg: pr266.avg, miss: !pr266.p, fix: {kind: "work", key}, q: a * 1.05}); } }   /* CAD-266: 厚さ・材料で単価と行名が変わる */
+  function dan(key, name, a){ if (S[key] && a > 0){ const pr266 = danPrice266(key); rows.push({name: danName266(key, name), spec: `${fmt(a, 1)}㎡ ＋5%＝${fmt(a * 1.05, 1)}㎡ × ${fmt(pr266.p)}円`, qty: "", cost: pr266.p * a * 1.05, avg: pr266.avg, miss: !pr266.p, fix: {kind: "work", key}, q: a * 1.05}); } }   /* CAD-266: 厚さ・材料で単価と行名が変わる */
   function crew(name, nin){ const np = workP("ninku"); rows.push({name, spec: `${fmt(nin.n, 1)}人工 × ${fmt(np.p)}円`, qty: "", cost: nin.n * np.p, avg: nin.avg || np.avg, fix: {kind: "work", key: nin.key}}); }
   function domaRows(L, W, dt, e, pre){
     const dc = domaCalc(L, W, dt, e);
@@ -1305,7 +1306,7 @@ if (ff === "tat"){ joistFrame(sc, 45, "床 高さ合わせ 根太（畳との厚
       if (hdr) grp("断熱材");
       if (sc.ff === "frame" || sc.ff === "new" || sc.ff === "oki") dan("danF", "断熱 床", sc.area);
       if (sc.fw === "board") dan("danW", "断熱 壁", sc.wallN);
-      if (w1034 && sc.wallN > 0){ const pr34 = danPrice266("danW"), a34 = sc.wallN; rows.push({name: danName266("danW", "断熱 壁") + "（入れ替え）", spec: `${fmt(a34, 1)}㎡（5%増し） × ${fmt(pr34.p)}円`, qty: "", cost: pr34.p * a34 * 1.05, avg: pr34.avg, miss: !pr34.p, fix: {kind: "work", key: "danW"}, q: a34 * 1.05}); }
+      if (w1034 && sc.wallN > 0){ const pr34 = danPrice266("danW"), a34 = sc.wallN; rows.push({name: danName266("danW", "断熱 壁") + "（入れ替え）", spec: `${fmt(a34, 1)}㎡ ＋5%＝${fmt(a34 * 1.05, 1)}㎡ × ${fmt(pr34.p)}円`, qty: "", cost: pr34.p * a34 * 1.05, avg: pr34.avg, miss: !pr34.p, fix: {kind: "work", key: "danW"}, q: a34 * 1.05}); }
       if (sc.fc === "board" || sc.fc === "frame") dan("danC", "断熱 天井", sc.ca || sc.area);
     };
     const scDemo = sc => {

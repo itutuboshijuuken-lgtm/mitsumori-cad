@@ -57,6 +57,8 @@ function mergeUpperFloor(b){
   S.tare = (S.tare || []).concat(cl(b.tare || []));
 }
 function calc(){
+  /* CAD-1197：何も描いていない現場（外形が無い）は、空の見積を返す（前は止まっていた。見回り 12/18） */
+  if (!S.edges || !S.edges.length) return {R: {W: 0, D: 0}, rows: [{grp: "ご注意"}, {name: "外形がまだ描かれていません", spec: "図面で家（工事する部屋）の外形を描くと、見積が出ます", qty: "", cost: 0, zoNote: true}], genka: 0, mitsu: 0, area: 0, tsubo: 0, nobe: 0, nobeT: 0, wallA: 0, roofA: 0, genEq: 0, genkaReal: 0, ouen: {T: 0, H: 0, diff: 0, wN: 0, wO: 0}, kara1197: true};
   /* ===== 段階1・心臓部一本化：calc（旧連鎖 blk30 → blk29 → blk28 → blk27 → 本体 を畳み込み） =====
      実行順は元の連鎖通り（外側→内側）：旧 blk30・blk29 は前段なし、旧 blk28 が around（S.colP の一時差し替え）、旧 blk27 は前段なし、本体。戻り値は全ラッパーが同じオブジェクト C をそのまま伝播し、後段で C.rows を書き換える形だったため、統合後も同じ順序で同じオブジェクトを書き換えて返す：後段は巻き戻し順＝旧 blk27（ご注意行を先頭へ）→ 差し替え復元 → 旧 blk29（内部の柱・基礎の行）→ 旧 blk30（筋交いの行）。
      around（旧 blk28）の包む範囲は元のまま厳密に守る：S.colP の差し替えが効くのは内側（旧 blk27 の後段＋本体）だけで、旧 blk29・blk30 の後段は差し替え復元の後に置く（元の連鎖でも blk29・blk30 の後段は復元後に走っていた）。例外時も finally で必ず元に戻し、本体が例外を投げた場合は後段を全て飛ばしてそのまま伝播する（元の連鎖と同じ）。

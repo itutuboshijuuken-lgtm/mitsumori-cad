@@ -656,7 +656,7 @@ function fxRows(work, sheet){
   if (areaM("demo") > 0){ const da = areaM("demo"), n = cnt("demo"); const sp = `${n}面（${fmt(da, 1)}㎡）`;
     work("kaitai", "壁の一部を剥がす 解体（室内図）", da, "㎡", sp);
     work("fxDemoBd", "壁ボード張替え（一部を剥がした所）", da, "㎡", sp);
-    if (S.danW) work("danW", "断熱 壁（一部を剥がした所）", da * 1.05, "㎡", `${fmt(da, 1)}㎡（5%増し）`); }
+    if (S.danW) work("danW", "断熱 壁（一部を剥がした所）", da * 1.05, "㎡", `${fmt(da, 1)}㎡ ＋5%`); }
   { const hs = (S.sashes || []).filter(s => s.hisashi > 0 && s.host && s.host.t === "e"); if (hs.length) work("fxHisashi", "庇（アルミ・材工）", hs.reduce((a, s) => a + (s.n || 1), 0), "か所", hs.map(s => `${fmt(s.w + 200)}×出${s.hisashi}`).join("、")); }
   if (areaM("board")) work("fxBoard", "板張り", areaM("board"), "㎡");
   if (areaM("tile")) work("fxTile", "タイル仕上げ", areaM("tile"), "㎡");
@@ -768,14 +768,14 @@ function fxRows(work, sheet){
     const F = D.fin; if (F.n && F.a > 0){ const sp = `${F.n}面（${fmt(F.a, 1)}㎡）`;
       work("kaitai", "既存壁 剥がし（解体・処分）", F.a, "㎡", sp);
       work("fxDemoBd", "壁ボード張替え（剥がした面）", F.a, "㎡", sp);
-      if ((S.hgDan || "in") === "in") work("danW", "断熱 壁（剥がした面）", F.a * 1.05, "㎡", `${fmt(F.a, 1)}㎡（5%増し）`);
+      if ((S.hgDan || "in") === "in") work("danW", "断熱 壁（剥がした面）", F.a * 1.05, "㎡", `${fmt(F.a, 1)}㎡ ＋5%`);
       if (S.hgShita === "yes") work("hgShita", "下地・間柱・柱の交換（剥がした面）", F.a, "㎡", sp);
       if (S.hgAri === "maybe") work("hgAri", "白蟻 防蟻処理・被害部の補修（予備）", F.a, "㎡", sp); }
     const U = D.sub; if (U.n && U.a > 0){ const sp = `${U.n}面（${fmt(U.a, 1)}㎡）`;
       work("kaitai", "既存壁 下地から解体（解体・処分）", U.a, "㎡", sp);
       work("hgShita", "下地・間柱・柱の交換（下地から解体の面）", U.a, "㎡", sp);
       work("fxDemoBd", "壁ボード張替え（下地から解体の面）", U.a, "㎡", sp);
-      if ((S.hgDan || "in") === "in") work("danW", "断熱 壁（下地から解体の面）", U.a * 1.05, "㎡", `${fmt(U.a, 1)}㎡（5%増し）`);
+      if ((S.hgDan || "in") === "in") work("danW", "断熱 壁（下地から解体の面）", U.a * 1.05, "㎡", `${fmt(U.a, 1)}㎡ ＋5%`);
       if (S.hgAri === "maybe") work("hgAri", "白蟻 防蟻処理・被害部の補修（予備）", U.a, "㎡", sp); }
     const R = D.rem; if (R.n && R.a > 0){ const sp = `${R.n}面（${fmt(R.a, 1)}㎡）`;
       work("kaitai", "既存壁 撤去（解体・処分）", R.a, "㎡", sp);

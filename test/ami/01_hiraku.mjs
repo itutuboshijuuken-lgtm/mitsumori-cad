@@ -29,6 +29,10 @@ export function ie(h, it, K, sotoOk) {
 export function kakureta(all, K, opt) {
   const kf = path.join(KIJUN, "kakureta.txt");
   const base = new Set(readT(kf).split("\n").map(s => s.trim()).filter(s => s && !s.startsWith("#")));
+  /* 見逃し帳の「kakureta|鍵」は、借金にも新しいにも数えない（外の道具がわざと投げている物など） */
+  /* 1行＝kakureta|部材｜関数｜エラー文｜理由｜日付（鍵の中にも｜があるので、前の3つが鍵） */
+  const mi = new Set(readT(path.join(path.dirname(KIJUN), "minogashi.txt")).split("\n").filter(s => s.startsWith("kakureta|")).map(s => s.slice(9).split("｜")).filter(p => p.length >= 4 && p[3].trim()).map(p => p.slice(0, 3).join("｜").trim()));
+  for (const k of [...all.keys()]) if (mi.has(k)) all.delete(k);
   let shakkin = 0;
   for (const [key, o] of all) {
     if (base.has(key)) shakkin++;

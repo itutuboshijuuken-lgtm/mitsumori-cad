@@ -20,6 +20,12 @@ export function mikata(a, mono, it, K) {
   /* E9 カタログの品の値段＝定価×掛率 */
   R.forEach(r => {
     const s = r.spec.replace(/\s+/g, "");
+    /* 新しい書き方（CAD-1197）：「11.5㎡ ＋5%＝12.1㎡ × 5,962円（定価10,840円/㎡ × 掛率55%」 */
+    const m0 = s.match(/＝([\d,]+(?:\.\d+)?)㎡×([\d,]+)円（定価([\d,]+)円(?:\/[^×）]{0,6})?×掛率(\d+(?:\.\d+)?)%/);
+    if (m0) { const q0 = num(m0[1]), u0 = num(m0[2]), t0 = num(m0[3]), r0 = +m0[4];
+      if (Math.abs(t0 * r0 / 100 - u0) > 1.01) K.add(AMI, "shiraseru", "E9t|" + f + "|" + r.name, `単価が定価×掛率と合わない：${r.name}（定価${m0[3]}円×${r0}%＝${Math.round(t0 * r0 / 100).toLocaleString("ja-JP")}円なのに ${m0[2]}円）`, ie);
+      else if (Math.abs(q0 * u0 - r.genka) > Math.max(2, r.genka * 0.012)) K.add(AMI, "kiroku", "E9q|" + f + "|" + r.name, `金額が数量×単価と合わない：${r.name}（${m0[1]}㎡×${m0[2]}円＝${Math.round(q0 * u0).toLocaleString("ja-JP")}円・行は ${Math.round(r.genka).toLocaleString("ja-JP")}円）`, ie);
+      return; }
     const m1 = s.match(/([\d,]+(?:\.\d+)?)(㎡|m|本|枚|個|か所|台|箱|ケース|セット)?[^×]{0,14}×([\d,]+)円（定価([\d,]+)円(?:\/[^×）]{0,6})?×掛率(\d+(?:\.\d+)?)%/);
     if (m1) {
       const teika = num(m1[4]), rate = +m1[5], tanka = num(m1[3]), qty = num(m1[1]);
@@ -42,7 +48,7 @@ export function mikata(a, mono, it, K) {
   if (mono && !mono.err) {
     const kazu = re => R.filter(r => re.test(r.name)).reduce((s2, r) => s2 + (num((String(r.qty).match(/[\d.]+/) || [0])[0]) || 0), 0);
     const rf = mono.mode === "rf", tsukuru = o => !rf || !/^(keep|remove)$/.test(o.st || o.act || "new");
-    const nd = mono.tategu.filter(o => /室内ドア/.test(o.cat) && tsukuru(o)).length, ed = R.filter(r => /^室内 ?ドア|引戸|引き戸|片開き|親子ドア|折れ戸/.test(r.name) && !/玄関|勝手口|取付手間|見切り|クローゼット|収納|窓枠/.test(r.name)).reduce((s2, r) => s2 + (num((String(r.qty).match(/[\d.]+/) || [0])[0]) || 0), 0);
+    const nd = mono.tategu.filter(o => /室内ドア/.test(o.cat) && tsukuru(o)).length, ed = R.filter(r => /^室内 ?ドア|引戸|引き戸|片開き|親子ドア|折れ戸/.test(r.name) && !/玄関|勝手口|取付手間|見切り|クローゼット|収納|窓枠/.test(r.name)).reduce((s2, r) => s2 + (num((String(r.qty).match(/[\d.]+/) || [0])[0]) || (+r.genka > 0 ? 1 : 0)), 0);   /* カタログの商品の行（数量の欄が空）は1台 */
     if (nd !== ed) K.add(AMI, "kiroku", "E8d|" + f, `図面の室内ドア ${nd}か所・見積の室内ドア ${ed}台（図面にあるのに見積に無い／見積にあるのに図面に無い）`, ie);
   }
   /* E11 翔伍の正解（ie/<家>.seikai.txt：名前の一部｜数量｜ゆるし%） */

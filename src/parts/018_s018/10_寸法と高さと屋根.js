@@ -18,7 +18,7 @@ function solve(){
     S.edges[a].v = need; S.edges[a].auto = unset.length === 1;
   });
 }
-function pts(){ let x = S.po ? +S.po[0] || 0 : 0, y = S.po ? +S.po[1] || 0 : 0; const p = [[x, y]];   /* CAD-477：S.po＝この階の外形の始点（2階の外形を1階とずらして持つ時だけ。無ければ0,0） */ S.edges.forEach(e => { if (e.d === "R") x += e.v; if (e.d === "L") x -= e.v; if (e.d === "D") y += e.v; if (e.d === "U") y -= e.v; if (e.d === "A"){ x += +e.dx || 0; y += +e.dy || 0; } p.push([x, y]); }); p.pop(); return p; }
+function pts(){ let x = S.po ? +S.po[0] || 0 : 0, y = S.po ? +S.po[1] || 0 : 0; const p = [[x, y]];   /* CAD-477：S.po＝この階の外形の始点（2階の外形を1階とずらして持つ時だけ。無ければ0,0） */ (S.edges || []).forEach(e =>   /* CAD-1197：何も描いていない現場（edges が無い）で止まらない */ { if (e.d === "R") x += e.v; if (e.d === "L") x -= e.v; if (e.d === "D") y += e.v; if (e.d === "U") y -= e.v; if (e.d === "A"){ x += +e.dx || 0; y += +e.dy || 0; } p.push([x, y]); }); p.pop(); return p; }
 function bbox(){ const p = pts(), xs = p.map(q => q[0]), ys = p.map(q => q[1]); return {x0: Math.min(...xs), x1: Math.max(...xs), y0: Math.min(...ys), y1: Math.max(...ys), w: Math.max(...xs) - Math.min(...xs), h: Math.max(...ys) - Math.min(...ys)}; }
 function areaMM(){ const p = pts(); let a = 0; p.forEach((q, i) => { const r = p[(i + 1) % p.length]; a += q[0] * r[1] - r[0] * q[1]; }); return Math.abs(a) / 2; }
 const isRect = () => S.edges && S.edges.length === 4;

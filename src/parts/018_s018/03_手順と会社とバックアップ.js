@@ -96,7 +96,7 @@ HB.__sy = HB.__sy || {}; if (step !== n) HB.__sy[step] = window.scrollY;
         if (HB.__fixFlow) HB.__fixFlow();   /* 旧 fixFlow()（blk50 の局所関数。HB 経由で呼ぶ） */
       }
     } catch(err){}
-  try { HB.__planConfirm137(); } catch(e){}   /* 旧 blk65（g137）後段：レイアウト確定後にもう1回 drawPlan を引き直す */
+  try { if (typeof HB.__planConfirm137 === "function") HB.__planConfirm137(); } catch(e){}   /* CAD-1197：開いた直後はまだ無い（085 で作る）。無い時は呼ばない */   /* 旧 blk65（g137）後段：レイアウト確定後にもう1回 drawPlan を引き直す */
   })(n);
   if (HB.__goPost188) HB.__goPost188(n);
   return __rGo188;

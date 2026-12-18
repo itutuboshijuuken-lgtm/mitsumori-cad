@@ -77,7 +77,8 @@ export function mikata(L0, it, K, opt = {}) {
   if (L0.err) { K.add(AMI, "shiraseru", "kamierr|" + f + "|" + L0.err.replace(/\d+/g, "#").slice(0, 80), `図面集が開かない（エラー：${L0.err}）`, ie); return; }
   const L = Array.isArray(L0) ? L0 : L0.L;
   if (L0.herr) K.add(AMI, "kiroku", "hakaru|" + f, "紙の中を測れなかった：" + L0.herr, ie);
-  /* K2 まだ描けません */
+  /* K2 まだ描けません（何も描いていない家は、全部「まだ描けません」が正しい） */
+  if (L.length && L.every(s => !s.ok)) return;
   L.filter(s => !s.ok).forEach(s => K.add(AMI, "shiraseru", "K2|" + f + "|" + s.no, `${s.no} ${s.name} が「まだ描けません」`, ie));
   /* K1 紙の一覧 */
   const old = KJ.yomu(f, "kami");

@@ -35,7 +35,15 @@
     R.forEach(function(e){ if (have[e.id] || have[e.maker + "|" + e.hb]) return; have[e.id] = have[e.maker + "|" + e.hb] = 1; TEIKA388.push(e); n++; });
     return n;
   }
-  try { var c = JSON.parse(localStorage.getItem(KEY) || "null"); if (c && Array.isArray(c.rows)){ rows = c.rows; add(rows); } } catch(e){}
+  /* CAD-1197：カタログの控えは IndexedDB（大きい入れ物）に。localStorage（約5MB）に入れていたら造作材だけで いっぱい（約5M字）になり、
+     現場の保存まで書けなくなっていた（見回り 12/18：QuotaExceededError）。前の控えは localStorage から消して空ける */
+  var KV1197 = (function(){ var dbp = null; function db(){ return dbp || (dbp = new Promise(function(ok, ng){ try { var r = indexedDB.open("mitsumori-cache", 1); r.onupgradeneeded = function(){ r.result.createObjectStore("kv"); }; r.onsuccess = function(){ ok(r.result); }; r.onerror = function(){ ng(r.error); }; } catch(e){ ng(e); } })); }
+    return { get: function(k){ return db().then(function(d){ return new Promise(function(ok){ try { var t = d.transaction("kv").objectStore("kv").get(k); t.onsuccess = function(){ ok(t.result || null); }; t.onerror = function(){ ok(null); }; } catch(e){ ok(null); } }); }).catch(function(){ return null; }); },
+      set: function(k, v){ return db().then(function(d){ return new Promise(function(ok){ try { var tx = d.transaction("kv", "readwrite"); tx.objectStore("kv").put(v, k); tx.oncomplete = function(){ ok(true); }; tx.onerror = function(){ ok(false); }; } catch(e){ ok(false); } }); }).catch(function(){ return false; }); } };
+  })();
+  function oldLS1197(k){ var c = null; try { var s = localStorage.getItem(k); if (s){ c = JSON.parse(s); localStorage.removeItem(k); } } catch(e){ try { localStorage.removeItem(k); } catch(x){} } return c; }
+  (function(){ var use = function(c){ if (c && Array.isArray(c.rows) && c.rows.length && !rows.length){ rows = c.rows; add(rows); } };
+    var o = oldLS1197(KEY); if (o){ use(o); KV1197.set(KEY, o); } else KV1197.get(KEY).then(use); })();
   function load(){
     get(base() + "index.json").then(function(I){
       var E = (Array.isArray(I) ? I : []).filter(function(e){ return e && e.group === "フローリング" && e.file; });
@@ -46,7 +54,7 @@
         R = R.concat(rows.filter(function(r){ return miss[r.maker]; }));   /* 読めなかったメーカーは前の控え */
         if (!R.length) return;
         rows = R; add(R);
-        try { localStorage.setItem(KEY, JSON.stringify({ at: Date.now(), rows: R })); } catch(e){}
+        KV1197.set(KEY, { at: Date.now(), rows: R });
       });
     }).catch(function(){});
   }

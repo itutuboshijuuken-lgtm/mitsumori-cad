@@ -21,7 +21,8 @@ function kansatsu() {
     const L = lab(e);
     out.b.push({ L, id: e.id || "", x: Math.round(cx), y: Math.round(cy), w: Math.round(r.width), h: Math.round(r.height) });
     if (e.scrollWidth > e.clientWidth + 2 && cs.overflow !== "visible" && (e.innerText || "").trim()) out.g5.push(L);
-    if (r.right > vw + 1 || r.bottom > vh + 1) out.g5.push(L + "（画面の外にはみ出し）");
+    const kaiten = (() => { let q = e.parentElement; while (q && q !== document.body) { const c = getComputedStyle(q); if (/(auto|scroll)/.test(c.overflowY + c.overflowX) && (q.scrollHeight > q.clientHeight + 2 || q.scrollWidth > q.clientWidth + 2)) return true; q = q.parentElement; } return false; })();
+    if ((r.right > vw + 1 || r.bottom > vh + 1) && !kaiten) out.g5.push(L + "（画面の外にはみ出し）");   /* 指で動かせる一覧の中は、はみ出してよい */
     if (r.width < 40 && r.height < 40) out.g7++;
     const par = e.parentElement; if (par && L) { const k = par; const m = seenPar.get(k) || new Map(); m.set(L, (m.get(L) || 0) + 1); seenPar.set(k, m); }
   });
@@ -56,12 +57,20 @@ async function shizuka(p) { await sleep(250); await p.evaluate(() => new Promise
 
 export async function zumen(h) { return h.page.evaluate(fn => (0, eval)("(" + fn + ")")(), zumenS); }
 /* ロボット：見えているボタンを押して回る（深さ3まで）。押すたびに画面の決まりを見る。元に戻すのは開き直し */
-export async function robot(h, it, K, { maxKai = 150, made = Date.now() + 4 * 60000, botan }) {
+export async function robot(h, it, K, opt = {}) {
+  const { maxKai = 150, made = Date.now() + 4 * 60000, botan = new Set(), fukasa = 3 } = opt;
   const p = h.page, ie = it.name, visited = new Set(), queue = [[]];
   let kai = 0; const e0 = { perr: h.perr.length, kak: h.nKakureta };
   const reset = async () => { await p.reload({ waitUntil: "load" }); await p.waitForFunction(() => window.MIMAWARI && typeof calc === "function", null, { timeout: 60000 }); await sleep(1800); };
   const tap = async b => { try { await p.touchscreen.tap(b.x, b.y); } catch (e) { await p.mouse.click(b.x, b.y).catch(() => {}); } await shizuka(p); };
-  const replay = async path0 => { for (const L of path0) { const o = await look(p); const b = o.b.find(x => (x.L || x.id) === L); if (!b) return false; await tap(b); } return true; };
+  const zuTe = async () => { const L = await p.evaluate(() => { const g = MIMAWARI.gamen; if (!g) return []; return g.heya().map(r => Object.assign({ k: "部屋" }, r)).concat(g.kabe().map(r => Object.assign({ k: "壁" }, r))).map(r => { const xy = g.xy(r.p[0], r.p[1]); return xy ? { L: r.k + "：" + r.name, x: Math.round(xy[0]), y: Math.round(xy[1]), w: 1, h: 1, id: "" } : null; }).filter(r => r && r.x > 0 && r.y > 60 && r.x < innerWidth && r.y < innerHeight - 90); }).catch(() => []); return L; };
+  const replay = async path0 => { for (const L of path0) { const o = await look(p); let b = o.b.find(x => (x.L || x.id) === L); if (!b && /^(部屋|壁)：/.test(L)) b = (await zuTe()).find(x => x.L === L); if (!b) return false; await tap(b); } return true; };
+  const mitsuCheck = async where => {
+    const e = await p.evaluate(() => { try { const M = MIMAWARI.mitsumori(); const bad = M.rows.filter(r => /NaN|undefined|\[object|Infinity/.test(r.name + r.spec + r.qty) || !isFinite(+r.genka) || +r.genka < 0).slice(0, 2).map(r => (r.name || "（名前なし）") + "：" + String(r.qty) + " " + Math.round(+r.genka)); return { n: M.rows.length, bad, mitsu: M.mitsu, ok: isFinite(+M.mitsu) }; } catch (x) { return { err: String((x && x.message) || x).slice(0, 120) }; } }).catch(() => null);
+    if (!e) return;
+    if (e.err) K.add(AMI, "shiraseru", "G0|" + e.err.replace(/\d+/g, "#").slice(0, 60), `押したら見積が数えられなくなった（${where}）：${e.err}`, ie, "G0|" + e.err.replace(/\d+/g, "#").slice(0, 60));
+    else if (e.bad.length || !e.ok) K.add(AMI, "shiraseru", "G0b|" + (e.bad[0] || "合計").replace(/[\d.-]+/g, "#").slice(0, 50), `押したら見積におかしな値（${where}）：${e.bad.join("／") || "合計が数でない"}`, ie, "G0b|" + (e.bad[0] || "合計").replace(/[\d.-]+/g, "#").slice(0, 50));
+  };
   const check = async (o, where) => {
     o.g2.forEach(s => K.add(AMI, "shiraseru", "G2|" + s.replace(/\d+/g, "#").slice(0, 30), `画面に「undefined・NaN・null」が出た（${where}）：${s}`, ie, "G2|" + s.replace(/\d+/g, "#").slice(0, 30)));
     o.g9.forEach(s => K.add(AMI, "kiroku", "G9|" + s.split("（")[0], `画面にアプリの中の名前が出た（${where}）：${s}`, ie, "G9|" + s.split("（")[0]));
@@ -76,7 +85,7 @@ export async function robot(h, it, K, { maxKai = 150, made = Date.now() + 4 * 60
     const where0 = path0.length ? path0.join(" → ") : "最初の画面";
     o.b.forEach(b => botan.add([where0.slice(0, 60), b.L || "（字なし）", b.id, b.w + "×" + b.h].join("\t")));
     await check(o, where0);
-    const cand = o.b.filter(b => !OSANAI.test((b.L || "") + " " + b.id));
+    const cand = o.b.filter(b => !OSANAI.test((b.L || "") + " " + b.id)).concat(path0.length === 0 ? await zuTe() : []);
     for (const b of cand) {
       if (kai >= maxKai || Date.now() >= made) break;
       const key = path0.concat([b.L || b.id]).join(" → ");
@@ -86,7 +95,8 @@ export async function robot(h, it, K, { maxKai = 150, made = Date.now() + 4 * 60
       await tap(b);
       const o2 = await look(p);
       await check(o2, key);
-      if (o2.sig !== before && path0.length < 2) queue.push(path0.concat([b.L || b.id]));
+      if (opt.mitsu !== false) await mitsuCheck(key);
+      if (o2.sig !== before && path0.length < fukasa - 1) queue.push(path0.concat([b.L || b.id]));
       if (o2.sig !== before) { await reset(); if (!(await replay(path0))) break; }
     }
   }

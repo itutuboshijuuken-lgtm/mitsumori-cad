@@ -844,7 +844,7 @@ function danPrice266(key){
   const w = workP(key), c84 = danCat1184(key);
   if (c84 && w.avg){   /* 選んだ商品の設計価格×掛率（施工込みの物は掛率なし）。比例の基準がある物は今の厚さで比例 */
     const unit = c84[2] || "坪", useR = c84[3] !== false, base = +c84[4] || 0, mk = /^アクリア/.test(c84[0]) ? "旭ファイバーグラス" : /ニチアス/.test(c84[0]) ? "ニチアス" : /カネライト|スタイロ/.test(c84[0]) ? "カネカ" : "";
-    let r = 100; if (useR){ r = 65; try { r = +tkRatePct379(mk, "断熱材") || 65; } catch(e){} }
+    let r = 100; if (useR){ r = 65; if (typeof tkRatePct379 === "function") try { r = +tkRatePct379(mk, "断熱材") || 65; } catch(e){} }   /* CAD-1197：tkRatePct379 は後ろの部材（248）にあるので、開いた直後は無い。エラーにしない */
     let p = (unit === "坪" ? c84[1] / 3.3058 : c84[1]) * r / 100; if (base > 0){ const t = danT266(key); if (t > 0) p = p * t / base; }
     return {p: Math.round(p / 10) * 10, avg: !!/目安/.test(c84[0]), cat1184: c84[0]}; }
   if (!w.avg || !danActive266()) return w;
