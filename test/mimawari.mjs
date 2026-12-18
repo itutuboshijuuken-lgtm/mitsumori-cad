@@ -20,6 +20,7 @@ import * as A2b from "./ami/02b_kimari.mjs";
 import * as A4 from "./ami/04_rittai.mjs";
 import * as A5 from "./ami/05_kata.mjs";
 import * as A6 from "./ami/06_gamen.mjs";
+import * as A7 from "./ami/07_e.mjs";
 import { dataDir } from "./lib/kiso.mjs";
 
 const argv = process.argv.slice(2);
@@ -132,6 +133,18 @@ if (!only && !has("--kata-nashi")) {
     const rr = await Promise.all(kz); kataMemo.push(`くじの家 ${rr.reduce((a2, r) => a2 + r.n, 0)}軒（種 ${seed0}〜）・だめ ${rr.reduce((a2, r) => a2 + r.dame, 0)}`); }
   jikan.push(`台本の家 ${Math.round((Date.now() - tk) / 1000)}秒`);
   kataMemo.forEach(t => K.note(t));
+}
+/* 毎晩：前後の絵のアルバム（確認の家の紙と立体。変わった絵だけ「前｜後」） */
+if ((ALL || has("--e")) && !KIJUN && !only) {
+  const te = Date.now();
+  try {
+    if (fs.existsSync(A7.E)) { fs.rmSync(A7.MAE, { recursive: true, force: true }); fs.renameSync(A7.E, A7.MAE); fs.rmSync(path.join(A7.MAE, "kawari"), { recursive: true, force: true }); }
+    const it = ieList().find(x => x.key === "kakunin"); const names = await A7.toru(browser, S.base, ieRecord(it));
+    const kw = await A7.kuraberu(browser, names);
+    if (kw.length) K.add("絵", "kiroku", "e|" + kw.map(x => x.f).join(","), `前の晩から変わった絵 ${kw.length}枚：${kw.slice(0, 8).map(x => x.f.replace(/\.jpg$/, "") + `（${x.pct}%）`).join("・")}${kw.length > 8 ? "ほか" : ""}（枝 mimawari の e/kawari に「前｜今」の絵）`);
+    else K.note(`絵：${names.length}枚 撮った。前の晩から変わった絵は無い`);
+  } catch (e) { K.add("絵", "kiroku", "e|err", "絵が撮れない：" + String(e.message).split("\n")[0].slice(0, 120)); }
+  jikan.push(`絵 ${Math.round((Date.now() - te) / 1000)}秒`);
 }
 await browser.close(); await S.close();
 /* 毎晩：WebKit と 配る形 */

@@ -61156,7 +61156,7 @@ body #st2 #zRow button:is(#zUndoBtn,#zRedoBtn):disabled{opacity:.6}
     var hD = (cust ? "" : E("price", "tanka", "単価表")) + (won && !cust ? E("shitae", "kaku", "下絵（図面の写真をなぞる）") + E("redraw", "redraw", "描き直す（外形から）") : "") + (document.getElementById("proMenuBtn") ? E("pro", "pro", "有料版のご案内") : "")
       + (document.getElementById("bkMenuOut") ? E("bkout", "", "バックアップ保存") + E("bkin", "", "バックアップを読み込む") : "")
       + (document.getElementById("mic459") ? E("mic", "", "🎤 声で操作") : "")
-      + (won ? E("tut802", "", "使い方を見る") : "") + (won ? "" /* CAD-798：古い描き方へ行くボタンは出さない（翔伍 11/29「まだ行き来する意味ある？」）。仕組みは残す */ : E("new", "redraw", "新しい図面にする") + E("tut", "", "練習をもう一度") + (document.getElementById("radSetBtn381") ? E("rad", "", "円メニューの登録") : ""));
+      + (won ? E("tut802", "", "使い方を見る") : "") + (window.MIMAWARI && MIMAWARI.okashii ? E("okashii", "", "おかしい所を知らせる") : "")   /* CAD-1196：見回りの［おかしい］（その時の家と直前の手順を1つのファイルに） */ + (won ? "" /* CAD-798：古い描き方へ行くボタンは出さない（翔伍 11/29「まだ行き来する意味ある？」）。仕組みは残す */ : E("new", "redraw", "新しい図面にする") + E("tut", "", "練習をもう一度") + (document.getElementById("radSetBtn381") ? E("rad", "", "円メニューの登録") : ""));
     var pinBar = !window.PIN855 || !won ? "" : (PE ? '<div class="pin855bar on"><span>押すと、図面の上の列に出す／外す（' + PIN855.MAX + 'つまで）</span><button type="button" data-a="pinDone">完了</button></div>'
       : '<div class="pin855bar"><button type="button" data-a="pinEdit">図面の上に出す物を選ぶ</button></div>');
     M798.innerHTML = '<div class="m798sc">' + pinBar
@@ -61204,6 +61204,7 @@ body #st2 #zRow button:is(#zUndoBtn,#zRedoBtn):disabled{opacity:.6}
       else if (a === "money"){ if (window.MK815) MK815.open(); }   /* CAD-807：単価表が出たら新しい単価表に切り替わる（下の見張り） */
       else if (a === "pro") over798(function(){ press798("proMenuBtn"); });
       else if (a === "mic") press798("mic459"); else if (a === "bkout") press798("bkMenuOut"); else if (a === "bkin") press798("bkMenuIn");
+      else if (a === "okashii"){ if (window.MIMAWARI && MIMAWARI.okashii) MIMAWARI.okashii(); }
       else if (a === "tut802"){ try { localStorage.removeItem("gosei-tut802"); } catch(x){} window.TUT802.start(); } else if (a === "new"){ if (window.FAB763) FAB763.goNew(); } else if (a === "tut") press798("tutAgainBtn"); else if (a === "rad") press798("radSetBtn381");
     } catch(x){ try { console.warn("[CAD-798] メニュー", x); } catch(y){} }
   }
@@ -69433,7 +69434,7 @@ window.AREA816 = { get: function(){
 <script id="upd855">
 /* CAD-855：新しい版へ自動で切り替える。公開のたびに、この番号と version.json の番号をそろえる */
 (function(){
-  var V = "CAD-1195", K = "cadUpd855";
+  var V = "CAD-1196", K = "cadUpd855";
   window.APP_VER = V;
   function num(v){ var m = String(v || "").match(/(\d+)/); return m ? +m[1] : 0; }
   function go(v){ try { if (typeof save === "function") save(); } catch(e){} try { sessionStorage.setItem(K, v); } catch(e){} var c = ""; try { c = new URLSearchParams(location.search).get("cat") || ""; } catch(e){} location.replace(location.pathname + "?v=" + encodeURIComponent(v) + (c ? "&cat=" + encodeURIComponent(c) : "") + location.hash); }
@@ -79566,7 +79567,26 @@ window.FP1162 = { open: open, state: function(){ if (!ST) return null; var r = r
     susumeru: function(){ var b = document.getElementById("redoBtn"); if (!b || b.disabled) return false; b.click(); return true; },
     /* 試しの1手：明かりを1つ足す（戻すの控えを取ってから。指で置いた時と同じく pushUndo を通す） */
     akariTasu: function(x, y){ pushUndo(); S.lights = (S.lights || []).concat([{k: "down", x: x, y: y, act: "new", nid: "lmm" + Date.now().toString(36)}]); try { save(); } catch(e){} try { undoUi(); } catch(e){} return S.lights.length; },
-    errors: function(){ return ERR.slice(); }
+    errors: function(){ return ERR.slice(); },
+    /* ［おかしい所を知らせる］（CAD-1196）：その時の家の記録・直前の5手（戻すの控え）・版・覚えているエラーを1つのファイルにして、
+       iPhone の共有で Claude に渡す。受け取った Claude は node test/mimawari.mjs --ie <ファイル> でそのまま見回りにかけられる（説明を書かなくても同じ家で試せる） */
+    okashii: function(){
+      var memo = "";
+      try { memo = window.prompt("どこがおかしい？（書かなくても大丈夫です）", "") || ""; } catch(e){}
+      var d = new Date(), z = function(n){ return ("0" + n).slice(-2); };
+      var rep = {kind: "見積即答CAD おかしい報告", v: 1, toki: d.toISOString(), memo: memo,
+        ban: q(function(){ return window.APP_VER || ""; }, ""),
+        gamen: {w: innerWidth, h: innerHeight, ua: navigator.userAgent.slice(0, 160)},
+        kiroku: q(function(){ return JSON.parse(JSON.stringify(S)); }, null),
+        tejun: q(function(){ return undoStack.slice(-5); }, []),
+        errors: ERR.slice(-20)};
+      var name = "okashii-houkoku-" + d.getFullYear() + z(d.getMonth() + 1) + z(d.getDate()) + "-" + z(d.getHours()) + z(d.getMinutes()) + ".json";
+      var blob = new Blob([JSON.stringify(rep)], {type: "application/json"}), file = null;
+      try { file = new File([blob], name, {type: "application/json"}); } catch(e){}
+      var dl = function(){ var a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = name; document.body.appendChild(a); a.click(); setTimeout(function(){ try { URL.revokeObjectURL(a.href); a.remove(); } catch(e){} }, 4000); };
+      try { if (file && navigator.canShare && navigator.canShare({files: [file]})) { navigator.share({files: [file], title: "おかしい所", text: memo || "見積即答CAD のおかしい所"}).catch(function(){}); return name; } } catch(e){}
+      dl(); return name;
+    }
   };
 })();
 </script>

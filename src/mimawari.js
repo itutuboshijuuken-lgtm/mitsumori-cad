@@ -98,6 +98,25 @@
     susumeru: function(){ var b = document.getElementById("redoBtn"); if (!b || b.disabled) return false; b.click(); return true; },
     /* 試しの1手：明かりを1つ足す（戻すの控えを取ってから。指で置いた時と同じく pushUndo を通す） */
     akariTasu: function(x, y){ pushUndo(); S.lights = (S.lights || []).concat([{k: "down", x: x, y: y, act: "new", nid: "lmm" + Date.now().toString(36)}]); try { save(); } catch(e){} try { undoUi(); } catch(e){} return S.lights.length; },
-    errors: function(){ return ERR.slice(); }
+    errors: function(){ return ERR.slice(); },
+    /* ［おかしい所を知らせる］（CAD-1196）：その時の家の記録・直前の5手（戻すの控え）・版・覚えているエラーを1つのファイルにして、
+       iPhone の共有で Claude に渡す。受け取った Claude は node test/mimawari.mjs --ie <ファイル> でそのまま見回りにかけられる（説明を書かなくても同じ家で試せる） */
+    okashii: function(){
+      var memo = "";
+      try { memo = window.prompt("どこがおかしい？（書かなくても大丈夫です）", "") || ""; } catch(e){}
+      var d = new Date(), z = function(n){ return ("0" + n).slice(-2); };
+      var rep = {kind: "見積即答CAD おかしい報告", v: 1, toki: d.toISOString(), memo: memo,
+        ban: q(function(){ return window.APP_VER || ""; }, ""),
+        gamen: {w: innerWidth, h: innerHeight, ua: navigator.userAgent.slice(0, 160)},
+        kiroku: q(function(){ return JSON.parse(JSON.stringify(S)); }, null),
+        tejun: q(function(){ return undoStack.slice(-5); }, []),
+        errors: ERR.slice(-20)};
+      var name = "okashii-houkoku-" + d.getFullYear() + z(d.getMonth() + 1) + z(d.getDate()) + "-" + z(d.getHours()) + z(d.getMinutes()) + ".json";
+      var blob = new Blob([JSON.stringify(rep)], {type: "application/json"}), file = null;
+      try { file = new File([blob], name, {type: "application/json"}); } catch(e){}
+      var dl = function(){ var a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = name; document.body.appendChild(a); a.click(); setTimeout(function(){ try { URL.revokeObjectURL(a.href); a.remove(); } catch(e){} }, 4000); };
+      try { if (file && navigator.canShare && navigator.canShare({files: [file]})) { navigator.share({files: [file], title: "おかしい所", text: memo || "見積即答CAD のおかしい所"}).catch(function(){}); return name; } } catch(e){}
+      dl(); return name;
+    }
   };
 })();

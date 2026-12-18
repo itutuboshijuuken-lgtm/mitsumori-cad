@@ -80,7 +80,7 @@
     var hD = (cust ? "" : E("price", "tanka", "単価表")) + (won && !cust ? E("shitae", "kaku", "下絵（図面の写真をなぞる）") + E("redraw", "redraw", "描き直す（外形から）") : "") + (document.getElementById("proMenuBtn") ? E("pro", "pro", "有料版のご案内") : "")
       + (document.getElementById("bkMenuOut") ? E("bkout", "", "バックアップ保存") + E("bkin", "", "バックアップを読み込む") : "")
       + (document.getElementById("mic459") ? E("mic", "", "🎤 声で操作") : "")
-      + (won ? E("tut802", "", "使い方を見る") : "") + (won ? "" /* CAD-798：古い描き方へ行くボタンは出さない（翔伍 11/29「まだ行き来する意味ある？」）。仕組みは残す */ : E("new", "redraw", "新しい図面にする") + E("tut", "", "練習をもう一度") + (document.getElementById("radSetBtn381") ? E("rad", "", "円メニューの登録") : ""));
+      + (won ? E("tut802", "", "使い方を見る") : "") + (window.MIMAWARI && MIMAWARI.okashii ? E("okashii", "", "おかしい所を知らせる") : "")   /* CAD-1196：見回りの［おかしい］（その時の家と直前の手順を1つのファイルに） */ + (won ? "" /* CAD-798：古い描き方へ行くボタンは出さない（翔伍 11/29「まだ行き来する意味ある？」）。仕組みは残す */ : E("new", "redraw", "新しい図面にする") + E("tut", "", "練習をもう一度") + (document.getElementById("radSetBtn381") ? E("rad", "", "円メニューの登録") : ""));
     var pinBar = !window.PIN855 || !won ? "" : (PE ? '<div class="pin855bar on"><span>押すと、図面の上の列に出す／外す（' + PIN855.MAX + 'つまで）</span><button type="button" data-a="pinDone">完了</button></div>'
       : '<div class="pin855bar"><button type="button" data-a="pinEdit">図面の上に出す物を選ぶ</button></div>');
     M798.innerHTML = '<div class="m798sc">' + pinBar
@@ -128,6 +128,7 @@
       else if (a === "money"){ if (window.MK815) MK815.open(); }   /* CAD-807：単価表が出たら新しい単価表に切り替わる（下の見張り） */
       else if (a === "pro") over798(function(){ press798("proMenuBtn"); });
       else if (a === "mic") press798("mic459"); else if (a === "bkout") press798("bkMenuOut"); else if (a === "bkin") press798("bkMenuIn");
+      else if (a === "okashii"){ if (window.MIMAWARI && MIMAWARI.okashii) MIMAWARI.okashii(); }
       else if (a === "tut802"){ try { localStorage.removeItem("gosei-tut802"); } catch(x){} window.TUT802.start(); } else if (a === "new"){ if (window.FAB763) FAB763.goNew(); } else if (a === "tut") press798("tutAgainBtn"); else if (a === "rad") press798("radSetBtn381");
     } catch(x){ try { console.warn("[CAD-798] メニュー", x); } catch(y){} }
   }

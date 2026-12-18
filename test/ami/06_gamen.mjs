@@ -6,7 +6,7 @@ import * as KJ from "../lib/kijun.mjs";
 
 const AMI = "画面";
 /* 押さない物（消す・外へ送る・お金・写真・マイク…） */
-const OSANAI = /消す|削除|消去|クラウド|ログイン|サインイン|共有|送る|LINE|印刷|PDF|ダウンロード|書き出|読み込|写真|カメラ|マイク|声で|購入|課金|料金|プラン|新しい現場|newBtn|描き直|やり直|リセット|初期化|全部消|ゴミ|捨て|AI|share|photo|mic|save|保存して|ログアウト|現場一覧|close.*app|tutAgain|練習|はじめから/i;
+const OSANAI = /おかしい|消す|削除|消去|クラウド|ログイン|サインイン|共有|送る|LINE|印刷|PDF|ダウンロード|書き出|読み込|写真|カメラ|マイク|声で|購入|課金|料金|プラン|新しい現場|newBtn|描き直|やり直|リセット|初期化|全部消|ゴミ|捨て|AI|share|photo|mic|save|保存して|ログアウト|現場一覧|close.*app|tutAgain|練習|はじめから/i;
 /* ページの中で：今の画面の様子（押せる物・決まりの点検） */
 function kansatsu() {
   const vw = innerWidth, vh = innerHeight, out = { b: [], g2: [], g9: [], g6: [], g5: [], g7: 0 };
