@@ -93,6 +93,11 @@
     mono: mono,
     kiroku: function(){ return JSON.parse(JSON.stringify(S)); },
     hozon: function(){ try { save(); return true; } catch(e){ return false; } },
+    /* 戻す・進める：画面のボタンと同じ所を押す（ボタンが無い時は false） */
+    modosu: function(){ var b = document.getElementById("undoBtn"); if (!b || b.disabled) return false; b.click(); return true; },
+    susumeru: function(){ var b = document.getElementById("redoBtn"); if (!b || b.disabled) return false; b.click(); return true; },
+    /* 試しの1手：明かりを1つ足す（戻すの控えを取ってから。指で置いた時と同じく pushUndo を通す） */
+    akariTasu: function(x, y){ pushUndo(); S.lights = (S.lights || []).concat([{k: "down", x: x, y: y, act: "new", nid: "lmm" + Date.now().toString(36)}]); try { save(); } catch(e){} try { undoUi(); } catch(e){} return S.lights.length; },
     errors: function(){ return ERR.slice(); }
   };
 })();

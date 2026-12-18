@@ -17,6 +17,7 @@ import * as A3 from "./ami/03_kami.mjs";
 import * as A0 from "./ami/00_data.mjs";
 import * as A2b from "./ami/02b_kimari.mjs";
 import * as A4 from "./ami/04_rittai.mjs";
+import * as A5 from "./ami/05_kata.mjs";
 import { dataDir } from "./lib/kiso.mjs";
 
 const argv = process.argv.slice(2);
@@ -99,6 +100,20 @@ async function hitoie(it) {
 const q = houses.slice(); const workers = [];
 for (let w = 0; w < Math.min(+(val("--heiretsu") || 2), q.length); w++) workers.push((async () => { while (q.length) await hitoie(q.shift()); })());
 await Promise.all(workers);
+/* 台本の家：向きを変えても同じ・戻す進める（速い＝決まった台本1つ×鏡、全部＝2つ×4つの向き＋途中の家＋くじ） */
+if (!only && !has("--kata-nashi")) {
+  const tk = Date.now(), kataMemo = [];
+  const jobs = [];
+  if (ALL) { A5.KIMATTA.forEach(it => jobs.push(() => A5.hitotsu(browser, S.base, map, K, allKak, it, A5.MUKI, { undo: true }))); A5.KIMATTA.forEach(it => jobs.push(() => A5.tochu(browser, S.base, map, K, allKak, it))); }
+  else jobs.push(() => A5.hitotsu(browser, S.base, map, K, allKak, A5.KIMATTA[0], [A5.MUKI[2]], { undo: true }));
+  A5.nokoshita().forEach(it => jobs.push(() => A5.hitotsu(browser, S.base, map, K, allKak, it, it.muki.length ? it.muki : [A5.MUKI[2]], {})));
+  const q2 = jobs.slice(); await Promise.all([0, 1].map(async () => { while (q2.length) await q2.shift()(); }));
+  if (ALL) { const seed0 = Math.floor(Date.now() / 86400000) * 1000, made = Date.now() + (+(val("--kuji-fun") || 8)) * 60000;
+    const kz = [0, 1].map(w => A5.kuji(browser, S.base, map, K, allKak, { kazu: 200, seed0: seed0 + w * 500, made }));
+    const rr = await Promise.all(kz); kataMemo.push(`くじの家 ${rr.reduce((a2, r) => a2 + r.n, 0)}軒（種 ${seed0}〜）・だめ ${rr.reduce((a2, r) => a2 + r.dame, 0)}`); }
+  jikan.push(`台本の家 ${Math.round((Date.now() - tk) / 1000)}秒`);
+  kataMemo.forEach(t => K.note(t));
+}
 await browser.close(); await S.close();
 
 let kk;
