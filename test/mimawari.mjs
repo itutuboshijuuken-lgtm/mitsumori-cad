@@ -76,7 +76,9 @@ const ROBOT = ALL ? ["kakunin", "mihon-rf"] : ["kakunin"];
 /* もう1回り（WebKit＝iPhone に近いブラウザ・配る形＝縮めた完成品）：見積・紙の一覧が控えと同じか、エラーで止まらないか */
 async function hitoieKarui(it, P) {
   const rec = it.rec || it.kiroku || ieRecord(it), ie = it.name + "（" + P.label + "）";
-  const h = await openIe(P.browser, P.base, rec, { kakureta: false, seed: 777 });
+  let h;
+  try { h = await openIe(P.browser, P.base, rec, { kakureta: false, seed: 777 }); }
+  catch (e) { K.add(P.label, "kiroku", "open" + P.label + "|" + it.key, `${P.label}で開けない：${String(e.message).split("\n")[0].slice(0, 120)}`, ie); return; }
   try {
     h.phase = "開く"; await boot(h, P.base);
     const a = await A2.atsume(h, P.base); const L = await A3.atsume(h, {});
@@ -84,7 +86,7 @@ async function hitoieKarui(it, P) {
     h.perr.forEach(e => K.add(P.label, "tomeru", "perr" + P.label + "|" + e.m.replace(/\d+/g, "#").slice(0, 80), `エラーで止まった（${e.phase}）：${e.m}`, ie));
     A2.kimari(a, it2, K); A2.kijun(a, it2, K, sha); A3.mikata(L, it2, K);
   } catch (e) { K.add(P.label, "tomeru", "ochita" + P.label + "|" + it.key, `見回りの途中で止まった（${h.phase}）：${String(e.message).split("\n")[0].slice(0, 160)}`, ie); }
-  finally { await h.close(); }
+  finally { await h.close().catch(() => {}); }
 }
 async function hitoie(it) {
   const rec = it.rec || it.kiroku || ieRecord(it);
