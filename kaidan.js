@@ -36,7 +36,7 @@
   "use strict";
   if (window.KAIDAN) return;
   var PC = window.polygonClipping;
-  var HP = 52.5, BD = 12.5, MW = 910, BIG = 3000;
+  var HP = 52.5, BD = 12.5, MW = 910, BIG = 3000, TD0 = 227.5;
   var DEF = { conv: "kekomi", kk: "ura", soto: "board", T: 30, p: 20, t: 9, d: 15, st: 21, sd: 11, fin: 12 };
   var LIM = { T: [15, 60], p: [0, 40], t: [3, 30], d: [5, 40], st: [9, 45], sd: [3, 30], fin: [0, 40] };
   /* CAD-1202：巻物（makimono.html）からも使う。巻物は家の記録 S を持たないので、use() で渡された入れ物（kd1199 と save）を使う */
@@ -79,6 +79,10 @@
         var e = i; if (m2 < parts.length && parts[m2].t === "m" && (parts[m2].dir === "R" ? "R" : "L") === g.dir){ g.kinds.push(parts[m2].kind || 3); e = m2; }
         g.kinds.forEach(function(k){ j += k; });
         g.nextS = !!(parts[e + 1] && parts[e + 1].t === "s" && parts[e + 1].n > 0);
+        /* CAD-1205：ささらの刻み用に、前後の直線の段数と踏面（CAD の直線の1段＝227.5 か、段数を割り振った時の td） */
+        g.nA = g.prevS ? (parts[i - 1].n || 0) : 0; g.tdA = g.prevS ? (+parts[i - 1].td || TD0) : TD0;
+        g.nB = g.nextS ? (parts[e + 1].n || 0) : 0; g.tdB = g.nextS ? (+parts[e + 1].td || TD0) : TD0;
+        g.shareA = g.prevS && !!(parts[i - 2] && parts[i - 2].t === "m"); g.shareB = g.nextS && !!(parts[e + 2] && parts[e + 2].t === "m");   /* 2つの回りの間の直線（同じ壁） */
         i = e;
         if (g.kinds.some(function(k){ return k >= 2; })) out.push(g);
       }
@@ -254,7 +258,7 @@
   function stepName(t){ return t.nm + "（下から" + t.step + "段目）"; }
 
   /* ---------- 全体図（芯々910・回りの所） ---------- */
-  function keyPlan(R, G, C, ox, oy, s, sel){
+  function keyPlan(R, G, C, ox, oy, s, sel, wsel){
     var g = "", h = G.h, m = G.m, X = function(x){ return ox + m * x * s; }, Y = function(y){ return oy - y * s; }, big = G.sweep >= 180;
     var xR = big ? MW + HP : 520, yB = -330, W = MW;
     var rc = function(x0, y0, x1, y1, fill, col, sw){ return R.rect(Math.min(X(x0), X(x1)), Math.min(Y(y0), Y(y1)), Math.abs(X(x1) - X(x0)), Math.abs(Y(y1) - Y(y0)), fill, col, sw); };
@@ -276,6 +280,10 @@
     ps.forEach(function(p){ g += rc(p[0] - h, p[1] - h, p[0] + h, p[1] + h, "#fff", "#111", 0.8) + R.ln(X(p[0] - h), Y(p[1] - h), X(p[0] + h), Y(p[1] + h), 0.4) + R.ln(X(p[0] - h), Y(p[1] + h), X(p[0] + h), Y(p[1] - h), 0.4); });
     G.list.forEach(function(t){ var p; if (t.k === 0) p = [-455, -190]; else if (t.k === G.n + 1){ var aN = rad(G.A[G.n]); p = [Math.cos(aN) * 455 + Math.sin(aN) * 190, Math.sin(aN) * 455 - Math.cos(aN) * 190]; } else { var am = (t.a1 + t.a2) / 2, rr = t.D >= 44 ? 560 : 640; p = [Math.cos(am) * rr, Math.sin(am) * rr]; }
       g += R.tx(X(p[0]), Y(p[1]), t.lb, 9, "middle", sel === t ? CO.cut : "#111", true); });
+    if (wsel){ var wc = "#E8742C", wx = -W + HP, wy = W - HP, wr = big ? W - HP : xR;
+      if (wsel === "L") g += R.ln(X(wx), Y(yB), X(wx), Y(wy), 2.6, "", wc);
+      if (wsel === "F") g += R.ln(X(wx), Y(wy), X(wr), Y(wy), 2.6, "", wc);
+      if (wsel === "R") g += R.ln(X(W - HP), Y(wy), X(W - HP), Y(yB), 2.6, "", wc); }
     /* 芯々の寸法 */
     var yT = Y(W + HP) - 4.5 * R.k, xs = big ? [-W, 0, W] : [-W, 0];
     g += R.ln(X(xs[0]), yT, X(xs[xs.length - 1]), yT, 0.6, "", "#444");
@@ -412,6 +420,73 @@
       if (iV.length) g += axisDims(R, p2, { P: function(v){ return [m > 0 ? jx + ww : jx, Y2(v)]; }, sn: [m, 0], off: 2.2 * R.k, items: iV, fs: FS });
     });
     return g;
+  }
+  /* ---------- CAD-1205：ささら（壁側の化粧ささら）の刻み用（翔伍 12/18「ささらで刻み用もつくって」→ 下から上まで全部・板の端と下の端から・壁側だけ） ----------
+     右廻りの形で計算（柱の芯が原点）。壁の面＝ささらの見える面（Wk）。壁ごとに、上りの向きに s を取る（L：y、F：x、R：−y）。
+     踏板の溝＝その段の踏板が壁の面を横切る所 × 高さ（踏板の天端−厚み〜天端）。蹴込み板の溝＝蹴込み板の帯が壁の面を横切る所 × 高さ。
+     板：下の板は入隅まで通し（壁の面＋ささらの厚み）、上の板は下の板の面に突き付ける。板の下の端＝いちばん低い溝の下から50（床より下にはしない） */
+  function sasara(post, G, C){
+    if (C.soto === "ate") return null;
+    var Wk = G.Wk, st = C.st, big = G.sweep >= 180, T = C.T, ura = C.kk !== "omote", rise = post.riser;
+    var r0 = C.conv === "kekomi" ? -C.t / 2 : C.p, r1 = r0 + C.t;   /* 蹴込み板の帯（上りの向きに、線から） */
+    var nA = Math.min(post.nA || 0, post.j0), nB = post.nB || 0, tdA = post.tdA || TD0, tdB = post.tdB || TD0, nk = 0; post.kinds.forEach(function(k){ nk += k; });
+    var top = function(k){ return Math.max(0, k) * rise; };
+    var walls = [{ id: "L", nm: "下の直線側の壁", P0: [-Wk, 0], D: [0, 1], lo: -BIG, hi: Wk + st }];
+    walls.push({ id: "F", nm: "正面の壁", P0: [0, Wk], D: [1, 0], lo: -Wk, hi: big ? Wk + st : BIG });
+    if (big) walls.push({ id: "R", nm: "上の直線側の壁", P0: [Wk, 0], D: [0, -1], lo: -Wk, hi: BIG });
+    var lineInt = function(W, hps){ var a = W.lo, b = W.hi;
+      for (var i = 0; i < hps.length; i++){ var q = hps[i], k = q[0] * W.D[0] + q[1] * W.D[1], c = q[2] - (q[0] * W.P0[0] + q[1] * W.P0[1]);
+        if (Math.abs(k) < 1e-12){ if (c < -1e-9) return null; continue; } var v = c / k; if (k > 0) b = Math.min(b, v); else a = Math.max(a, v); }
+      return b - a > 0.5 ? [a, b] : null; };
+    /* 上りの向き n・線の位置 o0・道の側（lane）で、帯 o0+lo 〜 o0+hi の半平面 */
+    var band = function(n, o0, lo, hi, lane){ var hp = [[-n[0], -n[1], -(o0 + lo)], [n[0], n[1], o0 + hi]]; return lane ? hp.concat([lane]) : hp; };
+    var items = [];   /* {kind:"t"|"r", step, hps, z0, z1} */
+    var laneA = [1, 0, 0], laneB = big ? [-1, 0, 0] : [0, -1, 0], nIn = [0, 1], nOut = big ? [0, -1] : [1, 0];
+    var riserZ = function(k){ var z1 = top(k + 1) - T; if (k + 1 >= post.n) z1 = top(post.n); return ura ? [top(k), z1] : [Math.max(0, top(k) - T), z1]; };
+    var fB = G.f, bB = G.b;
+    /* 下の直線：段 j0−i+1（i=1..nA）。前の蹴込み芯＝ o = −tdA×i、後ろ＝ −tdA×(i−1) */
+    for (var i = 1; i <= nA; i++){ var stp = post.j0 - i + 1;
+      items.push({ kind: "t", step: stp, hps: band(nIn, 0, -tdA * i - fB, -tdA * (i - 1) + bB, laneA), z0: top(stp) - T, z1: top(stp) });
+      var ky = post.j0 - i; items.push({ kind: "r", step: ky, hps: band(nIn, -tdA * i, r0, r1, laneA), z0: riserZ(ky)[0], z1: riserZ(ky)[1] }); }
+    /* 回り：踏板は build の形、蹴込み板は柱の芯から出る線（光の向き a・上りの向き n=(sin a, −cos a)） */
+    G.list.forEach(function(t){ if (t.straight) return; items.push({ kind: "t", step: t.step, hps: t.hps, z0: t.top - T, z1: t.top }); });
+    G.A.forEach(function(deg, k){ var a = rad(deg), n = [Math.sin(a), -Math.cos(a)], ray = [-Math.cos(a), -Math.sin(a), 0], ky = post.j0 + k;
+      if (k === 0 && nA === 0 && post.j0 > 0) { /* 前が別の形の時も同じ */ }
+      items.push({ kind: "r", step: ky, hps: band(n, 0, r0, r1, ray), z0: riserZ(ky)[0], z1: riserZ(ky)[1] }); });
+    /* 上の直線：段 j0+nk+i（i=1..nB）。前の蹴込み芯＝ tdB×(i−1)、後ろ＝ tdB×i */
+    for (var j = 1; j <= nB; j++){ var sp = post.j0 + nk + j;
+      items.push({ kind: "t", step: sp, hps: band(nOut, 0, tdB * (j - 1) - fB, tdB * j + bB, laneB), z0: top(sp) - T, z1: top(sp) });
+      items.push({ kind: "r", step: sp, hps: band(nOut, tdB * j, r0, r1, laneB), z0: riserZ(sp)[0], z1: riserZ(sp)[1] }); }
+    var out = [];
+    walls.forEach(function(W){
+      var gr = [];
+      items.forEach(function(it){ if (it.z1 - it.z0 < 0.5) return; var iv = lineInt(W, it.hps); if (iv) gr.push({ kind: it.kind, step: it.step, s0: iv[0], s1: iv[1], z0: it.z0, z1: it.z1 }); });
+      if (!gr.length) return;
+      var smin = Math.min.apply(null, gr.map(function(q){ return q.s0; })), smax = Math.max.apply(null, gr.map(function(q){ return q.s1; }));
+      var zmin = Math.min.apply(null, gr.map(function(q){ return q.z0; })), zmax = Math.max.apply(null, gr.map(function(q){ return q.z1; }));
+      var a = W.lo > -BIG + 1 ? W.lo : smin - 50, b = W.hi < BIG - 1 ? W.hi : smax + 50, zb = Math.max(0, zmin - 50), zt = zmax + 50;
+      gr.forEach(function(q){ q.s0 = Math.max(q.s0, a); q.s1 = Math.min(q.s1, b); });
+      gr.sort(function(p, q){ return p.s0 - q.s0 || p.z0 - q.z0; });
+      var shr = (W.id === "L" && post.shareA && nA > 0) || (W.id === (big ? "R" : "F") && post.shareB && nB > 0);
+      out.push({ id: W.id, nm: W.nm, a: a, b: b, zb: zb, zt: zt, len: b - a, wid: zt - zb, gr: gr, share: shr });
+    });
+    return out;
+  }
+  function sasaraCell(R, G, C, w, sel){
+    var g = "", m = G.m, f = R.fh(9), mg = 10 * R.k, Wd = sel;
+    var s = Math.min((w - 2 * mg) / Wd.len, 150 / Wd.wid), hgt = Wd.wid * s + f * 3.8;
+    var ox = (w - Wd.len * s) / 2, oy = f * 1.0 + Wd.wid * s;
+    var X = function(sv){ return m > 0 ? ox + (sv - Wd.a) * s : ox + (Wd.b - sv) * s; }, Y = function(z){ return oy - (z - Wd.zb) * s; };
+    g += R.rect(ox, Y(Wd.zt), Wd.len * s, Wd.wid * s, "#F6E9D2", "#6B4A1F", 1.0);
+    Wd.gr.forEach(function(q){ g += R.rect(Math.min(X(q.s0), X(q.s1)), Y(q.z1), Math.abs(X(q.s1) - X(q.s0)), (q.z1 - q.z0) * s, q.kind === "t" ? "#E8742C" : "#F3B987", "#9A4A12", 0.5); });
+    var pl = new Placer();
+    pl.add([ox - f, Y(Wd.zb) + f * 0.6, ox + Wd.len * s + f, Y(Wd.zb) + f * 2.2]);
+    Wd.gr.forEach(function(q){ if (q.kind !== "t") return; var cx = (X(q.s0) + X(q.s1)) / 2, cy = Y(q.z1) - f * 0.9 < Y(Wd.zt) + f * 0.6 ? Y(q.z0) + f * 0.9 : Y(q.z1) - f * 0.9, bb = pl.box(cx, cy, String(q.step), f, "middle"); if (pl.free(bb)){ pl.add(bb); g += R.tx(cx, cy, String(q.step), 9, "middle", "#9A4A12", true); } });
+    var x0 = m > 0 ? ox : ox + Wd.len * s;
+    g += '<circle cx="' + ox.toFixed(2) + '" cy="' + Y(Wd.zb).toFixed(2) + '" r="0.9" fill="#111"/>';
+    g += R.tx(ox, Y(Wd.zb) + f * 1.4, "0", 9, "middle", "#111", true);
+    g += R.tx(ox + Wd.len * s, Y(Wd.zb) + f * 1.4, "長さ " + fi(Wd.len) + " × 幅 " + fi(Wd.wid), 9, "end", "#111", true);
+    return { g: g, h: hgt };
   }
   /* CAD-1204：切る形の各辺の長さと角度（翔伍 12/18「一番カット寸法が知りたいのに見にくい」→「辺の長さの図＋追い寸法の図」の両方） */
   function edgeCell(R, G, t, C, x0, y0, w, hgt){
@@ -947,15 +1022,35 @@
   /* host を渡すと、その中に描く（大工用の画面の中。CAD-1200）。無ければ下から出る画面 */
   function view(pi, mode0, host){
     var post = (pi && typeof pi === "object") ? pi : posts()[pi]; if (!post) return;   /* CAD-1202：巻物からは柱（post）をそのまま渡す */
-    var cur = null, mode = mode0 || "p", ov = host ? null : ovl('<div data-body></div>'), body = host || ov.querySelector("[data-body]");
+    var cur = null, wcur = null, mode = mode0 || "p", ov = host ? null : ovl('<div data-body></div>'), body = host || ov.querySelector("[data-body]");
     var draw = function(){
       var C = conf(), G = build(post, C), L = G.list; if (cur == null || !L[cur]) cur = L[0].straight && L[1] ? 1 : 0;
-      var t = L[cur]; if (t.straight) mode = "p";
-      var R = mkR(false, 1.45), h = '<div style="display:flex;align-items:center;gap:8px;margin-bottom:6px"><b style="flex:1;font-size:17px">' + esc(stepName(t)) + '</b>' + (host ? '<button type="button" data-pk style="font-size:14px;padding:8px 12px;border-radius:8px;border:1px solid #ccc;background:#fff;color:#111;font-weight:700">納めを選ぶ</button>' : '<button type="button" data-x style="font-size:15px;padding:8px 14px;border-radius:8px;border:1px solid #ccc;background:#fff;color:#111">閉じる</button>') + '</div>';
-      h += '<div style="display:flex;flex-wrap:wrap;gap:6px">' + L.map(function(q, i){ return '<button type="button" data-i="' + i + '" style="' + BT(i === cur) + '">' + q.nm + '</button>'; }).join("") + '</div>';
-      h += '<div style="display:flex;gap:6px;margin-top:8px"><button type="button" data-m="p" style="' + BT(mode === "p") + '">柱の欠き</button><button type="button" data-m="t" style="' + BT(mode === "t") + (t.straight ? ";opacity:.4" : "") + '"' + (t.straight ? " disabled" : "") + '>段板</button></div>';
-      h += '<svg viewBox="0 0 110 62" style="display:block;width:100%;max-width:300px;margin:8px auto 0;font-family:\'Hiragino Sans\',\'Noto Sans JP\',sans-serif">' + keyPlan(mkR(false, 1.2), G, C, G.sweep >= 180 ? 55 : (G.m > 0 ? 70 : 40), 49, G.sweep >= 180 ? 0.045 : 0.048, t) + '</svg>';
-      if (mode === "p"){
+      var t = L[cur]; if (t.straight && mode === "t") mode = "p";
+      var SS = null; try { SS = sasara(post, G, C); } catch(e){ SS = null; }
+      var R = mkR(false, 1.45), h = '<div style="display:flex;align-items:center;gap:8px;margin-bottom:6px"><b style="flex:1;font-size:17px">' + (mode === "s" ? "ささら（壁ごとの刻み）" : esc(stepName(t))) + '</b>' + (host ? '<button type="button" data-pk style="font-size:14px;padding:8px 12px;border-radius:8px;border:1px solid #ccc;background:#fff;color:#111;font-weight:700">納めを選ぶ</button>' : '<button type="button" data-x style="font-size:15px;padding:8px 14px;border-radius:8px;border:1px solid #ccc;background:#fff;color:#111">閉じる</button>') + '</div>';
+      h += '<div style="display:flex;gap:6px;margin:2px 0 8px"><button type="button" data-m="p" style="' + BT(mode === "p") + '">柱の欠き</button><button type="button" data-m="t" style="' + BT(mode === "t") + '">段板</button><button type="button" data-m="s" style="' + BT(mode === "s") + '">ささら</button></div>';
+      var wsel = null;
+      if (mode === "s"){
+        if (SS && SS.length){ if (!SS.some(function(q){ return q.id === wcur; })) wcur = SS[0].id; wsel = SS.filter(function(q){ return q.id === wcur; })[0];
+          h += '<div style="display:flex;flex-wrap:wrap;gap:6px">' + SS.map(function(q){ return '<button type="button" data-w="' + q.id + '" style="' + BT(q.id === wcur) + '">' + q.nm + '</button>'; }).join("") + '</div>'; }
+      } else {
+        var LL = mode === "t" ? L.map(function(q, i){ return [q, i]; }).filter(function(x){ return !x[0].straight; }) : L.map(function(q, i){ return [q, i]; });
+        if (mode === "t" && t.straight && LL.length){ cur = LL[0][1]; t = L[cur]; }
+        h += '<div style="display:flex;flex-wrap:wrap;gap:6px">' + LL.map(function(x){ return '<button type="button" data-i="' + x[1] + '" style="' + BT(x[1] === cur) + '">' + x[0].nm + '</button>'; }).join("") + '</div>';
+      }
+      h += '<svg viewBox="0 0 110 62" style="display:block;width:100%;max-width:300px;margin:8px auto 0;font-family:\'Hiragino Sans\',\'Noto Sans JP\',sans-serif">' + keyPlan(mkR(false, 1.2), G, C, G.sweep >= 180 ? 55 : (G.m > 0 ? 70 : 40), 49, G.sweep >= 180 ? 0.045 : 0.048, mode === "s" ? null : t, wsel ? wsel.id : null) + '</svg>';
+      if (mode === "s"){
+        if (!SS) h += '<div style="font-size:15px;margin-top:8px">外側は「ボードに当てる（ささら無し）」の納めなので、ささらはありません。［納めを選ぶ］で変えられます。</div>';
+        else if (!wsel) h += '<div style="font-size:15px;margin-top:8px">壁に当たる段がありません。</div>';
+        else {
+          var SC = sasaraCell(R, G, C, 118, wsel), rows = wsel.gr.slice().sort(function(p, q){ return (p.step * 2 + (p.kind === "r" ? 1 : 0)) - (q.step * 2 + (q.kind === "r" ? 1 : 0)); }).map(function(q){ var a2 = G.m > 0 ? q.s0 - wsel.a : wsel.b - q.s1, b2 = G.m > 0 ? q.s1 - wsel.a : wsel.b - q.s0, tr = q.kind === "t";
+            return '<div style="border-bottom:1px solid #DCE3EB;padding:7px 2px"><div style="font-size:14px;font-weight:800;color:' + (tr ? "#C2571A" : "#9A5B00") + '">' + (tr ? "踏板の溝　" + q.step + "段目" : "蹴込み板の溝　" + (q.step <= 0 ? "床" : q.step + "段目") + "〜" + (q.step + 1 >= post.n ? "2階" : (q.step + 1) + "段目")) + '</div><div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;font-variant-numeric:tabular-nums"><div><span style="font-size:11px;color:#555">横（左の端から）</span><div style="font-size:18px;font-weight:900;color:#111">' + fi(a2) + '〜' + fi(b2) + '</div></div><div><span style="font-size:11px;color:#555">高さ（下の端から）</span><div style="font-size:18px;font-weight:900;color:#111">' + fi(q.z0 - wsel.zb) + '〜' + fi(q.z1 - wsel.zb) + '</div></div></div></div>'; }).join("");
+          h += '<div style="margin-top:8px;padding:8px 10px;border-radius:10px;background:#FFF4E5;border:1px solid #E8742C;font-size:15px;line-height:1.5"><b>ささらの板 長さ ' + fi(wsel.len) + ' × 幅 ' + fi(wsel.wid) + '</b>（厚み ' + fm(C.st) + '・溝の深さ ' + fm(C.sd) + '）<br><span style="font-size:13px;color:#555">寸法は板の左の端（●＝0）と下の端から。板の下の端は床（1階の仕上げ）から ' + fi(wsel.zb) + '。' + (wsel.id === "L" || (wsel.id === "F" && G.sweep >= 180) ? "入隅まで通す板（壁の角まで）。" : "前の壁の板の面に突き付ける板。") + '溝は見える面の線。斜めの溝は奥へ向きが付きます。' + (wsel.share ? "<br><b>この壁の直線の溝は、もう1つの回りの図にも同じ物が出ます（同じ壁）。</b>" : "") + '</span></div>';
+          h += '<svg viewBox="0 0 120 ' + (SC.h + 2).toFixed(1) + '" style="display:block;width:100%;max-width:620px;margin:6px auto 0;font-family:\'Hiragino Sans\',\'Noto Sans JP\',sans-serif">' + SC.g + '</svg>';
+          h += '<div style="font-size:12px;color:#555;margin-top:4px">濃い色＝踏板の溝、薄い色＝蹴込み板の溝。数字＝段。</div>';
+          h += '<div style="margin-top:6px;border-top:1.5px solid #CBD3DC">' + rows + '</div>';
+        }
+      } else if (mode === "p"){
         h += '<div style="font-size:14px;margin-top:6px">高さ（合板から）<b>上 ' + fi(t.top + C.fin) + '・下 ' + fi(t.bot + C.fin) + '</b>　深さ <b>' + fm(C.d) + '</b></div>';
         h += '<div style="font-size:12px;color:#555;line-height:1.6">色の所を欠く。数字は柱の角（●＝0）から追った寸法。<span style="color:' + CO.cut + '">茶＝欠きの口の端</span>、<span style="color:' + CO.apex + '">青＝斜めの墨の奥の端（頂点 ×）</span>。</div>';
         h += '<svg viewBox="0 0 120 104" style="display:block;width:100%;max-width:620px;margin:0 auto;font-family:\'Hiragino Sans\',\'Noto Sans JP\',sans-serif">' + planCell(R, G, t, C, 60, 52, 0.5) + '</svg>';
@@ -974,6 +1069,7 @@
       var bp = body.querySelector("[data-pk]"); if (bp) bp.onclick = function(){ pick(function(){ draw(); }); };
       body.querySelectorAll("[data-i]").forEach(function(b){ b.onclick = function(){ cur = +b.dataset.i; draw(); }; });
       body.querySelectorAll("[data-m]").forEach(function(b){ b.onclick = function(){ if (b.disabled) return; mode = b.dataset.m; draw(); }; });
+      body.querySelectorAll("[data-w]").forEach(function(b){ b.onclick = function(){ wcur = b.dataset.w; draw(); }; });
     };
     draw();
   }
@@ -995,5 +1091,5 @@
         b2.onclick = function(){ view(pi, ty); }; a.insertBefore(b2, b1.nextSibling); }
     });
   }
-  window.KAIDAN = { ver: 2, conf: conf, posts: posts, build: build, list: list, sheet: sheet, bar: bar, pick: pick, view: view, use: function(o){ ST = o || null; }, pc: pcModel };
+  window.KAIDAN = { ver: 3, sasara: sasara, conf: conf, posts: posts, build: build, list: list, sheet: sheet, bar: bar, pick: pick, view: view, use: function(o){ ST = o || null; }, pc: pcModel };
 })();

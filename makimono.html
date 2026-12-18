@@ -721,18 +721,20 @@ try { if (window.parent !== window && window.parent.DAIKU1200) document.document
 
   <div id="kaidanView" hidden>
     <div class="mm">
-      <h3>回り階段の柱の欠き・段板</h3>
-      <p>親柱105角・910モジュール。回りの形と蹴上げを入れると、柱の欠きと回りの段板の寸法が出ます。寸法はピッタリ（逃げなし）。</p>
+      <h3>回り階段の柱の欠き・段板・ささら</h3>
+      <p>親柱105角・910モジュール。回りの形と蹴上げを入れると、柱の欠き・回りの段板・壁側のささらの溝の寸法が出ます。寸法はピッタリ（逃げなし）。</p>
       <div class="kdl">回りの形</div>
       <div class="kchips" id="kdKind"><button data-kd="2">2段廻り（90°）</button><button data-kd="3">3段廻り（90°）</button><button data-kd="2x2">2段廻り×2（180°・4段）</button><button data-kd="3x2">3段廻り×2（180°・6段）</button></div>
       <div class="kdl">回る向き（上りながら見て）</div>
       <div class="kchips" id="kdDir"><button data-kr="L">左へ回る</button><button data-kr="R">右へ回る</button></div>
       <div class="kdg">
         <div class="fld in"><label for="kdR">蹴上げ</label><div class="box"><input id="kdR" inputmode="decimal" autocomplete="off" value="200" data-noq="1"><span>mm</span></div></div>
-        <div class="fld in"><label for="kdJ">回りの前の段数</label><div class="box"><input id="kdJ" inputmode="decimal" autocomplete="off" value="3"><span>段</span></div></div>
+        <div class="fld in"><label for="kdJ">回りの前の段数（床から）</label><div class="box"><input id="kdJ" inputmode="decimal" autocomplete="off" value="3"><span>段</span></div></div>
       </div>
-      <div class="kdl">回りの後の直線</div>
-      <div class="kchips" id="kdUp"><button data-ku="1">あり</button><button data-ku="0">なし（2階に着く）</button></div>
+      <div class="kdg">
+        <div class="fld in"><label for="kdB">回りの後の段数</label><div class="box"><input id="kdB" inputmode="decimal" autocomplete="off" value="3"><span>段</span></div></div>
+        <div class="fld in"><label for="kdT">直線の踏面</label><div class="box"><input id="kdT" inputmode="decimal" autocomplete="off" value="227.5" data-noq="1"><span>mm</span></div></div>
+      </div>
       <div class="mmerr" id="kdErr"></div>
       <p class="n kd-app">見積即答CADで図面に階段を描くと、蹴上げ・段数・回りの形は図面から自動で読みます。</p>
       <p class="n kd-cad">この家の階段は、上の［階段］のタブに図面から読んで出ています。ここは図面に無い階段を手で入れて見る所です。</p>
@@ -2093,16 +2095,15 @@ document.querySelectorAll("[data-ys]").forEach(b => b.addEventListener("click", 
   list();
 })();
 /* 階段（CAD-1202）：見積即答CADの階段の加工図の部品（kaidan.js）を読んで、手で入れた回り階段で描く。計算は CAD の［大工用］・図面集と同じ所 */
-const KD = {kind: "3x2", dir: "L", riser: 200, j0: 3, up: 1};
+const KD = {kind: "3x2", dir: "L", riser: 200, j0: 3, nB: 3, td: 227.5};
 try { Object.assign(KD, JSON.parse(localStorage.getItem("gosei-kaidan") || "{}")); } catch(e){}
 const KDST = {kd1199: {}, save(){ try { localStorage.setItem("gosei-kd1199", JSON.stringify(KDST.kd1199)); } catch(e){} }};
 try { const o = JSON.parse(localStorage.getItem("gosei-kd1199") || "{}"); if (o && typeof o === "object") KDST.kd1199 = o; } catch(e){}
 let kdBusy = false, kdTries = 0;
-$("kdR").value = KD.riser; $("kdJ").value = KD.j0;
+$("kdR").value = KD.riser; $("kdJ").value = KD.j0; $("kdB").value = KD.nB; $("kdT").value = KD.td;
 function kdShow(){
   document.querySelectorAll("[data-kd]").forEach(b => b.setAttribute("aria-pressed", String(b.dataset.kd === KD.kind)));
   document.querySelectorAll("[data-kr]").forEach(b => b.setAttribute("aria-pressed", String(b.dataset.kr === KD.dir)));
-  document.querySelectorAll("[data-ku]").forEach(b => b.setAttribute("aria-pressed", String(+b.dataset.ku === (KD.up ? 1 : 0))));
   if (!window.KAIDAN){
     if (!kdBusy){ kdBusy = true; kdTries++; const sc = document.createElement("script"); sc.src = "kaidan.js";
       sc.onload = () => { kdBusy = false; kdShow(); };
@@ -2110,19 +2111,20 @@ function kdShow(){
       document.head.appendChild(sc); }
     return;
   }
-  const r = parseNum($("kdR").value), j = parseNum($("kdJ").value);
+  const r = parseNum($("kdR").value), j = parseNum($("kdJ").value), jb = parseNum($("kdB").value), td = parseNum($("kdT").value);
   if (!(r >= 120 && r <= 260)){ $("kdErr").textContent = "蹴上げは 120〜260 の間で入れてください。"; return; }
   if (!(j >= 0 && j <= 20 && Math.round(j) === j)){ $("kdErr").textContent = "回りの前の段数は 0〜20 の整数で入れてください。"; return; }
+  if (!(jb >= 0 && jb <= 20 && Math.round(jb) === jb)){ $("kdErr").textContent = "回りの後の段数は 0〜20 の整数で入れてください。"; return; }
+  if (!(td >= 150 && td <= 400)){ $("kdErr").textContent = "直線の踏面は 150〜400 の間で入れてください。"; return; }
   $("kdErr").textContent = "";
-  KD.riser = r; KD.j0 = j; try { localStorage.setItem("gosei-kaidan", JSON.stringify(KD)); } catch(e){}
+  KD.riser = r; KD.j0 = j; KD.nB = jb; KD.td = td; try { localStorage.setItem("gosei-kaidan", JSON.stringify(KD)); } catch(e){}
   const kinds = {"2": [2], "3": [3], "2x2": [2, 2], "3x2": [3, 3]}[KD.kind] || [3, 3], nk = kinds.reduce((a, b) => a + b, 0);
-  const post = {si: 0, dir: KD.dir === "R" ? "R" : "L", kinds, j0: j, prevS: j > 0, nextS: !!KD.up, riser: r, n: j + nk + 1, H: r * (j + nk + 1)};
+  const post = {si: 0, dir: KD.dir === "R" ? "R" : "L", kinds, j0: j, prevS: j > 0, nextS: jb > 0, riser: r, n: j + nk + jb + 1, H: r * (j + nk + jb + 1), nA: j, tdA: td, nB: jb, tdB: td};
   try { KAIDAN.use(KDST); KAIDAN.view(post, "p", $("kdHost")); } catch(e){ $("kdHost").innerHTML = "<p>階段の図を描けませんでした。</p>"; }
 }
 document.querySelectorAll("[data-kd]").forEach(b => b.addEventListener("click", () => { KD.kind = b.dataset.kd; kdShow(); }));
 document.querySelectorAll("[data-kr]").forEach(b => b.addEventListener("click", () => { KD.dir = b.dataset.kr; kdShow(); }));
-document.querySelectorAll("[data-ku]").forEach(b => b.addEventListener("click", () => { KD.up = +b.dataset.ku; kdShow(); }));
-let kdT = 0; ["kdR", "kdJ"].forEach(id => { $(id).addEventListener("input", () => { clearTimeout(kdT); kdT = setTimeout(kdShow, 600); }); $(id).addEventListener("blur", () => { clearTimeout(kdT); kdShow(); }); });
+let kdT = 0; ["kdR", "kdJ", "kdB", "kdT"].forEach(id => { $(id).addEventListener("input", () => { clearTimeout(kdT); kdT = setTimeout(kdShow, 600); }); $(id).addEventListener("blur", () => { clearTimeout(kdT); kdShow(); }); });
 /* 覚える数字：角度と掛け率の表は計算で出す */
 (function(){
   const f3 = x => x.toFixed(3), sq = n => String(Math.round(n * n)).padStart(2, "0");
