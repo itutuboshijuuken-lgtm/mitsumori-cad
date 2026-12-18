@@ -29,13 +29,16 @@
     for (var j = 0; j + 1 < ss.length; j += 2) if (ss[j + 1] - ss[j] > 30) out.push([[m[0] * t + e[0] * ss[j], m[1] * t + e[1] * ss[j]], [m[0] * t + e[0] * ss[j + 1], m[1] * t + e[1] * ss[j + 1]]]);
     return out;
   }
+  /* CAD-1198：外形の線の真上（高い側の壁の上の母屋など）も「中」に数える。前は、上・左の辺の上は中、下・右の辺の上は外、になっていて、
+     片流れの高い側を下にした家だけ、壁の上の母屋に束が立たなかった（同じ家を180°回して描くと、母屋の継ぎ目が変わった） */
+  function onEdge1198(P, x, y){ for (var i = 0; i < P.length; i++) if (segD([x, y], P[i], P[(i + 1) % P.length]) < 1) return true; return false; }
   /* 線分 A→B が外形の中にある区間（A からの距離） */
   function inside(P, A, B){
     var dx = B[0] - A[0], dy = B[1] - A[1], L = Math.hypot(dx, dy); if (L < 1) return [];
     var ts = [0, L]; for (var i = 0; i < P.length; i++){ var a = P[i], b = P[(i + 1) % P.length], ex = b[0] - a[0], ey = b[1] - a[1], den = dx * ey - dy * ex; if (Math.abs(den) < 1e-9) continue;
       var u = ((a[0] - A[0]) * ey - (a[1] - A[1]) * ex) / den, v = ((a[0] - A[0]) * dy - (a[1] - A[1]) * dx) / den; if (u > 0 && u < 1 && v >= -1e-9 && v <= 1 + 1e-9) ts.push(u * L); }
     ts.sort(function(p, q){ return p - q; }); var iv = [];
-    for (var k = 0; k + 1 < ts.length; k++){ var m = (ts[k] + ts[k + 1]) / 2; if (ts[k + 1] - ts[k] > 1 && inPoly(P, A[0] + dx / L * m, A[1] + dy / L * m)){ var last = iv[iv.length - 1]; if (last && ts[k] <= last[1] + 1) last[1] = ts[k + 1]; else iv.push([ts[k], ts[k + 1]]); } }
+    for (var k = 0; k + 1 < ts.length; k++){ var m = (ts[k] + ts[k + 1]) / 2; if (ts[k + 1] - ts[k] > 1 && (inPoly(P, A[0] + dx / L * m, A[1] + dy / L * m) || onEdge1198(P, A[0] + dx / L * m, A[1] + dy / L * m))){ var last = iv[iv.length - 1]; if (last && ts[k] <= last[1] + 1) last[1] = ts[k + 1]; else iv.push([ts[k], ts[k + 1]]); } }
     return iv;
   }
   function calc(){
@@ -43,7 +46,8 @@
     try { RR = R && R.res ? R.res() : null; } catch(e){ RR = null; }
     if (!RR || !RR.ok || !RR.faces || !RR.faces.length) return {ok: false, why: "屋根の形がありません"};
     try { KY = (window.KOZO && KOZO.koya) ? KOZO.koya() : null; } catch(e){ KY = null; }
-    var moyaP = +S.moyaP || 910, key = [moyaP, +S.hari || 180, +S.hariP || 1820].join(",");
+    var moyaP = +S.moyaP || 910, mk1198 = {fx: 1, fy: 1}; try { if (window.MUKI1198) mk1198 = MUKI1198.ie(); } catch(e){}
+    var key = [moyaP, +S.hari || 180, +S.hariP || 1820, mk1198.fx, mk1198.fy].join(",");
     if (CACHE && CACHE.RR === RR && CACHE.KY === KY && CACHE.key === key) return CACHE.val;
     var val; try { val = calc1(RR, KY, moyaP); } catch(e){ val = {ok: false, why: String(e && e.message || e)}; }
     CACHE = {RR: RR, KY: KY, key: key, val: val}; return val;
@@ -52,12 +56,17 @@
     var P = (RR.P0 || RR.P || []).map(function(q){ return [q[0], q[1]]; }); if (P.length < 3) return {ok: false, why: "外形がありません"};
     var xs = P.map(function(q){ return q[0]; }), ys = P.map(function(q){ return q[1]; }), bb = {x0: Math.min.apply(null, xs), x1: Math.max.apply(null, xs), y0: Math.min.apply(null, ys), y1: Math.max.apply(null, ys)};
     var base = +S.hari || 180, beams = [], bc, src;
+    /* CAD-1198：数える向き（家の形から。鏡に映して描いた家でも、梁・束が同じ場所に来る様に） */
+    var MK = {fx: 1, fy: 1}; try { MK = (KY && KY.muki) || (window.MUKI1198 ? MUKI1198.ie() : MK); } catch(e){}
     /* 小屋梁：bc＝梁が「x＝一定」の線（梁は y の向きに掛かる）なら "x" */
     if (KY && KY.ok && KY.beams && KY.beams.length){ src = "KOZO"; bc = KY.axis === "y" ? "x" : "y";
       KY.beams.forEach(function(B){ (B.spans || []).forEach(function(q){ var a = bc === "x" ? [B.c, q.a] : [q.a, B.c], b = bc === "x" ? [B.c, q.b] : [q.b, B.c]; beams.push({a: a, b: b, h: q.h || base, c: B.c, lo: q.a, hi: q.b}); }); });
     } else { src = "rule"; var lxx = bb.x1 - bb.x0 >= bb.y1 - bb.y0; bc = lxx ? "x" : "y";   /* 長い向きに並べる＝梁は短い向きに掛かる */
       var o = lxx ? bb.x0 : bb.y0, D = lxx ? bb.x1 - bb.x0 : bb.y1 - bb.y0;
-      pos(D, +S.hariP).forEach(function(p){ var c = o + p; clipLine(P, bc === "x" ? [1, 0] : [0, 1], c).forEach(function(sg){ var lo = bc === "x" ? sg[0][1] : sg[0][0], hi = bc === "x" ? sg[1][1] : sg[1][0]; beams.push({a: sg[0], b: sg[1], h: base, c: c, lo: Math.min(lo, hi), hi: Math.max(lo, hi)}); }); });
+      var PS1198 = pos(D, +S.hariP); if ((lxx ? MK.fx : MK.fy) < 0) PS1198 = PS1198.map(function(v){ return D - v; }).reverse();
+      PS1198.forEach(function(p){ var c = o + p, mv = bc === "x" ? [1, 0] : [0, 1], sA = clipLine(P, mv, c - 0.5), sB = clipLine(P, mv, c + 0.5), both = [];   /* CAD-1198：入隅の辺の真上の梁は、線の両側とも家の中の所だけ（KOZO.koya と同じ決まり） */
+        sA.forEach(function(q){ sB.forEach(function(w){ var k = bc === "x" ? 1 : 0, a0 = Math.max(Math.min(q[0][k], q[1][k]), Math.min(w[0][k], w[1][k])), b0 = Math.min(Math.max(q[0][k], q[1][k]), Math.max(w[0][k], w[1][k])); if (b0 - a0 > 30) both.push(bc === "x" ? [[c, a0], [c, b0]] : [[a0, c], [b0, c]]); }); });
+        both.forEach(function(sg){ var lo = bc === "x" ? sg[0][1] : sg[0][0], hi = bc === "x" ? sg[1][1] : sg[1][0]; beams.push({a: sg[0], b: sg[1], h: base, c: c, lo: Math.min(lo, hi), hi: Math.max(lo, hi)}); }); });
     }
     /* 屋根を受ける通り（内部の桁。平屋は端から端まで、2階建は2階の壁の所だけ）も、束の下の支え＝桁と同じ */
     var tori = [];
@@ -83,7 +92,8 @@
         var cs = ts.map(coord).sort(function(p, q){ return p - q; }), u = [];
         cs.forEach(function(c){ if (!u.length || Math.abs(c - u[u.length - 1]) > 30) u.push(c); });
         var all = u.slice();
-        for (var i = 0; i + 1 < u.length; i++){ var cur = u[i], b = u[i + 1];
+        var rv1198 = (ax === "x" ? MK.fx : ax === "y" ? MK.fy : 1) < 0;   /* 束を足していく向き：家の形から決めた手前の側から */
+        for (var i = 0; i + 1 < u.length; i++){ var cur = rv1198 ? u[i + 1] : u[i], b = rv1198 ? u[i] : u[i + 1];
           for (var it = 0; it < 60 && Math.abs(b - cur) > MAXS + 1; it++){ var sg = b > cur ? 1 : -1, g = sg > 0 ? gO + Math.floor((cur + MAXS + 1e-6 - gO) / GP) * GP : gO + Math.ceil((cur - MAXS - 1e-6 - gO) / GP) * GP;
             if (ax && Math.abs(b - g) < 455 && Math.abs(g - sg * GP - cur) > 1 && (g - sg * GP - cur) * sg > 0) g -= sg * GP;
             if (!ax || (g - cur) * sg <= 1) g = cur + sg * MAXS; all.push(g); cur = g; } }
@@ -104,7 +114,7 @@
       if (seen[kk]) return; seen[kk] = 1; var Lg = hi2 - lo2, h = Lg > 2730 ? Math.max(base, (KY && KY.maxH) || base) : base;
       tobi.push({a: bc === "x" ? [lo2, c] : [c, lo2], b: bc === "x" ? [hi2, c] : [c, hi2], c: c, lo: lo2, hi: hi2, L: Lg, h: h});
     });
-    return {ok: true, src: src, bc: bc, bb: bb, beams: beams, tobi: tobi, tori: tori, mem: mem, tsuka: tsuka, moyaP: moyaP};
+    return {ok: true, src: src, bc: bc, bb: bb, beams: beams, tobi: tobi, tori: tori, mem: mem, tsuka: tsuka, moyaP: moyaP, muki: MK};
   }
   /* 見積・小屋伏図の束の長さ：今までの見積（roof() の ms）と同じ長さを、束ごとに（母屋の段 k・棟） */
   function lenOf(R, t){

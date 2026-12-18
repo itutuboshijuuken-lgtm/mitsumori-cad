@@ -35,7 +35,7 @@ export function kiroku(d, muki = {}) {
   const lights = (d.akari || []).map((l, i) => { const p = T([l.x, l.y]); return { k: l.k || "down", x: p[0], y: p[1], act: "new", nid: "l" + (i + 1) }; });
   const roomNames = (d.heya || []).map(h => ({ p: T([h.x, h.y]), name: h.name }));
   /* 90°・270°回した時は、棟の向き（x⇄y）と北の向きも一緒に回す（回したのは家ごとなので） */
-  const muki2 = d.mode === "zo" ? { ridge: (r === 90 || r === 270) ? "y" : "x", north: r === 180 ? 180 : 0 } : {};   /* 180°回した家は、北も180°回す（向きの符号に頼らない） */
+  const muki2 = d.mode === "zo" ? { ridge: (r === 90 || r === 270) ? "y" : "x", north: r === 180 ? 180 : 0, high: r === 180 ? "D" : r === 90 ? "R" : r === 270 ? "L" : "U" } : {};   /* CAD-1198：片流れの高い側も家と一緒に回す（前は回していなくて、180°の試しが「屋根の向きが逆の別の家」になっていた） */   /* 180°回した家は、北も180°回す（向きの符号に頼らない） */
   const rec = Object.assign({ mode: d.mode || "rf", schema: 1, edges, parts2D, sashes, lights, roomNames, fx: [], extras: [], tatami: [], tenken: [], zones: [], geya: [], wallLines: [], house: -1, genba: "見回りの台本の家" }, d.mode === "zo" ? Object.assign({ floors: 1 }, muki2) : { rfCur: "wood", rfFloor: "fin", rfWall: "cloth", rfCeil: "cloth", rfCeilCur: "board", rfFloorBaseT: 12, rfMawari: false }, d.shiage || {});
   return rec;
 }
@@ -52,7 +52,9 @@ export function kuji(seed) {
   xs.sort((a, b) => a - b).forEach(x => { const y0 = soto.length > 4 && x > soto[1][0] ? soto[2][1] : 0; shikiri.push([x, y0, x, D]); tobira.push({ p: shikiri.length - 1, t: Math.max(100, Math.min(D - y0 - 900, M * Math.floor(rnd() * ((D - y0) / M)) + 60)) }); });
   const bounds = [0].concat(xs, [W]); for (let i = 0; i + 1 < bounds.length; i++) heya.push({ x: (bounds[i] + bounds[i + 1]) / 2, y: D * 0.6, name: pick(["洋室", "LDK", "寝室", "和室", "子供部屋", "書斎"]) + (i + 1) });
   const mado = []; const nm = 1 + Math.floor(rnd() * 3);
-  for (let i = 0; i < nm; i++) { const side = pick(["下", "左", "下"]); if (side === "下" && W >= 2 * M) { const x = M * Math.floor(rnd() * (W / M - 2)) + 200; mado.push({ a: [x, D], b: [x + 1690, D] }); } else if (D >= 2 * M) { const y = M * Math.floor(rnd() * (D / M - 2)) + 200; mado.push({ a: [0, y + 1690], b: [0, y] }); } }
+  /* CAD-1198：同じ壁で窓どうしが重ならない様に（重なった窓は、あり得ない収まり。描く向きで柱の位置が変わって、偽の「見積が変わる」になっていた） */
+  const kasanaru = (ax, lo) => mado.some(m => (ax === "x" ? m.a[1] === D && m.b[1] === D && Math.min(m.a[0], m.b[0]) < lo + 1690 + 300 && Math.max(m.a[0], m.b[0]) > lo - 300 : m.a[0] === 0 && m.b[0] === 0 && Math.min(m.a[1], m.b[1]) < lo + 1690 + 300 && Math.max(m.a[1], m.b[1]) > lo - 300));
+  for (let i = 0; i < nm; i++) { const side = pick(["下", "左", "下"]); if (side === "下" && W >= 2 * M) { const x = M * Math.floor(rnd() * (W / M - 2)) + 200; if (!kasanaru("x", x)) mado.push({ a: [x, D], b: [x + 1690, D] }); } else if (D >= 2 * M) { const y = M * Math.floor(rnd() * (D / M - 2)) + 200; if (!kasanaru("y", y)) mado.push({ a: [0, y + 1690], b: [0, y] }); } }
   const akari = []; heya.forEach(h => { akari.push({ k: pick(["down", "ceil"]), x: Math.round(h.x), y: Math.round(h.y - 400) }); });
   const mode = rnd() < 0.7 ? "rf" : "zo";
   const shiage = mode === "rf" ? { rfCur: pick(["wood", "tatami"]), rfFloor: pick(["fin", "base", "joist"]), rfWall: pick(["cloth", "none"]), rfCeil: pick(["cloth", "board", "none"]) } : {};

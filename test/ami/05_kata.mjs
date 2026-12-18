@@ -5,12 +5,13 @@ import { TEST, openIe, boot, waitIdle, sleep } from "../lib/kiso.mjs";
 import * as D from "../lib/daihon.mjs";
 
 const AMI = "向き";
-/* 決まった台本：内装リフォーム2部屋と、L字の新築 */
+/* 決まった台本：内装リフォーム2部屋と、L字の新築、箱の新築（CAD-1198：桁の継ぎ目・人通口・配線の向きを見張る） */
 export const KIMATTA = [
   { name: "台本：2部屋のリフォーム", d: { mode: "rf", soto: [[0, 0], [7280, 0], [7280, 3640], [0, 3640]], shikiri: [[4550, 0, 4550, 3640]], mado: [{ a: [910, 3640], b: [2600, 3640] }, { a: [0, 2730], b: [0, 1040] }], tobira: [{ p: 0, t: 2600 }], akari: [{ k: "down", x: 1500, y: 1200 }, { k: "ceil", x: 5900, y: 1820 }], heya: [{ x: 2200, y: 1820, name: "LDK" }, { x: 5900, y: 1820, name: "寝室" }] } },
-  { name: "台本：L字の新築", d: { mode: "zo", soto: [[0, 0], [5460, 0], [5460, 1820], [8190, 1820], [8190, 6370], [0, 6370]], shikiri: [[3640, 0, 3640, 6370], [3640, 3640, 8190, 3640]], mado: [{ a: [910, 6370], b: [2600, 6370] }, { a: [8190, 2730], b: [8190, 4420] }], tobira: [{ p: 0, t: 4500 }, { p: 1, t: 1500 }], akari: [{ k: "down", x: 1800, y: 3000 }], heya: [{ x: 1800, y: 3000, name: "LDK" }, { x: 5900, y: 2700, name: "洋室" }, { x: 5900, y: 5000, name: "寝室" }] } }
+  { name: "台本：L字の新築", d: { mode: "zo", soto: [[0, 0], [5460, 0], [5460, 1820], [8190, 1820], [8190, 6370], [0, 6370]], shikiri: [[3640, 0, 3640, 6370], [3640, 3640, 8190, 3640]], mado: [{ a: [910, 6370], b: [2600, 6370] }, { a: [8190, 2730], b: [8190, 4420] }], tobira: [{ p: 0, t: 4500 }, { p: 1, t: 1500 }], akari: [{ k: "down", x: 1800, y: 3000 }], heya: [{ x: 1800, y: 3000, name: "LDK" }, { x: 5900, y: 2700, name: "洋室" }, { x: 5900, y: 5000, name: "寝室" }] } },
+  { name: "台本：箱の新築", d: { mode: "zo", soto: [[0, 0], [7280, 0], [7280, 5460], [0, 5460]], shikiri: [[3640, 0, 3640, 5460]], mado: [{ a: [910, 5460], b: [2600, 5460] }], tobira: [{ p: 0, t: 2000 }], akari: [{ k: "down", x: 1800, y: 2700 }], heya: [{ x: 1800, y: 2700, name: "LDK" }, { x: 5400, y: 2700, name: "洋室" }] } }
 ];
-const MUKI = [{ n: "描き始めの角を変える", m: { hajime: 2 } }, { n: "反時計回りに描く", m: { gyaku: true } }, { n: "鏡に映す", m: { kagami: true } }, { n: "180°回す", m: { r: 180 } }];
+const MUKI = [{ n: "描き始めの角を変える", m: { hajime: 2 } }, { n: "反時計回りに描く", m: { gyaku: true } }, { n: "鏡に映す", m: { kagami: true } }, { n: "180°回す", m: { r: 180 } }, { n: "上下を鏡に映す", m: { kagami: true, r: 180 } }];
 /* 向きで変わってよい字（左右・方角・吊元）を消して比べる */
 const nrm = s => String(s).replace(/(右|左|上|下)側|(北|南|東|西)(側|向き)?|右吊元|左吊元|[右左]開き|（[RL]）/g, "◇");
 const sig = M => M.err ? ["ERR " + M.err] : M.rows.filter(r => !r.chui).map(r => [nrm(r.koji), nrm(r.name), r.qty, Math.round(+r.genka || 0)].join("｜")).sort();
@@ -56,7 +57,7 @@ export async function hitotsu(br, base, map, K, allKak, item, muki, opt = {}) {
       h.phase = "見積"; const M = await mitsu(h); const d = sa(M0, M);
       if (d.length) K.add(AMI, "shiraseru", "M" + (item.d.mode === "zo" ? "zo" : "rf") + "|" + mk.n + "|" + name, `${name}：${mk.n}と見積が変わる：${d.slice(0, 4).join("／")}${d.length > 4 ? `ほか${d.length - 4}` : ""}`, "", "M|" + mk.n + "|" + d[0].replace(/[\d.,]+/g, "#").slice(0, 40));
       h.perr.forEach(e => K.add(AMI, "shiraseru", "kata|perr|" + e.m.replace(/\d+/g, "#").slice(0, 60), `${name}（${mk.n}）：エラーで止まった：${e.m}`, "", "kataperr|" + e.m.replace(/\d+/g, "#").slice(0, 60)));
-      if (d.length && item.d.mode !== "zo") bad.push(mk.n);   /* 新築の向きの違いは借金（Mzo）。小さくするのは内装だけ */
+      if (d.length) bad.push(mk.n);   /* CAD-1198：新築も、向きで見積が変わったら「だめ」（前は借金 Mzo にしていた。直したので、内装と同じに扱う） */
     } finally { kakuretaYose(h, allKak, name + "（" + mk.n + "）"); await h.close(); }
   }
   return { bad: bad.length, M0 };
@@ -77,7 +78,7 @@ export async function kuji(br, base, map, K, allKak, { kazu, seed0, made }) {
   for (let i = 0; i < kazu && Date.now() < made; i++) {
     const seed = seed0 + i, d = D.kuji(seed), item = { name: `くじの家 #${seed}`, d };
     const K1 = { L: [], add(...a) { this.L.push(a); K.add(...a); }, note: t => K.note(t) };
-    const muki = [MUKI[(seed % 4)]];
+    const muki = [MUKI[seed % MUKI.length]];
     const r = await hitotsu(br, base, map, K1, allKak, item, muki, {});
     n++;
     if (r.bad) { dame++; await chiisaku(br, base, map, item, muki, K); }

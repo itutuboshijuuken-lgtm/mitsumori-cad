@@ -1650,13 +1650,18 @@ if (cut198 > 0){ const fo198 = Math.min(clOld, cut198); clOld -= fo198; clNew = 
     // 片流れの棟側：910ピッチに間柱
     if (kata){ const nR = Math.max(0, Math.ceil(D / 910 - 1e-9) - 1); for (let i = 0; i < nR; i++) kStud.push(Math.round(R.topRise)); }
     // 入隅（桁に乗らない辺）：輪郭の内側にある辺を拾う
-    { const P = pts(), B = bbox();
+    /* CAD-1198：屋根の高さを見る場所（u）は、軒（低い側）からの距離で。前は図面の x をそのまま使っていたので、
+       棟が横向きの屋根（垂木が上下に掛かる）・描き始めの角が左上でない家・鏡に映して描いた家で、間柱と束の長さが変わっていた。
+       455 の位置は、軒に近い端から数える（描いた向きに頼らない） */
+    { const P = pts(), B = bbox(), sY = !!R.spanY, hi = kata ? R.high : "";
+      const uOf = (x, y) => sY ? (hi === "U" ? B.y1 - y : y - B.y0) : (hi === "L" ? B.x1 - x : x - B.x0), eave = u => kata ? u : Math.min(u, W - u);
       for (let i = 0; i < S.edges.length; i++){ const e = S.edges[i], a = P[i], c = P[(i + 1) % P.length], mx = (a[0] + c[0]) / 2, my = (a[1] + c[1]) / 2;
         const onB = Math.abs(mx - B.x0) < 1 || Math.abs(mx - B.x1) < 1 || Math.abs(my - B.y0) < 1 || Math.abs(my - B.y1) < 1;
         if (onB || e.v < 400) continue;
-        if (e.d === "R" || e.d === "L"){ const x0 = Math.min(a[0], c[0]); for (let s = 455; s < e.v - 1; s += 455){ const gx = x0 + s; const mp2 = ms.find(m => Math.abs(m.x - gx) < 30); if (mp2 && mp2.L > 0) kPost.push(Math.round(mp2.L)); else { const h = riseAt(gx); if (h >= 50) kStud.push(Math.round(h)); } } }
-        else if (e.d === "A"){ for (let s = 455; s < e.v - 1; s += 455){ const h = riseAt(a[0] + (c[0] - a[0]) * s / e.v); if (h >= 50) kStud.push(Math.round(h)); } }   /* CAD-784：斜めの辺は、辺に沿って455ごとに、その場所の屋根の高さで */
-        else { const gx = a[0], h = riseAt(gx); if (h >= 50){ for (let s = 455; s < e.v - 1; s += 455){ if (s % 910 === 0 && h - S.moya > 0) kPost.push(Math.round(h - S.moya)); else kStud.push(Math.round(h)); } } }
+        const ua = uOf(a[0], a[1]), uc = uOf(c[0], c[1]), A0 = eave(ua) <= eave(uc) + 0.5 ? a : c, A1 = A0 === a ? c : a, uAt = s => uOf(A0[0] + (A1[0] - A0[0]) * s / e.v, A0[1] + (A1[1] - A0[1]) * s / e.v);
+        if (e.d === "A"){ for (let s = 455; s < e.v - 1; s += 455){ const h = riseAt(uAt(s)); if (h >= 50) kStud.push(Math.round(h)); } }   /* CAD-784：斜めの辺は、辺に沿って455ごとに、その場所の屋根の高さで */
+        else if (Math.abs(ua - uc) > 1){ for (let s = 455; s < e.v - 1; s += 455){ const gu = uAt(s); const mp2 = ms.find(m => Math.abs(m.x - gu) < 30); if (mp2 && mp2.L > 0) kPost.push(Math.round(mp2.L)); else { const h = riseAt(gu); if (h >= 50) kStud.push(Math.round(h)); } } }   /* 垂木と同じ向きの辺：場所ごとに高さが変わる。母屋の所は束 */
+        else { const h = riseAt(ua); if (h >= 50){ for (let s = 455; s < e.v - 1; s += 455){ if (s % 910 === 0 && h - S.moya > 0) kPost.push(Math.round(h - S.moya)); else kStud.push(Math.round(h)); } } }   /* 棟と平行の辺：どこも同じ高さ。910ごとに束 */
       } }
     if (kStud.length) lum("mabashira", "小屋 間柱", kta, ktb, kStud, `${kta}×${ktb}・${kStud.length}本・妻面は455の位置（長さは屋根の高さ）${kata ? "・棟側は910ピッチ" : ""}・入隅まわり含む`, false);
     if (kPost.length) lum("tsuka", "小屋 束（入隅）", S.tsuka, S.tsuka, kPost.map(v => v + 100), `${fmt(S.tsuka)}角・${kPost.length}本・桁に乗らない辺`, true);

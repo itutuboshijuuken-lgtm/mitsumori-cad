@@ -52,38 +52,92 @@
   /* 平行な材の継ぎ目をそろえない：向き（"x"＝x が変わる線）ごとに、使った継ぎ目の座標と、その材の通り（c）。near＝となりの材とみる通りの間（母屋は1,000＝となりの段だけ） */
   function stagger(near){ var U = {x: [], y: []}, N = near || Infinity; return {bad: function(ax, v, c){ return (U[ax] || []).some(function(u){ return Math.abs(u.v - v) < 455 && Math.abs(u.c - c) <= N; }); }, add: function(ax, v, c){ (U[ax] = U[ax] || []).push({v: v, c: c}); }}; }
   /* 桁（外まわり）：framePos() の外周の壁（kind e）ごと。柱（postT）の真上 */
+  /* CAD-1198：1本の線の継ぎ目を、基準の向き（fwd）とその逆の両方で決めて、良い方を使う。
+     良い順＝となりとそろう継ぎ目が少ない → 材の本数が少ない → 材（3m・4m）の合計が短い。同じなら基準の向き。
+     前は描いた向きにだけ決めていたので、同じ家でも描き方で本数が変わった（桁 9本⇄8本） */
+  function stock1198(l){ return l <= 3000 ? 3000 : l <= 4000 ? 4000 : 6000; }
+  function pick2(L, cands, seg, badAt, kind, rev0){
+    var one = function(rev){
+      var c = rev ? (cands || []).map(function(t){ return L - t; }) : cands, bad = badAt ? function(t){ return badAt(rev ? L - t : t); } : null;
+      var js = pick(L, c, seg, bad); if (rev) js = js.map(function(t){ return L - t; }).sort(function(p, q){ return p - q; });
+      var pc = pcs(0, L, js, kind, false), st = 0; pc.forEach(function(v){ st += stock1198(v); });
+      return {js: js, key: [badAt ? js.filter(badAt).length : 0, pc.length, st]};
+    };
+    var A = one(!!rev0), B = one(!rev0);
+    for (var k = 0; k < 3; k++){ if (B.key[k] < A.key[k]) return B.js; if (B.key[k] > A.key[k]) break; }
+    return A.js;
+  }
+  function muki1198(){ try { return window.MUKI1198 ? MUKI1198.ie() : {fx: 1, fy: 1}; } catch(e){ return {fx: 1, fy: 1}; } }
+  /* 土台：両方の向きで決めて良い方（決まり通りに置けない継ぎ目が少ない → 継ぎ目が少ない → 材の合計が短い。同じなら基準の向き。rev0＝基準は b の側から） */
+  function dodai2(a, b, posts, avoid, grid, rev0){
+    var fw = function(){ return dodai(a, b, posts, avoid, grid); };
+    var bk = function(){ return dodai(-b, -a, (posts || []).map(function(p){ return -p; }), avoid ? function(t){ return avoid(-t); } : null, (grid || []).map(function(v){ return -v; }).reverse())
+      .map(function(q){ return {t: -q.t, anc: q.anc == null ? null : -q.anc, bad: q.bad}; }).sort(function(p, q){ return p.t - q.t; }); };
+    var key = function(r){ var st = 0; pcs(a, b, r.map(function(q){ return q.t; }), "dodai", false).forEach(function(v){ st += stock1198(v); }); return [r.filter(function(q){ return q.bad; }).length, r.length, st]; };
+    var A = rev0 ? bk() : fw(), B = rev0 ? fw() : bk(), ka = key(A), kb = key(B);
+    for (var k = 0; k < 3; k++){ if (kb[k] < ka[k]) return B; if (kb[k] > ka[k]) break; }
+    return A;
+  }
+  /* 桁（外まわり）：framePos() の外周の壁（kind e）ごと。柱（postT）の真上。
+     CAD-1198：決める順番は、描いた順でなく家の形から（数える向きの基準の側から）。1本ごとに両方の向きで決めて良い方 */
   function keta(F){
-    var out = {}, st = stagger();
+    var out = {}, st = stagger(), M = muki1198(), E = [];
     ((F && F.runs) || []).forEach(function(r, ri){
       if (r.kind !== "e" || !(r.L > SEG.keta)) return;
-      var ax = Math.abs(r.ux) > 0.99 ? "x" : Math.abs(r.uy) > 0.99 ? "y" : "", co = function(t){ return ax === "x" ? r.ax + r.ux * t : r.ay + r.uy * t; };
-      var cc = ax === "x" ? r.ay : r.ax, js = pick(r.L, (r.postT || []).filter(function(t){ return t > 1 && t < r.L - 1; }), SEG.keta, ax ? function(t){ return st.bad(ax, co(t), cc); } : null);
-      js.forEach(function(t){ if (ax) st.add(ax, co(t), cc); }); out[ri] = js;
+      var ax = Math.abs(r.ux) > 0.99 ? "x" : Math.abs(r.uy) > 0.99 ? "y" : "", f = ax === "x" ? M.fx : ax === "y" ? M.fy : 1, g = ax === "x" ? M.fy : ax === "y" ? M.fx : 1;
+      var cc = ax === "x" ? r.ay : r.ax, s0 = ax === "x" ? Math.min(f * r.ax, f * r.bx) : ax === "y" ? Math.min(f * r.ay, f * r.by) : ri;
+      E.push({r: r, ri: ri, ax: ax, cc: cc, rank: [ax === "x" ? 0 : ax === "y" ? 1 : 2, ax ? g * cc : ri, s0], rev: ax ? ((ax === "x" ? r.ux : r.uy) * f < 0) : false});
     });
-    return out;
+    E.sort(function(p, q){ for (var k = 0; k < 3; k++){ if (Math.abs(p.rank[k] - q.rank[k]) > 0.5) return p.rank[k] - q.rank[k]; } return p.ri - q.ri; });
+    /* 決める順で結果が変わる（先に決めた材の継ぎ目を、あとの材がよける）ので、基準の順と その逆の順の両方でやって、全体で良い方を使う */
+    var run = function(list){ var o = {}, st = stagger(), nb = 0, np = 0, ns = 0;
+      list.forEach(function(e){
+        var r = e.r, ax = e.ax, co = function(t){ return ax === "x" ? r.ax + r.ux * t : r.ay + r.uy * t; }, badAt = ax ? function(t){ return st.bad(ax, co(t), e.cc); } : null;
+        var js = pick2(r.L, (r.postT || []).filter(function(t){ return t > 1 && t < r.L - 1; }), SEG.keta, badAt, "keta", e.rev);
+        if (badAt) nb += js.filter(badAt).length; pcs(0, r.L, js, "keta", false).forEach(function(v){ np++; ns += stock1198(v); });
+        js.forEach(function(t){ if (ax) st.add(ax, co(t), e.cc); }); o[e.ri] = js;
+      });
+      return {out: o, key: [nb, np, ns]}; };
+    return better1198(run(E), E.length > 1 ? run(E.slice().reverse()) : null);
   }
+  function better1198(A, B){ if (!B) return A.out; for (var k = 0; k < A.key.length; k++){ if (B.key[k] < A.key[k]) return B.out; if (B.key[k] > A.key[k]) break; } return A.out; }
   /* 母屋・棟木：KOYA985.calc() の mem ごと。小屋束の真上。KC に覚えておく（KC は KOYA985 が覚えている） */
   function moya(KC){
     if (!KC || !KC.ok) return [];
     if (KC.__j987) return KC.__j987;
-    var st = stagger(1000), out = [];
-    var order = KC.mem.map(function(m, i){ return i; }).sort(function(i, j){ return (KC.mem[j].top ? 1 : 0) - (KC.mem[i].top ? 1 : 0); });   /* 棟木が先 */
-    order.forEach(function(i){
-      var m = KC.mem[i], dx = m.b[0] - m.a[0], dy = m.b[1] - m.a[1], L = Math.hypot(dx, dy); out[i] = [];
-      if (!(L > SEG.moya)) return;
-      var ux = dx / L, uy = dy / L, ax = Math.abs(ux) > 0.99 ? "x" : Math.abs(uy) > 0.99 ? "y" : "";
-      var cands = [];
-      KC.tsuka.forEach(function(t){ var s = (t.x - m.a[0]) * ux + (t.y - m.a[1]) * uy, d = Math.abs((t.x - m.a[0]) * uy - (t.y - m.a[1]) * ux); if (d < 30 && s > 1 && s < L - 1) cands.push(s); });
-      var co = function(s){ return ax === "x" ? m.a[0] + ux * s : m.a[1] + uy * s; };
-      var cc = ax === "x" ? m.a[1] : m.a[0];
-      out[i] = pick(L, cands, SEG.moya, ax ? function(s){ return st.bad(ax, co(s), cc); } : null);
-      out[i].forEach(function(s){ if (ax) st.add(ax, co(s), cc); });
-    });
+    var st = stagger(1000), out = [], M = (KC.muki && isFinite(KC.muki.fx)) ? KC.muki : muki1198();
+    /* CAD-1198：棟木が先。あとは軒に近い段から、同じ段は家の形から決めた順（描いた順・屋根の面の順に頼らない）。1本ごとに両方の向きで決めて良い方 */
+    var E = KC.mem.map(function(m, i){ var dx = m.b[0] - m.a[0], dy = m.b[1] - m.a[1], L = Math.hypot(dx, dy), ux = L ? dx / L : 0, uy = L ? dy / L : 0, ax = Math.abs(ux) > 0.99 ? "x" : Math.abs(uy) > 0.99 ? "y" : "";
+      var f = ax === "x" ? M.fx : ax === "y" ? M.fy : 1, g = ax === "x" ? M.fy : ax === "y" ? M.fx : 1, cc = ax === "x" ? m.a[1] : m.a[0], s0 = ax === "x" ? Math.min(f * m.a[0], f * m.b[0]) : ax === "y" ? Math.min(f * m.a[1], f * m.b[1]) : i;
+      return {m: m, i: i, L: L, ux: ux, uy: uy, ax: ax, cc: cc, rank: [m.top ? 0 : 1, +m.k || 0, ax === "x" ? 0 : ax === "y" ? 1 : 2, ax ? g * cc : i, s0], rev: ax ? ((ax === "x" ? ux : uy) * f < 0) : false}; });
+    E.sort(function(p, q){ for (var k = 0; k < 5; k++){ if (Math.abs(p.rank[k] - q.rank[k]) > 0.5) return p.rank[k] - q.rank[k]; } return p.i - q.i; });
+    /* 決める順：棟木のあと、軒に近い段から／棟に近い段から の両方でやって、全体で良い方（そろう継ぎ目が少ない → 本数が少ない → 材の合計が短い） */
+    var run = function(list){ var o = [], st = stagger(1000), nb = 0, np = 0, ns = 0;
+      list.forEach(function(e){
+        var m = e.m, i = e.i, L = e.L, ux = e.ux, uy = e.uy, ax = e.ax; o[i] = [];
+        if (!(L > SEG.moya)){ np++; ns += stock1198(L); return; }
+        var cands = [];
+        KC.tsuka.forEach(function(t){ var s = (t.x - m.a[0]) * ux + (t.y - m.a[1]) * uy, d = Math.abs((t.x - m.a[0]) * uy - (t.y - m.a[1]) * ux); if (d < 30 && s > 1 && s < L - 1) cands.push(s); });
+        var co = function(s){ return ax === "x" ? m.a[0] + ux * s : m.a[1] + uy * s; }, badAt = ax ? function(s){ return st.bad(ax, co(s), e.cc); } : null;
+        o[i] = pick2(L, cands, SEG.moya, badAt, "moya", e.rev);
+        if (badAt) nb += o[i].filter(badAt).length; pcs(0, L, o[i], "moya", false).forEach(function(v){ np++; ns += stock1198(v); });
+        o[i].forEach(function(s){ if (ax) st.add(ax, co(s), e.cc); });
+      });
+      return {out: o, key: [nb, np, ns]}; };
+    var tops = E.filter(function(e){ return e.m.top; }), rest = E.filter(function(e){ return !e.m.top; });
+    out = better1198(run(E), rest.length > 1 ? run(tops.concat(rest.slice().reverse())) : null);
     KC.__j987 = out; return out;
   }
   /* 見積の材の長さ：a〜b を継ぎ目 js（絶対の位置）で切った長さ。kind ごとの見込み（プレカットは見込みなし） */
   function pcs(a, b, js, kind, precut){
     var cut = [a].concat((js || []).filter(function(t){ return t > a + 1 && t < b - 1; }).sort(function(p, q){ return p - q; }), [b]), add = precut ? 0 : ADD[kind] || 0, o = [];
+    /* CAD-1198：母屋は、継ぎ目の重なり（150）を継ぎ目ごとに片方の材に足す。前は「線の始めの側の材」に足していて、線の向き（描き方で変わる）で材の長さが変わった。
+       始めの側に足す・終わりの側に足す の両方を作って、買う材（3m・4m）の合計が短い方 → いちばん長い材が短い方 → 並べた長さの小さい方。線の向きに頼らない */
+    if (kind === "moya" && add && cut.length > 2){
+      var A = [], B = [], key = function(l){ var st = 0, mx = 0; l.forEach(function(v){ st += stock1198(v); if (v > mx) mx = v; }); return [st, mx, l.slice().sort(function(p, q){ return p - q; }).join(",")]; };
+      for (var j = 0; j + 1 < cut.length; j++){ var sj = cut[j + 1] - cut[j]; A.push(Math.round(sj + (j + 2 < cut.length ? add : 0))); B.push(Math.round(sj + (j > 0 ? add : 0))); }
+      var ka = key(A), kb = key(B); return (kb[0] < ka[0] || (kb[0] === ka[0] && (kb[1] < ka[1] || (kb[1] === ka[1] && kb[2] < ka[2])))) ? B : A;
+    }
     for (var i = 0; i + 1 < cut.length; i++){ var s = cut[i + 1] - cut[i], end = i + 2 < cut.length; o.push(Math.round(s + (kind === "moya" ? (end ? add : 0) : add))); }
     return o;
   }
@@ -112,5 +166,5 @@
       o.push({a: cvx ? [V[0] - di[0] * a, V[1] - di[1] * a] : [V[0] + di[0] * a, V[1] + di[1] * a], b: [V[0] + dO[0] * a, V[1] + dO[1] * a], cvx: cvx}); }
     return o;
   }
-  window.TSUGI987 = {v: 987, SEG: SEG, ADD: ADD, pick: pick, dodai: dodai, keta: keta, moya: moya, pcs: pcs, split: split, mark: mark, hiuchi: hiuchi};
+  window.TSUGI987 = {v: 987, SEG: SEG, ADD: ADD, pick: pick, dodai: dodai, dodai2: dodai2, keta: keta, moya: moya, pcs: pcs, split: split, mark: mark, hiuchi: hiuchi};
 })();

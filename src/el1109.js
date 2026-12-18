@@ -104,9 +104,16 @@ function panelPt(F, out){
   for (var i = 0; i < F.length; i++) if (F[i].panel) return { x: F[i].panel.x, y: F[i].panel.y, z: F[i].panel.z, fi: i, t: "p" };
   var D0 = F[0], ks = Object.keys(D0.rooms), pick = null;
   [/玄関/, /洗面|脱衣/, /キッチン|台所/, /ホール|廊下/].some(function(re){ var k = ks.filter(function(k){ return re.test(D0.rooms[k].nm) && D0.rooms[k].p; })[0]; if (k){ pick = D0.rooms[k]; return true; } return false; });
-  out.note.push(pick ? "分電盤は図面に無いので「" + pick.nm + "」の所として計算（［置く］で分電盤を置くと正確になります）" : "分電盤は図面に無いので家の角として計算（［置く］で分電盤を置くと正確になります）");
+  out.note.push(pick ? "分電盤は図面に無いので「" + pick.nm + "」の所として計算（［置く］で分電盤を置くと正確になります）" : "分電盤は図面に無いので、器具からいちばん遠い家の角として計算（［置く］で分電盤を置くと正確になります）");
   if (pick) return { x: pick.p[0], y: pick.p[1], z: 1.8, fi: 0, t: "p", as: true };
-  var b = null; try { b = bbox(); } catch(e){} return { x: b ? b.x0 : 0, y: b ? b.y0 : 0, z: 1.8, fi: 0, t: "p", as: true };
+  /* CAD-1198：家の角は、器具の集まりからいちばん遠い角（前は左上の角に決め打ち＝鏡に映した家で電線の長さが変わった。足りないより余る方） */
+  var b = null; try { b = bbox(); } catch(e){} if (!b) return { x: 0, y: 0, z: 1.8, fi: 0, t: "p", as: true };
+  var dv = (D0.dev || []), cx = 0, cy = 0, far = [b.x0, b.y0], fd = -1; dv.forEach(function(d){ cx += d.x / dv.length; cy += d.y / dv.length; });
+  var mk = { fx: 1, fy: 1 }; try { if (window.MUKI1198) mk = MUKI1198.ie(); } catch(e){}   /* 同じ遠さの角が2つある時は、家の形から決めた向きの手前 */
+  var lessC = function(p, q){ return mk.fx * p[0] < mk.fx * q[0] - 0.5 || (Math.abs(p[0] - q[0]) <= 0.5 && mk.fy * p[1] < mk.fy * q[1] - 0.5); };
+  if (dv.length) [[b.x0, b.y0], [b.x1, b.y0], [b.x0, b.y1], [b.x1, b.y1]].forEach(function(c){ var d = Math.hypot(c[0] - cx, c[1] - cy); if (d > fd + 0.5 || (Math.abs(d - fd) <= 0.5 && lessC(c, far))){ fd = d; far = c; } });
+  else far = [mk.fx > 0 ? b.x0 : b.x1, mk.fy > 0 ? b.y0 : b.y1];
+  return { x: far[0], y: far[1], z: 1.8, fi: 0, t: "p", as: true };
 }
 var SMALL = /トイレ|便所|廊下|ホール|玄関|洗面|脱衣|収納|クローゼット|ＷＩＣ|WIC|納戸|階段|物入/;
 var EQN = { wc: ["温水便座", "便座"], wm: ["洗濯機", "洗濯"], mw: ["電子レンジ", "レンジ"] };
