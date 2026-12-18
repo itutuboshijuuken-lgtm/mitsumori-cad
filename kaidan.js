@@ -378,14 +378,15 @@
     var bx = m > 0 ? ax0 : ax0 + aw, X = function(u){ return bx + m * u * s; }, Y = function(v){ return ay1 - v * s; };
     var pl = new Placer(), poly = T.pts.map(function(p){ return [p.u, p.v]; });
     g += R.path("M" + poly.map(function(p){ return X(p[0]).toFixed(2) + "," + Y(p[1]).toFixed(2); }).join("L") + "Z", "#FBF3E4", "#111", 1.3);
-    if (T.ks.length > 2) g += R.path("M" + T.ks.map(function(p){ return X(p[0]).toFixed(2) + "," + Y(p[1]).toFixed(2); }).join("L") + "Z", "none", CO.apex, 0.6, "1.2 0.8");
+    var KS = opt.cutOnly ? [] : T.ks, FS = opt.fs || 8;   /* CAD-1204：画面では切る寸法だけ（見える所の青は出さない） */
+    if (KS.length > 2) g += R.path("M" + KS.map(function(p){ return X(p[0]).toFixed(2) + "," + Y(p[1]).toFixed(2); }).join("L") + "Z", "none", CO.apex, 0.6, "1.2 0.8");
     var itU = [{ v: 0, txt: "0" }], itV = [{ v: 0, txt: "0" }];
     T.pts.forEach(function(p){ if (p.grp) return; addI(itU, p.u, fm(p.u), [X(p.u), Y(p.v)]); addI(itV, p.v, fm(p.v), [X(p.u), Y(p.v)]); });
     var pu = T.pts.reduce(function(a, p){ return p.u > a.u ? p : a; }, T.pts[0]), pv = T.pts.reduce(function(a, p){ return p.v > a.v ? p : a; }, T.pts[0]);
     addI(itU, pu.u, fm(pu.u), [X(pu.u), Y(pu.v)]); addI(itV, pv.v, fm(pv.v), [X(pv.u), Y(pv.v)]);
-    T.ks.forEach(function(p){ if (same(p) || CL.some(function(c){ return inR(p, c.r); })) return; addI(itU, p[0], fm(p[0]), [X(p[0]), Y(p[1])], CO.apex); addI(itV, p[1], fm(p[1]), [X(p[0]), Y(p[1])], CO.apex); });
-    g += axisDims(R, pl, { P: function(u){ return [X(u), Y(0)]; }, sn: [0, 1], off: 3.2 * R.k, items: itU, fs: 8, rot: true });
-    g += axisDims(R, pl, { P: function(v){ return [X(0), Y(v)]; }, sn: [-m, 0], off: 3.2 * R.k, items: itV, fs: 8 });
+    KS.forEach(function(p){ if (same(p) || CL.some(function(c){ return inR(p, c.r); })) return; addI(itU, p[0], fm(p[0]), [X(p[0]), Y(p[1])], CO.apex); addI(itV, p[1], fm(p[1]), [X(p[0]), Y(p[1])], CO.apex); });
+    g += axisDims(R, pl, { P: function(u){ return [X(u), Y(0)]; }, sn: [0, 1], off: 3.2 * R.k, items: itU, fs: FS, rot: !opt.cutOnly });
+    g += axisDims(R, pl, { P: function(v){ return [X(0), Y(v)]; }, sn: [-m, 0], off: 3.2 * R.k, items: itV, fs: FS });
     g += '<circle cx="' + X(0).toFixed(2) + '" cy="' + Y(0).toFixed(2) + '" r="0.8" fill="#111"/>';
     /* 寄り集まっている所を大きく（A＝柱の所、B・C＝外の角） */
     var edges = function(P, r, X2, Y2, col, sw, dash){ var o = ""; for (var i = 0; i < P.length; i++){ var c = clipSeg(P[i], P[(i + 1) % P.length], r); if (c && Math.hypot(c[1][0] - c[0][0], c[1][1] - c[0][1]) > 1e-6) o += R.ln(X2(c[0][0]), Y2(c[0][1]), X2(c[1][0]), Y2(c[1][1]), sw, dash, col); } return o; };
@@ -402,15 +403,62 @@
       try { var cp = PC.intersection([poly], [[[r[0], r[1]], [r[2], r[1]], [r[2], r[3]], [r[0], r[3]]]]); g += R.path(mpD(cp, X2, Y2), "#FBF3E4", "none", 0.1); } catch(e){}
       g += R.rect(jx, jy, ww, hh, "none", "#777", 0.5, "1 0.8");
       g += edges(poly, r, X2, Y2, "#111", 1.3, "");
-      if (T.ks.length > 2) g += edges(T.ks, r, X2, Y2, CO.apex, 0.6, "1.2 0.8");
+      if (KS.length > 2) g += edges(KS, r, X2, Y2, CO.apex, 0.6, "1.2 0.8");
       var p2 = new Placer(), iU = [], iV = [];
       T.pts.forEach(function(p){ if (!inR([p.u, p.v], r)) return; addI(iU, p.u, fm(p.u), [X2(p.u), Y2(p.v)]); addI(iV, p.v, fm(p.v), [X2(p.u), Y2(p.v)]);
         g += '<circle cx="' + X2(p.u).toFixed(2) + '" cy="' + Y2(p.v).toFixed(2) + '" r="0.6" fill="#111"/>'; });
-      T.ks.forEach(function(p){ if (same(p) || !inR(p, r)) return; addI(iU, p[0], fm(p[0]), [X2(p[0]), Y2(p[1])], CO.apex); addI(iV, p[1], fm(p[1]), [X2(p[0]), Y2(p[1])], CO.apex); });
-      if (iU.length) g += axisDims(R, p2, { P: function(u){ return [X2(u), jy + hh]; }, sn: [0, 1], off: 2.2 * R.k, items: iU, fs: 8, rot: true });
-      if (iV.length) g += axisDims(R, p2, { P: function(v){ return [m > 0 ? jx + ww : jx, Y2(v)]; }, sn: [m, 0], off: 2.2 * R.k, items: iV, fs: 8 });
+      KS.forEach(function(p){ if (same(p) || !inR(p, r)) return; addI(iU, p[0], fm(p[0]), [X2(p[0]), Y2(p[1])], CO.apex); addI(iV, p[1], fm(p[1]), [X2(p[0]), Y2(p[1])], CO.apex); });
+      if (iU.length) g += axisDims(R, p2, { P: function(u){ return [X2(u), jy + hh]; }, sn: [0, 1], off: 2.2 * R.k, items: iU, fs: FS, rot: !opt.cutOnly });
+      if (iV.length) g += axisDims(R, p2, { P: function(v){ return [m > 0 ? jx + ww : jx, Y2(v)]; }, sn: [m, 0], off: 2.2 * R.k, items: iV, fs: FS });
     });
     return g;
+  }
+  /* CAD-1204：切る形の各辺の長さと角度（翔伍 12/18「一番カット寸法が知りたいのに見にくい」→「辺の長さの図＋追い寸法の図」の両方） */
+  function edgeCell(R, G, t, C, x0, y0, w, hgt){
+    var T = treadGeo(G, t), g = "", m = G.m; if (!T) return R.tx(x0 + w / 2, y0 + hgt / 2, "この段板は描けません", 8);
+    var P = T.pts.map(function(p){ return [p.u, p.v]; }), n = P.length, FS = 10, f = R.fh(FS), mg = 13 * R.k;
+    var s = Math.min((w - 2 * mg) / T.umax, (hgt - 2 * mg) / T.vmax, 0.3); hgt = Math.min(hgt, T.vmax * s + 2 * mg); var ox = x0 + (w - T.umax * s) / 2, oy = y0 + (hgt + T.vmax * s) / 2;
+    var X = function(u){ return m > 0 ? ox + u * s : ox + (T.umax - u) * s; }, Y = function(v){ return oy - v * s; };
+    var inside = function(u, v){ var c = false; for (var i = 0, j = n - 1; i < n; j = i++){ var a = P[i], b = P[j]; if ((a[1] > v) !== (b[1] > v) && u < (b[0] - a[0]) * (v - a[1]) / (b[1] - a[1]) + a[0]) c = !c; } return c; };
+    g += R.path("M" + P.map(function(p){ return X(p[0]).toFixed(2) + "," + Y(p[1]).toFixed(2); }).join("L") + "Z", "#FBF3E4", "#111", 1.6);
+    var pl = new Placer(), out = "";
+    /* 板の外の枠（ここが 0 の角）と、取る板の大きさは上に書く */
+    P.forEach(function(p){ pl.add([X(p[0]) - 0.6, Y(p[1]) - 0.6, X(p[0]) + 0.6, Y(p[1]) + 0.6]); });
+    for (var i = 0; i < n; i++){
+      var a = P[i], b = P[(i + 1) % n], len = Math.hypot(b[0] - a[0], b[1] - a[1]); if (len < 0.5) continue;
+      var mu = (a[0] + b[0]) / 2, mv = (a[1] + b[1]) / 2, nu = -(b[1] - a[1]) / len, nv = (b[0] - a[0]) / len;
+      if (inside(mu + nu * 2, mv + nv * 2)){ nu = -nu; nv = -nv; }
+      var nose = a[1] < 1e-6 && b[1] < 1e-6, txt = (nose ? "段鼻 " : "") + fm(len), short = len * s < tw(txt, f) + 2;
+      var sx = X(mu), sy = Y(mv), dx = (X(mu + nu) - X(mu)), dy = (Y(mv + nv) - Y(mv)), dl = Math.hypot(dx, dy) || 1; dx /= dl; dy /= dl;
+      var tw0 = tw(txt, f), placed = null;
+      for (var k = 0; k < 40 && !placed; k++){
+        var dist = 1.2 + k * 1.1, cx = sx + dx * (dist + Math.abs(dx) * tw0 / 2 + Math.abs(dy) * f * 0.55), cy = sy + dy * (dist + Math.abs(dy) * f * 0.55 + Math.abs(dx) * f * 0.2);
+        var bb = pl.box(cx, cy, txt, f, "middle"); if (pl.free(bb)){ pl.add(bb); placed = [cx, cy, dist]; }
+      }
+      if (!placed) continue;
+      if (placed[2] > 4 || short) out += R.ln(sx, sy, placed[0] - dx * tw0 / 2 * Math.abs(dx), placed[1] - dy * f * 0.5, 0.4, "", "#777");
+      out += R.tx(placed[0], placed[1], txt, FS, "middle", "#111", true);
+    }
+    /* 角度（直角でない角）。短い辺（欠き・角の小さい面取り）は飛ばして、長い辺どうしの角で出す（2段廻りの 45° など） */
+    var inv = function(sx, sy){ return [m > 0 ? (sx - ox) / s : T.umax - (sx - ox) / s, (oy - sy) / s]; };
+    var inBox = function(bb){ var c = [[bb[0] - 0.8, bb[1] - 0.8], [bb[2] + 0.8, bb[1] - 0.8], [bb[2] + 0.8, bb[3] + 0.8], [bb[0] - 0.8, bb[3] + 0.8]]; return c.every(function(q){ var r = inv(q[0], q[1]); return inside(r[0], r[1]); }); };   /* 字が板の線に掛からない */
+    var E = []; for (var q = 0; q < n; q++){ var qa = P[q], qb = P[(q + 1) % n], ql = Math.hypot(qb[0] - qa[0], qb[1] - qa[1]); if (ql >= 30) E.push({ a: qa, d: [(qb[0] - qa[0]) / ql, (qb[1] - qa[1]) / ql] }); }
+    for (var j = 0; j < E.length && E.length > 2; j++){
+      var e1 = E[j], e2 = E[(j + 1) % E.length], cr = e1.d[0] * e2.d[1] - e1.d[1] * e2.d[0]; if (Math.abs(cr) < 1e-6) continue;
+      var tt = ((e2.a[0] - e1.a[0]) * e2.d[1] - (e2.a[1] - e1.a[1]) * e2.d[0]) / cr, I = [e1.a[0] + e1.d[0] * tt, e1.a[1] + e1.d[1] * tt];
+      var v1 = [-e1.d[0], -e1.d[1]], v2 = e2.d, ang = Math.acos(Math.max(-1, Math.min(1, v1[0] * v2[0] + v1[1] * v2[1]))) * 180 / Math.PI;
+      if (Math.abs(ang - 90) < 0.6 || ang > 179) continue;
+      var bu = v1[0] + v2[0], bv = v1[1] + v2[1], bl = Math.hypot(bu, bv); if (bl < 1e-6) continue; bu /= bl; bv /= bl;
+      if (!inside(I[0] + bu * 25, I[1] + bv * 25)) continue;
+      var at = fm(ang) + "°", vx = X(I[0]), vy = Y(I[1]), sbx = X(I[0] + bu) - vx, sby = Y(I[1] + bv) - vy, sbl = Math.hypot(sbx, sby) || 1, rr = 4.2;
+      sbx /= sbl; sby /= sbl;
+      var s1 = [X(I[0] + v1[0]) - vx, Y(I[1] + v1[1]) - vy], s2 = [X(I[0] + v2[0]) - vx, Y(I[1] + v2[1]) - vy], n1 = Math.hypot(s1[0], s1[1]), n2 = Math.hypot(s2[0], s2[1]);
+      var A1 = [vx + s1[0] / n1 * rr, vy + s1[1] / n1 * rr], A2 = [vx + s2[0] / n2 * rr, vy + s2[1] / n2 * rr], swp = (s1[0] * s2[1] - s1[1] * s2[0]) > 0 ? 1 : 0;
+      for (var kk = 0; kk < 14; kk++){ var dq = rr + 2.2 + tw(at, R.fh(9)) * 0.45 + kk * 1.2, cx2 = vx + sbx * dq, cy2 = vy + sby * dq, bb2 = pl.box(cx2, cy2, at, R.fh(9), "middle");
+        if (pl.free(bb2) && inBox(bb2)){ pl.add(bb2); out += '<path d="M' + A1[0].toFixed(2) + "," + A1[1].toFixed(2) + " A" + rr + "," + rr + " 0 0 " + swp + " " + A2[0].toFixed(2) + "," + A2[1].toFixed(2) + '" fill="none" stroke="#B3261E" stroke-width="0.3"/>' + R.tx(cx2, cy2, at, 9, "middle", "#B3261E", true); break; } }   /* 字が入らない角は弧も出さない */
+    }
+    g += out;
+    return { g: g, h: hgt };
   }
   function treadInfo(T, t){ return "板 " + fm(Math.ceil(T.umax)) + "×" + fm(Math.ceil(T.vmax)) + "　段鼻 切る" + fm(T.noseC) + "（見える所" + fm(T.noseK) + "）　後ろの辺は段鼻から" + fm(t.D) + "°"; }
 
@@ -522,9 +570,14 @@
         h += '<div style="font-size:12px;color:#555;line-height:1.6">色の所を欠く。数字は柱の角（●＝0）から追った寸法。<span style="color:' + CO.cut + '">茶＝欠きの口の端</span>、<span style="color:' + CO.apex + '">青＝斜めの墨の奥の端（頂点 ×）</span>。</div>';
         h += '<svg viewBox="0 0 120 104" style="display:block;width:100%;max-width:620px;margin:0 auto;font-family:\'Hiragino Sans\',\'Noto Sans JP\',sans-serif">' + planCell(R, G, t, C, 60, 52, 0.5) + '</svg>';
       } else {
-        h += '<div style="font-size:12px;color:#555;line-height:1.6;margin-top:6px">太い線＝切る線。<span style="color:' + CO.apex + '">青い点線・青い数字＝見える所（化粧）</span>。数字は板の角（●＝0）から追った寸法。下の縦書きの数字＝段鼻に沿って、横の数字＝段鼻から直角に。' + esc(sotoTxt(C)) + '。</div>';
-        var Tg = treadGeo(G, t); if (Tg) h += '<div style="font-size:14px;margin-top:4px"><b>' + esc(treadInfo(Tg, t)) + '</b></div>';
-        h += '<svg viewBox="0 0 120 150" style="display:block;width:100%;max-width:620px;margin:4px auto 0;font-family:\'Hiragino Sans\',\'Noto Sans JP\',sans-serif">' + treadCell(R, G, t, C, 1, 1, 118, 148, { stack: true, noHead: true }) + '</svg>';
+        /* CAD-1204：切る寸法だけを大きく。上＝辺の長さと角度、下＝角●から追った寸法（見える所の青は出さず、字で1行だけ） */
+        var Tg = treadGeo(G, t), hd = function(a, b){ return '<div style="margin-top:12px;border-top:1px solid #DCE3EB;padding-top:8px"><b style="font-size:16px;display:block">' + a + '</b><span style="font-size:12px;color:#555">' + b + '</span></div>'; };
+        if (Tg) h += '<div style="margin-top:8px;padding:8px 10px;border-radius:10px;background:#FFF4E5;border:1px solid #E8742C;font-size:15px;line-height:1.5"><b>取る板 ' + fm(Math.ceil(Tg.umax)) + ' × ' + fm(Math.ceil(Tg.vmax)) + '</b>（段鼻に沿って × 直角に）<br><span style="font-size:13px;color:#555">寸法は全部ピッタリの切る線。見える所（化粧）の段鼻は ' + fm(Tg.noseK) + '。' + esc(sotoTxt(C)) + '。</span></div>';
+        h += hd("切る形（辺の長さ）", "辺の横の数字＝その辺の長さ。赤＝角度");
+        var EC = edgeCell(R, G, t, C, 1, 1, 118, 110); if (typeof EC === "string") EC = { g: EC, h: 110 };
+        h += '<svg viewBox="0 0 120 ' + (EC.h + 2).toFixed(1) + '" style="display:block;width:100%;max-width:620px;margin:0 auto;font-family:\'Hiragino Sans\',\'Noto Sans JP\',sans-serif">' + EC.g + '</svg>';
+        h += hd("角●からの追い寸法", "下＝段鼻に沿って、横＝段鼻から直角に");
+        h += '<svg viewBox="0 0 120 150" style="display:block;width:100%;max-width:620px;margin:0 auto;font-family:\'Hiragino Sans\',\'Noto Sans JP\',sans-serif">' + treadCell(R, G, t, C, 1, 1, 118, 148, { stack: true, noHead: true, cutOnly: true, fs: 9 }) + '</svg>';
       }
       body.innerHTML = h;
       var bx = body.querySelector("[data-x]"); if (bx) bx.onclick = function(){ ov.remove(); };
