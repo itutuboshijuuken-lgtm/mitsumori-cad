@@ -4,7 +4,7 @@
   var KEY = "gosei-pin856", DEF = ["est", "cat849", "spec", "tanka"], MAX = 5;   /* CAD-1190（翔伍 12/16「上の詰めたらもうひとつ出せそう」）：5つまで */
   var IT = { est: ["genka", "見積"], cat849: ["catalog", "カタログ"], spec: ["shiage", "仕様"], dz: ["plan", "図面集"], kansei: ["iso", "完成図"], roof: ["kiri", "屋根"],
     save: ["hozon", "保存"], list: ["genba", "開く"], share: ["send", "送る"], walk: ["iso", "一緒に歩く"], print: ["pdf", "印刷"], photo: ["photo", "写真"], doc: ["shorui", "書類"],
-    shitae: ["kaku", "下絵"], redraw: ["redraw", "描き直す"], tanka: ["tanka", "単価"] };   /* CAD-1190：見積と同じ電卓の絵だったので単価の絵に */   /* CAD-873：単価（大事な所なので上の列に） */
+    shitae: ["kaku", "下絵"], redraw: ["redraw", "描き直す"], tanka: ["tanka", "単価"], daiku: ["pillar", "大工用"] };   /* CAD-1200：現場で使うなら上の列に出せる */   /* CAD-1190：見積と同じ電卓の絵だったので単価の絵に */   /* CAD-873：単価（大事な所なので上の列に） */
   try { if (!localStorage.getItem("pin873")){ var a873 = JSON.parse(localStorage.getItem(KEY) || "null"); if (Array.isArray(a873) && a873.indexOf("tanka") < 0 && a873.length < MAX){ a873.push("tanka"); localStorage.setItem(KEY, JSON.stringify(a873)); } localStorage.setItem("pin873", "1"); } } catch(e){}
   var CUSTOK = { kansei: 1, save: 1, list: 1, share: 1, print: 1, photo: 1 };
   function get(){ try { var a = JSON.parse(localStorage.getItem(KEY) || "null"); if (Array.isArray(a)) return a.filter(function(k){ return IT[k]; }).slice(0, MAX); } catch(e){} return DEF.slice(); }
@@ -12,7 +12,7 @@
   function toggle(k){ var a = get(), i = a.indexOf(k); if (i >= 0) a.splice(i, 1); else { if (a.length >= MAX) return false; a.push(k); } set(a); return true; }
   function ok(k, cust, zo){
     if (!IT[k] || (cust && !CUSTOK[k])) return false;
-    if (k === "roof") return !!zo; if (k === "cat849") return !!window.CATV849; if (k === "walk") return !!window.WALK843; if (k === "share") return !!window.SHARE722;
+    if (k === "roof") return !!zo; if (k === "cat849") return !!window.CATV849; if (k === "walk") return !!window.WALK843; if (k === "daiku") return !!window.DAIKU1200; if (k === "share") return !!window.SHARE722;
     if (k === "dz") return typeof dzOpen411 === "function" || !!(window.FAB763 && FAB763.openDz); return true;
   }
   function act(k){

@@ -86,6 +86,7 @@
     M798.innerHTML = '<div class="m798sc">' + pinBar
       + '<h4>見積・カタログ・図面</h4><div class="m798tray m798g6">' + hA + "</div>"
       + (cust || !window.MK815 ? "" : '<h4>お金の決まり</h4>' + MK815.menuCard())   /* CAD-815：利益率・掛け率を目立つ所に（翔伍「分かりにくい。もっと目立つ所に」） */
+      + (cust || !window.DAIKU1200 ? "" : '<h4>大工用</h4><div class="m798tray m798g6 m798b">' + T("daiku", "pillar", "大工用", "刻み・継手・階段の欠き", "s6") + "</div>")   /* CAD-1200（翔伍 12/18「普通に現場やってる時にも見たい。大工用をメニューの中に」） */
       + '<h4>この家</h4><div class="m798tray m798g6 m798b">' + hB + "</div>"
       + '<h4>切り替え</h4><div class="m798card">' + hC + "</div>"
       + '<h4>そのほか</h4><div class="m798etc">' + hD + "</div></div>"
@@ -119,6 +120,7 @@
       if (a === "shitae" || a === "redraw"){ if (window.PIN855) PIN855.act(a); return; }
       if (a === "cat849"){ if (window.CATV849) CATV849.open(); } else if (a === "est") toOld(5); else if (a === "spec") toOld(4); else if (a === "roof"){ if (window.roof805) roof805(); else toOld(3); } else if (a === "kansei"){ if (window.kansei806) kansei806(); else toOld(6); }
       else if (a === "dz"){ if (window.FAB763) FAB763.openDz(); else if (typeof dzOpen411 === "function") dzOpen411(); }
+      else if (a === "daiku"){ if (window.DAIKU1200) DAIKU1200.open(); }   /* CAD-1200 */
       else if (a === "print"){ if (window.ZPRINT) ZPRINT.print(); }
       else if (a === "save") press798("saveBtn"); else if (a === "list") press798("newBtn");
       else if (a === "share"){ if (window.SHARE722) SHARE722.send(); }

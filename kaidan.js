@@ -504,13 +504,14 @@
       if (k === "sd" && v > conf().st - 3){ err.textContent = "ささらの厚みより 3mm 以上浅くしてください（突き抜けます）。"; inp.style.borderColor = "#C62828"; return; }
       err.textContent = ""; put(k, v); ov.remove(); pick(redo); }; });
   }
-  function view(pi, mode0){
+  /* host を渡すと、その中に描く（大工用の画面の中。CAD-1200）。無ければ下から出る画面 */
+  function view(pi, mode0, host){
     var P = posts(), post = P[pi]; if (!post) return;
-    var cur = null, mode = mode0 || "p", ov = ovl('<div data-body></div>'), body = ov.querySelector("[data-body]");
+    var cur = null, mode = mode0 || "p", ov = host ? null : ovl('<div data-body></div>'), body = host || ov.querySelector("[data-body]");
     var draw = function(){
       var C = conf(), G = build(post, C), L = G.list; if (cur == null || !L[cur]) cur = L[0].straight && L[1] ? 1 : 0;
       var t = L[cur]; if (t.straight) mode = "p";
-      var R = mkR(false, 1.45), h = '<div style="display:flex;align-items:center;margin-bottom:6px"><b style="flex:1;font-size:17px">' + esc(stepName(t)) + '</b><button type="button" data-x style="font-size:15px;padding:8px 14px;border-radius:8px;border:1px solid #ccc;background:#fff;color:#111">閉じる</button></div>';
+      var R = mkR(false, 1.45), h = '<div style="display:flex;align-items:center;gap:8px;margin-bottom:6px"><b style="flex:1;font-size:17px">' + esc(stepName(t)) + '</b>' + (host ? '<button type="button" data-pk style="font-size:14px;padding:8px 12px;border-radius:8px;border:1px solid #ccc;background:#fff;color:#111;font-weight:700">納めを選ぶ</button>' : '<button type="button" data-x style="font-size:15px;padding:8px 14px;border-radius:8px;border:1px solid #ccc;background:#fff;color:#111">閉じる</button>') + '</div>';
       h += '<div style="display:flex;flex-wrap:wrap;gap:6px">' + L.map(function(q, i){ return '<button type="button" data-i="' + i + '" style="' + BT(i === cur) + '">' + q.nm + '</button>'; }).join("") + '</div>';
       h += '<div style="display:flex;gap:6px;margin-top:8px"><button type="button" data-m="p" style="' + BT(mode === "p") + '">柱の欠き</button><button type="button" data-m="t" style="' + BT(mode === "t") + (t.straight ? ";opacity:.4" : "") + '"' + (t.straight ? " disabled" : "") + '>段板</button></div>';
       h += '<svg viewBox="0 0 110 62" style="display:block;width:100%;max-width:300px;margin:8px auto 0;font-family:\'Hiragino Sans\',\'Noto Sans JP\',sans-serif">' + keyPlan(mkR(false, 1.2), G, C, G.sweep >= 180 ? 55 : (G.m > 0 ? 70 : 40), 49, G.sweep >= 180 ? 0.045 : 0.048, t) + '</svg>';
@@ -524,7 +525,8 @@
         h += '<svg viewBox="0 0 120 150" style="display:block;width:100%;max-width:620px;margin:4px auto 0;font-family:\'Hiragino Sans\',\'Noto Sans JP\',sans-serif">' + treadCell(R, G, t, C, 1, 1, 118, 148, { stack: true, noHead: true }) + '</svg>';
       }
       body.innerHTML = h;
-      body.querySelector("[data-x]").onclick = function(){ ov.remove(); };
+      var bx = body.querySelector("[data-x]"); if (bx) bx.onclick = function(){ ov.remove(); };
+      var bp = body.querySelector("[data-pk]"); if (bp) bp.onclick = function(){ pick(function(){ draw(); }); };
       body.querySelectorAll("[data-i]").forEach(function(b){ b.onclick = function(){ cur = +b.dataset.i; draw(); }; });
       body.querySelectorAll("[data-m]").forEach(function(b){ b.onclick = function(){ if (b.disabled) return; mode = b.dataset.m; draw(); }; });
     };
