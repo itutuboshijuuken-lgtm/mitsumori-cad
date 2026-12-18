@@ -468,6 +468,7 @@
   function postTxt(p){ var n = 0; p.kinds.forEach(function(k){ n += k; }); return (p.dir === "R" ? "右廻り" : "左廻り") + "・" + p.kinds.map(function(k){ return k === 1 ? "踊り場" : k + "段"; }).join("＋") + "（" + (90 * p.kinds.length) + "°）・下から" + (p.j0 + 1) + "〜" + (p.j0 + n) + "段目"; }
   function grid(n){ var cols = n <= 3 ? n : n <= 6 ? 3 : 4; return { cols: cols, rows: Math.ceil(n / cols) }; }
   function sheet(kind){
+    if (/^kd1199:\d+:(pc|db)$/.test(String(kind))) return pcSheet(+String(kind).split(":")[1], String(kind).split(":")[2]);   /* CAD-1202 */
     var q = String(kind).split(":"), P = posts(), post = P[+q[1]], ty = q[2], W = 386, H = 228, g = "", R = mkR(true, 1);
     if (!post) return { g: R.tx(190, 110, "回り階段がありません", 8), W: W, H: 228, info: { title: "階段の加工図", fit: true } };
     var C = conf(), G = build(post, C), L = G.list;
@@ -512,7 +513,396 @@
       out.push({ no: "K-" + pad(no++), name: "階段の柱の欠き（展開）" + sfx, kind: "kd1199:" + i + ":e", notes: base.concat(["高さは1階の合板の上から（床の仕上げ " + fm(C.fin) + " を足してある）。土台の天端からは、合板の厚みを足す。", "欠きの高さ＝踏板の厚み。奥の形（斜め・頂点）は、上から見た図。"]) });
       out.push({ no: "K-" + pad(no++), name: "回りの段板" + sfx, kind: "kd1199:" + i + ":t", notes: ["外側：" + sotoTxt(C) + "。柱側：柱に " + fm(C.d) + " 差し込む。ボード12.5・柱105角で計算。", "切る線＝差し込む分まで入れた寸法。見える所（化粧）＝ささらの面・柱の面まで。取り違えない様に。", kkTxt(C) + "。寸法はピッタリ（逃げなし）。", "直線の段板は、内々（見える所）に両側の差し込みを足す。"] });
     });
+    /* CAD-1202：階段プレカット図・段板の図（回りの無い階段にも出す） */
+    var SS = stairs();
+    SS.forEach(function(o, si){
+      var sfx = SS.length > 1 ? "①②③④⑤⑥⑦⑧⑨".charAt(si) : "";
+      out.push({ no: "K-" + pad(no++), name: "階段プレカット図" + sfx, kind: "kd1199:" + si + ":pc", notes: ["ウッドワン（ジャストカット階段）の図の形。数字は図の下の［階段の納めを選ぶ］の値（踏板厚・鼻の出・蹴込み板・ささら）。蹴上げ・段数・形は図面の階段から。", "側板の上の線は段鼻から直角に" + PCK.hk + "、幅は直" + PCK.bwS + "・廻り" + PCK.bwM + "（目安）。側板の長さは段鼻の線に沿った長さ（目安）。直の踏板・蹴込み板は、両側が側板の時の長さ。"] });
+      out.push({ no: "K-" + pad(no++), name: "段板の図" + sfx, kind: "kd1199:" + si + ":db", notes: ["直の踏板の奥行＝踏面＋鼻の出（蹴込み板が段板の上に乗る時は＋蹴込み板の厚み）。回りの段板は「回りの段板」の紙と同じ計算（柱に差し込む分まで）。", "寸法はピッタリ（逃げなし）。逃げは作る人が見る。"] });
+    });
     return out;
+  }
+
+  /* ---------- CAD-1202：階段プレカット図（ウッドワンの形）・段板の図 ---------- */
+  /* 翔伍 12/18「これが俺がよく見る階段図面だからプレカット図これに寄せて。プラス段板の図と、寸法まで書いてくれたらオッケー」
+     （ウッドワン ジャストカット階段の図：側板の立面図・平面・条件の表）。K-03〜（柱の欠き・回りの段板）はそのまま。
+     ・図面の階段の並び（直・廻り・踊り場）から、段ごとの線（蹴込芯／段鼻芯）を柱の芯（910）の上に作る。いちばん長い直が左へ上がる向きに描く。
+     ・段板の形＝段鼻から後ろの辺まで（鼻の出・蹴込み板の納めを入れる）。壁の側は、ささら（側板）の面まで。数字は［階段の納めを選ぶ］と同じ。
+     ・側板の立面図＝外回りの側板を、向きのそろう面ごとに1枚（階段の中から壁を見た向き）。内側（親柱の間）の側板は平面に記号だけ。
+     ・側板の上の線＝段鼻を結んだ線から直角に40（ウッドワンの「巾木寸法」54.52＝40÷cos）。幅は 直240・廻り300（ウッドワンの品）。目安。 */
+  var PCK = { hk: 40, bwS: 240, bwM: 300, kama: 110, ext: 120 };
+  function vA(a, b){ return [a[0] + b[0], a[1] + b[1]]; }
+  function vS(a, k){ return [a[0] * k, a[1] * k]; }
+  function vD(a, b){ return a[0] * b[0] + a[1] * b[1]; }
+  function vR(v, an){ var c = Math.cos(an), s = Math.sin(an); return [v[0] * c - v[1] * s, v[0] * s + v[1] * c]; }
+  function vN(v){ var l = Math.hypot(v[0], v[1]) || 1; return [v[0] / l, v[1] / l]; }
+  function onLn(P, ln){ var w = [P[0] - ln.p[0], P[1] - ln.p[1]]; return Math.abs(w[0] * ln.d[1] - w[1] * ln.d[0]) < 0.05; }
+  function foOf(C){ return HP + (C.soto === "jika" ? C.st : C.soto === "ate" ? BD : BD + C.st); }   /* 柱の芯から、段板が当たる面（ささらの面）まで */
+  function inPoly(P, q){ var c = false; for (var i = 0, j = P.length - 1; i < P.length; j = i++){ if (((P[i][1] > q[1]) !== (P[j][1] > q[1])) && (q[0] < (P[j][0] - P[i][0]) * (q[1] - P[i][1]) / (P[j][1] - P[i][1]) + P[i][0])) c = !c; } return c; }
+  /* 線 p0＋t・dir が多角形の中にある t の区間 */
+  function lineIn(poly, p0, dir){
+    var ts = [], n = poly.length, out = [];
+    for (var i = 0; i < n; i++){ var a = poly[i], b = poly[(i + 1) % n], e = [b[0] - a[0], b[1] - a[1]], den = dir[0] * e[1] - dir[1] * e[0]; if (Math.abs(den) < 1e-12) continue;
+      var w = [a[0] - p0[0], a[1] - p0[1]], t = (w[0] * e[1] - w[1] * e[0]) / den, u = (w[0] * dir[1] - w[1] * dir[0]) / den; if (u >= -1e-9 && u <= 1 + 1e-9) ts.push(t); }
+    ts.sort(function(x, y){ return x - y; });
+    for (var k = 0; k + 1 < ts.length; k++){ if (ts[k + 1] - ts[k] < 0.01) continue; var m = (ts[k] + ts[k + 1]) / 2;
+      if (inPoly(poly, [p0[0] + dir[0] * m, p0[1] + dir[1] * m])){ var l = out[out.length - 1]; if (l && ts[k] - l[1] < 0.02) l[1] = ts[k + 1]; else out.push([ts[k], ts[k + 1]]); } }
+    return out;
+  }
+  function cen(P){ var a = 0, x = 0, y = 0; for (var i = 0; i < P.length; i++){ var p = P[i], q = P[(i + 1) % P.length], c = p[0] * q[1] - q[0] * p[1]; a += c; x += (p[0] + q[0]) * c; y += (p[1] + q[1]) * c; } return Math.abs(a) < 1e-9 ? P[0] : [x / (3 * a), y / (3 * a)]; }
+
+  /* 図面の階段（stairs() の si 番目）→ 段・壁・柱の形（平面の座標・y は下向き） */
+  function pcWalk(parts, h0, C){
+    var t0 = null; parts.forEach(function(q){ if (!t0 && q.t === "m") t0 = q.dir === "R" ? "R" : "L"; });
+    var outS = t0 === "R" ? "L" : "R", h = h0, A = [0, 0], els = [], L = [], W = [], posts = [];
+    parts.forEach(function(q){
+      var r = [-h[1], h[0]], ei = els.length, e;
+      if (q.t === "s"){
+        var td = q.td > 0 ? q.td : 227.5, nn = q.n || 0, len = td * nn; if (nn < 1) return;
+        var a1 = vA(A, vS(r, MW));
+        e = { t: "s", n: nn, td: td, A: A, h: h, r: r, len: len, box: [A, a1, vA(a1, vS(h, len)), vA(A, vS(h, len))] };
+        for (var k = 0; k < nn; k++) L.push({ p: vA(A, vS(h, td * k)), d: r, up: h, ei: ei, ln: MW, s: 1 });
+        W.push({ ei: ei, a: a1, b: vA(a1, vS(h, len)), nrm: r, out: outS === "R", t: "s" }, { ei: ei, a: A, b: vA(A, vS(h, len)), nrm: vS(r, -1), out: outS === "L", t: "s" });
+        A = vA(A, vS(h, len));
+      } else {
+        var kind = q.kind === 1 || q.kind === 2 ? q.kind : 3, isR = q.dir === "R", sg = isR ? 1 : -1;
+        var c1 = vA(A, vS(r, MW)), c2 = vA(c1, vS(h, MW)), c3 = vA(A, vS(h, MW)), P = isR ? c1 : A, d0 = isR ? vS(r, -1) : r;
+        e = { t: "m", kind: kind, dir: isR ? "R" : "L", P: P, A: A, h: h, r: r, box: [A, c1, c2, c3] };
+        for (var i = 0; i < kind; i++){ var an = i * Math.PI / 2 / kind, dd = vR(d0, sg * an); L.push({ p: P, d: dd, up: vR(dd, sg * Math.PI / 2), ei: ei, piv: P, ln: MW / Math.max(Math.abs(Math.cos(an)), Math.abs(Math.sin(an))), m: i }); }
+        if (isR) W.push({ ei: ei, a: A, b: c3, nrm: vS(r, -1), out: true, t: "m" }, { ei: ei, a: c3, b: c2, nrm: h, out: true, t: "m" });
+        else W.push({ ei: ei, a: c1, b: c2, nrm: r, out: true, t: "m" }, { ei: ei, a: c2, b: c3, nrm: h, out: true, t: "m" });
+        posts.push(P);
+        if (isR){ A = c2; h = r; } else h = vS(r, -1);
+      }
+      els.push(e);
+    });
+    var rr = [-h[1], h[0]];
+    L.push({ p: A, d: rr, up: h, ei: els.length - 1, ln: MW, top: true, s: 1 });
+    return { els: els, L: L, W: W, posts: posts, A: A, h: h, rr: rr };
+  }
+  function pcModel(si){
+    var s = st(), A306 = window.__st306, o = stairs()[si]; if (!o || !A306 || !s) return null;
+    var C = conf(), H = +o.kh || ((+s.ch || 2400) + (+s.dosa || 240)), c = null, parts;
+    try { if (typeof stairCount750 === "function") c = stairCount750(o, H); } catch(e){}
+    parts = (c && Array.isArray(c.parts) && c.parts.length) ? c.parts : A306.partsOf(o);
+    var tot = 0; parts.forEach(function(q){ tot += q.t === "m" ? (q.kind || 0) : (q.n || 0); });
+    if (tot < 1) return null;
+    var n = (c && c.n > 0 && c.n === tot + 1) ? c.n : tot + 1, riser = H / n;
+    /* いちばん長い直が、左（西）へ上がる向きに回して描く（ウッドワンの図と同じ向き） */
+    var w0 = pcWalk(parts, [0, -1], C), best = null; w0.els.forEach(function(e){ if (e.t === "s" && (!best || e.len > best.len + 0.1)) best = e; });
+    var h0 = [0, -1]; if (best){ var ang = Math.PI - Math.atan2(best.h[1], best.h[0]); h0 = vR([0, -1], ang); h0 = [Math.round(h0[0] * 1e9) / 1e9, Math.round(h0[1] * 1e9) / 1e9]; }
+    var Wk = pcWalk(parts, h0, C), els = Wk.els, L = Wk.L, W = Wk.W;
+    if (!els.length || L.length !== tot + 1) return null;
+    var fo = foOf(C), dl = C.conv === "kekomi" ? C.p + C.t / 2 : 0, bk = C.p + (C.kk !== "omote" ? C.t : 0);
+    /* 段板が乗る所（壁の側はささらの面まで）。始まりと終わりは少し延ばす（段鼻の出・上の蹴込み板） */
+    var clr = [];
+    els.forEach(function(e, ei){
+      var lo = 0, hi = MW, a0 = ei === 0 ? -PCK.ext : 0, a1 = e.t === "s" ? e.len : MW;
+      W.forEach(function(w){ if (w.ei !== ei) return; var cr = vD(w.nrm, e.r), ch = vD(w.nrm, e.h);
+        if (cr > 0.999) hi = MW - fo; else if (cr < -0.999) lo = fo; else if (ch > 0.999) a1 = MW - fo; });
+      if (ei === els.length - 1){ if (e.t === "s") a1 = e.len + PCK.ext; else if (e.dir === "L") lo = -PCK.ext; else hi = MW + PCK.ext; }
+      var pt = function(x, y){ return vA(vA(e.A, vS(e.r, x)), vS(e.h, y)); };
+      clr.push([[pt(lo, a0), pt(hi, a0), pt(hi, a1), pt(lo, a1), pt(lo, a0)]]);
+    });
+    var CLR = null; try { CLR = biggest(PC.union.apply(null, clr)); } catch(e){ CLR = null; }
+    if (!CLR) return null;
+    var big = 40000, T = [];
+    for (var j = 0; j < tot; j++){
+      var l1 = L[j], l2 = L[j + 1], pn = vA(l1.p, vS(l1.up, -dl)), pb = vA(vA(l2.p, vS(l2.up, -dl)), vS(l2.up, bk));
+      var poly = [[-big, -big], [big, -big], [big, big], [-big, big]];
+      poly = clipHP(poly, -l1.up[0], -l1.up[1], -vD(l1.up, pn));
+      poly = clipHP(poly, l2.up[0], l2.up[1], vD(l2.up, pb));
+      var piv = l1.piv || l2.piv;
+      if (piv && onLn(piv, l1) && onLn(piv, l2)){
+        var od = function(ln){ var e1 = ln.p, e2 = vA(ln.p, vS(ln.d, ln.ln)); return vN(Math.hypot(e1[0] - piv[0], e1[1] - piv[1]) > Math.hypot(e2[0] - piv[0], e2[1] - piv[1]) ? vA(e1, vS(piv, -1)) : vA(e2, vS(piv, -1))); };
+        var bi = vA(od(l1), od(l2)); poly = clipHP(poly, -bi[0], -bi[1], -vD(bi, piv));
+      }
+      var tp = null; try { tp = poly.length > 2 ? biggest(PC.intersection([poly.concat([poly[0]])], [CLR.concat([CLR[0]])])) : null; } catch(e){ tp = null; }
+      T.push({ j: j + 1, top: (j + 1) * riser, poly: tp, l1: l1, l2: l2, pn: pn, ei: l1.ei, w: els[l1.ei].t === "m" && !(l1.m === 0 && els[l1.ei].kind === 1) });
+    }
+    var lt = L[tot], kpn = vA(lt.p, vS(lt.up, -dl));
+    var kama = [kpn, vA(kpn, vS(lt.d, MW)), vA(vA(kpn, vS(lt.d, MW)), vS(lt.up, PCK.kama)), vA(kpn, vS(lt.up, PCK.kama))];
+    /* 側板の名前：外回り（廻りの外の壁）を下から A・B・C…、内側（親柱の間）はその続き */
+    var chain = W.filter(function(w){ return w.out; }), inner = W.filter(function(w){ return !w.out; }), LET = "ABCDEFGHIJKLMNOPQRSTUVWXYZ";
+    chain.concat(inner).forEach(function(w, i){ w.nm = LET.charAt(i) || "?"; w.bw = w.t === "m" ? PCK.bwM : PCK.bwS; });
+    var G = []; chain.forEach(function(w){ var g = G[G.length - 1]; if (g && vD(g.nrm, w.nrm) > 0.999) g.w.push(w); else G.push({ nrm: w.nrm, w: [w] }); });
+    /* 外回りの側板を1本に開く（角は面どうしで合わせる）：S＝開いた長さ */
+    var cum = 0; chain.forEach(function(w, i){ w.L = Math.hypot(w.b[0] - w.a[0], w.b[1] - w.a[1]); w.dir = vN([w.b[0] - w.a[0], w.b[1] - w.a[1]]);
+      w.t0 = i > 0 && vD(chain[i - 1].nrm, w.nrm) < 0.999 ? fo : 0; w.t1 = i + 1 < chain.length && vD(chain[i + 1].nrm, w.nrm) < 0.999 ? fo : 0; w.cum = cum; cum += w.L - w.t0 - w.t1; });
+    var xs = [], ys = []; els.forEach(function(e){ e.box.forEach(function(p){ xs.push(p[0]); ys.push(p[1]); }); }); kama.forEach(function(p){ xs.push(p[0]); ys.push(p[1]); });
+    var nS = 0; els.forEach(function(e){ if (e.t === "s") nS += e.n; });
+    return { o: o, C: C, H: H, n: n, riser: riser, parts: parts, els: els, L: L, W: W, T: T, G: G, chain: chain, inner: inner, posts: Wk.posts, fo: fo, dl: dl, bk: bk, CLR: CLR, kama: kama, kpn: kpn, kup: lt.up,
+      bb: [Math.min.apply(null, xs), Math.min.apply(null, ys), Math.max.apply(null, xs), Math.max.apply(null, ys)], nS: nS, tot: tot };
+  }
+  /* 側板の面（group の壁の面）に、段板が当たる区間 */
+  function pcIvs(M, grp){
+    var right = [-grp.nrm[1], grp.nrm[0]], fp = vA(grp.w[0].a, vS(grp.nrm, -(M.fo + 0.05))), base = vD(fp, right), out = [];
+    var us = []; grp.w.forEach(function(w){ us.push(vD(w.a, right), vD(w.b, right)); });
+    var u0 = Math.min.apply(null, us) - 1, u1 = Math.max.apply(null, us) + 1;
+    var one = function(poly, pn, up, j, y, kama){ var iv = lineIn(poly, fp, right); if (!iv.length) return;
+      var xk = kama ? PCK.kama : 0, a = Math.max(base + iv[0][0], u0 - xk), b = Math.min(base + iv[iv.length - 1][1], u1 + xk); if (b - a < 0.5) return;
+      var da = vD(vA(vA(fp, vS(right, a - base)), vS(pn, -1)), up), db = vD(vA(vA(fp, vS(right, b - base)), vS(pn, -1)), up);
+      out.push({ j: j, ua: a, ub: b, un: da <= db ? a : b, y: y, kama: !!kama }); };
+    M.T.forEach(function(t){ if (t.poly) one(t.poly, t.pn, t.l1.up, t.j, t.top); });
+    one(M.kama, M.kpn, M.kup, M.n, M.H, true);
+    return { ivs: out, right: right, u0: u0 + 1, u1: u1 - 1 };
+  }
+  /* 段鼻の角を結んだ線を、直角に off だけ上へずらした線（両端は長く延ばす）。pts は [u, y]（y は上向き） */
+  function offLine(pts, off){
+    var n = pts.length, su = pts[n - 1][0] - pts[0][0] < 0 ? -1 : 1, D = [], N = [], out = [];
+    for (var i = 0; i + 1 < n; i++){ var d = vN([pts[i + 1][0] - pts[i][0], pts[i + 1][1] - pts[i][1]]); D.push(d); N.push(su > 0 ? [-d[1], d[0]] : [d[1], -d[0]]); }
+    out.push(vA(vA(pts[0], vS(N[0], off)), vS(D[0], -4000)));
+    for (var k = 1; k + 1 < n; k++){
+      var p1 = vA(pts[k], vS(N[k - 1], off)), p2 = vA(pts[k], vS(N[k], off)), d1 = D[k - 1], d2 = D[k], den = d1[0] * d2[1] - d1[1] * d2[0];
+      if (Math.abs(den) < 1e-6){ out.push(p2); continue; }
+      var w = [p2[0] - p1[0], p2[1] - p1[1]], t = (w[0] * d2[1] - w[1] * d2[0]) / den, q = vA(p1, vS(d1, t));
+      if (Math.hypot(q[0] - pts[k][0], q[1] - pts[k][1]) > Math.abs(off) * 4) out.push(p1, p2); else out.push(q);
+    }
+    out.push(vA(vA(pts[n - 1], vS(N[n - 2], off)), vS(D[n - 2], 4000)));
+    return out;
+  }
+  /* 外回りの側板の面に当たる、段ごとの段鼻の角（開いた長さ S・高さ y） */
+  function pcNoseS(M){
+    if (M.noseS) return M.noseS;
+    var out = [], one = function(poly, pn, up, j, y){ var best = null;
+      M.chain.forEach(function(w){ var fp = vA(w.a, vS(w.nrm, -(M.fo + 0.05))), iv = lineIn(poly, fp, w.dir); if (!iv.length) return;
+        [iv[0][0], iv[iv.length - 1][1]].forEach(function(t){ var lo = w.t0 - 0.5, hi = w.L - w.t1 + 0.5; if (t < lo - 0.01 || t > hi + 0.01) return;
+          var pt = vA(fp, vS(w.dir, t)), d = vD(vA(pt, vS(pn, -1)), up); if (!best || d < best.d - 1e-6) best = { d: d, S: w.cum + t - w.t0 }; }); });
+      if (best) out.push([best.S, y]); };
+    M.T.forEach(function(t){ if (t.poly) one(t.poly, t.pn, t.l1.up, t.j, t.top); });
+    one(M.kama, M.kpn, M.kup, M.n, M.H);
+    out.sort(function(a, b){ return a[1] - b[1]; });
+    return (M.noseS = out);
+  }
+  /* 側板1枚の形（開いた長さ S・高さ y）。長さ＝段鼻の線に沿った長さ */
+  function pcBoard(M, w){
+    var pts = pcNoseS(M); if (pts.length < 2) return null;
+    var top = offLine(pts, PCK.hk), bot = offLine(pts, PCK.hk - w.bw), band = top.concat(bot.slice().reverse());
+    var s0 = w.cum, s1 = w.cum + w.L - w.t0 - w.t1, rect = [[s0, 0], [s1, 0], [s1, M.H + 60], [s0, M.H + 60], [s0, 0]], poly = null;
+    try { poly = biggest(PC.intersection([band.concat([band[0]])], [rect])); } catch(e){ poly = null; }
+    if (!poly || poly.length < 3) return null;
+    var inW = pts.filter(function(p){ return p[0] >= s0 - 1 && p[0] <= s1 + 1; }), dir = inW.length >= 2 ? vN([inW[inW.length - 1][0] - inW[0][0], inW[inW.length - 1][1] - inW[0][1]]) : [1, 0];
+    var pr = poly.map(function(p){ return vD(p, dir); });
+    return { poly: poly, len: Math.max.apply(null, pr) - Math.min.apply(null, pr), bw: w.bw, nm: w.nm };
+  }
+  /* 字を回して書く（縦の寸法・名前） */
+  function rtx(R, x, y, t, fs, col, bold){ return R.tx(x, y, t, fs, "middle", col, bold).replace("<text ", '<text transform="rotate(-90 ' + x.toFixed(2) + ' ' + y.toFixed(2) + ')" '); }
+  /* 並び寸法（各間の長さ）。字は線の上、入らない時は線の下に */
+  function chainDim(R, pl, vals, X, y, fs, col){
+    var v = vals.slice().sort(function(a, b){ return a - b; }).filter(function(x, i, a){ return !i || x - a[i - 1] > 0.3; }), g = "", f = R.fh(fs);
+    if (v.length < 2) return g;
+    g += R.ln(Math.min(X(v[0]), X(v[v.length - 1])), y, Math.max(X(v[0]), X(v[v.length - 1])), y, 0.5, "", "#444");
+    v.forEach(function(u){ g += R.ln(X(u), y - 1.6, X(u), y + 1.6, 0.4, "", "#777") + R.ln(X(u) - 0.7, y + 0.7, X(u) + 0.7, y - 0.7, 0.8, "", "#111"); });
+    for (var i = 0; i + 1 < v.length; i++){
+      var t = fm(v[i + 1] - v[i]), cx = (X(v[i]) + X(v[i + 1])) / 2, room = Math.abs(X(v[i + 1]) - X(v[i])), ok = false;
+      var tries = [[cx, y - f * 0.75], [cx, y + f * 0.85], [cx, y - f * 1.9], [cx, y + f * 2.0]];
+      for (var k = 0; k < tries.length && !ok; k++){ var bb = pl.box(tries[k][0], tries[k][1], t, f, "middle"); if (pl.free(bb) && (k > 1 || tw(t, f) < room + f * 2.2)){ pl.add(bb); g += R.tx(tries[k][0], tries[k][1], t, fs, "middle", col || "#111"); ok = true; } }
+    }
+    return g;
+  }
+  /* 側板の立面図（1つの向きの面） */
+  function pcElev(R, M, gi, x0, yB, s, pl, scale){
+    var grp = M.G[gi], iv = pcIvs(M, grp), g = "", C = M.C, X = function(u){ return x0 + (u - iv.u0) * s; }, Y = function(y){ return yB - y * s; };
+    var topY = M.H + 220, cols = [];
+    grp.w.forEach(function(w){ [w.a, w.b].forEach(function(p){ var u = vD(p, iv.right); if (!cols.some(function(c){ return Math.abs(c - u) < 0.5; })) cols.push(u); }); });
+    /* 柱（芯の一点鎖線と、柱の面） */
+    cols.forEach(function(u){ g += R.ln(X(u), Y(-60), X(u), Y(topY), 0.35, "4 1 0.8 1", "#666");
+      [-HP, HP].forEach(function(dx){ var uu = u + dx; if (uu < iv.u0 - HP - 1 || uu > iv.u1 + HP + 1) return; g += R.ln(X(uu), Y(0), X(uu), Y(topY - 60), 0.45, "", "#333"); }); });
+    g += R.ln(X(iv.u0) - 3, Y(0), X(iv.u1) + 3, Y(0), 0.6, "", "#111");
+    g += R.ln(X(iv.u0) - 3, Y(M.H), X(iv.u1) + 3, Y(M.H), 0.35, "1.2 0.8", "#666");
+    /* 側板 */
+    var boards = [];
+    grp.w.forEach(function(w){ var b = pcBoard(M, w); if (!b) return; boards.push(b);
+      var ua = vD(w.a, iv.right), sg = vD(w.dir, iv.right) < 0 ? -1 : 1, U = function(S){ return ua + sg * (S - w.cum + w.t0); };
+      g += R.path("M" + b.poly.map(function(p){ return X(U(p[0])).toFixed(2) + "," + Y(p[1]).toFixed(2); }).join("L") + "Z", "#F3E9D8", "#5C4A2E", 0.6); });
+    /* 段板（黒い太い線）と段の番号 */
+    var bars = iv.ivs.slice().sort(function(a, b){ return a.j - b.j; });
+    bars.forEach(function(v){ g += R.rect(X(Math.min(v.ua, v.ub)), Y(v.y), Math.abs(v.ub - v.ua) * s, Math.max(0.6, C.T * s), "#111", "none", 0.1); });
+    bars.forEach(function(v){ var cx = X((v.ua + v.ub) / 2), f = R.fh(7), t = String(v.j), ok = false, tr = [[cx, Y(v.y) - f * 0.9], [X(v.un) + (v.un === Math.min(v.ua, v.ub) ? -1 : 1) * f * 0.9, Y(v.y) - f * 0.9], [cx, Y(v.y) - f * 2.0]];
+      for (var k = 0; k < tr.length && !ok; k++){ var bb = pl.box(tr[k][0], tr[k][1], t, f, "middle"); if (pl.free(bb)){ pl.add(bb); g += R.tx(tr[k][0], tr[k][1], t, 7, "middle", "#111", true); ok = true; } } });
+    /* 寸法：段（直の線の位置）・柱の芯 */
+    var sv = [];
+    M.els.forEach(function(e, ei){ if (e.t !== "s" || !grp.w.some(function(w){ return w.ei === ei; })) return; for (var k = 0; k <= e.n; k++) sv.push(vD(vA(e.A, vS(e.h, e.td * k)), iv.right)); });
+    sv = sv.filter(function(u){ return u >= iv.u0 - 0.5 && u <= iv.u1 + 0.5; });
+    var y1 = Y(0) + 4.2, y2 = y1 + 6.2;
+    if (sv.length > 1) g += chainDim(R, pl, sv, X, y1, 7);
+    g += chainDim(R, pl, cols, X, sv.length > 1 ? y2 : y1, 7);
+    return { g: g, boards: boards, w: (iv.u1 - iv.u0) * s, yBot: (sv.length > 1 ? y2 : y1) + 3.5, iv: iv };
+  }
+  /* 平面図 */
+  function pcPlan(R, M, x0, y0, s, pl){
+    var C = M.C, g = "", bb = M.bb, X = function(x){ return x0 + (x - bb[0]) * s; }, Y = function(y){ return y0 + (y - bb[1]) * s; };
+    var D = function(P){ return "M" + P.map(function(p){ return X(p[0]).toFixed(2) + "," + Y(p[1]).toFixed(2); }).join("L") + "Z"; };
+    /* 段板の乗る所（薄い色）・上段框 */
+    g += R.path(D(M.CLR), "#FBFAF6", "none", 0.1);
+    g += R.path(D(M.kama), "#EFEFEF", "#555", 0.45);
+    /* 側板（ささら） */
+    M.W.forEach(function(w){
+      var f1 = M.fo, f2 = C.soto === "ate" ? M.fo : M.fo - C.st, a1 = vA(w.a, vS(w.nrm, -f1)), b1 = vA(w.b, vS(w.nrm, -f1)), a2 = vA(w.a, vS(w.nrm, -f2)), b2 = vA(w.b, vS(w.nrm, -f2));
+      if (C.soto !== "ate") g += R.path(D([a1, b1, b2, a2]), "#E8D9BF", "#5C4A2E", 0.4);
+      g += R.ln(X(w.a[0]), Y(w.a[1]), X(w.b[0]), Y(w.b[1]), 0.35, "4 1 0.8 1", "#777"); });
+    /* 段の線 */
+    M.L.forEach(function(ln){ var e = vA(ln.p, vS(ln.d, ln.ln)); g += R.ln(X(ln.p[0]), Y(ln.p[1]), X(e[0]), Y(e[1]), ln.top ? 0.7 : 0.55, "", "#111"); });
+    /* 柱（⊠） */
+    var cp = []; M.W.forEach(function(w){ [w.a, w.b].forEach(function(p){ if (!cp.some(function(q){ return Math.hypot(q[0] - p[0], q[1] - p[1]) < 1; })) cp.push(p); }); });
+    M.posts.forEach(function(p){ if (!cp.some(function(q){ return Math.hypot(q[0] - p[0], q[1] - p[1]) < 1; })) cp.push(p); });
+    cp.forEach(function(p){ var a = X(p[0] - HP), b = Y(p[1] - HP), z = 2 * HP * s; g += R.rect(a, b, z, z, "#fff", "#111", 0.5) + R.ln(a, b, a + z, b + z, 0.35) + R.ln(a + z, b, a, b + z, 0.35); });
+    /* 段の番号 */
+    M.T.forEach(function(t){ if (!t.poly) return; var c = cen(t.poly), f = R.fh(7.5), tx = String(t.j), q = [X(c[0]), Y(c[1])], bb2 = pl.box(q[0], q[1], tx, f, "middle"); if (!pl.free(bb2)) return; pl.add(bb2); g += R.tx(q[0], q[1], tx, 7.5, "middle", "#111", true); });
+    var kc = cen(M.kama), kb = pl.box(X(kc[0]), Y(kc[1]), String(M.n), R.fh(7.5), "middle"); if (pl.free(kb)){ pl.add(kb); g += R.tx(X(kc[0]), Y(kc[1]), String(M.n), 7.5, "middle", "#111", true); }
+    /* 上がり口の矢印 */
+    var l0 = M.L[0], mid = vA(l0.p, vS(l0.d, 455)), ta = vA(mid, vS(l0.up, -400)), tb = vA(mid, vS(l0.up, -15)), ah = vS(l0.up, -70), pp = vS(l0.d, 40);
+    g += R.ln(X(ta[0]), Y(ta[1]), X(tb[0]), Y(tb[1]), 0.5) + R.path(D([tb, vA(vA(tb, ah), pp), vA(vA(tb, ah), vS(pp, -1))]), "#111", "#111", 0.3);
+    var up = vA(ta, vS(l0.up, -75)), ub = pl.box(X(up[0]), Y(up[1]), "UP", R.fh(7), "middle"); pl.add(ub); g += R.tx(X(up[0]), Y(up[1]), "UP", 7, "middle", "#111", true);
+    /* 側板の名前と寸法（壁の外側） */
+    var lines = [];
+    M.chain.concat(M.inner).forEach(function(w){ var off = vD(w.a, w.nrm), ln = null;
+      lines.forEach(function(q){ if (vD(q.nrm, w.nrm) > 0.999 && Math.abs(q.off - off) < 1) ln = q; }); if (!ln){ ln = { nrm: w.nrm, off: off, w: [] }; lines.push(ln); } ln.w.push(w); });
+    lines.forEach(function(ln){
+      var dir = [-ln.nrm[1], ln.nrm[0]], vert = Math.abs(ln.nrm[0]) > 0.5, o1 = HP * s + 3.2, o2 = o1 + 4.6, vals = [];
+      ln.w.forEach(function(w){ vals.push(vD(w.a, dir), vD(w.b, dir)); });
+      var P = function(u, o){ var p = vA(vS(dir, u), vS(ln.nrm, ln.off)); return [X(p[0]) + ln.nrm[0] * o, Y(p[1]) + ln.nrm[1] * o]; };
+      ln.w.forEach(function(w){ var um = (vD(w.a, dir) + vD(w.b, dir)) / 2, q = P(um, o1), t = "側板" + w.nm, f = R.fh(7), wd = tw(t, f);
+        var bx = vert ? [q[0] - f * 0.55, q[1] - wd / 2, q[0] + f * 0.55, q[1] + wd / 2] : pl.box(q[0], q[1], t, f, "middle"); pl.add(bx);
+        g += vert ? rtx(R, q[0], q[1], t, 7, "#5C4A2E", true) : R.tx(q[0], q[1], t, 7, "middle", "#5C4A2E", true); });
+      var v = vals.slice().sort(function(a, b){ return a - b; }).filter(function(x, i, a){ return !i || x - a[i - 1] > 0.3; });
+      var a0 = P(v[0], o2), a1 = P(v[v.length - 1], o2); g += R.ln(a0[0], a0[1], a1[0], a1[1], 0.5, "", "#444");
+      v.forEach(function(u){ var q = P(u, o2); g += R.ln(q[0] - 0.7, q[1] + 0.7, q[0] + 0.7, q[1] - 0.7, 0.8); });
+      for (var i = 0; i + 1 < v.length; i++){ var q = P((v[i] + v[i + 1]) / 2, o2 + 2.2), t = fm(v[i + 1] - v[i]), f = R.fh(7), wd = tw(t, f);
+        var bx = vert ? [q[0] - f * 0.55, q[1] - wd / 2, q[0] + f * 0.55, q[1] + wd / 2] : pl.box(q[0], q[1], t, f, "middle"); if (!pl.free(bx)) continue; pl.add(bx);
+        g += vert ? rtx(R, q[0], q[1], t, 7) : R.tx(q[0], q[1], t, 7); }
+    });
+    return g;
+  }
+  function pcShape(M){
+    var o = [], tl = function(n){ return (n < 10 ? "0" : "") + n; };
+    M.parts.forEach(function(q){ if (q.t === "s"){ if (q.n > 0) o.push("直" + tl(q.n) + "段"); } else o.push(q.kind === 1 ? "踊り場" : (q.dir === "R" ? "廻り右" : "廻り左") + tl(q.kind) + "段"); });
+    return o.join("・");
+  }
+  /* 段板（直）・蹴込み板（直）の寸法 */
+  function pcSizes(M){
+    var C = M.C, Lk = MW - 2 * M.fo, Lc = C.soto === "ate" ? Lk : Lk + 2 * C.sd, td = 227.5;
+    M.els.forEach(function(e){ if (e.t === "s"){ td = e.td; } });
+    var D = td + C.p + (C.kk !== "omote" ? C.t : 0), Hk = C.kk !== "omote" ? M.riser - C.T : M.riser;
+    var nK = 1; M.L.forEach(function(ln){ if (ln.s && !ln.top) nK++; });
+    return { Lk: Lk, Lc: Lc, D: D, td: td, Hk: Hk, nF: M.nS, nK: nK };
+  }
+  function pcTable(R, rows, x0, y0, w, c1){
+    var g = "", y = y0, rh = 5.2;
+    rows.forEach(function(r){
+      if (r.h){ g += R.rect(x0, y, w, rh, "#EEEEEE", "#111", 0.5) + R.tx(x0 + w / 2, y + rh / 2, r.h, 7.5, "middle", "#111", true); y += rh; return; }
+      g += R.rect(x0, y, w, rh, "#fff", "#111", 0.35) + R.ln(x0 + c1, y, x0 + c1, y + rh, 0.35);
+      g += R.tx(x0 + 1.2, y + rh / 2, r[0], 7, "start") + R.tx(x0 + c1 + 1.2, y + rh / 2, r[1], 7, "start", r[2] || "#111"); y += rh; });
+    return { g: g, y: y };
+  }
+  function pcHead(R, t1, t2){ return R.tx(2, 4, t1, 12, "start", "#111", true) + R.tx(2, 10.5, t2, 7.5, "start", "#333"); }
+  function pcSheet(si, ty){
+    var W = 386, Hs = 228, R = mkR(true, 1), M = pcModel(si), g = "", title = ty === "db" ? "段板の図" : "階段プレカット図";
+    if (!M) return { g: R.tx(190, 110, "階段の形が読めません（図面の階段を置き直してください）", 8), W: W, H: Hs, info: { title: title, fit: true } };
+    if (ty === "db") return dbSheet(si, M, R, W, Hs);
+    var C = M.C, Z = pcSizes(M), pl = new Placer();
+    g += pcHead(R, "階段プレカット図　" + pcShape(M) + "　上り切り" + M.n + "段", "柱の芯（910）から。段の線＝" + (C.conv === "kekomi" ? "蹴込芯" : "段鼻芯") + "。黒い太い線＝段板（上の面が段の高さ）。茶色＝側板（ささら）。番号は下からの段。寸法はピッタリ（逃げなし）。");
+    /* 右の表 */
+    var TW = 80, TX = W - TW - 1, rows = [{ h: "【基本条件】" }, ["階高", fi(M.H) + " mm"], ["柱芯々", "910 mm"], ["柱角", "105 mm"], ["PB厚", fm(BD) + " mm"],
+      { h: "【詳細条件】" }, ["上り切り", M.n + "段"], ["蹴上げ", fm(M.riser) + " mm"], ["踏面", fm(Z.td) + " mm"], ["鼻の出", fm(C.p) + " mm"], ["踏板厚", fm(C.T) + " mm"],
+      ["側板（ささら）", C.soto === "ate" ? "無し（ボードに当てる）" : fm(C.st) + " mm・" + (C.soto === "jika" ? "柱に直貼り" : "ボードの上")], ["差し込み", C.soto === "ate" ? "—" : fm(C.sd) + " mm"],
+      ["蹴込板厚", fm(C.t) + " mm"], ["線の芯", C.conv === "kekomi" ? "蹴込芯" : "段鼻芯"], ["蹴込板", C.kk === "omote" ? "段板の後ろに付く" : "段板の上に乗る"],
+      ["側板の上の出", "段鼻から直角に" + PCK.hk], ["形状", pcShape(M)],
+      { h: "【部材】寸法はピッタリ" }];
+    if (Z.nF) rows.push(["踏板（直）", fm(Z.Lc) + "×" + fm(Z.D) + "×" + fm(C.T) + "　" + Z.nF + "枚"]);
+    rows.push(["蹴込板（直）", fm(Z.Lc) + "×" + fm(Z.Hk) + "×" + fm(C.t) + "　" + Z.nK + "枚"]);
+    var wk = {}; M.els.forEach(function(e){ if (e.t === "m"){ var k = e.kind === 1 ? "踊り場板" : e.kind + "段廻り（" + (e.dir === "R" ? "右" : "左") + "）"; wk[k] = (wk[k] || 0) + 1; } });
+    Object.keys(wk).forEach(function(k){ rows.push([k.indexOf("踊") === 0 ? "踊り場板" : "廻り段板", k.replace("踊り場板", "910角") + "　" + wk[k] + "組"]); });
+    rows.push(["上段框", "長さ" + fm(Z.Lc) + "×厚" + fm(C.T) + "　1枚"]);
+    /* 立面（上）と平面（下）の大きさ */
+    var gw = M.G.map(function(gp){ var right = [-gp.nrm[1], gp.nrm[0]], us = []; gp.w.forEach(function(w){ us.push(vD(w.a, right), vD(w.b, right)); }); return Math.max.apply(null, us) - Math.min.apply(null, us); });
+    var gap = 16, avW = TX - 4 - gap * Math.max(0, M.G.length - 1) - 14, pw = M.bb[2] - M.bb[0], ph = M.bb[3] - M.bb[1];
+    var sumW = gw.reduce(function(a, b){ return a + b; }, 0) || 1;
+    var f8 = R.fh(8), f7 = R.fh(7), mT = 3.2 + 4.6 + 2.2 + f7 + 1.5, mB = mT + f8 * 1.6;   /* 平面の上・下に要る所（名前・寸法・図の名前） */
+    var s = Math.min(avW / sumW, (TX - 30) / pw, (Hs - 2 - 16 - 14 - f8 * 1.2 - mT - f7 - f8 * 1.6 - 2 * f7 - 3) / (M.H + 220 + ph + 2 * HP + 480), 0.06);
+    /* 立面：平面の左から右の順（外の壁の真ん中の x） */
+    var order = M.G.map(function(gp, i){ var xs = 0; gp.w.forEach(function(w){ xs += (w.a[0] + w.b[0]) / 2; }); return { i: i, x: xs / gp.w.length }; }).sort(function(a, b){ return a.x - b.x; });
+    var totW = sumW * s + gap * Math.max(0, M.G.length - 1), ex = Math.max(4, (TX - 14 - totW) / 2), yB = 16 + (M.H + 220) * s, yBot = yB, yTtl = yB, boards = [];
+    order.forEach(function(q){
+      var r = pcElev(R, M, q.i, ex, yB, s, pl); g += r.g; boards = boards.concat(r.boards); yBot = Math.max(yBot, r.yBot);
+      var nm = "側板" + M.G[q.i].w.map(function(w){ return w.nm; }).join("") + "立面図", bx = pl.box(ex + r.w / 2, r.yBot + f8 * 0.6, nm, f8, "middle"); pl.add(bx);
+      g += R.tx(ex + r.w / 2, r.yBot + f8 * 0.6, nm, 8, "middle", "#111", true); yTtl = Math.max(yTtl, r.yBot + f8 * 1.2);
+      q.x1 = ex + r.w; ex += r.w + gap; });
+    /* 階高の目盛り（いちばん右の立面の右） */
+    var vx = order.length ? order[order.length - 1].x1 + 7 : TX - 10;
+    g += R.ln(vx, yB, vx, yB - M.H * s, 0.5, "", "#444");
+    for (var k = 0; k <= M.n; k++){ var yy = yB - k * M.riser * s; g += R.ln(vx - 1.1, yy, vx + 1.1, yy, k === 0 || k === M.n ? 0.6 : 0.35, "", "#444"); }
+    g += R.path("M" + (vx - 1.4).toFixed(2) + "," + (yB - M.H * s - 2.4).toFixed(2) + "L" + (vx + 1.4).toFixed(2) + "," + (yB - M.H * s - 2.4).toFixed(2) + "L" + vx.toFixed(2) + "," + (yB - M.H * s).toFixed(2) + "Z", "#111", "#111", 0.2);
+    g += R.path("M" + (vx - 1.4).toFixed(2) + "," + (yB - 2.4).toFixed(2) + "L" + (vx + 1.4).toFixed(2) + "," + (yB - 2.4).toFixed(2) + "L" + vx.toFixed(2) + "," + yB.toFixed(2) + "Z", "#111", "#111", 0.2);
+    var lab = function(x, y, t, fs){ var bx = [x - R.fh(fs) * 0.55, y - tw(t, R.fh(fs)) / 2, x + R.fh(fs) * 0.55, y + tw(t, R.fh(fs)) / 2]; if (!pl.free(bx)) return ""; pl.add(bx); return rtx(R, x, y, t, fs); };
+    g += lab(vx + 2.6, yB - M.H * s / 2, "階高 " + fi(M.H), 7.5) + lab(vx - 2.6, yB - M.riser * s * 1.5 - 10, "蹴上げ " + fm(M.riser) + "×" + M.n, 7);
+    var tf = R.tx(vx + 2.2, yB - M.H * s - 3.6, "2FL", 6.5, "start", "#333") + R.tx(vx + 2.2, yB + 1.6, "1FL", 6.5, "start", "#333"); g += tf;
+    /* 平面 */
+    var py = yTtl + mT + HP * s + 330 * s * Math.max(0, -M.L[0].up[1]) * 0, px = Math.max(16, (TX - pw * s) / 2);
+    /* 上がり口の矢印が上・左・右に出る時は、その分あける */
+    var l0 = M.L[0], arw = 480 * s + f7; if (l0.up[1] > 0.5) py += arw; if (l0.up[0] > 0.5) px = Math.max(px, 16 + arw); if (l0.up[0] < -0.5) px = Math.min(px, TX - 16 - arw - pw * s);
+    g += pcPlan(R, M, px, py, s, pl);
+    var pnm = "平面図（上から見た図）", pyN = py + ph * s + Math.max(HP * s + 10 + f7, l0.up[1] < -0.5 ? 480 * s + f7 * 1.2 : 0) + f8 * 0.9, pbx = pl.box(px + pw * s / 2, pyN, pnm, f8, "middle");
+    if (!pl.free(pbx)){ pyN += f8 * 1.4; pbx = pl.box(px + pw * s / 2, pyN, pnm, f8, "middle"); } pl.add(pbx); g += R.tx(px + pw * s / 2, pyN, pnm, 8, "middle", "#111", true);
+    /* 側板の長さ（目安）を表に */
+    if (boards.length) rows.push({ h: "【側板】柱の芯で継ぐ時の長さ（目安）" });
+    boards.forEach(function(b){ rows.push(["側板" + b.nm, "長さ" + fi(Math.ceil(b.len)) + "×幅" + b.bw, "#5C4A2E"]); });
+    var tb = pcTable(R, rows, TX, 15, TW, 27); g += tb.g;
+    return { g: '<g class="kd1202">' + g + '</g>', W: W, H: Hs, info: { title: title, fit: true } };
+  }
+  /* 段板の図：直の踏板・蹴込み板と、回りの段板を全部 */
+  function dbRect(R, x0, y0, w, hgt, ttl, info, L, Dp, cutU, visU, vLines, vVals, m){
+    var g = "", pl = new Placer(), f = R.fh(8);
+    g += R.tx(x0 + 1, y0 + 2.6, ttl, 10, "start", "#111", true) + R.tx(x0 + 1, y0 + 7.2, info, 7, "start", "#333");
+    var mgS = 15, mgB = 14.5, aw = w - mgS - 6, ah = hgt - 10.5 - mgB - 8, s = Math.min(aw / L, ah / Dp, 0.26);
+    var bx = x0 + mgS + (aw - L * s) / 2, by = y0 + 10.5 + 5 + (ah - Dp * s) / 2 + Dp * s, X = function(u){ return bx + u * s; }, Y = function(v){ return by - v * s; };
+    g += R.rect(X(0), Y(Dp), L * s, Dp * s, "#FBF3E4", "#111", 1.3);
+    visU.forEach(function(u){ g += R.ln(X(u), Y(0), X(u), Y(Dp), 0.6, "1.2 0.8", CO.apex); });
+    (vLines || []).forEach(function(v){ g += R.ln(X(0), Y(v[0]), X(L), Y(v[0]), 0.5, "1.2 0.8", "#777"); var bb = pl.box(X(L / 2), Y(v[0]) - f * 0.7, v[1], R.fh(7), "middle"); if (pl.free(bb)){ pl.add(bb); g += R.tx(X(L / 2), Y(v[0]) - f * 0.7, v[1], 7, "middle", "#555"); } });
+    var itU = cutU.map(function(u){ return { v: u, txt: fm(u) }; }), itV = vVals.map(function(v){ return { v: v, txt: fm(v) }; });
+    g += axisDims(R, pl, { P: function(u){ return [X(u), Y(0)]; }, sn: [0, 1], off: 3.2, items: itU, fs: 8, rot: true });
+    g += axisDims(R, pl, { P: function(v){ return [X(0), Y(v)]; }, sn: [-1, 0], off: 3.2, items: itV, fs: 8 });
+    g += '<circle cx="' + X(0).toFixed(2) + '" cy="' + Y(0).toFixed(2) + '" r="0.8" fill="#111"/>';
+    if (m){ var t = m, bb2 = pl.box(X(L / 2), Y(0) - f * 0.8, t, R.fh(7), "middle"); if (pl.free(bb2)){ pl.add(bb2); g += R.tx(X(L / 2), Y(0) - f * 0.8, t, 7, "middle", "#9A5B00", true); } }
+    return g;
+  }
+  function dbWind(R, G, t, x0, y0, w, hgt){
+    var T = treadGeo(G, t), g = "", m = G.m; if (!T) return R.tx(x0 + w / 2, y0 + hgt / 2, "この段板は描けません", 8);
+    g += R.tx(x0 + 1, y0 + 2.6, stepName(t), 10, "start", "#111", true) + R.tx(x0 + 1, y0 + 7.2, treadInfo(T, t), 7, "start", "#333");
+    var mgS = 15, mgB = 14.5, ax0 = x0 + (m > 0 ? mgS : 3), aw = w - mgS - 6, ah = hgt - 10.5 - mgB - 8, s = Math.min(aw / T.umax, ah / T.vmax, 0.26);
+    var ay1 = y0 + 10.5 + 5 + (ah - T.vmax * s) / 2 + T.vmax * s; ax0 += (aw - T.umax * s) / 2;
+    var bx = m > 0 ? ax0 : ax0 + T.umax * s, X = function(u){ return bx + m * u * s; }, Y = function(v){ return ay1 - v * s; }, pl = new Placer();
+    var poly = T.pts.map(function(p){ return [p.u, p.v]; });
+    g += R.path("M" + poly.map(function(p){ return X(p[0]).toFixed(2) + "," + Y(p[1]).toFixed(2); }).join("L") + "Z", "#FBF3E4", "#111", 1.3);
+    if (T.ks.length > 2) g += R.path("M" + T.ks.map(function(p){ return X(p[0]).toFixed(2) + "," + Y(p[1]).toFixed(2); }).join("L") + "Z", "none", CO.apex, 0.6, "1.2 0.8");
+    var itU = [{ v: 0, txt: "0" }], itV = [{ v: 0, txt: "0" }], addI = function(arr, v, from){ if (!arr.some(function(q){ return Math.abs(q.v - v) < 0.3; })) arr.push({ v: v, txt: fm(v), from: from, dash: "0.6 0.6" }); };
+    T.pts.forEach(function(p){ addI(itU, p.u, [X(p.u), Y(p.v)]); addI(itV, p.v, [X(p.u), Y(p.v)]); });
+    g += axisDims(R, pl, { P: function(u){ return [X(u), Y(0)]; }, sn: [0, 1], off: 3.2, items: itU, fs: 8, rot: true });
+    g += axisDims(R, pl, { P: function(v){ return [X(0), Y(v)]; }, sn: [-m, 0], off: 3.2, items: itV, fs: 8 });
+    g += '<circle cx="' + X(0).toFixed(2) + '" cy="' + Y(0).toFixed(2) + '" r="0.8" fill="#111"/>';
+    var f = R.fh(7), nb = pl.box(X(T.umax / 2), Y(0) - f * 0.9, "段鼻", f, "middle"); if (pl.free(nb)){ pl.add(nb); g += R.tx(X(T.umax / 2), Y(0) - f * 0.9, "段鼻", 7, "middle", "#9A5B00", true); }
+    return g;
+  }
+  function dbSheet(si, M, R, W, Hs){
+    var C = M.C, Z = pcSizes(M), g = "", items = [];
+    g += pcHead(R, "段板の図　" + pcShape(M), "太い線＝切る線（ささらへ差し込む分まで）。青い点線＝見える所（化粧）。数字は板の角（●＝0）から追った寸法。段鼻を下にして、上から見た形。寸法はピッタリ（逃げなし）。");
+    if (Z.nF) items.push({ k: "f" });
+    items.push({ k: "k" });
+    posts().forEach(function(p){ if (p.si !== si) return; var G = build(p, C); G.list.forEach(function(t){ if (!t.straight) items.push({ k: "w", G: G, t: t }); }); });
+    var n = items.length, cols = n <= 2 ? n : n <= 6 ? 3 : 4, rows = Math.ceil(n / cols), cw = W / cols, ch = (Hs - 15) / rows;
+    var cutU = C.soto === "ate" ? [0, Z.Lc] : [0, C.sd, C.sd + Z.Lk, Z.Lc], visU = C.soto === "ate" ? [] : [C.sd, C.sd + Z.Lk];
+    items.forEach(function(it, i){
+      var x0 = (i % cols) * cw, y0 = 15 + Math.floor(i / cols) * ch;
+      if (i % cols) g += R.ln(x0, y0 + 2, x0, y0 + ch - 2, 0.3, "0.6 0.8", "#aaa");
+      if (i >= cols && i % cols === 0) g += R.ln(2, y0, W - 2, y0, 0.3, "0.6 0.8", "#aaa");
+      if (it.k === "f"){
+        var vl = [[C.p, "下の蹴込み板の表"]]; if (C.kk !== "omote") vl.push([Z.D - C.t, "上の蹴込み板の表"]);
+        g += dbRect(R, x0 + 2, y0 + 2, cw - 4, ch - 4, "踏板（直）×" + Z.nF + "枚", "切る " + fm(Z.Lc) + "×" + fm(Z.D) + "　厚" + fm(C.T) + "　見える所 " + fm(Z.Lk) + "　踏面" + fm(Z.td) + "＋鼻の出" + fm(C.p) + (C.kk !== "omote" ? "＋蹴込" + fm(C.t) : ""), Z.Lc, Z.D, cutU, visU, vl, [0, C.p, Z.D - (C.kk !== "omote" ? C.t : 0), Z.D].filter(function(v, k, a){ return a.indexOf(v) === k; }), "段鼻");
+      } else if (it.k === "k"){
+        g += dbRect(R, x0 + 2, y0 + 2, cw - 4, ch - 4, "蹴込板（直）×" + Z.nK + "枚", "切る " + fm(Z.Lc) + "×" + fm(Z.Hk) + "　厚" + fm(C.t) + "　高さ＝蹴上げ" + fm(M.riser) + (C.kk !== "omote" ? "−踏板" + fm(C.T) : ""), Z.Lc, Z.Hk, cutU, visU, [], [0, Z.Hk], "");
+      } else g += dbWind(R, it.G, it.t, x0 + 2, y0 + 2, cw - 4, ch - 4);
+    });
+    return { g: '<g class="kd1202">' + g + '</g>', W: W, H: Hs, info: { title: "段板の図", fit: true } };
   }
 
   /* ---------- 選ぶ画面・大きく見る画面（図面集の上に重ねる） ---------- */
@@ -601,9 +991,9 @@
       var b1 = document.createElement("button"); b1.type = "button"; b1.setAttribute("data-kd1199", "1"); b1.textContent = "階段の納めを選ぶ"; b1.style.fontWeight = "700";
       b1.onclick = function(){ pick(redoAll); };
       a.insertBefore(b1, nmEl.nextSibling);
-      if (ty !== "e"){ var b2 = document.createElement("button"); b2.type = "button"; b2.setAttribute("data-kd1199", "2"); b2.textContent = "1段ずつ大きく見る"; b2.style.fontWeight = "700";
+      if (ty !== "e" && ty !== "pc" && ty !== "db"){ var b2 = document.createElement("button"); b2.type = "button"; b2.setAttribute("data-kd1199", "2"); b2.textContent = "1段ずつ大きく見る"; b2.style.fontWeight = "700";
         b2.onclick = function(){ view(pi, ty); }; a.insertBefore(b2, b1.nextSibling); }
     });
   }
-  window.KAIDAN = { ver: 2, conf: conf, posts: posts, build: build, list: list, sheet: sheet, bar: bar, pick: pick, view: view, use: function(o){ ST = o || null; } };
+  window.KAIDAN = { ver: 2, conf: conf, posts: posts, build: build, list: list, sheet: sheet, bar: bar, pick: pick, view: view, use: function(o){ ST = o || null; }, pc: pcModel };
 })();
