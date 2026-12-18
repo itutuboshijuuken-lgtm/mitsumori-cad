@@ -1,0 +1,552 @@
+/* 階段の加工図（回り階段の柱の欠き・回りの段板）— 見積即答CAD の別ファイル（CAD-1199）。
+   前半＝形の計算の部品 polygon-clipping 0.15.7（MIT License・Copyright (c) 2018 Mike Fogel）をそのまま入れた物。後半＝階段の加工図。
+   直す時は後半（「階段の加工図」から下）だけ直す。 */
+!function(t,e){"object"==typeof exports&&"undefined"!=typeof module?module.exports=e():"function"==typeof define&&define.amd?define(e):(t="undefined"!=typeof globalThis?globalThis:t||self).polygonClipping=e()}(this,(function(){"use strict";
+/**
+     * splaytree v3.1.2
+     * Fast Splay tree for Node and browser
+     *
+     * @author Alexander Milevski <info@w8r.name>
+     * @license MIT
+     * @preserve
+     */
+/*! *****************************************************************************
+    Copyright (c) Microsoft Corporation. All rights reserved.
+    Licensed under the Apache License, Version 2.0 (the "License"); you may not use
+    this file except in compliance with the License. You may obtain a copy of the
+    License at http://www.apache.org/licenses/LICENSE-2.0
+
+    THIS CODE IS PROVIDED ON AN *AS IS* BASIS, WITHOUT WARRANTIES OR CONDITIONS OF ANY
+    KIND, EITHER EXPRESS OR IMPLIED, INCLUDING WITHOUT LIMITATION ANY IMPLIED
+    WARRANTIES OR CONDITIONS OF TITLE, FITNESS FOR A PARTICULAR PURPOSE,
+    MERCHANTABLITY OR NON-INFRINGEMENT.
+
+    See the Apache Version 2.0 License for specific language governing permissions
+    and limitations under the License.
+    ***************************************************************************** */function t(t,e){var n,r,i,o,s={label:0,sent:function(){if(1&i[0])throw i[1];return i[1]},trys:[],ops:[]};return o={next:l(0),throw:l(1),return:l(2)},"function"==typeof Symbol&&(o[Symbol.iterator]=function(){return this}),o;function l(o){return function(l){return function(o){if(n)throw new TypeError("Generator is already executing.");for(;s;)try{if(n=1,r&&(i=2&o[0]?r.return:o[0]?r.throw||((i=r.return)&&i.call(r),0):r.next)&&!(i=i.call(r,o[1])).done)return i;switch(r=0,i&&(o=[2&o[0],i.value]),o[0]){case 0:case 1:i=o;break;case 4:return s.label++,{value:o[1],done:!1};case 5:s.label++,r=o[1],o=[0];continue;case 7:o=s.ops.pop(),s.trys.pop();continue;default:if(!(i=s.trys,(i=i.length>0&&i[i.length-1])||6!==o[0]&&2!==o[0])){s=0;continue}if(3===o[0]&&(!i||o[1]>i[0]&&o[1]<i[3])){s.label=o[1];break}if(6===o[0]&&s.label<i[1]){s.label=i[1],i=o;break}if(i&&s.label<i[2]){s.label=i[2],s.ops.push(o);break}i[2]&&s.ops.pop(),s.trys.pop();continue}o=e.call(t,s)}catch(t){o=[6,t],r=0}finally{n=i=0}if(5&o[0])throw o[1];return{value:o[0]?o[1]:void 0,done:!0}}([o,l])}}}var e=function(t,e){this.next=null,this.key=t,this.data=e,this.left=null,this.right=null};function n(t,e){return t>e?1:t<e?-1:0}function r(t,n,r){for(var i=new e(null,null),o=i,s=i;;){var l=r(t,n.key);if(l<0){if(null===n.left)break;if(r(t,n.left.key)<0){var h=n.left;if(n.left=h.right,h.right=n,null===(n=h).left)break}s.left=n,s=n,n=n.left}else{if(!(l>0))break;if(null===n.right)break;if(r(t,n.right.key)>0){h=n.right;if(n.right=h.left,h.left=n,null===(n=h).right)break}o.right=n,o=n,n=n.right}}return o.right=n.left,s.left=n.right,n.left=i.right,n.right=i.left,n}function i(t,n,i,o){var s=new e(t,n);if(null===i)return s.left=s.right=null,s;var l=o(t,(i=r(t,i,o)).key);return l<0?(s.left=i.left,s.right=i,i.left=null):l>=0&&(s.right=i.right,s.left=i,i.right=null),s}function o(t,e,n){var i=null,o=null;if(e){var s=n((e=r(t,e,n)).key,t);0===s?(i=e.left,o=e.right):s<0?(o=e.right,e.right=null,i=e):(i=e.left,e.left=null,o=e)}return{left:i,right:o}}function s(t,e,n,r,i){if(t){r(e+(n?"└── ":"├── ")+i(t)+"\n");var o=e+(n?"    ":"│   ");t.left&&s(t.left,o,!1,r,i),t.right&&s(t.right,o,!0,r,i)}}var l=function(){function l(t){void 0===t&&(t=n),this._root=null,this._size=0,this._comparator=t}return l.prototype.insert=function(t,e){return this._size++,this._root=i(t,e,this._root,this._comparator)},l.prototype.add=function(t,n){var i=new e(t,n);null===this._root&&(i.left=i.right=null,this._size++,this._root=i);var o=this._comparator,s=r(t,this._root,o),l=o(t,s.key);return 0===l?this._root=s:(l<0?(i.left=s.left,i.right=s,s.left=null):l>0&&(i.right=s.right,i.left=s,s.right=null),this._size++,this._root=i),this._root},l.prototype.remove=function(t){this._root=this._remove(t,this._root,this._comparator)},l.prototype._remove=function(t,e,n){var i;return null===e?null:0===n(t,(e=r(t,e,n)).key)?(null===e.left?i=e.right:(i=r(t,e.left,n)).right=e.right,this._size--,i):e},l.prototype.pop=function(){var t=this._root;if(t){for(;t.left;)t=t.left;return this._root=r(t.key,this._root,this._comparator),this._root=this._remove(t.key,this._root,this._comparator),{key:t.key,data:t.data}}return null},l.prototype.findStatic=function(t){for(var e=this._root,n=this._comparator;e;){var r=n(t,e.key);if(0===r)return e;e=r<0?e.left:e.right}return null},l.prototype.find=function(t){return this._root&&(this._root=r(t,this._root,this._comparator),0!==this._comparator(t,this._root.key))?null:this._root},l.prototype.contains=function(t){for(var e=this._root,n=this._comparator;e;){var r=n(t,e.key);if(0===r)return!0;e=r<0?e.left:e.right}return!1},l.prototype.forEach=function(t,e){for(var n=this._root,r=[],i=!1;!i;)null!==n?(r.push(n),n=n.left):0!==r.length?(n=r.pop(),t.call(e,n),n=n.right):i=!0;return this},l.prototype.range=function(t,e,n,r){for(var i=[],o=this._comparator,s=this._root;0!==i.length||s;)if(s)i.push(s),s=s.left;else{if(o((s=i.pop()).key,e)>0)break;if(o(s.key,t)>=0&&n.call(r,s))return this;s=s.right}return this},l.prototype.keys=function(){var t=[];return this.forEach((function(e){var n=e.key;return t.push(n)})),t},l.prototype.values=function(){var t=[];return this.forEach((function(e){var n=e.data;return t.push(n)})),t},l.prototype.min=function(){return this._root?this.minNode(this._root).key:null},l.prototype.max=function(){return this._root?this.maxNode(this._root).key:null},l.prototype.minNode=function(t){if(void 0===t&&(t=this._root),t)for(;t.left;)t=t.left;return t},l.prototype.maxNode=function(t){if(void 0===t&&(t=this._root),t)for(;t.right;)t=t.right;return t},l.prototype.at=function(t){for(var e=this._root,n=!1,r=0,i=[];!n;)if(e)i.push(e),e=e.left;else if(i.length>0){if(e=i.pop(),r===t)return e;r++,e=e.right}else n=!0;return null},l.prototype.next=function(t){var e=this._root,n=null;if(t.right){for(n=t.right;n.left;)n=n.left;return n}for(var r=this._comparator;e;){var i=r(t.key,e.key);if(0===i)break;i<0?(n=e,e=e.left):e=e.right}return n},l.prototype.prev=function(t){var e=this._root,n=null;if(null!==t.left){for(n=t.left;n.right;)n=n.right;return n}for(var r=this._comparator;e;){var i=r(t.key,e.key);if(0===i)break;i<0?e=e.left:(n=e,e=e.right)}return n},l.prototype.clear=function(){return this._root=null,this._size=0,this},l.prototype.toList=function(){return function(t){var n=t,r=[],i=!1,o=new e(null,null),s=o;for(;!i;)n?(r.push(n),n=n.left):r.length>0?n=(n=s=s.next=r.pop()).right:i=!0;return s.next=null,o.next}(this._root)},l.prototype.load=function(t,n,r){void 0===n&&(n=[]),void 0===r&&(r=!1);var i=t.length,o=this._comparator;if(r&&f(t,n,0,i-1,o),null===this._root)this._root=h(t,n,0,i),this._size=i;else{var s=function(t,n,r){var i=new e(null,null),o=i,s=t,l=n;for(;null!==s&&null!==l;)r(s.key,l.key)<0?(o.next=s,s=s.next):(o.next=l,l=l.next),o=o.next;null!==s?o.next=s:null!==l&&(o.next=l);return i.next}(this.toList(),function(t,n){for(var r=new e(null,null),i=r,o=0;o<t.length;o++)i=i.next=new e(t[o],n[o]);return i.next=null,r.next}(t,n),o);i=this._size+i,this._root=u({head:s},0,i)}return this},l.prototype.isEmpty=function(){return null===this._root},Object.defineProperty(l.prototype,"size",{get:function(){return this._size},enumerable:!0,configurable:!0}),Object.defineProperty(l.prototype,"root",{get:function(){return this._root},enumerable:!0,configurable:!0}),l.prototype.toString=function(t){void 0===t&&(t=function(t){return String(t.key)});var e=[];return s(this._root,"",!0,(function(t){return e.push(t)}),t),e.join("")},l.prototype.update=function(t,e,n){var s=this._comparator,l=o(t,this._root,s),h=l.left,u=l.right;s(t,e)<0?u=i(e,n,u,s):h=i(e,n,h,s),this._root=function(t,e,n){return null===e?t:(null===t||((e=r(t.key,e,n)).left=t),e)}(h,u,s)},l.prototype.split=function(t){return o(t,this._root,this._comparator)},l.prototype[Symbol.iterator]=function(){var e,n,r;return t(this,(function(t){switch(t.label){case 0:e=this._root,n=[],r=!1,t.label=1;case 1:return r?[3,6]:null===e?[3,2]:(n.push(e),e=e.left,[3,5]);case 2:return 0===n.length?[3,4]:[4,e=n.pop()];case 3:return t.sent(),e=e.right,[3,5];case 4:r=!0,t.label=5;case 5:return[3,1];case 6:return[2]}}))},l}();function h(t,n,r,i){var o=i-r;if(o>0){var s=r+Math.floor(o/2),l=t[s],u=n[s],f=new e(l,u);return f.left=h(t,n,r,s),f.right=h(t,n,s+1,i),f}return null}function u(t,e,n){var r=n-e;if(r>0){var i=e+Math.floor(r/2),o=u(t,e,i),s=t.head;return s.left=o,t.head=t.head.next,s.right=u(t,i+1,n),s}return null}function f(t,e,n,r,i){if(!(n>=r)){for(var o=t[n+r>>1],s=n-1,l=r+1;;){do{s++}while(i(t[s],o)<0);do{l--}while(i(t[l],o)>0);if(s>=l)break;var h=t[s];t[s]=t[l],t[l]=h,h=e[s],e[s]=e[l],e[l]=h}f(t,e,n,l,i),f(t,e,l+1,r,i)}}const c=(t,e)=>t.ll.x<=e.x&&e.x<=t.ur.x&&t.ll.y<=e.y&&e.y<=t.ur.y,p=(t,e)=>{if(e.ur.x<t.ll.x||t.ur.x<e.ll.x||e.ur.y<t.ll.y||t.ur.y<e.ll.y)return null;const n=t.ll.x<e.ll.x?e.ll.x:t.ll.x,r=t.ur.x<e.ur.x?t.ur.x:e.ur.x;return{ll:{x:n,y:t.ll.y<e.ll.y?e.ll.y:t.ll.y},ur:{x:r,y:t.ur.y<e.ur.y?t.ur.y:e.ur.y}}};let g=Number.EPSILON;void 0===g&&(g=Math.pow(2,-52));const a=g*g,y=(t,e)=>{if(-g<t&&t<g&&-g<e&&e<g)return 0;const n=t-e;return n*n<a*t*e?0:t<e?-1:1};class x{constructor(){this.tree=new l,this.round(0)}round(t){const e=this.tree.add(t),n=this.tree.prev(e);if(null!==n&&0===y(e.key,n.key))return this.tree.remove(t),n.key;const r=this.tree.next(e);return null!==r&&0===y(e.key,r.key)?(this.tree.remove(t),r.key):t}}const b=new class{constructor(){this.reset()}reset(){this.xRounder=new x,this.yRounder=new x}round(t,e){return{x:this.xRounder.round(t),y:this.yRounder.round(e)}}},v=11102230246251565e-32,d=134217729,m=(3+8*v)*v;function E(t,e,n,r,i){let o,s,l,h,u=e[0],f=r[0],c=0,p=0;f>u==f>-u?(o=u,u=e[++c]):(o=f,f=r[++p]);let g=0;if(c<t&&p<n)for(f>u==f>-u?(s=u+o,l=o-(s-u),u=e[++c]):(s=f+o,l=o-(s-f),f=r[++p]),o=s,0!==l&&(i[g++]=l);c<t&&p<n;)f>u==f>-u?(s=o+u,h=s-o,l=o-(s-h)+(u-h),u=e[++c]):(s=o+f,h=s-o,l=o-(s-h)+(f-h),f=r[++p]),o=s,0!==l&&(i[g++]=l);for(;c<t;)s=o+u,h=s-o,l=o-(s-h)+(u-h),u=e[++c],o=s,0!==l&&(i[g++]=l);for(;p<n;)s=o+f,h=s-o,l=o-(s-h)+(f-h),f=r[++p],o=s,0!==l&&(i[g++]=l);return 0===o&&0!==g||(i[g++]=o),g}function S(t){return new Float64Array(t)}const _=22204460492503146e-32,w=11093356479670487e-47,k=S(4),R=S(8),I=S(12),P=S(16),N=S(4);function A(t,e,n,r,i,o){const s=(e-o)*(n-i),l=(t-i)*(r-o),h=s-l,u=Math.abs(s+l);return Math.abs(h)>=33306690738754716e-32*u?h:-function(t,e,n,r,i,o,s){let l,h,u,f,c,p,g,a,y,x,b,v,S,A,O,L,$,M;const z=t-i,B=n-i,G=e-o,T=r-o;A=z*T,p=d*z,g=p-(p-z),a=z-g,p=d*T,y=p-(p-T),x=T-y,O=a*x-(A-g*y-a*y-g*x),L=G*B,p=d*G,g=p-(p-G),a=G-g,p=d*B,y=p-(p-B),x=B-y,$=a*x-(L-g*y-a*y-g*x),b=O-$,c=O-b,k[0]=O-(b+c)+(c-$),v=A+b,c=v-A,S=A-(v-c)+(b-c),b=S-L,c=S-b,k[1]=S-(b+c)+(c-L),M=v+b,c=M-v,k[2]=v-(M-c)+(b-c),k[3]=M;let q=function(t,e){let n=e[0];for(let r=1;r<t;r++)n+=e[r];return n}(4,k),C=_*s;if(q>=C||-q>=C)return q;if(c=t-z,l=t-(z+c)+(c-i),c=n-B,u=n-(B+c)+(c-i),c=e-G,h=e-(G+c)+(c-o),c=r-T,f=r-(T+c)+(c-o),0===l&&0===h&&0===u&&0===f)return q;if(C=w*s+m*Math.abs(q),q+=z*f+T*l-(G*u+B*h),q>=C||-q>=C)return q;A=l*T,p=d*l,g=p-(p-l),a=l-g,p=d*T,y=p-(p-T),x=T-y,O=a*x-(A-g*y-a*y-g*x),L=h*B,p=d*h,g=p-(p-h),a=h-g,p=d*B,y=p-(p-B),x=B-y,$=a*x-(L-g*y-a*y-g*x),b=O-$,c=O-b,N[0]=O-(b+c)+(c-$),v=A+b,c=v-A,S=A-(v-c)+(b-c),b=S-L,c=S-b,N[1]=S-(b+c)+(c-L),M=v+b,c=M-v,N[2]=v-(M-c)+(b-c),N[3]=M;const F=E(4,k,4,N,R);A=z*f,p=d*z,g=p-(p-z),a=z-g,p=d*f,y=p-(p-f),x=f-y,O=a*x-(A-g*y-a*y-g*x),L=G*u,p=d*G,g=p-(p-G),a=G-g,p=d*u,y=p-(p-u),x=u-y,$=a*x-(L-g*y-a*y-g*x),b=O-$,c=O-b,N[0]=O-(b+c)+(c-$),v=A+b,c=v-A,S=A-(v-c)+(b-c),b=S-L,c=S-b,N[1]=S-(b+c)+(c-L),M=v+b,c=M-v,N[2]=v-(M-c)+(b-c),N[3]=M;const j=E(F,R,4,N,I);A=l*f,p=d*l,g=p-(p-l),a=l-g,p=d*f,y=p-(p-f),x=f-y,O=a*x-(A-g*y-a*y-g*x),L=h*u,p=d*h,g=p-(p-h),a=h-g,p=d*u,y=p-(p-u),x=u-y,$=a*x-(L-g*y-a*y-g*x),b=O-$,c=O-b,N[0]=O-(b+c)+(c-$),v=A+b,c=v-A,S=A-(v-c)+(b-c),b=S-L,c=S-b,N[1]=S-(b+c)+(c-L),M=v+b,c=M-v,N[2]=v-(M-c)+(b-c),N[3]=M;const U=E(j,I,4,N,P);return P[U-1]}(t,e,n,r,i,o,u)}const O=(t,e)=>t.x*e.y-t.y*e.x,L=(t,e)=>t.x*e.x+t.y*e.y,$=(t,e,n)=>{const r=A(t.x,t.y,e.x,e.y,n.x,n.y);return r>0?-1:r<0?1:0},M=t=>Math.sqrt(L(t,t)),z=(t,e,n)=>{const r={x:e.x-t.x,y:e.y-t.y},i={x:n.x-t.x,y:n.y-t.y};return O(i,r)/M(i)/M(r)},B=(t,e,n)=>{const r={x:e.x-t.x,y:e.y-t.y},i={x:n.x-t.x,y:n.y-t.y};return L(i,r)/M(i)/M(r)},G=(t,e,n)=>0===e.y?null:{x:t.x+e.x/e.y*(n-t.y),y:n},T=(t,e,n)=>0===e.x?null:{x:n,y:t.y+e.y/e.x*(n-t.x)};class q{static compare(t,e){const n=q.comparePoints(t.point,e.point);return 0!==n?n:(t.point!==e.point&&t.link(e),t.isLeft!==e.isLeft?t.isLeft?1:-1:F.compare(t.segment,e.segment))}static comparePoints(t,e){return t.x<e.x?-1:t.x>e.x?1:t.y<e.y?-1:t.y>e.y?1:0}constructor(t,e){void 0===t.events?t.events=[this]:t.events.push(this),this.point=t,this.isLeft=e}link(t){if(t.point===this.point)throw new Error("Tried to link already linked events");const e=t.point.events;for(let t=0,n=e.length;t<n;t++){const n=e[t];this.point.events.push(n),n.point=this.point}this.checkForConsuming()}checkForConsuming(){const t=this.point.events.length;for(let e=0;e<t;e++){const n=this.point.events[e];if(void 0===n.segment.consumedBy)for(let r=e+1;r<t;r++){const t=this.point.events[r];void 0===t.consumedBy&&(n.otherSE.point.events===t.otherSE.point.events&&n.segment.consume(t.segment))}}}getAvailableLinkedEvents(){const t=[];for(let e=0,n=this.point.events.length;e<n;e++){const n=this.point.events[e];n!==this&&!n.segment.ringOut&&n.segment.isInResult()&&t.push(n)}return t}getLeftmostComparator(t){const e=new Map,n=n=>{const r=n.otherSE;e.set(n,{sine:z(this.point,t.point,r.point),cosine:B(this.point,t.point,r.point)})};return(t,r)=>{e.has(t)||n(t),e.has(r)||n(r);const{sine:i,cosine:o}=e.get(t),{sine:s,cosine:l}=e.get(r);return i>=0&&s>=0?o<l?1:o>l?-1:0:i<0&&s<0?o<l?-1:o>l?1:0:s<i?-1:s>i?1:0}}}let C=0;class F{static compare(t,e){const n=t.leftSE.point.x,r=e.leftSE.point.x,i=t.rightSE.point.x,o=e.rightSE.point.x;if(o<n)return 1;if(i<r)return-1;const s=t.leftSE.point.y,l=e.leftSE.point.y,h=t.rightSE.point.y,u=e.rightSE.point.y;if(n<r){if(l<s&&l<h)return 1;if(l>s&&l>h)return-1;const n=t.comparePoint(e.leftSE.point);if(n<0)return 1;if(n>0)return-1;const r=e.comparePoint(t.rightSE.point);return 0!==r?r:-1}if(n>r){if(s<l&&s<u)return-1;if(s>l&&s>u)return 1;const n=e.comparePoint(t.leftSE.point);if(0!==n)return n;const r=t.comparePoint(e.rightSE.point);return r<0?1:r>0?-1:1}if(s<l)return-1;if(s>l)return 1;if(i<o){const n=e.comparePoint(t.rightSE.point);if(0!==n)return n}if(i>o){const n=t.comparePoint(e.rightSE.point);if(n<0)return 1;if(n>0)return-1}if(i!==o){const t=h-s,e=i-n,f=u-l,c=o-r;if(t>e&&f<c)return 1;if(t<e&&f>c)return-1}return i>o?1:i<o||h<u?-1:h>u?1:t.id<e.id?-1:t.id>e.id?1:0}constructor(t,e,n,r){this.id=++C,this.leftSE=t,t.segment=this,t.otherSE=e,this.rightSE=e,e.segment=this,e.otherSE=t,this.rings=n,this.windings=r}static fromRing(t,e,n){let r,i,o;const s=q.comparePoints(t,e);if(s<0)r=t,i=e,o=1;else{if(!(s>0))throw new Error(`Tried to create degenerate segment at [${t.x}, ${t.y}]`);r=e,i=t,o=-1}const l=new q(r,!0),h=new q(i,!1);return new F(l,h,[n],[o])}replaceRightSE(t){this.rightSE=t,this.rightSE.segment=this,this.rightSE.otherSE=this.leftSE,this.leftSE.otherSE=this.rightSE}bbox(){const t=this.leftSE.point.y,e=this.rightSE.point.y;return{ll:{x:this.leftSE.point.x,y:t<e?t:e},ur:{x:this.rightSE.point.x,y:t>e?t:e}}}vector(){return{x:this.rightSE.point.x-this.leftSE.point.x,y:this.rightSE.point.y-this.leftSE.point.y}}isAnEndpoint(t){return t.x===this.leftSE.point.x&&t.y===this.leftSE.point.y||t.x===this.rightSE.point.x&&t.y===this.rightSE.point.y}comparePoint(t){if(this.isAnEndpoint(t))return 0;const e=this.leftSE.point,n=this.rightSE.point,r=this.vector();if(e.x===n.x)return t.x===e.x?0:t.x<e.x?1:-1;const i=(t.y-e.y)/r.y,o=e.x+i*r.x;if(t.x===o)return 0;const s=(t.x-e.x)/r.x,l=e.y+s*r.y;return t.y===l?0:t.y<l?-1:1}getIntersection(t){const e=this.bbox(),n=t.bbox(),r=p(e,n);if(null===r)return null;const i=this.leftSE.point,o=this.rightSE.point,s=t.leftSE.point,l=t.rightSE.point,h=c(e,s)&&0===this.comparePoint(s),u=c(n,i)&&0===t.comparePoint(i),f=c(e,l)&&0===this.comparePoint(l),g=c(n,o)&&0===t.comparePoint(o);if(u&&h)return g&&!f?o:!g&&f?l:null;if(u)return f&&i.x===l.x&&i.y===l.y?null:i;if(h)return g&&o.x===s.x&&o.y===s.y?null:s;if(g&&f)return null;if(g)return o;if(f)return l;const a=((t,e,n,r)=>{if(0===e.x)return T(n,r,t.x);if(0===r.x)return T(t,e,n.x);if(0===e.y)return G(n,r,t.y);if(0===r.y)return G(t,e,n.y);const i=O(e,r);if(0==i)return null;const o={x:n.x-t.x,y:n.y-t.y},s=O(o,e)/i,l=O(o,r)/i;return{x:(t.x+l*e.x+(n.x+s*r.x))/2,y:(t.y+l*e.y+(n.y+s*r.y))/2}})(i,this.vector(),s,t.vector());return null===a?null:c(r,a)?b.round(a.x,a.y):null}split(t){const e=[],n=void 0!==t.events,r=new q(t,!0),i=new q(t,!1),o=this.rightSE;this.replaceRightSE(i),e.push(i),e.push(r);const s=new F(r,o,this.rings.slice(),this.windings.slice());return q.comparePoints(s.leftSE.point,s.rightSE.point)>0&&s.swapEvents(),q.comparePoints(this.leftSE.point,this.rightSE.point)>0&&this.swapEvents(),n&&(r.checkForConsuming(),i.checkForConsuming()),e}swapEvents(){const t=this.rightSE;this.rightSE=this.leftSE,this.leftSE=t,this.leftSE.isLeft=!0,this.rightSE.isLeft=!1;for(let t=0,e=this.windings.length;t<e;t++)this.windings[t]*=-1}consume(t){let e=this,n=t;for(;e.consumedBy;)e=e.consumedBy;for(;n.consumedBy;)n=n.consumedBy;const r=F.compare(e,n);if(0!==r){if(r>0){const t=e;e=n,n=t}if(e.prev===n){const t=e;e=n,n=t}for(let t=0,r=n.rings.length;t<r;t++){const r=n.rings[t],i=n.windings[t],o=e.rings.indexOf(r);-1===o?(e.rings.push(r),e.windings.push(i)):e.windings[o]+=i}n.rings=null,n.windings=null,n.consumedBy=e,n.leftSE.consumedBy=e.leftSE,n.rightSE.consumedBy=e.rightSE}}prevInResult(){return void 0!==this._prevInResult||(this.prev?this.prev.isInResult()?this._prevInResult=this.prev:this._prevInResult=this.prev.prevInResult():this._prevInResult=null),this._prevInResult}beforeState(){if(void 0!==this._beforeState)return this._beforeState;if(this.prev){const t=this.prev.consumedBy||this.prev;this._beforeState=t.afterState()}else this._beforeState={rings:[],windings:[],multiPolys:[]};return this._beforeState}afterState(){if(void 0!==this._afterState)return this._afterState;const t=this.beforeState();this._afterState={rings:t.rings.slice(0),windings:t.windings.slice(0),multiPolys:[]};const e=this._afterState.rings,n=this._afterState.windings,r=this._afterState.multiPolys;for(let t=0,r=this.rings.length;t<r;t++){const r=this.rings[t],i=this.windings[t],o=e.indexOf(r);-1===o?(e.push(r),n.push(i)):n[o]+=i}const i=[],o=[];for(let t=0,r=e.length;t<r;t++){if(0===n[t])continue;const r=e[t],s=r.poly;if(-1===o.indexOf(s))if(r.isExterior)i.push(s);else{-1===o.indexOf(s)&&o.push(s);const t=i.indexOf(r.poly);-1!==t&&i.splice(t,1)}}for(let t=0,e=i.length;t<e;t++){const e=i[t].multiPoly;-1===r.indexOf(e)&&r.push(e)}return this._afterState}isInResult(){if(this.consumedBy)return!1;if(void 0!==this._isInResult)return this._isInResult;const t=this.beforeState().multiPolys,e=this.afterState().multiPolys;switch(H.type){case"union":{const n=0===t.length,r=0===e.length;this._isInResult=n!==r;break}case"intersection":{let n,r;t.length<e.length?(n=t.length,r=e.length):(n=e.length,r=t.length),this._isInResult=r===H.numMultiPolys&&n<r;break}case"xor":{const n=Math.abs(t.length-e.length);this._isInResult=n%2==1;break}case"difference":{const n=t=>1===t.length&&t[0].isSubject;this._isInResult=n(t)!==n(e);break}default:throw new Error(`Unrecognized operation type found ${H.type}`)}return this._isInResult}}class j{constructor(t,e,n){if(!Array.isArray(t)||0===t.length)throw new Error("Input geometry is not a valid Polygon or MultiPolygon");if(this.poly=e,this.isExterior=n,this.segments=[],"number"!=typeof t[0][0]||"number"!=typeof t[0][1])throw new Error("Input geometry is not a valid Polygon or MultiPolygon");const r=b.round(t[0][0],t[0][1]);this.bbox={ll:{x:r.x,y:r.y},ur:{x:r.x,y:r.y}};let i=r;for(let e=1,n=t.length;e<n;e++){if("number"!=typeof t[e][0]||"number"!=typeof t[e][1])throw new Error("Input geometry is not a valid Polygon or MultiPolygon");let n=b.round(t[e][0],t[e][1]);n.x===i.x&&n.y===i.y||(this.segments.push(F.fromRing(i,n,this)),n.x<this.bbox.ll.x&&(this.bbox.ll.x=n.x),n.y<this.bbox.ll.y&&(this.bbox.ll.y=n.y),n.x>this.bbox.ur.x&&(this.bbox.ur.x=n.x),n.y>this.bbox.ur.y&&(this.bbox.ur.y=n.y),i=n)}r.x===i.x&&r.y===i.y||this.segments.push(F.fromRing(i,r,this))}getSweepEvents(){const t=[];for(let e=0,n=this.segments.length;e<n;e++){const n=this.segments[e];t.push(n.leftSE),t.push(n.rightSE)}return t}}class U{constructor(t,e){if(!Array.isArray(t))throw new Error("Input geometry is not a valid Polygon or MultiPolygon");this.exteriorRing=new j(t[0],this,!0),this.bbox={ll:{x:this.exteriorRing.bbox.ll.x,y:this.exteriorRing.bbox.ll.y},ur:{x:this.exteriorRing.bbox.ur.x,y:this.exteriorRing.bbox.ur.y}},this.interiorRings=[];for(let e=1,n=t.length;e<n;e++){const n=new j(t[e],this,!1);n.bbox.ll.x<this.bbox.ll.x&&(this.bbox.ll.x=n.bbox.ll.x),n.bbox.ll.y<this.bbox.ll.y&&(this.bbox.ll.y=n.bbox.ll.y),n.bbox.ur.x>this.bbox.ur.x&&(this.bbox.ur.x=n.bbox.ur.x),n.bbox.ur.y>this.bbox.ur.y&&(this.bbox.ur.y=n.bbox.ur.y),this.interiorRings.push(n)}this.multiPoly=e}getSweepEvents(){const t=this.exteriorRing.getSweepEvents();for(let e=0,n=this.interiorRings.length;e<n;e++){const n=this.interiorRings[e].getSweepEvents();for(let e=0,r=n.length;e<r;e++)t.push(n[e])}return t}}class Y{constructor(t,e){if(!Array.isArray(t))throw new Error("Input geometry is not a valid Polygon or MultiPolygon");try{"number"==typeof t[0][0][0]&&(t=[t])}catch(t){}this.polys=[],this.bbox={ll:{x:Number.POSITIVE_INFINITY,y:Number.POSITIVE_INFINITY},ur:{x:Number.NEGATIVE_INFINITY,y:Number.NEGATIVE_INFINITY}};for(let e=0,n=t.length;e<n;e++){const n=new U(t[e],this);n.bbox.ll.x<this.bbox.ll.x&&(this.bbox.ll.x=n.bbox.ll.x),n.bbox.ll.y<this.bbox.ll.y&&(this.bbox.ll.y=n.bbox.ll.y),n.bbox.ur.x>this.bbox.ur.x&&(this.bbox.ur.x=n.bbox.ur.x),n.bbox.ur.y>this.bbox.ur.y&&(this.bbox.ur.y=n.bbox.ur.y),this.polys.push(n)}this.isSubject=e}getSweepEvents(){const t=[];for(let e=0,n=this.polys.length;e<n;e++){const n=this.polys[e].getSweepEvents();for(let e=0,r=n.length;e<r;e++)t.push(n[e])}return t}}class V{static factory(t){const e=[];for(let n=0,r=t.length;n<r;n++){const r=t[n];if(!r.isInResult()||r.ringOut)continue;let i=null,o=r.leftSE,s=r.rightSE;const l=[o],h=o.point,u=[];for(;i=o,o=s,l.push(o),o.point!==h;)for(;;){const t=o.getAvailableLinkedEvents();if(0===t.length){const t=l[0].point,e=l[l.length-1].point;throw new Error(`Unable to complete output ring starting at [${t.x}, ${t.y}]. Last matching segment found ends at [${e.x}, ${e.y}].`)}if(1===t.length){s=t[0].otherSE;break}let n=null;for(let t=0,e=u.length;t<e;t++)if(u[t].point===o.point){n=t;break}if(null!==n){const t=u.splice(n)[0],r=l.splice(t.index);r.unshift(r[0].otherSE),e.push(new V(r.reverse()));continue}u.push({index:l.length,point:o.point});const r=o.getLeftmostComparator(i);s=t.sort(r)[0].otherSE;break}e.push(new V(l))}return e}constructor(t){this.events=t;for(let e=0,n=t.length;e<n;e++)t[e].segment.ringOut=this;this.poly=null}getGeom(){let t=this.events[0].point;const e=[t];for(let n=1,r=this.events.length-1;n<r;n++){const r=this.events[n].point,i=this.events[n+1].point;0!==$(r,t,i)&&(e.push(r),t=r)}if(1===e.length)return null;const n=e[0],r=e[1];0===$(n,t,r)&&e.shift(),e.push(e[0]);const i=this.isExteriorRing()?1:-1,o=this.isExteriorRing()?0:e.length-1,s=this.isExteriorRing()?e.length:-1,l=[];for(let t=o;t!=s;t+=i)l.push([e[t].x,e[t].y]);return l}isExteriorRing(){if(void 0===this._isExteriorRing){const t=this.enclosingRing();this._isExteriorRing=!t||!t.isExteriorRing()}return this._isExteriorRing}enclosingRing(){return void 0===this._enclosingRing&&(this._enclosingRing=this._calcEnclosingRing()),this._enclosingRing}_calcEnclosingRing(){let t=this.events[0];for(let e=1,n=this.events.length;e<n;e++){const n=this.events[e];q.compare(t,n)>0&&(t=n)}let e=t.segment.prevInResult(),n=e?e.prevInResult():null;for(;;){if(!e)return null;if(!n)return e.ringOut;if(n.ringOut!==e.ringOut)return n.ringOut.enclosingRing()!==e.ringOut?e.ringOut:e.ringOut.enclosingRing();e=n.prevInResult(),n=e?e.prevInResult():null}}}class X{constructor(t){this.exteriorRing=t,t.poly=this,this.interiorRings=[]}addInterior(t){this.interiorRings.push(t),t.poly=this}getGeom(){const t=[this.exteriorRing.getGeom()];if(null===t[0])return null;for(let e=0,n=this.interiorRings.length;e<n;e++){const n=this.interiorRings[e].getGeom();null!==n&&t.push(n)}return t}}class Q{constructor(t){this.rings=t,this.polys=this._composePolys(t)}getGeom(){const t=[];for(let e=0,n=this.polys.length;e<n;e++){const n=this.polys[e].getGeom();null!==n&&t.push(n)}return t}_composePolys(t){const e=[];for(let n=0,r=t.length;n<r;n++){const r=t[n];if(!r.poly)if(r.isExteriorRing())e.push(new X(r));else{const t=r.enclosingRing();t.poly||e.push(new X(t)),t.poly.addInterior(r)}}return e}}class W{constructor(t){let e=arguments.length>1&&void 0!==arguments[1]?arguments[1]:F.compare;this.queue=t,this.tree=new l(e),this.segments=[]}process(t){const e=t.segment,n=[];if(t.consumedBy)return t.isLeft?this.queue.remove(t.otherSE):this.tree.remove(e),n;const r=t.isLeft?this.tree.add(e):this.tree.find(e);if(!r)throw new Error(`Unable to find segment #${e.id} [${e.leftSE.point.x}, ${e.leftSE.point.y}] -> [${e.rightSE.point.x}, ${e.rightSE.point.y}] in SweepLine tree.`);let i,o,s=r,l=r;for(;void 0===i;)s=this.tree.prev(s),null===s?i=null:void 0===s.key.consumedBy&&(i=s.key);for(;void 0===o;)l=this.tree.next(l),null===l?o=null:void 0===l.key.consumedBy&&(o=l.key);if(t.isLeft){let r=null;if(i){const t=i.getIntersection(e);if(null!==t&&(e.isAnEndpoint(t)||(r=t),!i.isAnEndpoint(t))){const e=this._splitSafely(i,t);for(let t=0,r=e.length;t<r;t++)n.push(e[t])}}let s=null;if(o){const t=o.getIntersection(e);if(null!==t&&(e.isAnEndpoint(t)||(s=t),!o.isAnEndpoint(t))){const e=this._splitSafely(o,t);for(let t=0,r=e.length;t<r;t++)n.push(e[t])}}if(null!==r||null!==s){let t=null;if(null===r)t=s;else if(null===s)t=r;else{t=q.comparePoints(r,s)<=0?r:s}this.queue.remove(e.rightSE),n.push(e.rightSE);const i=e.split(t);for(let t=0,e=i.length;t<e;t++)n.push(i[t])}n.length>0?(this.tree.remove(e),n.push(t)):(this.segments.push(e),e.prev=i)}else{if(i&&o){const t=i.getIntersection(o);if(null!==t){if(!i.isAnEndpoint(t)){const e=this._splitSafely(i,t);for(let t=0,r=e.length;t<r;t++)n.push(e[t])}if(!o.isAnEndpoint(t)){const e=this._splitSafely(o,t);for(let t=0,r=e.length;t<r;t++)n.push(e[t])}}}this.tree.remove(e)}return n}_splitSafely(t,e){this.tree.remove(t);const n=t.rightSE;this.queue.remove(n);const r=t.split(e);return r.push(n),void 0===t.consumedBy&&this.tree.add(t),r}}const Z="undefined"!=typeof process&&process.env.POLYGON_CLIPPING_MAX_QUEUE_SIZE||1e6,D="undefined"!=typeof process&&process.env.POLYGON_CLIPPING_MAX_SWEEPLINE_SEGMENTS||1e6;const H=new class{run(t,e,n){H.type=t,b.reset();const r=[new Y(e,!0)];for(let t=0,e=n.length;t<e;t++)r.push(new Y(n[t],!1));if(H.numMultiPolys=r.length,"difference"===H.type){const t=r[0];let e=1;for(;e<r.length;)null!==p(r[e].bbox,t.bbox)?e++:r.splice(e,1)}if("intersection"===H.type)for(let t=0,e=r.length;t<e;t++){const e=r[t];for(let n=t+1,i=r.length;n<i;n++)if(null===p(e.bbox,r[n].bbox))return[]}const i=new l(q.compare);for(let t=0,e=r.length;t<e;t++){const e=r[t].getSweepEvents();for(let t=0,n=e.length;t<n;t++)if(i.insert(e[t]),i.size>Z)throw new Error("Infinite loop when putting segment endpoints in a priority queue (queue size too big).")}const o=new W(i);let s=i.size,h=i.pop();for(;h;){const t=h.key;if(i.size===s){const e=t.segment;throw new Error(`Unable to pop() ${t.isLeft?"left":"right"} SweepEvent [${t.point.x}, ${t.point.y}] from segment #${e.id} [${e.leftSE.point.x}, ${e.leftSE.point.y}] -> [${e.rightSE.point.x}, ${e.rightSE.point.y}] from queue.`)}if(i.size>Z)throw new Error("Infinite loop when passing sweep line over endpoints (queue size too big).");if(o.segments.length>D)throw new Error("Infinite loop when passing sweep line over endpoints (too many sweep line segments).");const e=o.process(t);for(let t=0,n=e.length;t<n;t++){const n=e[t];void 0===n.consumedBy&&i.insert(n)}s=i.size,h=i.pop()}b.reset();const u=V.factory(o.segments);return new Q(u).getGeom()}};var J={union:function(t){for(var e=arguments.length,n=new Array(e>1?e-1:0),r=1;r<e;r++)n[r-1]=arguments[r];return H.run("union",t,n)},intersection:function(t){for(var e=arguments.length,n=new Array(e>1?e-1:0),r=1;r<e;r++)n[r-1]=arguments[r];return H.run("intersection",t,n)},xor:function(t){for(var e=arguments.length,n=new Array(e>1?e-1:0),r=1;r<e;r++)n[r-1]=arguments[r];return H.run("xor",t,n)},difference:function(t){for(var e=arguments.length,n=new Array(e>1?e-1:0),r=1;r<e;r++)n[r-1]=arguments[r];return H.run("difference",t,n)}};return J}));
+
+/* 階段の加工図（回り階段の柱の欠き・回りの段板）— 見積即答CAD の別ファイル。本体とは分けて、加工図（kakou.js）と一緒に後から読み込む。
+   CAD-1199（翔伍 12/18「周りの段板を柱に差し込むために欠く柱の欠き寸法」「絵だけみて、あーここはなんぼ欠くんだと分かる様に」
+   「寸法は欠く角から全て追って」「45度の頂点までの寸法」「段板の寸法も。ささらの厚み・差し込む深さ。カット寸法と化粧からの寸法に気をつける」
+   「ひな壇などボードに当てる仕上げにも」「ピッタリの寸法で。逃げは作る人が勝手に見る」）
+   ・図面の階段（S.tenken の stair）から、回りの柱ごとに：K-03 柱の欠き（上から見た図）／K-04 柱の欠き（展開図・高さ）／K-05 回りの段板
+   ・決める事は S.kd1199（選び直した物だけ）。図面集の図の下の［階段の納めを選ぶ］［1段ずつ大きく見る］
+   ・形の計算は上の polygon-clipping（MIT）を使う。柱の欠きと段板は、同じ計算から出す（数字がずれない） */
+(function(){
+  "use strict";
+  if (window.KAIDAN) return;
+  var PC = window.polygonClipping;
+  var HP = 52.5, BD = 12.5, MW = 910, BIG = 3000;
+  var DEF = { conv: "kekomi", kk: "ura", soto: "board", T: 30, p: 20, t: 9, d: 15, st: 21, sd: 11, fin: 12 };
+  var LIM = { T: [15, 60], p: [0, 40], t: [3, 30], d: [5, 40], st: [9, 45], sd: [3, 30], fin: [0, 40] };
+  function st(){ try { return (typeof S !== "undefined" && S) ? S : null; } catch(e){ return null; } }
+  function conf(){
+    var s = (st() && st().kd1199) || {}, c = {}, k;
+    for (k in DEF) c[k] = DEF[k];
+    if (s.conv === "hana") c.conv = "hana";
+    if (s.kk === "omote") c.kk = "omote";
+    if (s.soto === "jika" || s.soto === "ate") c.soto = s.soto;
+    for (k in LIM){ var v = +s[k]; if (s[k] != null && s[k] !== "" && isFinite(v) && v >= LIM[k][0] && v <= LIM[k][1]) c[k] = v; }
+    if (c.sd > c.st - 3) c.sd = Math.max(3, c.st - 3);   /* ささらを突き抜けない */
+    return c;
+  }
+  function fm(x){ var r = Math.round(x * 10) / 10; if (Math.abs(r) < 0.05) r = 0; return String(r); }
+  function fi(x){ var r = Math.round(x * 10) / 10; return Math.abs(r - Math.round(r)) < 0.05 ? Math.round(r).toLocaleString("ja-JP") : r.toLocaleString("ja-JP", { maximumFractionDigits: 1 }); }
+  function esc(s){ return String(s == null ? "" : s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;"); }
+  function rad(d){ return d * Math.PI / 180; }
+
+  /* ---------- 図面の階段 → 回りの柱 ---------- */
+  function stairs(){
+    var s = st(), out = [], seen = {}; if (!s) return out;
+    var add = function(list){ (list || []).forEach(function(o){ if (!o || o.k !== "stair") return; var k = Math.round(o.x || 0) + "," + Math.round(o.y || 0) + "," + (o.dir || "n"); if (seen[k]) return; seen[k] = 1; out.push(o); }); };
+    try { if (Array.isArray(s.fl) && s.fl.length){ s.fl.forEach(function(f, i){ add(i === (s.fi || 0) ? s.tenken : (f && f.snap && f.snap.tenken)); }); } else add(s.tenken); } catch(e){ add(s.tenken); }
+    return out;
+  }
+  function posts(){
+    var out = [], A = window.__st306, s = st(); if (!A || !s) return out;
+    stairs().forEach(function(o, si){
+      var c = null, parts, H = +o.kh || ((+s.ch || 2400) + (+s.dosa || 240));
+      try { if (typeof stairCount750 === "function") c = stairCount750(o, H); } catch(e){}
+      parts = (c && Array.isArray(c.parts) && c.parts.length) ? c.parts : A.partsOf(o);
+      var tot = 0; parts.forEach(function(q){ tot += q.t === "m" ? (q.kind || 0) : (q.n || 0); });
+      var n = (c && c.n > 0 && c.n === tot + 1) ? c.n : tot + 1, riser = H / n, j = 0;
+      for (var i = 0; i < parts.length; i++){
+        var q = parts[i]; if (q.t !== "m"){ j += (q.n || 0); continue; }
+        var g = { si: si, dir: q.dir === "R" ? "R" : "L", kinds: [q.kind || 3], j0: j, prevS: !!(parts[i - 1] && parts[i - 1].t === "s" && parts[i - 1].n > 0), riser: riser, n: n, H: H };
+        var m2 = i + 1; while (m2 < parts.length && parts[m2].t === "s" && !(parts[m2].n > 0)) m2++;
+        var e = i; if (m2 < parts.length && parts[m2].t === "m" && (parts[m2].dir === "R" ? "R" : "L") === g.dir){ g.kinds.push(parts[m2].kind || 3); e = m2; }
+        g.kinds.forEach(function(k){ j += k; });
+        g.nextS = !!(parts[e + 1] && parts[e + 1].t === "s" && parts[e + 1].n > 0);
+        i = e;
+        if (g.kinds.some(function(k){ return k >= 2; })) out.push(g);
+      }
+    });
+    return out;
+  }
+
+  /* ---------- 形の計算（柱の芯が原点・正面が＋y・下の直線側が−x。右廻りの形で計算して、左廻りは絵を左右に返す） ---------- */
+  function clipHP(poly, a, b, c){
+    var out = [];
+    for (var i = 0; i < poly.length; i++){
+      var A = poly[i], B = poly[(i + 1) % poly.length], fa = a * A[0] + b * A[1] - c, fb = a * B[0] + b * B[1] - c;
+      if (fa <= 0) out.push(A);
+      if ((fa < 0 && fb > 0) || (fa > 0 && fb < 0)){ var t = fa / (fa - fb); out.push([A[0] + t * (B[0] - A[0]), A[1] + t * (B[1] - A[1])]); }
+    }
+    return out;
+  }
+  function segInt(A, B, hps){
+    var t0 = 0, t1 = 1;
+    for (var i = 0; i < hps.length; i++){
+      var a = hps[i][0], b = hps[i][1], c = hps[i][2], fa = a * A[0] + b * A[1] - c, fb = a * B[0] + b * B[1] - c;
+      if (Math.abs(fb - fa) < 1e-9){ if (fa > 1e-9) return null; continue; }
+      var tt = -fa / (fb - fa);
+      if (fb - fa > 0) t1 = Math.min(t1, tt); else t0 = Math.max(t0, tt);
+    }
+    return t1 - t0 > 1e-6 ? [t0, t1] : null;
+  }
+  function biggest(mp){ var best = null, ba = -1; (mp || []).forEach(function(pl){ var r = pl[0], a = 0; for (var i = 0; i + 1 < r.length; i++) a += r[i][0] * r[i + 1][1] - r[i + 1][0] * r[i][1]; a = Math.abs(a); if (a > ba){ ba = a; best = r; } }); return best ? best.slice(0, -1) : null; }
+  function build(post, C){
+    var h = HP, d = C.d, ura = C.kk !== "omote";
+    var f = C.conv === "kekomi" ? C.p + C.t / 2 : 0;
+    var b = C.conv === "kekomi" ? (ura ? C.t / 2 : -C.t / 2) : (ura ? C.p + C.t : C.p);
+    var A = [180]; post.kinds.forEach(function(k){ for (var i = 1; i <= k; i++) A.push(A[A.length - 1] - 90 / k); });
+    var n = A.length - 1, sweep = 90 * post.kinds.length, aN = rad(A[n]), list = [], k;
+    if (post.prevS) list.push({ k: 0, nm: "下の直線", lb: "下", step: post.j0, straight: true, hps: [[0, 1, b], [1, 0, -(h - d)]] });
+    for (k = 1; k <= n; k++){
+      var a1 = rad(A[k - 1]), a2 = rad(A[k]), am = (a1 + a2) / 2;
+      list.push({ k: k, nm: "回り" + k, lb: String(k), step: post.j0 + k, a1: a1, a2: a2, D: A[k - 1] - A[k],
+        hps: [[-Math.sin(a1), Math.cos(a1), f], [Math.sin(a2), -Math.cos(a2), b], [-Math.cos(am), -Math.sin(am), 0]] });
+    }
+    if (post.nextS) list.push({ k: n + 1, nm: "上の直線", lb: "上", step: post.j0 + n + 1, straight: true, hps: [[-Math.sin(aN), Math.cos(aN), f], [-Math.cos(aN), -Math.sin(aN), -(h - d)]] });
+    var sq = [[-h, -h], [h, -h], [h, h], [-h, h]], xr = sweep >= 180 ? h - d : h + 1;
+    var inner = [[-h + d, -h - 1], [xr, -h - 1], [xr, h - d], [-h + d, h - d]];
+    var Wf = MW - HP, Wk = C.soto === "jika" ? Wf - C.st : C.soto === "ate" ? Wf - BD : Wf - BD - C.st, Wc = C.soto === "ate" ? Wk : Wk + C.sd;
+    var bx = function(W){ var xR = sweep >= 180 ? W : BIG; return [[-W, -BIG], [xR, -BIG], [xR, W], [-W, W]]; };
+    var faces = [
+      { id: "L", nm: "下の直線側の面", sh: "下の直線側", A: [-h, h], B: [-h, -h], n: [-1, 0] },
+      { id: "F", nm: "正面", sh: "正面", A: [-h, h], B: [h, h], n: [0, 1] }
+    ];
+    if (sweep >= 180) faces.push({ id: "R", nm: "上の直線側の面", sh: "上の直線側", A: [h, h], B: [h, -h], n: [1, 0] });
+    list.forEach(function(t){
+      var w = [[-BIG, -BIG], [BIG, -BIG], [BIG, BIG], [-BIG, BIG]];
+      t.hps.forEach(function(q){ w = clipHP(w, q[0], q[1], q[2]); });
+      t.wedge = w; t.top = t.step * post.riser; t.bot = t.top - C.T;
+      t.pocket = w.length > 2 ? PC.difference(PC.intersection([w], [sq]), [inner]) : [];
+      if (!t.straight && w.length > 2){
+        t.cut = biggest(PC.difference(PC.intersection([w], [bx(Wc)]), [inner]));
+        t.kesho = biggest(PC.difference(PC.intersection([w], [bx(Wk)]), [sq]));
+      }
+      t.faces = {};
+      faces.forEach(function(F){ var s = segInt(F.A, F.B, t.hps); if (!s || (s[1] - s[0]) * 2 * h < 0.05) return; t.faces[F.id] = { a: s[0] * 2 * h, b: s[1] * 2 * h }; });
+    });
+    return { list: list, faces: faces, sq: sq, inner: inner, h: h, n: n, f: f, b: b, A: A, sweep: sweep, Wf: Wf, Wk: Wk, Wc: Wc, m: post.dir === "R" ? 1 : -1 };
+  }
+
+  /* ---------- 描く道具（図面集の紙＝sheet／画面で大きく見る＝direct で、同じ絵を出す。単位は紙の上のmm） ---------- */
+  function mkR(sheet, kx){
+    var R = { k: kx || 1 };
+    R.fh = function(fs){ return Math.max(1.8, Math.min(4.2, fs * R.k * 0.3)); };
+    R.sw = function(w){ return sheet ? w : Math.max(0.13, Math.min(0.5, w * 0.27)); };
+    R.tx = function(x, y, t, fs, anc, col, bold){ var f = R.fh(fs);
+      return '<text x="' + x.toFixed(2) + '" y="' + (y + f * 0.36).toFixed(2) + '" text-anchor="' + (anc || "middle") + '" style="font-size:' + (sheet ? (fs * R.k).toFixed(2) : f.toFixed(2)) + 'px;fill:' + (col || "#111") + (bold ? ";font-weight:700" : "") + (sheet ? "" : ";paint-order:stroke;stroke:#fff;stroke-width:0.5px;stroke-linejoin:round") + '">' + esc(t) + '</text>'; };
+    R.ln = function(x1, y1, x2, y2, w, dash, col){ return '<line x1="' + x1.toFixed(2) + '" y1="' + y1.toFixed(2) + '" x2="' + x2.toFixed(2) + '" y2="' + y2.toFixed(2) + '" stroke="' + (col || "#111") + '" stroke-width="' + R.sw(w || 0.8) + '"' + (dash ? ' stroke-dasharray="' + dash + '"' : "") + '/>'; };
+    R.path = function(d, fill, col, w, dash){ return '<path d="' + d + '" fill="' + (fill || "none") + '" stroke="' + (col || "none") + '" stroke-width="' + R.sw(w || 0.8) + '"' + (dash ? ' stroke-dasharray="' + dash + '"' : "") + ' stroke-linejoin="round"/>'; };
+    R.rect = function(x, y, w, h, fill, col, sw, dash){ return '<rect x="' + x.toFixed(2) + '" y="' + y.toFixed(2) + '" width="' + Math.max(0, w).toFixed(2) + '" height="' + Math.max(0, h).toFixed(2) + '" fill="' + (fill || "none") + '" stroke="' + (col || "none") + '" stroke-width="' + R.sw(sw || 0.8) + '"' + (dash ? ' stroke-dasharray="' + dash + '"' : "") + '/>'; };
+    return R;
+  }
+  function tw(t, f){ var w = 0; for (var i = 0; i < t.length; i++) w += /[ -~]/.test(t.charAt(i)) ? 0.6 * f : f; return w; }
+  function Placer(){ this.b = []; }
+  Placer.prototype.box = function(x, y, t, f, anc){ var w = tw(t, f), x0 = anc === "end" ? x - w : anc === "start" ? x : x - w / 2; return [x0, y - f * 0.55, x0 + w, y + f * 0.55]; };
+  Placer.prototype.free = function(bb){ for (var i = 0; i < this.b.length; i++){ var q = this.b[i]; if (bb[0] < q[2] + 0.5 && q[0] < bb[2] + 0.5 && bb[1] < q[3] + 0.25 && q[1] < bb[3] + 0.25) return false; } return true; };
+  Placer.prototype.add = function(bb){ this.b.push(bb); };
+  /* 字を置く（重なる時は、軸に沿ってずらして細い線でつなぐ） */
+  function place(R, pl, q, sn, txt, fs, col, bold, rot){
+    if (rot){   /* 寸法線に直角に書く（目盛りが詰んでいる所）。下向きの軸だけ */
+      var f0 = R.fh(fs), w0 = tw(txt, f0), K0 = [0, 1, -1, 2, -2, 3, -3, 4, -4, 5, -5, 6, -6, 7, -7, 8, -8, 9, -9, 10, -10], xx = q[0], b0 = null, k1 = 0, y1 = q[1] + 1.0;
+      for (var j = 0; j < K0.length; j++){ xx = q[0] + K0[j] * f0 * 0.42; b0 = [xx - f0 * 0.55, y1, xx + f0 * 0.55, y1 + w0]; if (pl.free(b0)){ k1 = K0[j]; break; } }
+      pl.add(b0);
+      var o0 = k1 ? R.ln(q[0], q[1], xx, y1, 0.4, "", "#666") : "";
+      return o0 + R.tx(xx, y1, txt, fs, "end", col, bold).replace("<text ", '<text transform="rotate(-90 ' + xx.toFixed(2) + ' ' + y1.toFixed(2) + ')" ').replace(/ y="[\d.]+"/, ' y="' + (y1 + f0 * 0.36).toFixed(2) + '"');
+    }
+    var f = R.fh(fs), vert = Math.abs(sn[0]) > 0.5, anc = vert ? (sn[0] < 0 ? "end" : "start") : "middle", gap = 1.1, g = "", K = [0, 1, -1, 2, -2, 3, -3, 4, -4, 5, -5, 6, -6, 7, -7, 8, -8], x, y, bb, ok = false, k0 = 0, tier = 0;
+    for (tier = 0; tier < 3 && !ok; tier++){
+      for (var i = 0; i < K.length; i++){
+        if (vert){ x = q[0] + sn[0] * (gap + tier * 3); y = q[1] + K[i] * f * 0.6 * (1 + tier * 0.4); }
+        else { x = q[0] + K[i] * 1.3 * (1 + tier * 0.5); y = q[1] + sn[1] * (gap + f * 0.5 + tier * f * 1.2); }
+        bb = pl.box(x, y, txt, f, anc); if (pl.free(bb)){ ok = true; k0 = K[i]; break; }
+      }
+    }
+    tier--; pl.add(bb);
+    if (k0 !== 0 || tier > 0) g += R.ln(q[0], q[1], vert ? x : Math.max(bb[0] + 0.4, Math.min(bb[2] - 0.4, q[0])), vert ? y : y - sn[1] * f * 0.5, 0.4, "", "#666");
+    return g + R.tx(x, y, txt, fs, anc, col, bold);
+  }
+  /* 追い寸法：a.P(v)＝値 v の所（物の辺の上）、a.sn＝字を出す向き、a.off＝寸法線までの離れ、a.items＝[{v, txt, col, bold, from, dash}] */
+  function axisDims(R, pl, a){
+    var g = "", it = a.items.slice().sort(function(x, y){ return x.v - y.v; }), v0 = it[0].v, v1 = it[it.length - 1].v, sn = a.sn;
+    var q = function(v){ var p = a.P(v); return [p[0] + sn[0] * a.off, p[1] + sn[1] * a.off]; };
+    var q0 = q(v0), q1 = q(v1); g += R.ln(q0[0], q0[1], q1[0], q1[1], 0.6, "", "#444");
+    it.forEach(function(o){ var p = a.P(o.v), qq = q(o.v), fr = o.from || [p[0] + sn[0] * 0.8, p[1] + sn[1] * 0.8];
+      g += R.ln(fr[0], fr[1], qq[0] + sn[0] * 0.9, qq[1] + sn[1] * 0.9, 0.4, o.dash || "", o.col || "#777");
+      g += R.ln(qq[0] - 0.8, qq[1] + 0.8, qq[0] + 0.8, qq[1] - 0.8, 0.9, "", o.col || "#111"); });
+    it.forEach(function(o){ var qq = q(o.v); g += place(R, pl, [qq[0] + sn[0] * 0.9, qq[1] + sn[1] * 0.9], sn, o.txt, a.fs || 8, o.col, o.bold, a.rot); });
+    return g;
+  }
+  var CO = { cut: "#9A5B00", cutF: "#F8DDB0", apex: "#1565C0", tread: "#E3F0FB", treadS: "#6FA8DC", wall: "#E6E3DC", post: "#FBFAF6" };
+  function ringD(r, X, Y){ return "M" + r.map(function(p){ return X(p[0]).toFixed(2) + "," + Y(p[1]).toFixed(2); }).join("L") + "Z"; }
+  function mpD(mp, X, Y){ return (mp || []).map(function(pl){ return pl.map(function(r){ return ringD(r, X, Y); }).join(""); }).join(""); }
+
+  /* ---------- 柱の欠き：上から見た図（1段ぶん） ---------- */
+  function planCell(R, G, t, C, cx, cy, s){
+    var h = G.h, d = C.d, m = G.m, g = "", pl = new Placer(), fsD = 8, fsN = 7;
+    var X = function(x){ return cx + m * x * s; }, Y = function(y){ return cy - y * s; };
+    var mr = 4.5 / s, win = [[-h - mr, -h], [h + mr, -h], [h + mr, h + mr], [-h - mr, h + mr]];
+    var walls = [[[-h, -h - mr], [h, -h - mr], [h, -h], [-h, -h]]]; if (G.sweep < 180) walls.push([[h, -h], [h + mr, -h], [h + mr, h], [h, h]]);
+    var stub = []; try { stub = PC.difference.apply(PC, [PC.intersection([t.wedge], [win]), [G.inner]].concat(walls.map(function(w){ return [w]; }))); } catch(e){}
+    g += R.path(mpD(stub, X, Y), CO.tread, CO.treadS, 0.6);
+    walls.forEach(function(w){ g += R.path(ringD(w, X, Y), CO.wall, "none", 0.1); });
+    g += R.path(ringD(G.sq, X, Y), CO.post, "#111", 1.0);
+    g += R.path(mpD(t.pocket, X, Y), CO.cutF, CO.cut, 1.2);
+    /* 面の名前（柱の中に書く） */
+    var nmAt = { F: [0, h - d - 4.2 / s, "middle"], L: [-h + d + 1.6 / s, -h * 0.25, m > 0 ? "start" : "end"], R: [h - d - 1.6 / s, -h * 0.62, m > 0 ? "end" : "start"] };
+    G.faces.forEach(function(F){ var q = nmAt[F.id], f = R.fh(fsN); pl.add(pl.box(X(q[0]), Y(q[1]), F.sh, f, q[2])); g += R.tx(X(q[0]), Y(q[1]), F.sh, fsN, q[2], "#555"); });
+    g += R.tx(X(0), Y(-h) + 2.3, "壁", fsN, "middle", "#555");
+    if (G.sweep < 180) g += R.tx(X(h) + m * 2.3, Y(0), "壁", fsN, "middle", "#555");
+    var vs = []; (t.pocket || []).forEach(function(pg){ pg.forEach(function(r){ r.slice(0, -1).forEach(function(v){ vs.push(v); }); }); });
+    var onOuter = function(v){ return Math.abs(Math.abs(v[0]) - h) < 0.01 || Math.abs(Math.abs(v[1]) - h) < 0.01; };
+    var later = [];
+    G.faces.forEach(function(F){
+      var op = t.faces[F.id]; if (!op) return;
+      var L = 2 * h, P0 = function(u){ return [F.A[0] + (F.B[0] - F.A[0]) * u / L, F.A[1] + (F.B[1] - F.A[1]) * u / L]; };
+      var sn = [m * F.n[0], -F.n[1]], inw = [-F.n[0], -F.n[1]], items = [{ v: 0, txt: "0" }];
+      var has = function(u){ return items.some(function(q){ return Math.abs(q.v - u) < 0.3; }); };
+      if (op.a > 0.05) items.push({ v: op.a, txt: fm(op.a), col: CO.cut, bold: true });
+      if (!has(op.b)) items.push({ v: op.b, txt: fm(op.b), col: CO.cut, bold: true }); else if (op.b < 0.3){ /* 0 と同じ */ }
+      vs.forEach(function(v){
+        if (onOuter(v)) return;
+        if (!t.hps.some(function(q){ return Math.abs(q[0]) > 1e-6 && Math.abs(q[1]) > 1e-6 && Math.abs(q[0] * v[0] + q[1] * v[1] - q[2]) < 1e-3; })) return;
+        var dep = F.n[0] < 0 ? v[0] + h : F.n[0] > 0 ? h - v[0] : h - v[1], u = F.n[1] > 0 ? v[0] + h : h - v[1];
+        if (dep < 0.01 || dep > d + 0.01 || has(u)) return;
+        g += R.ln(X(v[0]) - 0.7, Y(v[1]) - 0.7, X(v[0]) + 0.7, Y(v[1]) + 0.7, 1.2, "", CO.apex) + R.ln(X(v[0]) - 0.7, Y(v[1]) + 0.7, X(v[0]) + 0.7, Y(v[1]) - 0.7, 1.2, "", CO.apex);
+        items.push({ v: u, txt: "頂点" + fm(u) + (Math.abs(dep - d) > 0.3 ? "(深" + fm(dep) + ")" : ""), col: CO.apex, from: [X(v[0]), Y(v[1])], dash: "0.6 0.6" });
+      });
+      if (!has(L)) items.push({ v: L, txt: fm(L) });
+      var a0 = P0(0); g += '<circle cx="' + X(a0[0]).toFixed(2) + '" cy="' + Y(a0[1]).toFixed(2) + '" r="0.75" fill="#111"/>';
+      g += axisDims(R, pl, { P: function(u){ var p = P0(u); return [X(p[0]), Y(p[1])]; }, sn: sn, off: 4.6 * R.k, items: items, fs: fsD });
+      /* 斜めに切る所：直角の線（点線）から何度振るか */
+      [op.a, op.b].forEach(function(u){
+        if (u < 0.05 || u > L - 0.05) return;
+        var E = P0(u), hp = null; t.hps.forEach(function(q){ if (!hp && Math.abs(q[0] * E[0] + q[1] * E[1] - q[2]) < 1e-3) hp = q; }); if (!hp) return;
+        var dir = [hp[1], -hp[0]], nn = Math.hypot(dir[0], dir[1]); dir = [dir[0] / nn, dir[1] / nn];
+        var dot = dir[0] * inw[0] + dir[1] * inw[1]; if (dot < 0){ dir = [-dir[0], -dir[1]]; dot = -dot; }
+        var ang = Math.acos(Math.min(1, dot)) * 180 / Math.PI; if (ang < 0.5) return;
+        var Q = [E[0] + inw[0] * d, E[1] + inw[1] * d];
+        g += R.ln(X(E[0]), Y(E[1]), X(Q[0]), Y(Q[1]), 0.5, "0.8 0.6", "#777");
+        later.push([[X(Q[0] + inw[0] * 3.4 / s), Y(Q[1] + inw[1] * 3.4 / s)], [m * inw[0], -inw[1]], fm(ang) + "°"]);
+      });
+    });
+    later.forEach(function(q){ var f = R.fh(fsN), sn = q[1], K = [0, 1, 2, 3, 4, 5], x, y, bb;
+      for (var i = 0; i < K.length; i++){ x = q[0][0] + sn[0] * K[i] * f * 0.9; y = q[0][1] + sn[1] * K[i] * f * 0.9; bb = pl.box(x, y, q[2], f, "middle"); if (pl.free(bb)) break; }
+      pl.add(bb); g += R.tx(x, y, q[2], fsN, "middle", "#444"); });
+    return g;
+  }
+  function stepName(t){ return t.nm + "（下から" + t.step + "段目）"; }
+
+  /* ---------- 全体図（芯々910・回りの所） ---------- */
+  function keyPlan(R, G, C, ox, oy, s, sel){
+    var g = "", h = G.h, m = G.m, X = function(x){ return ox + m * x * s; }, Y = function(y){ return oy - y * s; }, big = G.sweep >= 180;
+    var xR = big ? MW + HP : 520, yB = -330, W = MW;
+    var rc = function(x0, y0, x1, y1, fill, col, sw){ return R.rect(Math.min(X(x0), X(x1)), Math.min(Y(y0), Y(y1)), Math.abs(X(x1) - X(x0)), Math.abs(Y(y1) - Y(y0)), fill, col, sw); };
+    g += rc(-W - HP, yB, -W + HP, W + HP, CO.wall) + rc(-W - HP, W - HP, xR, W + HP, CO.wall) + rc(-h, yB, h, -h, CO.wall);
+    if (big) g += rc(W - HP, yB, W + HP, W + HP, CO.wall); else g += rc(h, -h, xR, h, CO.wall);
+    var inR = [-W + HP, yB, big ? W - HP : xR, W - HP];
+    var lbr = function(p0, u, lo, hi, Rc){ var a = lo, b = hi, ck = function(p, q){ if (Math.abs(p) < 1e-12) return q >= 0; var r = q / p; if (p < 0){ if (r > b) return false; if (r > a) a = r; } else { if (r < a) return false; if (r < b) b = r; } return true; };
+      if (!(ck(-u[0], p0[0] - Rc[0]) && ck(u[0], Rc[2] - p0[0]) && ck(-u[1], p0[1] - Rc[1]) && ck(u[1], Rc[3] - p0[1]))) return null; return [a, b]; };
+    var seg = function(al, de, fromC){ var u = [Math.cos(al), Math.sin(al)], n = [-Math.sin(al), Math.cos(al)], p0 = [n[0] * de, n[1] * de], r = lbr(p0, u, 0, BIG, inR); if (!r) return "";
+      var a = r[0]; if (!fromC){ var q = lbr(p0, u, -BIG, BIG, [-h, -h, h, h]); if (q) a = Math.max(a, q[1]); }
+      return [p0[0] + u[0] * a, p0[1] + u[1] * a, p0[0] + u[0] * r[1], p0[1] + u[1] * r[1]]; };
+    if (sel && sel.wedge){ try { var box = [[inR[0], inR[1]], [inR[2], inR[1]], [inR[2], inR[3]], [inR[0], inR[3]]], sp = PC.difference(PC.intersection([sel.wedge], [box]), [G.sq], [[[-h, yB], [h, yB], [h, -h], [-h, -h]]]); g += R.path(mpD(sp, X, Y), CO.cutF, CO.cut, 0.8); } catch(e){} }
+    var bk = C.conv === "kekomi" ? 0 : -(G.b - C.t / 2);
+    G.A.forEach(function(deg){ var al = rad(deg), q;
+      q = seg(al, bk, false); if (q) g += R.ln(X(q[0]), Y(q[1]), X(q[2]), Y(q[3]), 0.6, "1 0.7", "#666");
+      q = seg(al, G.f, false); if (q) g += R.ln(X(q[0]), Y(q[1]), X(q[2]), Y(q[3]), 1.0);
+      q = seg(al, 0, true); if (q) g += R.ln(X(q[0]), Y(q[1]), X(q[2]), Y(q[3]), 0.4, "3 0.8 0.5 0.8", CO.apex); });
+    var ps = big ? [[-W, 0], [0, 0], [W, 0], [-W, W], [0, W], [W, W]] : [[-W, 0], [0, 0], [-W, W], [0, W]];
+    ps.forEach(function(p){ g += rc(p[0] - h, p[1] - h, p[0] + h, p[1] + h, "#fff", "#111", 0.8) + R.ln(X(p[0] - h), Y(p[1] - h), X(p[0] + h), Y(p[1] + h), 0.4) + R.ln(X(p[0] - h), Y(p[1] + h), X(p[0] + h), Y(p[1] - h), 0.4); });
+    G.list.forEach(function(t){ var p; if (t.k === 0) p = [-455, -190]; else if (t.k === G.n + 1){ var aN = rad(G.A[G.n]); p = [Math.cos(aN) * 455 + Math.sin(aN) * 190, Math.sin(aN) * 455 - Math.cos(aN) * 190]; } else { var am = (t.a1 + t.a2) / 2, rr = t.D >= 44 ? 560 : 640; p = [Math.cos(am) * rr, Math.sin(am) * rr]; }
+      g += R.tx(X(p[0]), Y(p[1]), t.lb, 9, "middle", sel === t ? CO.cut : "#111", true); });
+    /* 芯々の寸法 */
+    var yT = Y(W + HP) - 4.5 * R.k, xs = big ? [-W, 0, W] : [-W, 0];
+    g += R.ln(X(xs[0]), yT, X(xs[xs.length - 1]), yT, 0.6, "", "#444");
+    xs.forEach(function(x, i){ g += R.ln(X(x), yT - 1, X(x), Y(W + HP) - 0.5, 0.4, "", "#777") + R.ln(X(x) - 0.8, yT + 0.8, X(x) + 0.8, yT - 0.8, 0.9); if (i) g += R.tx((X(xs[i - 1]) + X(x)) / 2, yT - R.fh(7) * 0.75, "910", 7, "middle", "#333"); });
+    var xL = (m > 0 ? X(-W - HP) : X(-W - HP)) - m * 4.5 * R.k;
+    g += R.ln(xL, Y(W), xL, Y(0), 0.6, "", "#444") + R.ln(xL - 0.8, Y(W) + 0.8, xL + 0.8, Y(W) - 0.8, 0.9) + R.ln(xL - 0.8, Y(0) + 0.8, xL + 0.8, Y(0) - 0.8, 0.9);
+    g += R.tx(xL - m * 1.2, Y(W / 2), "910", 7, m > 0 ? "end" : "start", "#333");
+    return g;
+  }
+
+  /* ---------- 柱の欠き：展開図（柱を外から見て、面を開いて並べた図。高さつき） ---------- */
+  function elev(R, post, G, C, x0, y0, w, hgt){
+    var g = "", m = G.m, nF = G.faces.length, fs = 7, f = R.fh(fs);
+    var zs = []; G.list.forEach(function(t){ zs.push(t.bot, t.top); });
+    var zLo = Math.min.apply(null, zs) - 60, zHi = Math.max.apply(null, zs) + 50;
+    var marg = 62 * R.k, fw = Math.min(46, (w - marg - 4) / nF), sx = fw / 105, top = y0 + 13 * R.k, sy = Math.min(0.2, (hgt - 13 * R.k - 4) / (zHi - zLo));
+    var xs0 = x0 + marg, Z = function(z){ return top + (zHi - z) * sy; };
+    /* 外から見た並び：右廻り＝［上の直線側｜正面｜下の直線側］、左廻りはその逆 */
+    var order = (nF === 3 ? ["R", "F", "L"] : ["F", "L"]); if (m < 0) order.reverse();
+    var xo = {}; order.forEach(function(id, i){ xo[id] = xs0 + i * fw; });
+    /* 面の中の横の位置：外から見て、右廻りなら 上の直線側＝右が0／正面＝右が0／下の直線側＝左が0 */
+    var UX = function(id, u){ var r = (id === "L") ? u : 105 - u; if (m < 0) r = 105 - r; return xo[id] + r * sx; };
+    var nm = {}; G.faces.forEach(function(F){ nm[F.id] = F.nm; });
+    order.forEach(function(id){
+      g += R.rect(xo[id], Z(zHi), fw, (zHi - zLo) * sy, CO.post, "#111", 0.8);
+      g += R.tx(xo[id] + fw / 2, top - 9.2 * R.k, nm[id], 8, "middle", "#111", true);
+      var xa = UX(id, 0), xb = UX(id, 105), dr = xb > xa ? 1 : -1;
+      g += '<circle cx="' + (xa + dr * 0.9).toFixed(2) + '" cy="' + (top - 2.2 * R.k).toFixed(2) + '" r="0.75" fill="#111"/>';
+      g += R.tx(xa + dr * 2.2, top - 2.2 * R.k, "0", fs, dr > 0 ? "start" : "end", "#333") + R.tx(xb - dr * 1, top - 2.2 * R.k, "105", fs, dr > 0 ? "end" : "start", "#333");
+      g += R.ln(xa + dr * (2.6 + tw("0", f)), top - 2.2 * R.k, xb - dr * (1.6 + tw("105", f)), top - 2.2 * R.k, 0.4, "", "#888");
+      var ax = xb - dr * (1.6 + tw("105", f)); g += R.ln(ax, top - 2.2 * R.k, ax - dr * 1.2, top - 2.2 * R.k - 0.6, 0.4, "", "#888") + R.ln(ax, top - 2.2 * R.k, ax - dr * 1.2, top - 2.2 * R.k + 0.6, 0.4, "", "#888");
+    });
+    G.list.forEach(function(t){
+      var zt = Z(t.top), zb = Z(t.bot);
+      g += R.ln(x0 + marg - 1.5, zt, xs0 + nF * fw, zt, 0.3, "0.6 0.8", "#999");
+      order.forEach(function(id){ var op = t.faces[id]; if (!op) return;
+        var xa = UX(id, op.a), xb = UX(id, op.b), xl = Math.min(xa, xb), ww = Math.abs(xb - xa);
+        g += R.rect(xl, zt, ww, zb - zt, CO.cutF, CO.cut, 1.2);
+        var txt = fm(op.a) + "〜" + fm(op.b), wd = tw(txt, f), cxx = Math.max(xo[id] + wd / 2 + 0.8, Math.min(xo[id] + fw - wd / 2 - 0.8, xl + ww / 2));
+        g += R.tx(cxx, zt - f * 0.75, txt, fs, "middle", CO.cut, true); });
+      g += R.tx(x0, zt - f * 0.2, stepName(t), 8, "start", "#111", true);
+      g += R.tx(x0, zt + f * 1.15, "上 " + fi(t.top + C.fin) + "　下 " + fi(t.bot + C.fin), 8, "start", "#111");
+      g += R.tx(x0, zt + f * 2.4, "（床の仕上げから 上 " + fi(t.top) + "・下 " + fi(t.bot) + "）", 6.5, "start", "#555");
+    });
+    g += R.tx(x0, top - 9.2 * R.k, "高さ（合板から）", 8, "start", "#111", true);
+    return g;
+  }
+
+  /* ---------- 回りの段板（1枚ぶん）：切る線・見える所の線・追い寸法・柱の所の拡大 ---------- */
+  function treadGeo(G, t){
+    if (!t.cut) return null;
+    var a1 = t.a1, dO = [Math.cos(a1), Math.sin(a1)], nr = [Math.sin(a1), -Math.cos(a1)], f = G.f, O = null, best = -1e9;
+    t.cut.forEach(function(p){ if (Math.abs(-Math.sin(a1) * p[0] + Math.cos(a1) * p[1] - f) < 1e-6){ var v = dO[0] * p[0] + dO[1] * p[1]; if (v > best){ best = v; O = p; } } });
+    if (!O) return null;
+    var uv0 = function(p){ return [dO[0] * (O[0] - p[0]) + dO[1] * (O[1] - p[1]), nr[0] * (p[0] - O[0]) + nr[1] * (p[1] - O[1])]; };
+    var umin = 0; t.cut.forEach(function(p){ umin = Math.min(umin, uv0(p)[0]); });
+    var uv = function(p){ var q = uv0(p); return [q[0] - umin, Math.max(0, q[1])]; };
+    var h = G.h, pts = t.cut.map(function(p){ var q = uv(p); return { u: q[0], v: q[1], cl: Math.abs(p[0]) <= h + 0.01 && Math.abs(p[1]) <= h + 0.01 }; });
+    var ks = (t.kesho || []).map(function(p){ var q = uv(p); q.cl = Math.abs(p[0]) <= h + 0.01 && Math.abs(p[1]) <= h + 0.01; return q; }), umax = 0, vmax = 0; pts.forEach(function(p){ umax = Math.max(umax, p.u); vmax = Math.max(vmax, p.v); });
+    /* 段鼻の長さ（切る／見える所） */
+    var onN = pts.filter(function(p){ return p.v < 1e-6; }).map(function(p){ return p.u; }), kN = ks.filter(function(p){ return p[1] < 1e-6; }).map(function(p){ return p[0]; });
+    var span = function(a){ return a.length ? Math.max.apply(null, a) - Math.min.apply(null, a) : 0; };
+    return { pts: pts, ks: ks, umax: umax, vmax: vmax, noseC: span(onN), noseK: span(kN), nose0: onN.length ? Math.min.apply(null, onN) : 0 };
+  }
+  function clipSeg(a, b, r){ var t0 = 0, t1 = 1, dx = b[0] - a[0], dy = b[1] - a[1], P = [-dx, dx, -dy, dy], Q = [a[0] - r[0], r[2] - a[0], a[1] - r[1], r[3] - a[1]];
+    for (var i = 0; i < 4; i++){ if (Math.abs(P[i]) < 1e-12){ if (Q[i] < 0) return null; } else { var q = Q[i] / P[i]; if (P[i] < 0){ if (q > t1) return null; if (q > t0) t0 = q; } else { if (q < t0) return null; if (q < t1) t1 = q; } } }
+    return [[a[0] + dx * t0, a[1] + dy * t0], [a[0] + dx * t1, a[1] + dy * t1]]; }
+  function uniq(list, key){ var o = []; list.forEach(function(p){ if (!o.some(function(q){ return Math.abs(q - p[key]) < 0.3; })) o.push(p[key]); }); return o; }
+  /* 角が寄り集まっている所（柱の所・外の角）＝別に大きく描く所 */
+  function clusters(T){
+    var P = T.pts, n = P.length, par = P.map(function(_, i){ return i; }), find = function(i){ while (par[i] !== i) i = par[i] = par[par[i]]; return i; }, i, j;
+    for (i = 0; i < n; i++) for (j = i + 1; j < n; j++) if ((P[i].cl && P[j].cl) || Math.hypot(P[i].u - P[j].u, P[i].v - P[j].v) < 45) par[find(i)] = find(j);
+    var gs = {}; P.forEach(function(p, k){ var r = find(k); (gs[r] = gs[r] || []).push(p); });
+    var out = []; Object.keys(gs).forEach(function(k){ var g = gs[k], post = g.some(function(p){ return p.cl; }); if (g.length < 2 && !post) return;
+      var us = g.map(function(p){ return p.u; }), vs = g.map(function(p){ return p.v; }), u0 = Math.min.apply(null, us), u1 = Math.max.apply(null, us), v0 = Math.min.apply(null, vs), v1 = Math.max.apply(null, vs);
+      if (u1 - u0 > 170 || v1 - v0 > 170) return;
+      var pad = 15, r = [u0 - pad, v0 - pad, u1 + pad, v1 + pad], ex;
+      if (r[2] - r[0] < 56){ ex = (56 - (r[2] - r[0])) / 2; r[0] -= ex; r[2] += ex; } if (r[3] - r[1] < 56){ ex = (56 - (r[3] - r[1])) / 2; r[1] -= ex; r[3] += ex; }
+      if (r[1] < -5){ r[3] += -5 - r[1]; r[1] = -5; } if (r[0] < -5){ r[2] += -5 - r[0]; r[0] = -5; }
+      g.forEach(function(p){ p.grp = 1; }); out.push({ pts: g, r: r, post: post }); });
+    out.sort(function(a, b){ return (b.post ? 1 : 0) - (a.post ? 1 : 0) || a.r[0] - b.r[0]; });
+    return out.slice(0, 3);
+  }
+  function treadCell(R, G, t, C, x0, y0, w, hgt, opt){
+    opt = opt || {};
+    var T = treadGeo(G, t), g = "", m = G.m; if (!T) return R.tx(x0 + w / 2, y0 + hgt / 2, "この段板は描けません", 8);
+    var f8 = R.fh(8), hd = opt.noHead ? 0 : 10.5 * R.k;
+    if (!opt.noHead){
+      g += R.tx(x0 + 1, y0 + 2.6 * R.k, stepName(t), 10, "start", "#111", true);
+      g += R.tx(x0 + 1, y0 + 7.2 * R.k, treadInfo(T, t), 7, "start", "#333");
+    }
+    var CL = clusters(T), nC = CL.length, inR = function(p, r){ return p[0] >= r[0] && p[0] <= r[2] && p[1] >= r[1] && p[1] <= r[3]; };
+    var same = function(p){ return T.pts.some(function(c){ return Math.abs(c.u - p[0]) < 0.3 && Math.abs(c.v - p[1]) < 0.3; }); };
+    var addI = function(arr, v, txt, from, col){ if (!arr.some(function(q){ return Math.abs(q.v - v) < 0.3; })) arr.push({ v: v, txt: txt, from: from, col: col, dash: from ? "0.6 0.6" : "" }); };
+    /* 大きい絵 */
+    var mw = opt.stack ? w : (nC ? w * 0.6 : w), mh = opt.stack ? (nC ? (hgt - hd) * 0.56 : hgt - hd) : hgt - hd;
+    var mgS = 15 * R.k, mgB = 14.5 * R.k, ax0 = x0 + (m > 0 ? mgS : 3), ay1 = y0 + hd + mh - mgB, aw = mw - mgS - 4, ah = mh - mgB - 7 * R.k;
+    var s = Math.min(aw / T.umax, ah / T.vmax, 0.26);
+    ay1 -= (ah - T.vmax * s) / 2; ax0 += m * (aw - T.umax * s) / 2;
+    var bx = m > 0 ? ax0 : ax0 + aw, X = function(u){ return bx + m * u * s; }, Y = function(v){ return ay1 - v * s; };
+    var pl = new Placer(), poly = T.pts.map(function(p){ return [p.u, p.v]; });
+    g += R.path("M" + poly.map(function(p){ return X(p[0]).toFixed(2) + "," + Y(p[1]).toFixed(2); }).join("L") + "Z", "#FBF3E4", "#111", 1.3);
+    if (T.ks.length > 2) g += R.path("M" + T.ks.map(function(p){ return X(p[0]).toFixed(2) + "," + Y(p[1]).toFixed(2); }).join("L") + "Z", "none", CO.apex, 0.6, "1.2 0.8");
+    var itU = [{ v: 0, txt: "0" }], itV = [{ v: 0, txt: "0" }];
+    T.pts.forEach(function(p){ if (p.grp) return; addI(itU, p.u, fm(p.u), [X(p.u), Y(p.v)]); addI(itV, p.v, fm(p.v), [X(p.u), Y(p.v)]); });
+    var pu = T.pts.reduce(function(a, p){ return p.u > a.u ? p : a; }, T.pts[0]), pv = T.pts.reduce(function(a, p){ return p.v > a.v ? p : a; }, T.pts[0]);
+    addI(itU, pu.u, fm(pu.u), [X(pu.u), Y(pu.v)]); addI(itV, pv.v, fm(pv.v), [X(pv.u), Y(pv.v)]);
+    T.ks.forEach(function(p){ if (same(p) || CL.some(function(c){ return inR(p, c.r); })) return; addI(itU, p[0], fm(p[0]), [X(p[0]), Y(p[1])], CO.apex); addI(itV, p[1], fm(p[1]), [X(p[0]), Y(p[1])], CO.apex); });
+    g += axisDims(R, pl, { P: function(u){ return [X(u), Y(0)]; }, sn: [0, 1], off: 3.2 * R.k, items: itU, fs: 8, rot: true });
+    g += axisDims(R, pl, { P: function(v){ return [X(0), Y(v)]; }, sn: [-m, 0], off: 3.2 * R.k, items: itV, fs: 8 });
+    g += '<circle cx="' + X(0).toFixed(2) + '" cy="' + Y(0).toFixed(2) + '" r="0.8" fill="#111"/>';
+    /* 寄り集まっている所を大きく（A＝柱の所、B・C＝外の角） */
+    var edges = function(P, r, X2, Y2, col, sw, dash){ var o = ""; for (var i = 0; i < P.length; i++){ var c = clipSeg(P[i], P[(i + 1) % P.length], r); if (c && Math.hypot(c[1][0] - c[0][0], c[1][1] - c[0][1]) > 1e-6) o += R.ln(X2(c[0][0]), Y2(c[0][1]), X2(c[1][0]), Y2(c[1][1]), sw, dash, col); } return o; };
+    CL.forEach(function(c, ci){
+      var r = c.r, nm = "ABC".charAt(ci), wx = Math.min(X(r[0]), X(r[2])), wy = Y(r[3]);
+      g += R.rect(wx, wy, Math.abs(X(r[2]) - X(r[0])), (r[3] - r[1]) * s, "none", "#777", 0.5, "1 0.8");
+      g += R.tx((X(r[0]) + X(r[2])) / 2, wy - f8 * 0.7, nm, 8, "middle", "#333", true);
+      var ix0, iy0, iw, ih, ttlH = 5 * R.k;
+      if (opt.stack){ iw = w / nC; ix0 = x0 + ci * iw; iy0 = y0 + hd + mh; ih = hgt - hd - mh; } else { iw = w - mw; ix0 = x0 + mw; ih = (hgt - hd) / nC; iy0 = y0 + hd + ci * ih; }
+      var sgS = 15 * R.k, sgB = 14.5 * R.k, s2 = Math.min((iw - sgS - 4) / (r[2] - r[0]), (ih - ttlH - sgB - 2) / (r[3] - r[1]), 0.62);
+      var ww = (r[2] - r[0]) * s2, hh = (r[3] - r[1]) * s2, jx = ix0 + (iw - sgS - ww) / 2 + (m > 0 ? 0 : sgS), jy = iy0 + ttlH + 1;
+      var X2 = function(u){ return m > 0 ? jx + (u - r[0]) * s2 : jx + ww - (u - r[0]) * s2; }, Y2 = function(v){ return jy + hh - (v - r[1]) * s2; };
+      g += R.tx(jx + ww / 2, iy0 + ttlH * 0.5, nm + (c.post ? "（柱の所）" : "（外の角）") + "を大きく", 7.5, "middle", "#333", true);
+      try { var cp = PC.intersection([poly], [[[r[0], r[1]], [r[2], r[1]], [r[2], r[3]], [r[0], r[3]]]]); g += R.path(mpD(cp, X2, Y2), "#FBF3E4", "none", 0.1); } catch(e){}
+      g += R.rect(jx, jy, ww, hh, "none", "#777", 0.5, "1 0.8");
+      g += edges(poly, r, X2, Y2, "#111", 1.3, "");
+      if (T.ks.length > 2) g += edges(T.ks, r, X2, Y2, CO.apex, 0.6, "1.2 0.8");
+      var p2 = new Placer(), iU = [], iV = [];
+      T.pts.forEach(function(p){ if (!inR([p.u, p.v], r)) return; addI(iU, p.u, fm(p.u), [X2(p.u), Y2(p.v)]); addI(iV, p.v, fm(p.v), [X2(p.u), Y2(p.v)]);
+        g += '<circle cx="' + X2(p.u).toFixed(2) + '" cy="' + Y2(p.v).toFixed(2) + '" r="0.6" fill="#111"/>'; });
+      T.ks.forEach(function(p){ if (same(p) || !inR(p, r)) return; addI(iU, p[0], fm(p[0]), [X2(p[0]), Y2(p[1])], CO.apex); addI(iV, p[1], fm(p[1]), [X2(p[0]), Y2(p[1])], CO.apex); });
+      if (iU.length) g += axisDims(R, p2, { P: function(u){ return [X2(u), jy + hh]; }, sn: [0, 1], off: 2.2 * R.k, items: iU, fs: 8, rot: true });
+      if (iV.length) g += axisDims(R, p2, { P: function(v){ return [m > 0 ? jx + ww : jx, Y2(v)]; }, sn: [m, 0], off: 2.2 * R.k, items: iV, fs: 8 });
+    });
+    return g;
+  }
+  function treadInfo(T, t){ return "板 " + fm(Math.ceil(T.umax)) + "×" + fm(Math.ceil(T.vmax)) + "　段鼻 切る" + fm(T.noseC) + "（見える所" + fm(T.noseK) + "）　後ろの辺は段鼻から" + fm(t.D) + "°"; }
+
+  /* ---------- 図面集の紙 ---------- */
+  function kkTxt(C){ return C.kk === "omote" ? "蹴込み板は段板の後ろに付く（段板は蹴込み板の表まで）" : "蹴込み板は段板の上に乗る（段板は蹴込み板の裏まで）"; }
+  function sotoTxt(C){ return C.soto === "jika" ? "ささら" + fm(C.st) + "を柱に直貼り・差し込み" + fm(C.sd) : C.soto === "ate" ? "ささら無し（ボードに当てる）" : "ささら" + fm(C.st) + "をボードの上に貼る・差し込み" + fm(C.sd); }
+  function postTxt(p){ var n = 0; p.kinds.forEach(function(k){ n += k; }); return (p.dir === "R" ? "右廻り" : "左廻り") + "・" + p.kinds.map(function(k){ return k === 1 ? "踊り場" : k + "段"; }).join("＋") + "（" + (90 * p.kinds.length) + "°）・下から" + (p.j0 + 1) + "〜" + (p.j0 + n) + "段目"; }
+  function grid(n){ var cols = n <= 3 ? n : n <= 6 ? 3 : 4; return { cols: cols, rows: Math.ceil(n / cols) }; }
+  function sheet(kind){
+    var q = String(kind).split(":"), P = posts(), post = P[+q[1]], ty = q[2], W = 386, H = 228, g = "", R = mkR(true, 1);
+    if (!post) return { g: R.tx(190, 110, "回り階段がありません", 8), W: W, H: 228, info: { title: "階段の加工図", fit: true } };
+    var C = conf(), G = build(post, C), L = G.list;
+    var head = function(t1, t2){ return R.tx(2, 4, t1, 12, "start", "#111", true) + R.tx(2, 10.5, t2, 7.5, "start", "#333"); };
+    if (ty === "p"){
+      g += head("階段の柱の欠き（上から見た図）　" + postTxt(post), "色の所を欠く。数字は柱の角（●＝0）から追った寸法。茶＝欠きの口の端、青＝斜めの墨の奥の端（頂点 ×）。深さ " + fm(C.d) + "。薄い青＝差し込む段板。");
+      var gr = grid(L.length), cw = W / gr.cols, ch = (H - 15) / gr.rows, s = Math.min(0.62, (cw - 58) / 105, (ch - 50) / 105);
+      L.forEach(function(t, i){ var cx0 = (i % gr.cols) * cw, cy0 = 15 + Math.floor(i / gr.cols) * ch;
+        if (i % gr.cols) g += R.ln(cx0, cy0 + 2, cx0, cy0 + ch - 2, 0.3, "0.6 0.8", "#aaa");
+        if (i >= gr.cols && i % gr.cols === 0) g += R.ln(2, cy0, W - 2, cy0, 0.3, "0.6 0.8", "#aaa");
+        g += R.tx(cx0 + cw / 2, cy0 + 4.2, stepName(t), 9, "middle", "#111", true);
+        g += R.tx(cx0 + cw / 2, cy0 + 9, "高さ（合板から）上 " + fi(t.top + C.fin) + "・下 " + fi(t.bot + C.fin), 7, "middle", "#333");
+        g += planCell(R, G, t, C, cx0 + cw / 2, cy0 + 11 + (ch - 11) / 2 - (G.sweep >= 180 ? 1.5 : 0), s); });
+    } else if (ty === "e"){
+      g += head("階段の柱の欠き（展開図・高さ）　" + postTxt(post), "柱を外から見て、面を開いて並べた図。色の所が欠きの口。数字は各面の 0 の角から追った寸法（横は拡大・縦は縮めて描いている）。");
+      var kw = 118, ks = G.sweep >= 180 ? 0.05 : 0.062;
+      g += R.tx(2, 19, "全体図（芯々910）", 8, "start", "#111", true);
+      g += keyPlan(R, G, C, G.sweep >= 180 ? 62 : (G.m > 0 ? 84 : 40), 96, ks, null);
+      g += R.tx(2, 122, "実線＝段鼻　点線＝蹴込み板　一点鎖線＝" + (C.conv === "kekomi" ? "蹴込芯" : "段鼻芯"), 7, "start", "#333");
+      g += R.tx(2, 128, "数字＝回りの何段目か（下＝回りの手前の直線、上＝回りの先の直線）", 7, "start", "#333");
+      g += elev(R, post, G, C, kw + 8, 16, W - kw - 10, H - 18);
+    } else {
+      var Wl = L.filter(function(t){ return !t.straight; });
+      g += head("回りの段板　" + postTxt(post) + "　" + sotoTxt(C), "太い線＝切る線。青い点線・青い数字＝見える所（化粧）の線。数字は板の角（●＝0）から追った寸法（下の縦書きの数字＝段鼻に沿って／横の数字＝段鼻から直角に）。段鼻を下にして、上から見た形。");
+      var g2 = Wl.length <= 2 ? { cols: Wl.length, rows: 1 } : Wl.length <= 4 ? { cols: 2, rows: 2 } : { cols: 3, rows: Math.ceil(Wl.length / 3) }, cw2 = W / g2.cols, ch2 = (H - 15) / g2.rows;
+      Wl.forEach(function(t, i){ var cx0 = (i % g2.cols) * cw2, cy0 = 15 + Math.floor(i / g2.cols) * ch2;
+        if (i % g2.cols) g += R.ln(cx0, cy0 + 2, cx0, cy0 + ch2 - 2, 0.3, "0.6 0.8", "#aaa");
+        if (i >= g2.cols && i % g2.cols === 0) g += R.ln(2, cy0, W - 2, cy0, 0.3, "0.6 0.8", "#aaa");
+        g += treadCell(R, G, t, C, cx0 + 2, cy0 + 2, cw2 - 4, ch2 - 4); });
+    }
+    /* <g> で包む：図面集の仕上げ（字の後ろに白い四角を敷く）は直下の字だけに掛かる。ここは字を重ねない様に置いてあるので、白い四角は要らない */
+    return { g: '<g class="kd1199">' + g + '</g>', W: W, H: H, info: { title: "階段の加工図", fit: true } };
+  }
+  function list(){
+    var P = posts(), out = [], no = 3, C = conf(), pad = function(n){ return (n < 10 ? "0" : "") + n; };
+    P.forEach(function(p, i){
+      var n = 0; p.kinds.forEach(function(k){ n += k; });
+      var sfx = P.length > 1 ? "①②③④⑤⑥⑦⑧⑨".charAt(i) : "";
+      var base = ["柱105角。" + (C.conv === "kekomi" ? "蹴込芯（放射の線＝蹴込み板の芯）" : "段鼻芯（放射の線＝段鼻）") + "。蹴上げ " + fi(p.riser) + "・踏板 " + fm(C.T) + "・段鼻の出 " + fm(C.p) + "・蹴込み板 " + fm(C.t) + "。",
+        kkTxt(C) + "。寸法はピッタリ（逃げなし）。逃げは作る人が見る。"];
+      out.push({ no: "K-" + pad(no++), name: "階段の柱の欠き（平面）" + sfx, kind: "kd1199:" + i + ":p", notes: base.concat(["斜めの墨は、口の端と頂点（×）を結ぶ。頂点は、面から深さ" + fm(C.d) + "の線の上。（深○）と付く頂点は、その深さの所。", "高さは次の展開図。数字・納めは、図の下の［階段の納めを選ぶ］で変えられる。"]) });
+      out.push({ no: "K-" + pad(no++), name: "階段の柱の欠き（展開）" + sfx, kind: "kd1199:" + i + ":e", notes: base.concat(["高さは1階の合板の上から（床の仕上げ " + fm(C.fin) + " を足してある）。土台の天端からは、合板の厚みを足す。", "欠きの高さ＝踏板の厚み。奥の形（斜め・頂点）は、上から見た図。"]) });
+      out.push({ no: "K-" + pad(no++), name: "回りの段板" + sfx, kind: "kd1199:" + i + ":t", notes: ["外側：" + sotoTxt(C) + "。柱側：柱に " + fm(C.d) + " 差し込む。ボード12.5・柱105角で計算。", "切る線＝差し込む分まで入れた寸法。見える所（化粧）＝ささらの面・柱の面まで。取り違えない様に。", kkTxt(C) + "。寸法はピッタリ（逃げなし）。", "直線の段板は、内々（見える所）に両側の差し込みを足す。"] });
+    });
+    return out;
+  }
+
+  /* ---------- 選ぶ画面・大きく見る画面（図面集の上に重ねる） ---------- */
+  function ovl(html){ var ov = document.createElement("div"); ov.style.cssText = "position:fixed;inset:0;z-index:2147483647;background:rgba(0,0,0,.35);display:flex;align-items:flex-end;justify-content:center";
+    ov.innerHTML = '<div style="background:#fff;width:100%;max-width:680px;max-height:92vh;overflow:auto;border-radius:14px 14px 0 0;padding:14px 14px 22px;font-size:15px;color:#111">' + html + '</div>'; document.body.appendChild(ov);
+    ov.onclick = function(e){ if (e.target === ov) ov.remove(); }; return ov; }
+  var BT = function(on){ return "font-size:14px;padding:9px 11px;border-radius:8px;border:1.5px solid " + (on ? "#1f4e8c" : "#ccc") + ";background:" + (on ? "#e8f0fb" : "#fff") + ";font-weight:" + (on ? 700 : 400) + ";color:#111"; };
+  function sotoPic(C){   /* 外側の納めの断面（上から見た図）：切る線と見える所 */
+    var R = mkR(false, 1.5), g = "", x = 6, y0 = 6, hh = 26, pw = 14, bw = C.soto === "jika" ? 0 : 4.2, sw = C.soto === "ate" ? 0 : C.st * 0.34, sd = C.soto === "ate" ? 0 : C.sd * 0.34;
+    g += R.rect(x, y0, pw, hh, "#EADBC0", "#111", 0.8) + R.tx(x + pw / 2, y0 + hh / 2, "柱", 7);
+    var xb = x + pw; if (bw){ g += R.rect(xb, y0, bw, hh, "#DDD", "#111", 0.6); g += R.tx(xb + bw / 2, y0 - 2.6, "ボード", 6); }
+    var xs = xb + bw; if (sw){ g += R.rect(xs, y0, sw, hh, "#F3E3C3", "#111", 0.8); g += R.tx(xs + sw / 2, y0 + hh + 2.8, "ささら " + fm(C.st), 6.5); }
+    var xk = xs + sw, xc = xk - sd;
+    g += R.rect(xc, y0 + 8, 70 - xc, 10, "#FBF3E4", "#111", 1.2) + R.tx(52, y0 + 13, "段板", 7);
+    g += R.ln(xk, y0 - 1, xk, y0 + hh + 1, 0.6, "1.2 0.8", CO.apex) + R.tx(xk + 1.2, y0 + 3, "見える所（化粧）", 6.5, "start", CO.apex);
+    if (sd) g += R.tx(xc - 0.5, y0 + 22.5, "切る線（差し込み " + fm(C.sd) + "）", 6.5, "start", "#111");
+    else g += R.tx(xk + 1.2, y0 + 22.5, "切る線＝見える所", 6.5, "start", "#111");
+    return '<svg viewBox="0 0 96 40" style="display:block;width:100%;max-width:420px;margin:6px auto 0">' + g + '</svg>';
+  }
+  function pick(redo){
+    var C = conf(), s = st(); if (!s) return;
+    var row = function(ttl, key, opts){ return '<div style="margin-top:12px;font-weight:700">' + ttl + '</div><div style="display:flex;flex-wrap:wrap;gap:6px;margin-top:5px">' + opts.map(function(o){ return '<button type="button" data-k="' + key + '" data-v="' + o[0] + '" style="' + BT(C[key] === o[0]) + '">' + o[1] + '</button>'; }).join("") + '</div>'; };
+    var num = function(key, lb){ return '<label style="display:flex;flex-direction:column;gap:3px;font-size:12px;color:#555">' + lb + '<input data-n="' + key + '" type="number" inputmode="decimal" value="' + fm(C[key]) + '" style="font-size:16px;padding:7px 8px;border-radius:8px;border:1.5px solid #ccc;width:100%;box-sizing:border-box;color:#111"></label>'; };
+    var h = '<div style="display:flex;align-items:center;margin-bottom:4px"><b style="flex:1;font-size:17px">階段の納め（回りの柱と段板）</b><button type="button" data-x style="font-size:15px;padding:8px 14px;border-radius:8px;border:1px solid #ccc;background:#fff;color:#111">閉じる</button></div>';
+    h += '<div style="font-size:12px;color:#555">蹴上げ・段数・2段廻りか3段廻りかは、図面の階段から読んでいます。寸法はピッタリ（逃げなし）で出します。</div>';
+    h += row("放射の線（柱の芯から出る線）", "conv", [["kekomi", "蹴込芯（蹴込み板の芯）"], ["hana", "段鼻芯（段鼻）"]]);
+    h += row("蹴込み板", "kk", [["ura", "段板の上に乗る"], ["omote", "段板の後ろに付く"]]);
+    h += '<div style="font-size:12px;color:#555;margin-top:4px">' + (C.kk === "omote" ? "段板は蹴込み板の表で止まる。" : "段板は蹴込み板の裏まで延びる。") + '</div>';
+    h += row("外側（壁の側）の納め", "soto", [["board", "ささら（ボードの上に貼る）"], ["jika", "ささら（柱に直貼り）"], ["ate", "ボードに当てる（ささら無し）"]]);
+    h += sotoPic(C);
+    h += '<div style="display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:12px">' + (C.soto === "ate" ? "" : num("st", "ささらの厚み") + num("sd", "ささらへ差し込む深さ")) + num("d", "柱へ差し込む深さ") + num("T", "踏板の厚み") + num("p", "段鼻の出") + num("t", "蹴込み板の厚み") + num("fin", "1階の床の仕上げの厚み") + '</div>';
+    h += '<div data-err style="font-size:13px;color:#C62828;min-height:18px;margin-top:6px"></div>';
+    var ov = ovl(h), err = ov.querySelector("[data-err]");
+    var put = function(k, v){ try { if (typeof pushUndo === "function") pushUndo(); } catch(e){} s.kd1199 = s.kd1199 || {}; if (v === DEF[k]) delete s.kd1199[k]; else s.kd1199[k] = v; try { if (typeof save === "function") save(); } catch(e){} try { redo(); } catch(e){} };
+    ov.querySelector("[data-x]").onclick = function(){ ov.remove(); };
+    ov.querySelectorAll("[data-k]").forEach(function(b){ b.onclick = function(){ put(b.dataset.k, b.dataset.v); ov.remove(); pick(redo); }; });
+    ov.querySelectorAll("[data-n]").forEach(function(inp){ inp.onchange = function(){ var k = inp.dataset.n, v = parseFloat(inp.value);
+      if (!isFinite(v) || v < LIM[k][0] || v > LIM[k][1]){ err.textContent = "この数字は " + LIM[k][0] + "〜" + LIM[k][1] + " の間で入れてください。"; inp.style.borderColor = "#C62828"; return; }
+      if (k === "sd" && v > conf().st - 3){ err.textContent = "ささらの厚みより 3mm 以上浅くしてください（突き抜けます）。"; inp.style.borderColor = "#C62828"; return; }
+      err.textContent = ""; put(k, v); ov.remove(); pick(redo); }; });
+  }
+  function view(pi, mode0){
+    var P = posts(), post = P[pi]; if (!post) return;
+    var cur = null, mode = mode0 || "p", ov = ovl('<div data-body></div>'), body = ov.querySelector("[data-body]");
+    var draw = function(){
+      var C = conf(), G = build(post, C), L = G.list; if (cur == null || !L[cur]) cur = L[0].straight && L[1] ? 1 : 0;
+      var t = L[cur]; if (t.straight) mode = "p";
+      var R = mkR(false, 1.45), h = '<div style="display:flex;align-items:center;margin-bottom:6px"><b style="flex:1;font-size:17px">' + esc(stepName(t)) + '</b><button type="button" data-x style="font-size:15px;padding:8px 14px;border-radius:8px;border:1px solid #ccc;background:#fff;color:#111">閉じる</button></div>';
+      h += '<div style="display:flex;flex-wrap:wrap;gap:6px">' + L.map(function(q, i){ return '<button type="button" data-i="' + i + '" style="' + BT(i === cur) + '">' + q.nm + '</button>'; }).join("") + '</div>';
+      h += '<div style="display:flex;gap:6px;margin-top:8px"><button type="button" data-m="p" style="' + BT(mode === "p") + '">柱の欠き</button><button type="button" data-m="t" style="' + BT(mode === "t") + (t.straight ? ";opacity:.4" : "") + '"' + (t.straight ? " disabled" : "") + '>段板</button></div>';
+      h += '<svg viewBox="0 0 110 62" style="display:block;width:100%;max-width:300px;margin:8px auto 0;font-family:\'Hiragino Sans\',\'Noto Sans JP\',sans-serif">' + keyPlan(mkR(false, 1.2), G, C, G.sweep >= 180 ? 55 : (G.m > 0 ? 70 : 40), 49, G.sweep >= 180 ? 0.045 : 0.048, t) + '</svg>';
+      if (mode === "p"){
+        h += '<div style="font-size:14px;margin-top:6px">高さ（合板から）<b>上 ' + fi(t.top + C.fin) + '・下 ' + fi(t.bot + C.fin) + '</b>　深さ <b>' + fm(C.d) + '</b></div>';
+        h += '<div style="font-size:12px;color:#555;line-height:1.6">色の所を欠く。数字は柱の角（●＝0）から追った寸法。<span style="color:' + CO.cut + '">茶＝欠きの口の端</span>、<span style="color:' + CO.apex + '">青＝斜めの墨の奥の端（頂点 ×）</span>。</div>';
+        h += '<svg viewBox="0 0 120 104" style="display:block;width:100%;max-width:620px;margin:0 auto;font-family:\'Hiragino Sans\',\'Noto Sans JP\',sans-serif">' + planCell(R, G, t, C, 60, 52, 0.5) + '</svg>';
+      } else {
+        h += '<div style="font-size:12px;color:#555;line-height:1.6;margin-top:6px">太い線＝切る線。<span style="color:' + CO.apex + '">青い点線・青い数字＝見える所（化粧）</span>。数字は板の角（●＝0）から追った寸法。下の縦書きの数字＝段鼻に沿って、横の数字＝段鼻から直角に。' + esc(sotoTxt(C)) + '。</div>';
+        var Tg = treadGeo(G, t); if (Tg) h += '<div style="font-size:14px;margin-top:4px"><b>' + esc(treadInfo(Tg, t)) + '</b></div>';
+        h += '<svg viewBox="0 0 120 150" style="display:block;width:100%;max-width:620px;margin:4px auto 0;font-family:\'Hiragino Sans\',\'Noto Sans JP\',sans-serif">' + treadCell(R, G, t, C, 1, 1, 118, 148, { stack: true, noHead: true }) + '</svg>';
+      }
+      body.innerHTML = h;
+      body.querySelector("[data-x]").onclick = function(){ ov.remove(); };
+      body.querySelectorAll("[data-i]").forEach(function(b){ b.onclick = function(){ cur = +b.dataset.i; draw(); }; });
+      body.querySelectorAll("[data-m]").forEach(function(b){ b.onclick = function(){ if (b.disabled) return; mode = b.dataset.m; draw(); }; });
+    };
+    draw();
+  }
+  /* 図面集が開いた時：階段の図の行に［階段の納めを選ぶ］［1段ずつ大きく見る］ */
+  function bar(box){
+    if (!box) return; var Ls = list(); if (!Ls.length) return;
+    var redoAll = function(){ try { var L2 = list(); box.querySelectorAll(".dzAct").forEach(function(a){ var nmEl = a.querySelector(".dzActName"); if (!nmEl) return; var q = null; L2.forEach(function(x){ if (nmEl.textContent.indexOf(x.no + " ") === 0) q = x; }); if (!q) return;
+        var sh = a.previousElementSibling, cap = dzCapture411(function(){ drw415(q.kind); }); if (sh && cap) sh.innerHTML = dzSheet411(q.no, q.name, cap, q.notes); });
+      if (typeof dzCrop477 === "function") dzCrop477(box, true); } catch(e){} };
+    box.querySelectorAll(".dzAct").forEach(function(a){
+      var nmEl = a.querySelector(".dzActName"); if (!nmEl || a.querySelector("[data-kd1199]")) return;
+      var q = null; Ls.forEach(function(x){ if (nmEl.textContent.indexOf(x.no + " ") === 0) q = x; }); if (!q) return;
+      a.style.flexWrap = "wrap";
+      var pi = +q.kind.split(":")[1], ty = q.kind.split(":")[2];
+      var b1 = document.createElement("button"); b1.type = "button"; b1.setAttribute("data-kd1199", "1"); b1.textContent = "階段の納めを選ぶ"; b1.style.fontWeight = "700";
+      b1.onclick = function(){ pick(redoAll); };
+      a.insertBefore(b1, nmEl.nextSibling);
+      if (ty !== "e"){ var b2 = document.createElement("button"); b2.type = "button"; b2.setAttribute("data-kd1199", "2"); b2.textContent = "1段ずつ大きく見る"; b2.style.fontWeight = "700";
+        b2.onclick = function(){ view(pi, ty); }; a.insertBefore(b2, b1.nextSibling); }
+    });
+  }
+  window.KAIDAN = { ver: 1, conf: conf, posts: posts, build: build, list: list, sheet: sheet, bar: bar, pick: pick, view: view };
+})();
