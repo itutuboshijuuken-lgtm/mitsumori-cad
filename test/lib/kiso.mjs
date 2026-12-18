@@ -21,6 +21,8 @@ export function loadPlaywright() {
   }
   throw new Error("playwright が見つかりません（npm i --no-save playwright@1.63.0）");
 }
+/* 手元と GitHub で字をそろえる（test/fonts.conf） */
+export const FONT_ENV = Object.assign({}, process.env, { FONTCONFIG_FILE: path.join(TEST, "fonts.conf") });
 export function chromePath() {
   for (const p of [process.env.MIMAWARI_CHROME, "/usr/bin/google-chrome", "/usr/bin/google-chrome-stable"]) if (p && fs.existsSync(p)) return p;
   return undefined;   // playwright の chromium

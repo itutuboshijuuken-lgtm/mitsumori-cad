@@ -9,7 +9,7 @@
 import fs from "node:fs";
 import { execFileSync } from "node:child_process";
 import path from "node:path";
-import { ROOT, TEST, OUT, readJ, readT, git, loadPlaywright, chromePath, startServer, scriptMap, openIe, boot, dataSha } from "./lib/kiso.mjs";
+import { ROOT, TEST, OUT, readJ, readT, git, loadPlaywright, chromePath, startServer, scriptMap, openIe, boot, dataSha, FONT_ENV } from "./lib/kiso.mjs";
 import { ieList, ieRecord, kirei, IE } from "./lib/ie.mjs";
 import { Kekka, kaku } from "./lib/kekka.mjs";
 import * as A1 from "./ami/01_hiraku.mjs";
@@ -69,7 +69,7 @@ const html = readT(path.join(ROOT, "index.html"));
 const map = scriptMap(html);
 const S = await startServer(ROOT);
 const pw = loadPlaywright();
-const browser = await pw.chromium.launch({ executablePath: chromePath(), headless: true, args: ["--no-sandbox", "--disable-dev-shm-usage", "--use-angle=swiftshader", "--enable-unsafe-swiftshader"] });
+const browser = await pw.chromium.launch({ executablePath: chromePath(), env: FONT_ENV, headless: true, args: ["--no-sandbox", "--disable-dev-shm-usage", "--use-angle=swiftshader", "--enable-unsafe-swiftshader"] });
 const allKak = new Map(), kijunBun = [], jikan = [], rittaiMemo = [], botan = new Set();
 const ROBOT = ALL ? ["kakunin", "mihon-rf"] : ["kakunin"];
 
@@ -150,7 +150,7 @@ await browser.close(); await S.close();
 /* 毎晩：WebKit と 配る形 */
 if ((ALL || has("--webkit")) && !KIJUN && !only) {
   const tw = Date.now(); let wb = null;
-  try { wb = await pw.webkit.launch({ headless: true }); } catch (e) { K.note("WebKit が使えない（" + String(e.message).split("\n")[0].slice(0, 80) + "）"); }
+  try { wb = await pw.webkit.launch({ headless: true, env: FONT_ENV }); } catch (e) { K.note("WebKit が使えない（" + String(e.message).split("\n")[0].slice(0, 80) + "）"); }
   if (wb) { const S2 = await startServer(ROOT); const H = ieList().filter(x => x.hayai !== false && !/^kara/.test(x.key)); for (const it of H) await hitoieKarui(it, { browser: wb, base: S2.base, label: "WebKit" }); await wb.close(); await S2.close(); jikan.push(`WebKit ${Math.round((Date.now() - tw) / 1000)}秒`); }
 }
 if ((ALL || has("--haifu")) && !KIJUN && !only) {
@@ -158,7 +158,7 @@ if ((ALL || has("--haifu")) && !KIJUN && !only) {
   try {
     fs.rmSync(site, { recursive: true, force: true });
     execFileSync("node", ["tools/protect.mjs", ".", site], { cwd: ROOT, stdio: ["ignore", "pipe", "pipe"], timeout: 300000 });
-    const b3 = await pw.chromium.launch({ executablePath: chromePath(), headless: true, args: ["--no-sandbox", "--disable-dev-shm-usage"] });
+    const b3 = await pw.chromium.launch({ executablePath: chromePath(), env: FONT_ENV, headless: true, args: ["--no-sandbox", "--disable-dev-shm-usage"] });
     const S3 = await startServer(site); const H = ieList().filter(x => x.hayai !== false && !/^kara/.test(x.key));
     for (const it of H) await hitoieKarui(it, { browser: b3, base: S3.base, label: "配る形" });
     await b3.close(); await S3.close(); jikan.push(`配る形 ${Math.round((Date.now() - th) / 1000)}秒`);
