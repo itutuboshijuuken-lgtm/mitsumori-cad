@@ -54,9 +54,9 @@ export async function hitotsu(br, base, map, K, allKak, item, muki, opt = {}) {
     const h = await hiraku(br, base, D.kiroku(item.d, mk.m), map);
     try {
       h.phase = "見積"; const M = await mitsu(h); const d = sa(M0, M);
-      if (d.length) K.add(AMI, "shiraseru", "M|" + mk.n + "|" + name, `${name}：${mk.n}と見積が変わる：${d.slice(0, 4).join("／")}${d.length > 4 ? `ほか${d.length - 4}` : ""}`, "", "M|" + mk.n + "|" + d[0].replace(/[\d.,]+/g, "#").slice(0, 40));
+      if (d.length) K.add(AMI, "shiraseru", "M" + (item.d.mode === "zo" ? "zo" : "rf") + "|" + mk.n + "|" + name, `${name}：${mk.n}と見積が変わる：${d.slice(0, 4).join("／")}${d.length > 4 ? `ほか${d.length - 4}` : ""}`, "", "M|" + mk.n + "|" + d[0].replace(/[\d.,]+/g, "#").slice(0, 40));
       h.perr.forEach(e => K.add(AMI, "shiraseru", "kata|perr|" + e.m.replace(/\d+/g, "#").slice(0, 60), `${name}（${mk.n}）：エラーで止まった：${e.m}`, "", "kataperr|" + e.m.replace(/\d+/g, "#").slice(0, 60)));
-      if (d.length) bad.push(mk.n);
+      if (d.length && item.d.mode !== "zo") bad.push(mk.n);   /* 新築の向きの違いは借金（Mzo）。小さくするのは内装だけ */
     } finally { kakuretaYose(h, allKak, name + "（" + mk.n + "）"); await h.close(); }
   }
   return { bad: bad.length, M0 };

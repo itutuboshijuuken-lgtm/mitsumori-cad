@@ -66,7 +66,7 @@ export async function atsume(h) {
   return h.page.evaluate(async fn => { try { return await (0, eval)("(" + fn + ")")(); } catch (e) { return { err: String((e && e.message) || e).slice(0, 160) }; } }, sokutei.toString());
 }
 const yose = L => { const m = new Map(); L.forEach(s => { const k = s.replace(/（向き.*$/, "").replace(/（真ん中から.*$/, ""); m.set(k, (m.get(k) || 0) + 1); }); return [...m].map(([k, n]) => n > 1 ? `${k}（${n}本）` : k); };
-export function mikata(R, it, K) {
+export function mikata(R, it, K, opt = {}) {
   const ie = it.name, f = it.key;
   if (R.err && !R.heya) { K.add(AMI, "shiraseru", "r3err|" + f + "|" + R.err.replace(/\d+/g, "#").slice(0, 60), "立体が見られない：" + R.err, ie); return; }
   if (R.err) K.add(AMI, "kiroku", "r3err|" + f + "|" + R.err.slice(0, 40), "立体：" + R.err, ie);
@@ -79,7 +79,8 @@ export function mikata(R, it, K) {
     fu("more", "雨漏り（外から中が透ける）：", "shiraseru");
     fu("nuke", "抜け：", "shiraseru");
     fu("niju", "同じ所に板が2枚（チカチカの元）：", "kiroku");
-    Object.entries(R.ryo || {}).forEach(([w, v]) => { const p = O.ryo[w]; if (p && p.c > 20 && (v.c > p.c * 1.3 || v.t > p.t * 1.3)) K.add(AMI, "shiraseru", "R5|" + f + "|" + w, `描く量が3割以上増えた（${w}：描く回数 ${p.c}→${v.c}・三角 ${p.t}→${v.t}）＝重くなる前ぶれ`, ie); });
+    const RY = opt.ci ? (opt.prev || {}) : O.ryo;   /* GitHub では GitHub の前の回と比べる */
+    Object.entries(R.ryo || {}).forEach(([w, v]) => { const p = RY[w]; if (p && p.c > 20 && (v.c > p.c * 1.3 || v.t > p.t * 1.3)) K.add(AMI, "shiraseru", "R5|" + f + "|" + w, `描く量が3割以上増えた（${w}：描く回数 ${p.c}→${v.c}・三角 ${p.t}→${v.t}）＝重くなる前ぶれ`, ie); });
   }
   return now;
 }

@@ -71,6 +71,7 @@ const S = await startServer(ROOT);
 const pw = loadPlaywright();
 const browser = await pw.chromium.launch({ executablePath: chromePath(), env: FONT_ENV, headless: true, args: ["--no-sandbox", "--disable-dev-shm-usage", "--use-angle=swiftshader", "--enable-unsafe-swiftshader"] });
 const allKak = new Map(), kijunBun = [], jikan = [], rittaiMemo = [], botan = new Set();
+const PREV = readJ(path.join(OUT, "kekka.json"), {}), PM = PREV.meta || {}, ENV = { kasanari: Object.assign({}, PM.kasanari || {}), zumen: Object.assign({}, PM.zumen || {}), ryo: Object.assign({}, PM.ryo || {}) };
 const ROBOT = ALL ? ["kakunin", "mihon-rf"] : ["kakunin"];
 
 /* もう1回り（WebKit＝iPhone に近いブラウザ・配る形＝縮めた完成品）：見積・紙の一覧が控えと同じか、エラーで止まらないか */
@@ -104,10 +105,12 @@ async function hitoie(it) {
     A1.ie(h, it, K, sotoOk);
     A2.kimari(a, it, K);
     A2b.mikata(a, mono, it, K);
-    A3.mikata(L, it, K);
+    A3.mikata(L, it, K, { ci: CI, prev: PM.kasanari && PM.kasanari[it.key] });
+    if (AMI_ON.has("kami")) ENV.kasanari[it.key] = A3.kazuOf(L);
     if (KIJUN) { const b1 = A2.kijunKaku(a, it, sha, RIYU), b2 = A3.kijunKaku(L, it); [b1, b2].filter(Boolean).forEach(b => kijunBun.push(b)); if (R4) A4.kijunKaku(R4, it); }
-    else { A2.kijun(a, it, K, sha); if (R4) A4.mikata(R4, it, K); }
-    if (Z) { if (KIJUN) A6.kijunKaku(it, Z); else A6.zumenMikata(it, Z, K); }
+    else { A2.kijun(a, it, K, sha); if (R4) A4.mikata(R4, it, K, { ci: CI, prev: PM.ryo && PM.ryo[it.key] }); }
+    if (R4 && R4.ryo) ENV.ryo[it.key] = R4.ryo;
+    if (Z) { if (KIJUN) A6.kijunKaku(it, Z); else A6.zumenMikata(it, Z, K, { ci: CI, prev: PM.zumen ? PM.zumen[it.key] : null }); ENV.zumen[it.key] = Z.n + "｜" + Z.ji; }
     if (AMI_ON.has("gamen") && !KIJUN && ROBOT.includes(it.key)) { const rb = await A6.robot(h, it, K, ALL ? { maxKai: +(val("--robot") || 150), made: Date.now() + 4 * 60000, botan } : { maxKai: 30, made: Date.now() + 90000, botan }); rittaiMemo.push(`${it.name}：ロボットが ${rb.kai}回押した（画面 ${rb.gamen}）`); }
     if (R4 && !R4.err) rittaiMemo.push(`${it.name}：部屋 ${R4.heya.length}・透け ${R4.more.length}本・抜け ${R4.nuke.length}・二重 ${R4.niju.length}`);
   } catch (e) {
@@ -181,7 +184,7 @@ const log = git("log", "--since=7.days", "--format=%B%x00", "origin/main");
 const commits = log.split("\0").filter(s => s.trim());
 const gata = commits.filter(c => /型[:：]/.test(c)).length, ami = commits.filter(c => /網[:：](?!\s*なし)/.test(c)).length, modori = commits.filter(c => /(またなって|前直した|直したのに|前も直して|また出て)/.test(c)).length;
 const prev = readJ(path.join(OUT, "kekka.json"), null);
-const meta = { ami: [...AMI_ON].join(","), hi: new Date().toLocaleString("ja-JP", { timeZone: "Asia/Tokyo", month: "numeric", day: "numeric", hour: "2-digit", minute: "2-digit" }), ban, data: sha, shurui: KIJUN ? "控え" : ALL ? "全部" : only ? "1軒" : "速い", byo: Math.round((Date.now() - t0) / 1000), ie: houses.map(x => x.name), jikan, shakkin: kk.shakkin, shakkinMae: prev && prev.meta ? prev.meta.shakkin : null, shukei: `翔伍が見つけた ${gata}件／網に足した ${ami}件／同じバグの戻り ${modori}件`, naottaKakureta: kk.naotta.length };
+const meta = { kasanari: ENV.kasanari, zumen: ENV.zumen, ryo: ENV.ryo, ami: [...AMI_ON].join(","), hi: new Date().toLocaleString("ja-JP", { timeZone: "Asia/Tokyo", month: "numeric", day: "numeric", hour: "2-digit", minute: "2-digit" }), ban, data: sha, shurui: KIJUN ? "控え" : ALL ? "全部" : only ? "1軒" : "速い", byo: Math.round((Date.now() - t0) / 1000), ie: houses.map(x => x.name), jikan, shakkin: kk.shakkin, shakkinMae: prev && prev.meta ? prev.meta.shakkin : null, shukei: `翔伍が見つけた ${gata}件／網に足した ${ami}件／同じバグの戻り ${modori}件`, naottaKakureta: kk.naotta.length };
 if (kk.naotta.length) K.note(`隠れたエラーが ${kk.naotta.length}か所 消えた（直った）：控えから外すには --kijun`);
 if (rittaiMemo.length && (ALL || KIJUN || has("--kuwashiku"))) K.note("立体・画面：" + rittaiMemo.join("／"));
 if (botan.size) A6.botanKaku(botan);

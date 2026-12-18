@@ -72,7 +72,7 @@ export async function atsume(h, opt = {}) {
     return herr ? { L, herr } : L;
   }, [!!opt.kuwashiku, hakaru.toString()]);
 }
-export function mikata(L0, it, K) {
+export function mikata(L0, it, K, opt = {}) {
   const ie = it.name, f = it.key;
   if (L0.err) { K.add(AMI, "shiraseru", "kamierr|" + f + "|" + L0.err.replace(/\d+/g, "#").slice(0, 80), `図面集が開かない（エラー：${L0.err}）`, ie); return; }
   const L = Array.isArray(L0) ? L0 : L0.L;
@@ -95,7 +95,8 @@ export function mikata(L0, it, K) {
       if (hen(s.sen, p.sen) || hen(s.ji, p.ji)) K.add(AMI, "kiroku", "K6|" + f + "|" + s.no, `${s.no} ${s.name} の線・字の数が大きく変わった（線 ${p.sen}→${s.sen}・字 ${p.ji}→${s.ji}）`, ie); });
   }
   /* K3 字の重なり・K4 枠の外・小さい字・K5 白い四角（控えより増えたら） */
-  const kk = KJ.yomu(f, "kasanari");
+  /* GitHub では、GitHub の前の回の数と比べる（手元と GitHub で、ブラウザの版の違いで字の位置が少しずれるため） */
+  const kk = opt.ci ? (opt.prev ? Object.entries(opt.prev).map(([no, v]) => [no, v[0], v[1], v[2], v[3]].join("｜")) : null) : KJ.yomu(f, "kasanari");
   if (kk && L.some(s => s.k)) {
     const P = new Map(kk.map(x => { const p = x.split("｜"); return [p[0], { kasanari: +p[1], soto: +p[2], chiisai: +p[3], shiro: +(p[4] || 0) }]; }));
     const k3 = [];
@@ -112,6 +113,7 @@ export function mikata(L0, it, K) {
     }
   }
 }
+export const kazuOf = L0 => { const o = {}; listOf(L0).forEach(s => { if (s.k) o[s.no] = [s.k.kasanari, s.k.soto, s.k.chiisai, s.k.shiro]; }); return o; };
 export const listOf = L0 => (L0 && !L0.err) ? (Array.isArray(L0) ? L0 : L0.L) : [];
 export function kijunKaku(L0, it) {
   if (L0.err) { KJ.kaku(it.key, "kami", [], it.name + "\n#エラー " + L0.err); KJ.kaku(it.key, "kamikazu", []); KJ.kaku(it.key, "kasanari", []); return ""; }

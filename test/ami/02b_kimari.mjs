@@ -42,7 +42,7 @@ export function mikata(a, mono, it, K) {
   if (mono && !mono.err) {
     const kazu = re => R.filter(r => re.test(r.name)).reduce((s2, r) => s2 + (num((String(r.qty).match(/[\d.]+/) || [0])[0]) || 0), 0);
     const rf = mono.mode === "rf", tsukuru = o => !rf || !/^(keep|remove)$/.test(o.st || o.act || "new");
-    const nd = mono.tategu.filter(o => /室内ドア/.test(o.cat) && tsukuru(o)).length, ed = R.filter(r => /^室内 ?ドア|引戸|引き戸|片開き|親子ドア|折れ戸/.test(r.name) && !/玄関|勝手口|取付手間|見切り|クローゼット|収納|枠/.test(r.name)).reduce((s2, r) => s2 + (num((String(r.qty).match(/[\d.]+/) || [0])[0]) || 0), 0);
+    const nd = mono.tategu.filter(o => /室内ドア/.test(o.cat) && tsukuru(o)).length, ed = R.filter(r => /^室内 ?ドア|引戸|引き戸|片開き|親子ドア|折れ戸/.test(r.name) && !/玄関|勝手口|取付手間|見切り|クローゼット|収納|窓枠/.test(r.name)).reduce((s2, r) => s2 + (num((String(r.qty).match(/[\d.]+/) || [0])[0]) || 0), 0);
     if (nd !== ed) K.add(AMI, "kiroku", "E8d|" + f, `図面の室内ドア ${nd}か所・見積の室内ドア ${ed}台（図面にあるのに見積に無い／見積にあるのに図面に無い）`, ie);
   }
   /* E11 翔伍の正解（ie/<家>.seikai.txt：名前の一部｜数量｜ゆるし%） */

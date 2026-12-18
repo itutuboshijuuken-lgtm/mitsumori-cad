@@ -93,8 +93,8 @@ export async function robot(h, it, K, { maxKai = 150, made = Date.now() + 4 * 60
   return { kai, gamen: visited.size };
 }
 export function kijunKaku(it, z) { KJ.kaku(it.key, "gamen", ["zumen｜" + z.n + "｜" + z.ji], it.name + "：最初の画面の図面の字の重なり（借金：増やさない）"); }
-export function zumenMikata(it, z, K) {
-  const old = KJ.yomu(it.key, "gamen"); if (!old) return;
+export function zumenMikata(it, z, K, opt = {}) {
+  const old = opt.ci ? (opt.prev != null ? ["zumen｜" + opt.prev] : null) : KJ.yomu(it.key, "gamen"); if (!old) return;
   const p = (old.find(s => s.startsWith("zumen｜")) || "zumen｜0").split("｜");
   if (z.n > +p[1]) K.add(AMI, "shiraseru", "G3|" + it.key, `最初の画面の図面で、字の重なりが増えた（${p[1]}→${z.n}か所。例：${z.rei.join("／")}）`, it.name);
 }
