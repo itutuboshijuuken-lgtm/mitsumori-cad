@@ -739,19 +739,21 @@
   /* 外回りの側板の面に当たる、段ごとの段鼻の角（開いた長さ S・高さ y） */
   function pcNoseS(M){
     if (M.noseS) return M.noseS;
-    var out = [], one = function(poly, pn, up, j, y){ var best = null;
+    var out = [], one = function(poly, pn, up, j, y, ei){ var best = null;
       M.chain.forEach(function(w){ var fp = vA(w.a, vS(w.nrm, -(M.fo + 0.05))), iv = lineIn(poly, fp, w.dir); if (!iv.length) return;
         [iv[0][0], iv[iv.length - 1][1]].forEach(function(t){ var lo = w.t0 - 0.5, hi = w.L - w.t1 + 0.5; if (t < lo - 0.01 || t > hi + 0.01) return;
           var pt = vA(fp, vS(w.dir, t)), d = vD(vA(pt, vS(pn, -1)), up); if (!best || d < best.d - 1e-6) best = { d: d, S: w.cum + t - w.t0 }; }); });
-      if (best) out.push([best.S, y]); };
-    M.T.forEach(function(t){ if (t.poly) one(t.poly, t.pn, t.l1.up, t.j, t.top); });
-    one(M.kama, M.kpn, M.kup, M.n, M.H);
+      if (best) out.push([best.S, y, ei]); };
+    M.T.forEach(function(t){ if (t.poly) one(t.poly, t.pn, t.l1.up, t.j, t.top, t.ei); });
+    one(M.kama, M.kpn, M.kup, M.n, M.H, -1);
     out.sort(function(a, b){ return a[1] - b[1]; });
     return (M.noseS = out);
   }
   /* 側板1枚の形（開いた長さ S・高さ y）。長さ＝段鼻の線に沿った長さ */
   function pcBoard(M, w){
     var pts = pcNoseS(M); if (pts.length < 2) return null;
+    /* CAD-1207：直の側板は真っすぐな1枚の板（直の段の段鼻だけで帯にする）。回りの側板とは柱の芯で突き付け（翔伍 12/19「柱の所で突きつけ」） */
+    if (w.t === "s"){ var own = pts.filter(function(p){ return p[2] === w.ei; }); if (own.length >= 2) pts = own; }
     var top = offLine(pts, PCK.hk), bot = offLine(pts, PCK.hk - w.bw), band = top.concat(bot.slice().reverse());
     var s0 = w.cum, s1 = w.cum + w.L - w.t0 - w.t1, rect = [[s0, 0], [s1, 0], [s1, M.H + 60], [s0, M.H + 60], [s0, 0]], poly = null;
     try { poly = biggest(PC.intersection([band.concat([band[0]])], [rect])); } catch(e){ poly = null; }
@@ -920,7 +922,7 @@
     var pnm = "平面図（上から見た図）", pyN = py + ph * s + Math.max(HP * s + 10 + f7, l0.up[1] < -0.5 ? 480 * s + f7 * 1.2 : 0) + f8 * 0.9, pbx = pl.box(px + pw * s / 2, pyN, pnm, f8, "middle");
     if (!pl.free(pbx)){ pyN += f8 * 1.4; pbx = pl.box(px + pw * s / 2, pyN, pnm, f8, "middle"); } pl.add(pbx); g += R.tx(px + pw * s / 2, pyN, pnm, 8, "middle", "#111", true);
     /* 側板の長さ（目安）を表に */
-    if (boards.length) rows.push({ h: "【側板】柱の芯で継ぐ時の長さ（目安）" });
+    if (boards.length) rows.push({ h: "【側板】柱の芯で突き付け（長さは目安）" });
     boards.forEach(function(b){ rows.push(["側板" + b.nm, "長さ" + fi(Math.ceil(b.len)) + "×幅" + b.bw, "#5C4A2E"]); });
     var tb = pcTable(R, rows, TX, 15, TW, 27); g += tb.g;
     return { g: '<g class="kd1202">' + g + '</g>', W: W, H: Hs, info: { title: title, fit: true } };
