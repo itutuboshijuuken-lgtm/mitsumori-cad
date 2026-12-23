@@ -234,18 +234,28 @@ function tmpl(P, shape, opt){
   return t;
 }
 function shapeNow(){ var s = S_() || {}; return s.roof === "yose" ? "yose" : s.roof === "kata" ? "kata" : "kiri"; }
+/* 屋根の形のもとの選び方（種類・片流れの高い側・棟の向き・母屋の側）。これが変わったら、辺ごとの軒・ケラバを作り直す（st） */
+function tkOf1209(s){ s = s || {}; var sh = shapeNow(); return [sh, sh === "kata" ? (s.high || "auto") : "", sh === "kiri" ? (s.ridge || "x") : "", s.house >= 0 ? s.house : ""].join(":"); }
 /* 記録をいまの外形に合わせる（辺の数・位置が変わったら、向きと場所が近い辺の決まりを引き継ぐ） */
 function st(){
   var s = S_(); if (!s) return null; var P = outline(); if (!P || P.length < 3) return null;
-  var sg = sigOf(P), r = s.roof973;
-  if (r && r.sig === sg && Array.isArray(r.e) && r.e.length === P.length) return { P: P, r: r };
+  var sg = sigOf(P), r = s.roof973, tk = tkOf1209(s);
+  if (r && r.sig === sg && Array.isArray(r.e) && r.e.length === P.length){
+    if (r.tk == null) r.tk = tk;   /* 前の記録：今の形のまま、もとの選び方だけ覚える */
+    if (r.tk === tk) return { P: P, r: r };
+    /* CAD-1209（見回りの網 D22 が見つけた）：屋根の種類・片流れの高い側・棟の向きが、屋根の画面の外（③屋根の設定の ［切妻］［寄棟］［片流れ］ ボタン・前の屋根の画面・読み込み）で変わった。
+       前は、見積の予備・矩計図・立面図（roof）だけ新しい種類になって、立体の屋根・小屋伏図・母屋・束・垂木・屋根の面積（ここ）は前の種類のままだった。
+       辺ごとの軒・ケラバを、今の選び方のひな形から作り直す（屋根の画面で辺ごとに変えた分は、種類を選び直したので ひな形に戻る） */
+    s.roof973 = Object.assign({}, r, { e: tmpl(P, shapeNow()).map(function(t){ return { t: t }; }), tk: tk });
+    return { P: P, r: s.roof973 };
+  }
   var def = tmpl(P, shapeNow()), geo = edgeGeo(P), og = (r && r.g) || [], oe = (r && r.e) || [], e = [];
   for (var i = 0; i < P.length; i++){
     var best = -1, bd = 1e9, g = geo[i];
     for (var j = 0; j < og.length; j++){ var q = og[j]; if (!q || q[2] * g[2] + q[3] * g[3] < 0.99) continue; var dd = Math.hypot(q[0] - g[0], q[1] - g[1]) - Math.min(q[4], g[4]) / 2; if (dd < bd){ bd = dd; best = j; } }
     e.push(best >= 0 && bd < 900 && oe[best] ? { t: oe[best].t } : { t: def[i] });
   }
-  s.roof973 = Object.assign({}, r || {}, { e: e, sig: sg, g: geo, n: P.length });
+  s.roof973 = Object.assign({}, r || {}, { e: e, sig: sg, g: geo, n: P.length, tk: tk });
   return { P: P, r: s.roof973 };
 }
 function prm(){
@@ -366,6 +376,7 @@ function act(e){
     if (tp === "kata"){ var seq = ["D", "L", "U", "R"]; o.low = BOX._tp === "kata" ? seq[(seq.indexOf(BOX._lw || "D") + 1) % 4] : null; var t0 = tmpl(x.P, "kata", o); if (!o.low){ var lw = null; t0.forEach(function(t, i){ if (t === "n" && !lw){ var nv = outN(x.P, i); lw = Math.abs(nv[0]) >= Math.abs(nv[1]) ? (nv[0] > 0 ? "R" : "L") : (nv[1] > 0 ? "D" : "U"); } }); o.low = lw || "D"; } BOX._lw = o.low; }
     var tt = tmpl(x.P, tp, o); x.r.e = tt.map(function(t){ return { t: t }; }); x.r.on = true; BOX._tp = tp; SEL = -1; MSG = "";
     s.roof = tp; s.riku412 = false; s.iri446 = false; if (tp === "kiri") s.ridge = o.ridge === "arm" ? (bbox2(x.P).w >= bbox2(x.P).h ? "x" : "y") : o.ridge; if (tp === "kata") s.high = { D: "U", U: "D", L: "R", R: "L" }[o.low] || "U";   /* 前からの計算（小屋組・見積）も同じ形のもとにそろえる */
+    x.r.tk = tkOf1209(s);   /* CAD-1209：今の選び方で作った形、と覚える */
     done(); return; }
   if (d.et){ setT(SEL, d.et); return; }
   if (d.k){ s.k = +d.k; x.r.on = true; done(); return; }

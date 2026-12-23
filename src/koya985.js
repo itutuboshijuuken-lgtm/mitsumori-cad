@@ -11,7 +11,7 @@
 (function(){
   "use strict";
   if (window.KOYA985) return;
-  var GP = 910, MAXS = 1820, TOL = 60, CACHE = null;
+  var GP = 910, MAXS = 1820, TOL = 60, CACHE = null, TMIN = 30;   /* TMIN：これより短い束は立てない（束にならない） */
   /* 小屋梁の位置（0〜D の中、妻の端からの距離） */
   function pos(D, mx){
     mx = Math.min(MAXS, +mx || MAXS); var st = Math.min(GP, mx), J = Math.max(1, Math.floor(mx / st + 1e-9)), out = [], p = 0;
@@ -47,7 +47,7 @@
     if (!RR || !RR.ok || !RR.faces || !RR.faces.length) return {ok: false, why: "屋根の形がありません"};
     try { KY = (window.KOZO && KOZO.koya) ? KOZO.koya() : null; } catch(e){ KY = null; }
     var moyaP = +S.moyaP || 910, mk1198 = {fx: 1, fy: 1}; try { if (window.MUKI1198) mk1198 = MUKI1198.ie(); } catch(e){}
-    var key = [moyaP, +S.hari || 180, +S.hariP || 1820, mk1198.fx, mk1198.fy].join(",");
+    var key = [moyaP, +S.hari || 180, +S.hariP || 1820, mk1198.fx, mk1198.fy, +S.moya || 105].join(",");
     if (CACHE && CACHE.RR === RR && CACHE.KY === KY && CACHE.key === key) return CACHE.val;
     var val; try { val = calc1(RR, KY, moyaP); } catch(e){ val = {ok: false, why: String(e && e.message || e)}; }
     CACHE = {RR: RR, KY: KY, key: key, val: val}; return val;
@@ -77,8 +77,17 @@
     var onWall = function(p){ for (var i = 0; i < P.length; i++) if (segD(p, P[i], P[(i + 1) % P.length]) < TOL) return true; for (var j = 0; j < tori.length; j++) if (segD(p, tori[j][0], tori[j][1]) < TOL) return true; return false; };
     /* 母屋（面ごと：桁の通りから moyaP ごと。棟の近く200は棟木にまかせる）＝立体の母屋と同じ線 */
     var mem = [];
-    RR.faces.forEach(function(f, fi){ var P2 = f.poly.map(function(q){ return [q[0], q[1]]; }), upv = [-f.n[0], -f.n[1]], uMax = Math.max.apply(null, P2.map(function(q){ return upv[0] * q[0] + upv[1] * q[1]; }));
-      for (var k = 1; f.c + k * moyaP < uMax - 200; k++){ var v = f.c + k * moyaP; clipLine(P2, upv, v).forEach(function(sg){ mem.push({a: sg[0], b: sg[1], k: k, f: fi, top: false, zs: RR.href + k * moyaP * f.s}); }); } });
+    /* CAD-1209（翔伍 12/24「通り芯にあわせる」）：屋根の流れが1つの向きだけの家（片流れ・切妻・棟違い）は、母屋を通り芯に合わせる。
+       通り芯＝外形の端（左上）から moyaP ごとの格子（柱の割り付け・図面の通り芯 KOZO.tori と同じ）。母屋の両端の束が、妻の壁の柱の真上に来る。
+       軒の桁から最初の母屋までは moyaP より短くなる事がある（確認の家：梁間 7,735 で 455）。桁に近すぎる線（EMIN より近い）には置かない。
+       寄棟など流れが2方向ある家は、母屋を同じ高さで四角く回すので、今まで通り軒の桁から moyaP ごと（面ごとに格子へ寄せると、隅で高さが合わなくなる）。
+       d＝軒の桁からの水平の距離。k＝軒から何本目か（継ぎ目をずらす順に使う） */
+    var EMIN = 150, oneAx = moyaP > 0 && RR.faces.length > 0 && (RR.faces.every(function(f){ return Math.abs(f.n[0]) < 0.01; }) || RR.faces.every(function(f){ return Math.abs(f.n[1]) < 0.01; }));
+    RR.faces.forEach(function(f, fi){ var P2 = f.poly.map(function(q){ return [q[0], q[1]]; }), upv = [-f.n[0], -f.n[1]], uMax = Math.max.apply(null, P2.map(function(q){ return upv[0] * q[0] + upv[1] * q[1]; })), ds = [];
+      if (oneAx){ var g0 = upv[0] * bb.x0 + upv[1] * bb.y0; for (var v = g0 + Math.ceil((f.c + EMIN - g0) / moyaP - 1e-9) * moyaP; v < uMax - 200; v += moyaP) ds.push(v - f.c); }
+      else for (var k = 1; f.c + k * moyaP < uMax - 200; k++) ds.push(k * moyaP);
+      ds.forEach(function(d, i){ clipLine(P2, upv, f.c + d).forEach(function(sg){ if (!inside(P, sg[0], sg[1]).length) return;   /* 壁の外（屋根の出の中）だけを通る線には置かない */
+        mem.push({a: sg[0], b: sg[1], k: i + 1, d: d, f: fi, top: false, zs: RR.href + d * f.s}); }); }); });
     /* CAD-1208（Opus 12/23 の点検「片流れの棟木が、壁の芯から300外に浮いている。高い側の壁の真上に垂木を受ける材が無い」。翔伍 12/18「棟の母屋を忘れない」）：
        片流れの水上の線（mizu）は「屋根の出の先」なので、そこには材を置かない。垂木を受ける材は、その下の「高い側の壁の線の上」に置く（見積 roof().ms の top と同じ場所。束は壁の桁の上に立つ）。
        その壁の線に、ふつうの母屋（910ごと）がもう通っている時は足さない（二重にしない）。壁が見つからない時も足さない（外に浮いた材は作らない）。棟（mune）は今まで通り */
@@ -124,6 +133,13 @@
       });
     });
     var tsuka = Object.keys(TS).map(function(k){ var t = TS[k], p = [t.x, t.y]; t.on = onBeam(p) ? "beam" : onWall(p) ? "wall" : ""; return t; });
+    /* CAD-1209：束の長さは、屋根の高さからじかに決める（見積・矩計図と同じ決まり：母屋の天＝垂木の下、小屋梁・桁の天＝軒の桁の天 → 束＝軒からの上がり − 母屋のせい）。
+       前は roof().ms の表を「軒から何本目」で引いていた（母屋を通り芯に合わせると、左右の流れで軒からの距離が変わるので、表では引けない）。
+       束を立てない所（翔伍 12/24「B：束なしで母屋を梁に直接乗せる」）：束が TMIN より短くなる所。
+       ・長さが 0 以下＝母屋が梁に当たる → 当たる分（kaki）だけ母屋の下を欠いて、梁・桁に直接乗せる
+       ・0〜TMIN＝束にならない短さ → 飼い木（kai）で調整して直接乗せる */
+    var MS = +S.moya || 105;
+    tsuka.forEach(function(t){ t.L = t.zs - RR.href - MS; t.jika = t.L < TMIN; t.kaki = t.jika && t.L < 0 ? -t.L : 0; t.kai = t.jika && t.L > 0 ? t.L : 0; });
     /* 飛び梁：下に何も無い束を、小屋梁と直交の向きに、両側の支え（外まわりの桁・小屋梁）から支えまで */
     var tobi = [], seen = {};
     tsuka.forEach(function(t){ if (t.on) return;
@@ -137,10 +153,15 @@
       if (seen[kk]) return; seen[kk] = 1; var Lg = hi2 - lo2, h = Lg > 2730 ? Math.max(base, (KY && KY.maxH) || base) : base;
       tobi.push({a: bc === "x" ? [lo2, c] : [c, lo2], b: bc === "x" ? [hi2, c] : [c, hi2], c: c, lo: lo2, hi: hi2, L: Lg, h: h});
     });
-    return {ok: true, src: src, bc: bc, bb: bb, beams: beams, tobi: tobi, tori: tori, mem: mem, tsuka: tsuka, moyaP: moyaP, muki: MK};
+    /* 束なしで梁に乗せる母屋の通り（見積の字・小屋伏図の注記・注意に使う）：通りごとに、欠き込みのいちばん深い所 */
+    var jikaL = [];
+    mem.forEach(function(m){ var on = tsuka.filter(function(t){ return segD([t.x, t.y], m.a, m.b) < 30; }); if (!on.length || on.some(function(t){ return !t.jika; })) return;
+      jikaL.push({a: m.a, b: m.b, d: m.d, k: m.k, top: !!m.top, n: on.length, kaki: Math.max.apply(null, on.map(function(t){ return t.kaki; })), kai: Math.max.apply(null, on.map(function(t){ return t.kai; }))}); });
+    return {ok: true, src: src, bc: bc, bb: bb, beams: beams, tobi: tobi, tori: tori, mem: mem, tsuka: tsuka, moyaP: moyaP, muki: MK, grid: oneAx, MS: MS, tmin: TMIN, jika: jikaL};
   }
   /* 見積・小屋伏図の束の長さ：今までの見積（roof() の ms）と同じ長さを、束ごとに（母屋の段 k・棟） */
   function lenOf(R, t){
+    if (t && typeof t.L === "number" && isFinite(t.L)) return t.L >= TMIN ? t.L : 0;   /* CAD-1209：束ごとに持っている長さ。束を立てない所（短い・梁に当たる）は 0 */
     if (!R || !R.ms) return 0; if (t.top){ var tp = R.ms.filter(function(m){ return m.top; })[0]; return tp ? tp.L : 0; }
     /* CAD-1208：片流れは、軒からの距離そのままで探す（前は切妻と同じ様に左右で折り返していて、梁間の半分より高い側の束の長さが 0 になり、
        いちばん背の高い束に振れ止め・桁行筋交いが入っていなかった）。高い側の壁の上の母屋（軒から W の所）は、見積の top と同じ長さ */
@@ -168,5 +189,5 @@
     return out;
   }
   window.koyaPos985 = pos;
-  window.KOYA985 = {calc: calc, pos: pos, lenOf: lenOf, brace: brace, v: 987};
+  window.KOYA985 = {calc: calc, pos: pos, lenOf: lenOf, brace: brace, TMIN: TMIN, v: 1209};
 })();

@@ -453,15 +453,20 @@
       return out;
     }
     function roofFrame(RR){
-      var RT = 30, TH = 60, ZBT = zb + KH + 60, beams = [], P0 = P[0] || [0, 0], MS = num(S.moya, 105), TSZ = num(S.tsuka, 105);   /* 母屋・棟木・束の太さ＝見積と同じ（S.moya・S.tsuka） */
-      var zAt = function(f, x, y){ return RR.href + ((-f.n[0]) * x + (-f.n[1]) * y - f.c) * f.s; };
+      /* CAD-1209：小屋組の高さを、見積・矩計図と同じ決まりにそろえる（翔伍 12/24「B：束なしで母屋を梁に直接乗せる」を、立体でも見積と同じ数字で出すため）。
+         ・小屋梁・飛び梁の天＝軒の桁の天（前は 桁の天＋60。束が見積より 30〜60 短かった）
+         ・垂木の下＝軒の桁の芯の上で桁の天（DZ：屋根の高さの基準 href とのずれ。前は平屋で −10、2階建で ＋30 と、家で違っていた）
+         → 束の長さ＝軒からの上がり − 母屋のせい（KOYA985 の t.L と同じ）。母屋が梁に当たる所は、当たる分だけ母屋が梁に重なって見える（＝母屋の下を欠いて乗せる所） */
+      var RT = 30, TH = 60, ZBT = zb + KH, DZ = (zb + KH + RT + TH) - RR.href, beams = [], P0 = P[0] || [0, 0], MS = num(S.moya, 105), TSZ = num(S.tsuka, 105);   /* 母屋・棟木・束の太さ＝見積と同じ（S.moya・S.tsuka） */
+      var zAt = function(f, x, y){ return RR.href + DZ + ((-f.n[0]) * x + (-f.n[1]) * y - f.c) * f.s; };
       /* CAD-985：小屋梁・飛び梁・小屋束は KOYA985（小屋伏図・見積と同じ並び）。梁は910の格子に1,820以内、束は母屋と梁の交わる所すべて */
       var KC = null; try { KC = window.KOYA985 ? KOYA985.calc() : null; } catch(e){ KC = null; } if (KC && !KC.ok) KC = null;
       var KY = null; if (!KC){ try { KY = (window.KOZO && KOZO.koya) ? KOZO.koya() : null; } catch(e){ KY = null; } }
       if (KC){ info.src.koya = "KOYA985-" + KC.src;
         KC.beams.forEach(function(b){ beam(G.koya, b.a, b.b, 105, ZBT - b.h, ZBT, COL.hari); beams.push([b.a, b.b]); cnt("koyabari"); });
         KC.tobi.forEach(function(b){ beam(G.koya, b.a, b.b, 105, ZBT - b.h, ZBT, [COL.hari, "tobi"]); cnt("tobibari"); });
-        KC.tsuka.forEach(function(t){ var top = t.zs - RT - TH - MS, bot = t.on === "wall" ? zb + KH : ZBT; if (top - bot < 20) return; box(G.koya, t.x - TSZ / 2, t.x + TSZ / 2, t.y - TSZ / 2, t.y + TSZ / 2, bot, top, COL.tsuka2); cnt("koyazuka"); });
+        KC.tsuka.forEach(function(t){ var top = t.zs + DZ - RT - TH - MS, bot = ZBT; if (t.jika || top - bot < 20) return;   /* CAD-1209：束を立てない所（短い・梁に当たる）は描かない */
+          box(G.koya, t.x - TSZ / 2, t.x + TSZ / 2, t.y - TSZ / 2, t.y + TSZ / 2, bot, top, COL.tsuka2); cnt("koyazuka"); });
       } else if (KY && KY.ok && KY.beams && KY.beams.length){ info.src.koya = "KOZO";
         KY.beams.forEach(function(B){ (B.spans || []).forEach(function(q){ var a = pt(KY.axis, B.c, q.a), b = pt(KY.axis, B.c, q.b), h = q.h || 180; beam(G.koya, a, b, 105, ZBT - h, ZBT, COL.hari); beams.push([a, b]); cnt("koyabari"); }); });
       } else { info.src.koya = "rule";
@@ -475,10 +480,10 @@
       var taruP = num(S.taruP, 455), moyaP = num(S.moyaP, 910);
       /* CAD-987：母屋・棟木は KOYA985 の線（見積・小屋伏図と同じ）を、束の真上の継ぎ目で分けて描く */
       if (KC && window.TSUGI987){ var MJ = TSUGI987.moya(KC);
-        KC.mem.forEach(function(m, i){ var dx = m.b[0] - m.a[0], dy = m.b[1] - m.a[1], L = Math.hypot(dx, dy); if (L < 30) return; var ux = dx / L, uy = dy / L, zt = m.zs - RT - TH;
+        KC.mem.forEach(function(m, i){ var dx = m.b[0] - m.a[0], dy = m.b[1] - m.a[1], L = Math.hypot(dx, dy); if (L < 30) return; var ux = dx / L, uy = dy / L, zt = m.zs + DZ - RT - TH;
           TSUGI987.split(0, L, MJ[i], 6).forEach(function(v){ beam(G.koya, [m.a[0] + ux * v[0], m.a[1] + uy * v[0]], [m.a[0] + ux * v[1], m.a[1] + uy * v[1]], MS, zt - MS, zt, COL.moya); }); cnt(m.top ? "munagi" : "moya"); });
         /* CAD-987：小屋束の振れ止め（梁間の向きに水平）と桁行筋交い（束から束へ斜め）。どちらも貫 15×90（見積・小屋伏図と同じ KOYA985.brace） */
-        var tTop = function(t){ return t.zs - RT - TH - MS; }, tBot = function(t){ return t.on === "wall" ? zb + KH : ZBT; }, NK = COL.nuki || 0xe8cf9f, OFF = TSZ / 2 + 7.5;
+        var tTop = function(t){ return t.zs + DZ - RT - TH - MS; }, tBot = function(t){ return ZBT; }, NK = COL.nuki || 0xe8cf9f, OFF = TSZ / 2 + 7.5;
         var R987 = null; try { R987 = roof(); } catch(e){ R987 = null; }
         var BR = KOYA985.brace(KC, function(t){ return R987 ? KOYA985.lenOf(R987, t) : tTop(t) - tBot(t); });   /* 入れる所の決め方は見積と同じ（束の長さ＝見積の束の長さ） */
         BR.fure.forEach(function(f){ beam(G.koya, f.a, f.b, 15, ZBT + 150, ZBT + 240, NK, OFF); cnt("fure"); });
@@ -494,7 +499,7 @@
         ts.forEach(function(t){ clipLine(P2, d, t).forEach(function(sg){ var A = [sg[0][0], sg[0][1], zAt(f, sg[0][0], sg[0][1])], B = [sg[1][0], sg[1][1], zAt(f, sg[1][0], sg[1][1])]; sloped(G.koya, A, B, 45, TH, -RT, COL.taru); cnt("taruki"); }); });
         /* 母屋（桁の通りから moyaP ごと。棟の近くは棟木にまかせる） */
         var pu = P2.map(function(q){ return upv[0] * q[0] + upv[1] * q[1]; }), uMax = Math.max.apply(null, pu);
-        if (!KC) for (var k = 1; f.c + k * moyaP < uMax - 200; k++){ var v = f.c + k * moyaP, zt = RR.href + k * moyaP * f.s - RT - TH;
+        if (!KC) for (var k = 1; f.c + k * moyaP < uMax - 200; k++){ var v = f.c + k * moyaP, zt = RR.href + DZ + k * moyaP * f.s - RT - TH;
           clipLine(P2, upv, v).forEach(function(sg){ beam(G.koya, sg[0], sg[1], MS, zt - MS, zt, COL.moya); cnt("moya"); tsukaAlong(sg[0], sg[1], zt - MS); }); }
         /* 野地板 12（合板の工程） */
         try { var tri = T.ShapeUtils.triangulateShape(P2.map(function(q){ return new T.Vector2(q[0], q[1]); }), []), pos = [];
@@ -512,8 +517,8 @@
       /* 棟木・隅木・谷木 */
       (RR.lines || []).forEach(function(l){
         if ((l.k === "mune" || l.k === "mizu") && KC) return;   /* CAD-987：KOYA985 がある時は下で継ぎ目ごとに描いた */
-        if (l.k === "mune" || l.k === "mizu"){ var zt = Math.max(l.a[2], l.b[2]) - RT - TH; beam(G.koya, [l.a[0], l.a[1]], [l.b[0], l.b[1]], MS, zt - MS, zt, COL.moya); cnt("munagi"); tsukaAlong([l.a[0], l.a[1]], [l.b[0], l.b[1]], zt - MS); }
-        else if (l.k === "sumi" || l.k === "tani"){ sloped(G.koya, l.a, l.b, 105, 150, -RT, COL.moya); cnt(l.k === "sumi" ? "sumigi" : "tanigi"); }
+        if (l.k === "mune" || l.k === "mizu"){ var zt = Math.max(l.a[2], l.b[2]) + DZ - RT - TH; beam(G.koya, [l.a[0], l.a[1]], [l.b[0], l.b[1]], MS, zt - MS, zt, COL.moya); cnt("munagi"); tsukaAlong([l.a[0], l.a[1]], [l.b[0], l.b[1]], zt - MS); }
+        else if (l.k === "sumi" || l.k === "tani"){ sloped(G.koya, [l.a[0], l.a[1], l.a[2] + DZ], [l.b[0], l.b[1], l.b[2] + DZ], 105, 150, -RT, COL.moya); cnt(l.k === "sumi" ? "sumigi" : "tanigi"); }
       });
     }
 

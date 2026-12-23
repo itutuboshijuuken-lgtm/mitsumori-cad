@@ -206,7 +206,7 @@ function knDraw(svg, roomNm){
     g += rect(m.x - S.moya / 2, zKT + m.rise - S.moya, m.x + S.moya / 2, zKT + m.rise, "#fff", 1.5);
     if (m.top){ if (S.roof === "kata") kataTop = m; else topDrawn = m; }   /* CAD-396：棟木は top の位置だけ。片流れの最上部は棟木と呼ばない */
     else if (!firstMoya) firstMoya = m;
-    if (m.L > 0 && !firstTsuka) firstTsuka = m;
+    if (m.L >= 30 && !firstTsuka) firstTsuka = m;   /* CAD-1209：30 より短い束は立てない（母屋を梁に直接乗せる） */
   });
   if (firstTsuka) g += rect(firstTsuka.x - S.tsuka / 2, zKT, firstTsuka.x + S.tsuka / 2, zKT + firstTsuka.L, "#fff", 1.5);
   var rx0 = -R.nokiA;

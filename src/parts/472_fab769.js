@@ -687,6 +687,19 @@
     try { var KS = kisoSpec(); if (KS && KS.ok) KS.warn.forEach(function(w){ o.push({lv: w.lv, t: w.t, p: null, k769: 3}); }); } catch(e){}
     try { var CC = colCheck(); if (CC && CC.over.length) o.push({lv: 2, t: "1階の柱 " + CC.over.length + "本：" + CC.d + "角（" + CC.sp + "）では、乗る重さ（いちばん重い柱 約" + Math.round(CC.maxN) + "kN）に足りません（座屈の強さ 約" + Math.round(CC.cap) + "kN）：その柱を太くするか、近くに柱を足してください", p: CC.at, k769: 5}); } catch(e){}
     try { var KY = koyaOn(); if (KY) KY.warn.forEach(function(w){ o.push({lv: w.lv, t: w.t, p: w.p, k769: 4}); }); } catch(e){}
+    /* CAD-1209（翔伍 12/24「B：束なしで母屋を梁に直接乗せる」）：束を立てられない母屋の通りを知らせる。欠き込みが深い所（母屋のせいの 1/3 を超える）は、納め方を決め直す注意。
+       1/3 は「支える所で材を欠くのは せいの 1/3 まで」という大工の目安（Fable が線を引いた所。先生・設計士に確かめる）。半分を超えたら赤 */
+    try { var J9 = (window.KOYA985 && S.mode === "zo") ? KOYA985.calc() : null;
+      if (J9 && J9.ok && J9.jika && J9.jika.length){ var MS9 = J9.MS || 105, lim9 = Math.floor(MS9 / 3), kk9 = Math.max.apply(null, J9.jika.map(function(q){ return q.kaki || 0; })), deep9 = J9.jika.filter(function(q){ return q.kaki > lim9 + 0.5; }), q9 = J9.jika[0], p9 = [(q9.a[0] + q9.b[0]) / 2, (q9.a[1] + q9.b[1]) / 2], f9 = function(v){ return Math.round(v).toLocaleString("ja-JP"); };
+        o.push({lv: 1, t: "屋根がゆるいので、軒に近い母屋 " + J9.jika.length + "通りは束を立てる高さがありません：束なしで、母屋を小屋梁・桁に直接乗せる納まりで見ています" + (kk9 >= 1 ? "（母屋の下を欠く。いちばん深い所 " + f9(kk9) + "mm）" : "（飼い木で調整）"), p: p9, k769: 4});
+        if (deep9.length){ var d9 = deep9[0]; o.push({lv: kk9 > MS9 / 2 ? 2 : 1, t: "母屋の欠き込みが深すぎます：" + deep9.length + "通り（いちばん深い所 " + f9(kk9) + "mm。母屋 " + MS9 + " の 1/3＝" + lim9 + "mm が目安）。屋根の勾配を上げるか、その通りの納め方（小屋梁を下げる・母屋を梁の間に掛ける など）を決めてください", p: [(d9.a[0] + d9.b[0]) / 2, (d9.a[1] + d9.b[1]) / 2], k769: 4}); } } } catch(e){}
+    /* CAD-1209：屋根の梁（小屋梁・屋根を受ける内部の桁）が、いちばん上の階の天井の上に納まるか。梁・桁の天＝軒の桁の天（見積・矩計図・立体とも）。
+       納まるせい＝桁のせい＋天井の懐 − 40（野縁の分）。2階の床の梁の注意（下）と同じ考え */
+    try { var KY9 = koyaOn(); if (KY9){ var mh9 = +KY9.maxH || 0, nm9 = "小屋梁"; (KY9.uke || []).forEach(function(u){ if (+u.h > mh9){ mh9 = +u.h; nm9 = "屋根を受ける桁"; } });
+        if (!KY9.two){ try { var g9 = (typeof intGirderH === "function" && (KY9.lines || []).length) ? +intGirderH().h || 0 : 0; if (g9 > mh9){ mh9 = g9; nm9 = "屋根を受ける内部の桁"; } } catch(e2){} }
+        var two9 = !!KY9.two, fk9 = two9 ? (S.fuko2 != null ? +S.fuko2 : (+S.fuko || 100)) : (+S.fuko || 100), fit9 = (+S.keta || 180) + Math.max(fk9, 40) - 40;
+        var over9 = mh9 - ((+S.keta || 180) + Math.max(fk9, 40));   /* 天井の面より下に出る分（＋なら出る） */
+        if (mh9 > fit9 + 0.5) o.push({lv: 1, t: (two9 ? "2階の" : "") + nm9 + "（せい " + mh9 + "）が、" + (two9 ? "2階の" : "") + "天井の上に納まりません：" + (over9 > 0.5 ? "天井より " + Math.round(over9) + "mm 下に出ます。" : "梁の下に天井の下地（野縁 40mm）が入りません。") + "今の高さで納まるのは せい " + Math.floor(fit9 / 30) * 30 + " まで。天井の懐を " + (Math.ceil((mh9 - fit9) / 10) * 10) + "mm 上げるか、その梁の下に柱か壁を足してください（梁を見せる納まりにする手もあります）", p: null, k769: 4}); } } catch(e){}
     var K = build(); if (!K || !K.two) return o.concat(w994flat()); if (!K.ok){ o.push({lv: 1, t: "2階の床の骨組みを組めませんでした（斜めの壁など）。構造の確認が要ります", p: null}); return o; }
     K.warn.forEach(function(w){ o.push({lv: w.lv, t: w.t, p: w.p, k769: 1}); });
     try { var mh = 0, at = null; K.lines.forEach(function(L){ L.spans.forEach(function(sp){ if (sp.h > mh){ mh = sp.h; at = L.ax === "x" ? [(sp.a + sp.b) / 2, L.c] : [L.c, (sp.a + sp.b) / 2]; } }); });

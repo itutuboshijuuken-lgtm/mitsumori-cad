@@ -379,15 +379,23 @@ function roof(){
   const Hd = two ? Lc + S.dosa : 0;              // 胴差天
   const Hk = two ? Hd + Lc2 + S.keta : Lc + S.keta; // 桁天（土台天から）
   // 母屋の位置
-  const ms = [];
+  /* CAD-1209（翔伍 12/24「通り芯にあわせる」）：片流れ・切妻・棟違いの母屋は、通り芯（外形の上・左の端から moyaP ごとの格子）に合わせる。KOYA985 と同じ決まり。
+     x＝A の側（片流れは低い側、切妻・棟違いは上・左の側）の軒の桁からの距離。A が下・右の側の時は、格子は反対の端から数えた所になる（確認の家：梁間 7,735 → 455・1,365…）。
+     桁に近すぎる所（150 より近い）・棟のすぐ横（200 より近い）には置かない。寄棟は、母屋を同じ高さで四角く回すので今まで通り（軒から moyaP ごと） */
+  const ms = [], mP1209 = +S.moyaP > 0 ? +S.moyaP : 910;
+  const grid1209 = aAtMax => { let g0 = aAtMax ? ((W % mP1209) + mP1209) % mP1209 : 0; if (g0 < 1 || mP1209 - g0 < 1) g0 = 0; const a = []; for (let x = g0 > 0 ? g0 : mP1209; x < W - 1; x += mP1209) if (x >= 150) a.push(x); return a; };
   if (S.roof === "kata"){
-    for (let x = S.moyaP; x < W - 1; x += S.moyaP) ms.push({x, top: false});
+    grid1209(high === "U" || high === "L").forEach(x => { if (W - x > 200) ms.push({x, top: false}); });
     ms.push({x: W, top: true});
   } else if (mune){
-    for (let x = S.moyaP; x < mp - 1; x += S.moyaP) ms.push({x, top: false, side: "A"});
+    grid1209(false).forEach(x => { if (x < mp - 200) ms.push({x, top: false, side: "A"}); else if (x > mp + 200 && W - x >= 150) ms.push({x, top: false, side: "B"}); });
     ms.push({x: mp, top: true, side: "A"});
-    for (let x = S.moyaP; x < W - mp - 1; x += S.moyaP) ms.push({x: W - x, top: false, side: "B"});
     ms.push({x: mp, top: true, side: "B"});
+    ms.sort((a, c) => a.x - c.x);
+  } else if (S.roof !== "yose"){
+    const half = W / 2;
+    grid1209(false).forEach(x => { if (Math.abs(x - half) > 200 && W - x >= 150) ms.push({x, top: false}); });
+    ms.push({x: half, top: true});
     ms.sort((a, c) => a.x - c.x);
   } else {
     const half = W / 2;

@@ -9,6 +9,29 @@ function flLoad(o){
   /* --- 後段（旧 blk17）：loadProject と同じ fixFlSheet。blk17 評価前の呼び出しでは段が無かった元の姿に合わせ、定義済みの時だけ呼ぶ --- */
   if (typeof fixFlSheet === "function") fixFlSheet();
   try { if (typeof snapFloorsToWalls1077 === "function") snapFloorsToWalls1077(); } catch(e){ console.warn("CAD-1077 flLoad", e); }   /* CAD-1077：見積で階ごとに読む時も、壁の芯までの帯に古い床を残さない */
+  /* CAD-1209（見回りの網 Mk が見つけた）：階の控えを一時に読む時（階ごとの見積・図面。見積は calc1F が「1階を見ている形」に差し替えて数える）も、
+     その階を開いて描いた時と同じ「床の範囲の整え」を掛ける（壁で区切る・壁の芯に合わせる・見えていない床を消す・同じ部屋の同じ仕上げをまとめる）。
+     前は、整えが「開いて描いた階」だけに掛かっていて、古い形で保存した階は、一度開くまで床の㎡が少し違った（確認の家：階を切り替えて戻すと見積が +1,169円）。
+     ・控えそのものは書き換えない（S に読んだ写しだけ整える）。同じ中身は覚えておいて、2回目からは整えずに済ます（TIDY1209）。
+     ・知らせ（見えていない床を消した・コンセントを寄せた）は出さない。本当に階を切り替える時（flSwitch）はここを通さず、今まで通り描く時の整えが知らせる */
+  try {
+    if (!window.__flReal1209 && Array.isArray(S.tatami) && S.tatami.length && S.edges && typeof mergeFloorsInRoom587 === "function"){
+      const TD = window.__TIDY1209 || (window.__TIDY1209 = new Map()), key = JSON.stringify([S.tatami, S.edges, S.parts2D || null, S.house == null ? null : S.house, S.sashes || null]);
+      const hit = TD.get(key);
+      if (hit !== undefined){ if (hit !== null) S.tatami = JSON.parse(hit); }
+      else {
+        const b1209 = JSON.stringify(S.tatami);
+        try { if (typeof splitFloorsAtWalls587 === "function") splitFloorsAtWalls587(); } catch(e){}
+        try { if (typeof snapFloorsToWalls1077 === "function") snapFloorsToWalls1077(); } catch(e){}
+        try { if (typeof hiddenFloors1108 === "function") hiddenFloors1108(); } catch(e){}
+        try { mergeFloorsInRoom587(); } catch(e){}
+        const a1209 = JSON.stringify(S.tatami);
+        if (TD.size > 40) TD.clear();
+        TD.set(key, a1209 === b1209 ? null : a1209);
+        if (a1209 !== b1209) TD.set(JSON.stringify([S.tatami, S.edges, S.parts2D || null, S.house == null ? null : S.house, S.sashes || null]), null);   /* 整えた後の形は、もう整えなくてよい */
+      }
+    }
+  } catch(e){ console.warn("CAD-1209 flLoad", e); }
 }
 /* CAD-1107（翔伍 12/14「見積即答CADのところを題名消して、リフォーム、新築、増築ってわかりやすく表示したほうがいい」）：
    上の題は「見積即答CAD（1階）」をやめて、今の現場の種類を出す。新築＝増築の印（母屋の辺 S.house）が無い zo、増築＝有る zo（アプリの今の決まりと同じ）。
@@ -26,7 +49,7 @@ function flSwitch(i){
   HB.__tap25=null;HB.__cands=[];closePlaceActions24();
   flEnsure(); if (i === S.fi || !S.fl[i]) return;
   { const st = (S.zones || []).filter(z => z.k === "stair"); S.fl.forEach((f, k) => { if (k !== S.fi && f.snap) f.snap.zones = (f.snap.zones || []).filter(z => z.k !== "stair").concat(flClone(st)); }); }   // 階段は、どの階でも同じ位置にそろえる
-  S.fl[S.fi].snap = flSnap(); const snap = S.fl[i].snap; S.fi = i; flLoad(snap); S.fl[i].snap = null;
+  S.fl[S.fi].snap = flSnap(); const snap = S.fl[i].snap; S.fi = i; window.__flReal1209 = true; try { flLoad(snap); } finally { window.__flReal1209 = false; } S.fl[i].snap = null;   /* CAD-1209：本当の切り替えは、描く時の整え（知らせ付き）に任せる */
   undoStack.length = 0; redoStack.length = 0; sel = null; try { enclReset(); } catch(e){}
   save(); go(step); flTitle(); toast(S.fl[i].name + "に切り替えました");
 }

@@ -115,7 +115,7 @@ async function hitoie(it) {
     if (KIJUN) { const b1 = A2.kijunKaku(a, it, sha, RIYU), b2 = A3.kijunKaku(L, it); [b1, b2].filter(Boolean).forEach(b => kijunBun.push(b)); if (R4) A4.kijunKaku(R4, it); }
     else { A2.kijun(a, it, K, sha); if (R4) A4.mikata(R4, it, K, { ci: CI, prev: PM.ryo && PM.ryo[it.key] }); }
     if (R4 && R4.ryo) ENV.ryo[it.key] = R4.ryo;
-    if (Z) { if (KIJUN) A6.kijunKaku(it, Z); else A6.zumenMikata(it, Z, K, { ci: CI, prev: PM.zumen ? PM.zumen[it.key] : null }); ENV.zumen[it.key] = Z.n + "｜" + Z.ji; }
+    if (Z) { if (KIJUN) A6.kijunKaku(it, Z); else A6.zumenMikata(it, Z, K, { ci: CI, prev: PM.zumen ? PM.zumen[it.key] : null }); ENV.zumen[it.key] = Z.n + "｜" + Z.ji + "｜" + A6.ZUMEN_SHIRUSHI; }
     if (AMI_ON.has("gamen") && !KIJUN && ROBOT.includes(it.key)) { const rb = await A6.robot(h, it, K, (ALL || val("--robot")) ? { maxKai: +(val("--robot") || 150), made: Date.now() + (+(val("--robot-fun") || 4)) * 60000, botan, fukasa: +(val("--fukasa") || 3) } : { maxKai: 30, made: Date.now() + 90000, botan }); rittaiMemo.push(`${it.name}：ロボットが ${rb.kai}回押した（画面 ${rb.gamen}）`); }
     if (R4 && !R4.err) rittaiMemo.push(`${it.name}：部屋 ${R4.heya.length}・透け ${R4.more.length}本・抜け ${R4.nuke.length}・二重 ${R4.niju.length}`);
   } catch (e) {

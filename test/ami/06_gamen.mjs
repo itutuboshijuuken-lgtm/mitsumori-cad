@@ -55,7 +55,14 @@ const kansatsuS = kansatsu.toString(), zumenS = zumenKasanari.toString();
 const look = p => p.evaluate(fn => (0, eval)("(" + fn + ")")(), kansatsuS);
 async function shizuka(p) { await sleep(250); await p.evaluate(() => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)))).catch(() => {}); await sleep(150); }
 
-export async function zumen(h) { return h.page.evaluate(fn => (0, eval)("(" + fn + ")")(), zumenS); }
+/* CAD-1209：開いた直後の図面の大きさは、読み込みの速さで少し変わる（図面を置く場所の高さが決まる前に「全体を入れる」を計算する事がある＝同じ家でも重なりが 1 になったり 2 になったりした）。
+   数える前に［全体を見る］の形にそろえて描き直す＝何回数えても同じ数になる（5軒×3回で確かめた）。前の晩の数と比べる時は、そろえて数えた数（印「全体」）どうしだけ比べる */
+export const ZUMEN_SHIRUSHI = "全体";
+export async function zumen(h) {
+  await h.page.evaluate(() => { try { if (window.ZUMEN && ZUMEN.isOpen && ZUMEN.isOpen()) { ZUMEN.home(); ZUMEN.redraw(); } } catch (e) {} }).catch(() => {});
+  await shizuka(h.page);
+  return h.page.evaluate(fn => (0, eval)("(" + fn + ")")(), zumenS);
+}
 /* ロボット：見えているボタンを押して回る（深さ3まで）。押すたびに画面の決まりを見る。元に戻すのは開き直し */
 export async function robot(h, it, K, opt = {}) {
   const { maxKai = 150, made = Date.now() + 4 * 60000, botan = new Set(), fukasa = 3 } = opt;
@@ -104,6 +111,7 @@ export async function robot(h, it, K, opt = {}) {
 }
 export function kijunKaku(it, z) { KJ.kaku(it.key, "gamen", ["zumen｜" + z.n + "｜" + z.ji], it.name + "：最初の画面の図面の字の重なり（借金：増やさない）"); }
 export function zumenMikata(it, z, K, opt = {}) {
+  if (opt.ci && opt.prev != null && !String(opt.prev).endsWith("｜" + ZUMEN_SHIRUSHI)) return;   /* 前の晩の数が、そろえる前の数え方（ぶれる）なら比べない */
   const old = opt.ci ? (opt.prev != null ? ["zumen｜" + opt.prev] : null) : KJ.yomu(it.key, "gamen"); if (!old) return;
   const p = (old.find(s => s.startsWith("zumen｜")) || "zumen｜0").split("｜");
   if (z.n > +p[1]) K.add(AMI, "shiraseru", "G3|" + it.key, `最初の画面の図面で、字の重なりが増えた（${p[1]}→${z.n}か所。例：${z.rei.join("／")}）`, it.name);
