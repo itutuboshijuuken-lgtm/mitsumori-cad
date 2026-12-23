@@ -940,6 +940,7 @@ function dzCrop477(box, on){
   });
 }
 function dzOpen411(){
+  try { if (window.__kakou1016 && (!window.KAKOU || !window.KAIDAN)) window.__kakou1016(); } catch(e){}   /* CAD-1208：加工図（K-01・階段の図）がまだ読めていなければ読み直す（開いてすぐ・電波の悪い時に、紙が黙って抜けたままにならない様に） */
   try {
     if (S.mode !== "zo" && S.mode !== "rf") return;   /* CAD-1110：リフォームも開く（平面図と電灯コンセント図だけ） */
   } catch(e){}

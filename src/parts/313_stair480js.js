@@ -52,7 +52,7 @@
       if (perp >= 1820 || par < 1820){ dir = {D: "n", U: "s", R: "w", L: "e"}[side]; sw = par; sd = perp; }
       else { if (hz){ dir = (t[0] - R.x0) > (R.x1 - t[0]) ? "w" : "e"; } else { dir = (t[1] - R.y0) > (R.y1 - t[1]) ? "n" : "s"; } sw = perp; sd = par; }
       /* CAD-747：長さは階高から出した段数の分だけ（上り口の側から）。階高は取り込んだ値（天井高＋胴差＋天井懐＋40）があればそれ */
-      var kh = (S.fuko > 0) ? Math.round((S.ch || 2400) + (+S.dosa || 240) + S.fuko + 40) : 0, Hk = kh || ((S.ch || 2400) + (+S.dosa || 240)), need = Math.max(1, Math.ceil(Hk / 190)) * 227.5, bx = { x0: R.x0, y0: R.y0, x1: R.x1, y1: R.y1 };
+      var kh = kaidaka1208(), Hk = kh,   /* CAD-1208 */ need = Math.max(1, Math.ceil(Hk / 190)) * 227.5, bx = { x0: R.x0, y0: R.y0, x1: R.x1, y1: R.y1 };
       if (sd > need + 1){ if (dir === "e") bx.x1 = bx.x0 + need; else if (dir === "w") bx.x0 = bx.x1 - need; else if (dir === "s") bx.y1 = bx.y0 + need; else bx.y0 = bx.y1 - need; sd = need; }
       var so = {k: "stair", x: (bx.x0 + bx.x1) / 2, y: (bx.y0 + bx.y1) / 2, w: Math.round(sw), d: Math.round(sd), dir: dir, st: "s", isNew: true, state: "new"}; if (kh) so.kh = kh;
       /* CAD-748：あり得ない収まりを避ける（翔伍の指摘：外壁に向かってまっすぐ上がると、上がり切った所が壁で2階へ出られない）

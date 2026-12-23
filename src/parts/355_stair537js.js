@@ -12,7 +12,7 @@
     var A = window.__st306; if (!A || !o) return null;
     var pa = A.partsOf(o); if (!pa || !pa.length) return null;
     var L = A.layoutGen(pa), fw = L.fw, fd = L.fd, N = Math.max(1, A.totalOf(pa) || 14);
-    var kh = (o.kh) || ((S.ch || 2400) + (S.dosa || 240)), rise = kh / N;
+    var kh = (o.kh) || kaidaka1208(), rise = kh / N;   /* CAD-1208 */
     var th = ({n: 0, e: 90, s: 180, w: 270}[o.dir || "n"] || 0) * Math.PI / 180, c = Math.cos(th), sn = Math.sin(th);
     var toP = function(u, v){ var x = u - fw / 2, y = v - fd / 2; return [o.x + x * c - y * sn, o.y + x * sn + y * c]; };
     var toL = function(X, Y){ var x = X - o.x, y = Y - o.y; return [x * c + y * sn + fw / 2, -x * sn + y * c + fd / 2]; };

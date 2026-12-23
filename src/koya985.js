@@ -79,7 +79,30 @@
     var mem = [];
     RR.faces.forEach(function(f, fi){ var P2 = f.poly.map(function(q){ return [q[0], q[1]]; }), upv = [-f.n[0], -f.n[1]], uMax = Math.max.apply(null, P2.map(function(q){ return upv[0] * q[0] + upv[1] * q[1]; }));
       for (var k = 1; f.c + k * moyaP < uMax - 200; k++){ var v = f.c + k * moyaP; clipLine(P2, upv, v).forEach(function(sg){ mem.push({a: sg[0], b: sg[1], k: k, f: fi, top: false, zs: RR.href + k * moyaP * f.s}); }); } });
-    (RR.lines || []).forEach(function(l){ if (l.k === "mune" || l.k === "mizu") mem.push({a: [l.a[0], l.a[1]], b: [l.b[0], l.b[1]], k: 0, top: true, zs: Math.max(l.a[2], l.b[2])}); });
+    /* CAD-1208（Opus 12/23 の点検「片流れの棟木が、壁の芯から300外に浮いている。高い側の壁の真上に垂木を受ける材が無い」。翔伍 12/18「棟の母屋を忘れない」）：
+       片流れの水上の線（mizu）は「屋根の出の先」なので、そこには材を置かない。垂木を受ける材は、その下の「高い側の壁の線の上」に置く（見積 roof().ms の top と同じ場所。束は壁の桁の上に立つ）。
+       その壁の線に、ふつうの母屋（910ごと）がもう通っている時は足さない（二重にしない）。壁が見つからない時も足さない（外に浮いた材は作らない）。棟（mune）は今まで通り */
+    (RR.lines || []).forEach(function(l){
+      if (l.k === "mune"){ mem.push({a: [l.a[0], l.a[1]], b: [l.b[0], l.b[1]], k: 0, top: true, zs: Math.max(l.a[2], l.b[2])}); return; }
+      if (l.k !== "mizu") return;
+      var A = [l.a[0], l.a[1]], B = [l.b[0], l.b[1]], L = Math.hypot(B[0] - A[0], B[1] - A[1]); if (L < 100) return;
+      var ux = (B[0] - A[0]) / L, uy = (B[1] - A[1]) / L, mid = [(A[0] + B[0]) / 2, (A[1] + B[1]) / 2], f = null, fi = -1;
+      RR.faces.forEach(function(g, i){ if (f) return; var z = function(x, y){ return RR.href + ((-g.n[0]) * x + (-g.n[1]) * y - g.c) * g.s; }; if (Math.abs(z(A[0], A[1]) - l.a[2]) > 3 || Math.abs(z(B[0], B[1]) - l.b[2]) > 3) return;
+        var Pg = g.poly.map(function(q){ return [q[0], q[1]]; }), dm = Infinity; for (var j = 0; j < Pg.length; j++) dm = Math.min(dm, segD(mid, Pg[j], Pg[(j + 1) % Pg.length])); if (dm < 5){ f = g; fi = i; } });
+      if (!f) return;
+      var dn = [f.n[0], f.n[1]], best = null;   /* dn＝水下の向き */
+      for (var i = 0; i < P.length; i++){ var p = P[i], q = P[(i + 1) % P.length], el = Math.hypot(q[0] - p[0], q[1] - p[1]); if (el < 300) continue;
+        if (Math.abs(ux * (q[1] - p[1]) - uy * (q[0] - p[0])) / el > 0.02) continue;
+        var off = ((p[0] + q[0]) / 2 - A[0]) * dn[0] + ((p[1] + q[1]) / 2 - A[1]) * dn[1]; if (off < 1 || off > 1500) continue;
+        var s0 = (p[0] - A[0]) * ux + (p[1] - A[1]) * uy, s1 = (q[0] - A[0]) * ux + (q[1] - A[1]) * uy, w0 = Math.min(s0, s1), w1 = Math.max(s0, s1); if (Math.min(L, w1) - Math.max(0, w0) < 300) continue;
+        if (!best || off < best.off) best = {off: off, w0: w0, w1: w1}; }
+      if (!best) return;
+      var t0 = Math.min(0, best.w0), t1 = Math.max(L, best.w1), pa = [A[0] + ux * t0 + dn[0] * best.off, A[1] + uy * t0 + dn[1] * best.off], pb = [A[0] + ux * t1 + dn[0] * best.off, A[1] + uy * t1 + dn[1] * best.off];
+      var dup = mem.some(function(m){ if (m.top || m.f !== fi) return false; var d0 = Math.abs((m.a[0] - pa[0]) * uy - (m.a[1] - pa[1]) * ux); if (d0 > 200) return false;
+        var m0 = (m.a[0] - pa[0]) * ux + (m.a[1] - pa[1]) * uy, m1 = (m.b[0] - pa[0]) * ux + (m.b[1] - pa[1]) * uy, LL = t1 - t0; return Math.min(LL, Math.max(m0, m1)) - Math.max(0, Math.min(m0, m1)) >= LL * 0.95; });
+      if (dup) return;
+      mem.push({a: pa, b: pb, k: 0, top: true, zs: RR.href + ((-f.n[0]) * pa[0] + (-f.n[1]) * pa[1] - f.c) * f.s});
+    });
     /* 束：母屋ごとに、外形の中の区間の両端＋小屋梁と交わる所＋間が1,820を超える所に格子で足す */
     var TS = {}, addT = function(p, m){ var kk = Math.round(p[0] / 5) + "," + Math.round(p[1] / 5), t = TS[kk]; if (!t){ t = TS[kk] = {x: p[0], y: p[1], zs: m.zs, k: m.k, top: m.top, f: m.f}; } else if (m.zs > t.zs){ t.zs = m.zs; t.k = m.k; t.top = m.top; t.f = m.f; } };
     mem.forEach(function(m){
@@ -119,7 +142,10 @@
   /* 見積・小屋伏図の束の長さ：今までの見積（roof() の ms）と同じ長さを、束ごとに（母屋の段 k・棟） */
   function lenOf(R, t){
     if (!R || !R.ms) return 0; if (t.top){ var tp = R.ms.filter(function(m){ return m.top; })[0]; return tp ? tp.L : 0; }
-    var d = t.k * (+S.moyaP || 910), best = null; R.ms.forEach(function(m){ if (m.top) return; var x = Math.min(m.x, R.W - m.x), e = Math.abs(x - d); if (!best || e < best.e) best = {e: e, L: m.L}; });
+    /* CAD-1208：片流れは、軒からの距離そのままで探す（前は切妻と同じ様に左右で折り返していて、梁間の半分より高い側の束の長さが 0 になり、
+       いちばん背の高い束に振れ止め・桁行筋交いが入っていなかった）。高い側の壁の上の母屋（軒から W の所）は、見積の top と同じ長さ */
+    var kata1208 = false; try { kata1208 = S.roof === "kata"; } catch(e){}
+    var d = t.k * (+S.moyaP || 910), best = null; R.ms.forEach(function(m){ if (m.top && !kata1208) return; var x = kata1208 ? m.x : Math.min(m.x, R.W - m.x), e = Math.abs(x - d); if (!best || e < best.e) best = {e: e, L: m.L}; });
     return best && best.e < 30 ? best.L : 0;
   }
   /* CAD-987（翔伍 12/08）：小屋束の振れ止めと桁行筋交い。どちらも 15×90 の貫。切妻・片流れ・寄棟とも同じ決まり（前は切妻・片流れの見積に雲筋交いだけ）

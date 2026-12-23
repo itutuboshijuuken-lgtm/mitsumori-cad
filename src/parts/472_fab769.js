@@ -71,7 +71,12 @@
     try {
       if (typeof flSnap === "function" && !flSnap.__k769){ var s0 = flSnap; window.flSnap = function(){ var r = s0.apply(this, arguments); try { if (!T.temp && !T.merged){ T.live = r; if (LIVE) LIVE.add(r); } } catch(e){} return r; }; window.flSnap.__k769 = 1; window.flSnap.__o769 = s0; }
       if (typeof flLoad === "function" && !flLoad.__k769){ var l0 = flLoad; window.flLoad = function(o){ try { T.merged = false; T.pre = null;
-            if (o && (o === T.live || (LIVE && LIVE.has(o)))){ T.temp = false; T.live = o; } else if (o && Array.isArray(S.fl) && S.fl[S.fi] && o === S.fl[S.fi].snap){ T.temp = false; T.live = null; } else if (o) T.temp = true; } catch(e){} return l0.apply(this, arguments); }; window.flLoad.__k769 = 1; }
+            /* CAD-1208：ほかの階の控え（S.fl[k].snap、k≠今の階）を読み込むのは、いつも「一時の差し替え」。
+               前は、この画面を開いてから階を切り替えた事があると、その控えが「元の階」の印（LIVE）に入っていて、差し替えを「元に戻した」と取り違えた
+               ＝家の骨組みの画面・階ごとの見積・立面図で、梁と柱の大きさを「2つの階が同じ形」として数えていた（開き直すと直る） */
+            var oth1208 = false; try { oth1208 = !!o && Array.isArray(S.fl) && S.fl.some(function(f, k){ return k !== (S.fi || 0) && f && f.snap === o; }); } catch(e2){ oth1208 = false; }
+            if (oth1208) T.temp = true;
+            else if (o && (o === T.live || (LIVE && LIVE.has(o)))){ T.temp = false; T.live = o; } else if (o && Array.isArray(S.fl) && S.fl[S.fi] && o === S.fl[S.fi].snap){ T.temp = false; T.live = null; } else if (o) T.temp = true; } catch(e){} return l0.apply(this, arguments); }; window.flLoad.__k769 = 1; }
       if (typeof mergeUpperFloor === "function" && !mergeUpperFloor.__k769){ var m0 = mergeUpperFloor; window.mergeUpperFloor = function(b){ try { if (b){ T.pre = (flSnap.__o769 || flSnap)(); T.merged = true; } } catch(e){} return m0.apply(this, arguments); }; window.mergeUpperFloor.__k769 = 1; }
       if (typeof save === "function" && !save.__k769){ var v0 = save; window.save = function(){ try { T.temp = false; T.live = null; T.merged = false; T.pre = null; } catch(e){} return v0.apply(this, arguments); }; window.save.__k769 = 1; }
     } catch(e){}

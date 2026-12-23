@@ -1,0 +1,92 @@
+// 網の試し：わざと壊したデータに、網6（大工の決まり・骨組み）を当てて、狙った網の目が捕まえるかを見る（設計 §0「どの段も確かめは同じ3つ」の①）。
+// 使い方：node test/tame/daiku.mjs　（約40秒。きれいなら1行「網の試し：捕まえた N／N」）
+// いつ回す：test/ami/08_daiku.mjs か、見回りの口の kozo()・hone()（src/mimawari.js）を直した時。
+// やり方：確認の家と「台本：箱の新築」を開いて骨組みを読み、その写しを1か所ずつ壊して（束を消す・柱を短くする…）網に当てる。アプリは壊さない。
+import { startServer, loadPlaywright, chromePath, openIe, boot, FONT_ENV } from "../lib/kiso.mjs";
+import { ieList, ieRecord } from "../lib/ie.mjs";
+import * as D from "../lib/daihon.mjs";
+import * as A5 from "../ami/05_kata.mjs";
+import * as A8 from "../ami/08_daiku.mjs";
+
+const S = await startServer();
+const pw = loadPlaywright();
+const browser = await pw.chromium.launch({ executablePath: chromePath(), env: FONT_ENV, headless: true, args: ["--no-sandbox", "--disable-dev-shm-usage", "--use-angle=swiftshader", "--enable-unsafe-swiftshader"] });
+const IE = { kakunin: ieRecord(ieList().find(x => x.key === "kakunin")), "dh-hako": D.kiroku(A5.KIMATTA.find(x => /箱の新築/.test(x.name)).d, {}) };
+const SRC = {};
+try {
+  for (const key of Object.keys(IE)) {
+    const h = await openIe(browser, S.base, IE[key], { kakureta: false, seed: 777 });
+    try {
+      await boot(h, S.base);
+      const d = await A8.atsume(h);
+      const a = await h.page.evaluate(() => { let M1 = null, C = [], kami = []; try { M1 = MIMAWARI.mitsumori(); } catch (e) { M1 = { err: String(e.message) }; } try { C = MIMAWARI.chui(); } catch (e) {} try { kami = MIMAWARI.kami(); } catch (e) {} return { M1, C, kami }; });
+      if (!a.kami.some(s => s.zu && s.zu.tsuka.length)) throw new Error(key + "：小屋伏図の札（data-mm）が読めない");
+      if (!d || !d.k || !d.hn || d.hn.err) throw new Error(key + "：骨組みが読めない " + ((d && (d.err || (d.hn && d.hn.err))) || ""));
+      SRC[key] = JSON.stringify({ k: d.k, h: d.hn, a });
+    } finally { await h.close(); }
+  }
+} finally { await browser.close(); await S.close(); }
+
+const load = h => JSON.parse(SRC[h]);
+const run = d => { const L = []; const K = { add: (ami, kyu, key, t) => L.push({ kyu, key: key.split("|").slice(0, -1).join("|"), t }) }; A8.mikata({ k: d.k, hn: d.h }, d.a || null, { key: "x", name: "x" }, K); return L; };
+const base = {}; for (const h of Object.keys(SRC)) base[h] = new Set(run(load(h)).map(x => x.key));
+const near = (a, b, t = 3) => Math.abs(a - b) <= t;
+/* [名前, 家, 狙う鍵（頭が合えばよい）, 壊し方] */
+const T = [
+  ["D18 階の高さ（歩く立体だけ古い 2,850）", "kakunin", "D18", d => { d.k.takasa.rittai = 2850; }],
+  ["D18 階段の図だけ 2,640", "kakunin", "D18", d => { d.k.takasa.kaidanZu.forEach(z => { z.H = 2640; }); }],
+  ["D4 母屋を壁の外へ", "dh-hako", "D4", d => { const m = d.k.koya985.mem.find(m => !m.top) , K = d.k.koya985; const hor = near(m.a[1], m.b[1]); const P = d.k.yane.P; if (hor) { const y = Math.min(...P.map(p => p[1])) - 300; K.tsuka.forEach(t => { if (near(t.y, m.a[1])) t.y = y; }); m.a[1] = m.b[1] = y; } else { const x = Math.min(...P.map(p => p[0])) - 300; K.tsuka.forEach(t => { if (near(t.x, m.a[0])) t.x = x; }); m.a[0] = m.b[0] = x; } }],
+  ["D5 高い側の壁の上の受け材を消す", "kakunin", "D5", d => { const K = d.k.koya985; const top = K.mem.filter(m => m.top); K.mem = K.mem.filter(m => !m.top); K.tsuka = K.tsuka.filter(t => !t.top); if (!top.length) throw new Error("top なし"); }],
+  ["D2n 母屋1本の束を全部消す", "dh-hako", "D2n", d => { const K = d.k.koya985, m = K.mem[2]; K.tsuka = K.tsuka.filter(t => t.k !== m.k || !!t.top !== !!m.top); }],
+  ["D2 交わる所の束を1本消す", "dh-hako", "D2", d => { const K = d.k.koya985; const i = K.tsuka.findIndex(t => t.on === "beam"); if (i < 0) throw new Error("beam の束なし"); K.tsuka.splice(i, 1); }],
+  ["D1 小屋梁を1本消す（受けの間が広がる）", "dh-hako", "D1", d => { const K = d.k.koya985; const cs = [...new Set(K.beams.map(b => b.c))].sort((a, b) => a - b); const c = cs[Math.floor(cs.length / 2)]; K.beams = K.beams.filter(b => b.c !== c); const hor = near(K.mem[0].a[1], K.mem[0].b[1]); K.tsuka = K.tsuka.filter(t => !near(hor ? t.x : t.y, c)); }],
+  ["D3 束を梁の無い所へ動かす", "dh-hako", "D3", d => { const K = d.k.koya985, hor = near(K.mem[0].a[1], K.mem[0].b[1]); const t = K.tsuka.find(t => t.on === "beam"); if (hor) t.x += 455; else t.y += 455; }],
+  ["D6 母屋を1通り消す（間隔 1,820）", "dh-hako", "D6", d => { const K = d.k.koya985, m = K.mem[2]; K.mem = K.mem.filter(x => x !== m); K.tsuka = K.tsuka.filter(t => t.k !== m.k || !!t.top !== !!m.top); }],
+  ["D15 束の長さをマイナスに（見積と同じ長さの表）", "dh-hako", "D15", d => { d.k.roof.ms[0].L = -40; }],
+  ["D7 重い柱の下の立ち上がりを消す", "kakunin", "D7", d => { const Q = d.k.kiso; const on = (p, r) => r.ax === "x" ? near(p.y, r.c, 40) && p.x >= r.a - 40 && p.x <= r.b + 40 : near(p.x, r.c, 40) && p.y >= r.a - 40 && p.y <= r.b + 40; const c = Q.p1.find(p => p.bear && !Q.perim.some(r => on(p, r)) && Q.rises.some(r => on(p, r))); if (!c) throw new Error("内の重い柱なし"); Q.rises = Q.rises.filter(r => !on(c, r)); }],
+  ["D7j 重い柱の真下に人通口", "kakunin", "D7j", d => { const Q = d.k.kiso; const j = Q.jin[0]; const p = Q.p1.find(p => p.bear && (j.ax === "x" ? near(p.y, j.c) : near(p.x, j.c))); if (!p) throw new Error("同じ通りの重い柱なし"); j.t = j.ax === "x" ? p.x : p.y; }],
+  ["D8 軽い柱の下の大引を消す", "kakunin", "D8", d => { const Q = d.k.kiso; const c = Q.lightCols[0]; Q.obiki = Q.obiki.filter(o => !(o.ax === "y" ? near(o.c, c.x, 40) && c.y >= o.a - 40 && c.y <= o.b + 40 : near(o.c, c.y, 40) && c.x >= o.a - 40 && c.x <= o.b + 40)); }],
+  ["D9 2階の柱を何も無い所へ", "kakunin", "D9", d => { const B = d.k.build; const c = B.p2.find(c => c.N > 0.5 && c.x > 500 && c.y > 500); c.x += 300; c.y += 300; }],
+  ["D10 2階の壁の下の梁を消す", "kakunin", "D10", d => { const B = d.k.build; const w = B.w2.find(w => !w.ext && w.b - w.a > 1500); if (!w) throw new Error("内の壁なし"); B.lines = B.lines.filter(l => !(l.ax === w.ax && near(l.c, w.c))); }],
+  ["D11L 大引を 4.5m に", "kakunin", "D11L", d => { const o = d.k.kiso.obiki[0]; o.b = o.a + 4550; o.len = 4550; }],
+  ["D11t 大引の束を1本消す", "kakunin", "D11t", d => { const Q = d.k.kiso, o = Q.obiki.find(o => o.len >= 2700); const i = Q.tsuka.findIndex(t => o.ax === "y" ? near(t.x, o.c) && t.y > o.a + 500 && t.y < o.b - 500 : near(t.y, o.c) && t.x > o.a + 500 && t.x < o.b - 500); if (i < 0) throw new Error("束なし"); Q.tsuka.splice(i, 1); }],
+  ["D11n 大引を全部消す", "kakunin", "D11", d => { d.k.kiso.obiki = []; }],
+  ["D12 土台の継ぎ目を柱の真下へ", "kakunin", "D12", d => { const Q = d.k.kiso, dd = Q.dodai.find(x => x.js && x.js.length); const p = Q.p1.find(p => dd.ax === "x" ? near(p.y, dd.c) && p.x > dd.a + 300 && p.x < dd.b - 300 : near(p.x, dd.c) && p.y > dd.a + 300 && p.y < dd.b - 300); dd.js[0] = dd.ax === "x" ? p.x : p.y; }],
+  ["D12a 継ぎ目の近くのアンカーを消す", "kakunin", "D12a", d => { const Q = d.k.kiso, dd = Q.dodai.find(x => x.js && x.js.length), t = dd.js[0]; Q.anchors = Q.anchors.filter(a => !((dd.ax === "x" ? near(a.y, dd.c) : near(a.x, dd.c)) && Math.abs((dd.ax === "x" ? a.x : a.y) - t) <= 450)); }],
+  ["D13n 土台1本のアンカーを全部消す", "kakunin", "D13n", d => { const Q = d.k.kiso, dd = Q.dodai[0]; Q.anchors = Q.anchors.filter(a => !(dd.ax === "x" ? near(a.y, dd.c) : near(a.x, dd.c))); }],
+  ["D13 アンカーを間引く（間が 2.7m 超）", "kakunin", "D13", d => { const Q = d.k.kiso, dd = Q.dodai[0]; const on = Q.anchors.filter(a => dd.ax === "x" ? near(a.y, dd.c) : near(a.x, dd.c)).sort((p, q) => (dd.ax === "x" ? p.x - q.x : p.y - q.y)); const del = new Set(on.slice(1, -1)); Q.anchors = Q.anchors.filter(a => !del.has(a)); }],
+  ["D14 耐力壁の下に人通口", "kakunin", "D14", d => { const Q = d.k.kiso, t = Q.tw.find(t => t.kind && t.kind !== "none" && t.b - t.a >= 900), j = Q.jin[0]; j.ax = t.ax; j.c = t.c; j.t = (t.a + t.b) / 2; }],
+  ["D14g 人通口を全部消して注意も消す", "kakunin", "D14g", d => { d.k.kiso.jin = []; d.a.C = d.a.C.filter(c => !/人通口でつながらない/.test(c.t)); d.k.checks = (d.k.checks || []).filter(c => !/人通口でつながらない/.test(c.t)); }],
+  ["D16 2階の床の梁を 4.5m の1本に", "kakunin", "D16", d => { const l = d.k.build.lines[0]; l.pcs[0].b = l.pcs[0].a + 4550; l.pcs[0].len = 4550; }],
+  ["D19h 見積にひねり金物", "kakunin", "D19h", d => { d.a.M1.rows.push({ koji: "木工事", name: "ひねり金物", spec: "", qty: "20個", genka: 0, uri: 0 }); }],
+  ["D19t タルキックの行を消す", "kakunin", "D19t", d => { d.a.M1.rows = d.a.M1.rows.filter(r => !/タルキック/.test(r.name)); }],
+  ["D19n 振れ止めを 30×105 に", "dh-hako", "D19n", d => { let n = 0; d.a.M1.rows.forEach(r => { if (/振れ止め/.test(r.name)) { r.spec = r.spec.replace("15×90", "30×105"); n++; } }); if (!n) throw new Error("振れ止めの行なし"); }],
+  ["D19c 通し柱の長さの字を変える", "kakunin", "D19c", d => { let n = 0; d.a.M1.rows.forEach(r => { if (/^通し柱/.test(r.name)) { r.spec = r.spec.replace(/長さ[\d,]+/, "長さ5,180"); n++; } }); if (!n) throw new Error("通し柱の行なし"); }],
+  ["D17 ドアを決まりと逆へ（今の向き）", "kakunin", "D17", d => { let n = 0; d.k.fl.forEach(F => (F.tobira || []).forEach(t => { if (/開き/.test(t.name || "")) { t.flip = (t.flip || 0) ^ 1; n++; } })); if (!n) throw new Error("開き戸なし"); }],
+  ["D17r おすすめの向きを逆へ", "kakunin", "D17r", d => { let n = 0; d.k.fl.forEach(F => (F.tobira || []).forEach(t => { if (/開き/.test(t.name || "") && t.rec != null) { t.rec = t.rec ^ 1; n++; } })); if (!n) throw new Error("rec のある開き戸なし"); }],
+  ["D20t 紙の束を1本、家の外へ", "dh-hako", "D20t", d => { const z = d.a.kami.find(s => s.zu && s.zu.tsuka.length).zu; z.tsuka[0] = [z.tsuka[0][0] + 910, z.tsuka[0][1] - 2000]; }],
+  ["D20m 紙の母屋を 455 ずらす（軒の逆から数えた形）", "kakunin", "D20m", d => { const z = d.a.kami.find(s => s.zu && s.zu.moya.length).zu; const hz = z.moya[0][1] === z.moya[0][3]; z.moya.forEach(v => { if (hz) { v[1] += 455; v[3] += 455; } else { v[0] += 455; v[2] += 455; } }); }],
+  ["D20h 紙の小屋梁を 910 ずらす（逆の端から数えた形）", "dh-hako", "D20h", d => { const z = d.a.kami.find(s => s.zu && s.zu.hari.length).zu; const vt = z.hari[0][0] === z.hari[0][2]; z.hari.forEach(v => { if (vt) { v[0] += 910; v[2] += 910; } else { v[1] += 910; v[3] += 910; } }); }],
+  ["H1 柱を 200 短く", "kakunin", "H1", d => { const c = d.h.fl[0].mem.find(m => m.t === "post" && m.p === "hashira" && m.z1 > 2300); c.z1 -= 200; }],
+  ["H1k 柱を 100 長く", "kakunin", "H1k", d => { const c = d.h.fl[1].mem.find(m => m.t === "post" && m.p === "hashira" && m.z1 > 2300); c.z1 += 100; }],
+  ["H2 柱の足を 60 浮かす", "kakunin", "H2", d => { const c = d.h.fl[0].mem.find(m => m.t === "post" && m.p === "hashira" && m.z1 > 2300); c.z0 += 60; }],
+  ["H3 梁の端の柱を消す", "dh-hako", "H3", d => { const F = d.h.fl[0]; const b = F.mem.find(m => m.t === "beam" && m.p === "hari"); if (!b) throw new Error("梁なし"); F.mem = F.mem.filter(m => !((m.t === "post") && Math.hypot(m.x - b.a[0], m.y - b.a[1]) < 60) && !(m.t === "beam" && m !== b && /keta|hari/.test(m.p) && (Math.hypot(m.a[0] - b.a[0], m.a[1] - b.a[1]) < 60 || Math.hypot(m.b[0] - b.a[0], m.b[1] - b.a[1]) < 60 || (near(m.a[1], m.b[1]) && near(m.a[1], b.a[1], 60) && Math.min(m.a[0], m.b[0]) < b.a[0] && Math.max(m.a[0], m.b[0]) > b.a[0]) || (near(m.a[0], m.b[0]) && near(m.a[0], b.a[0], 60) && Math.min(m.a[1], m.b[1]) < b.a[1] && Math.max(m.a[1], m.b[1]) > b.a[1])))); }],
+  ["H4f 小屋束の足を 50 浮かす", "dh-hako", "H4f", d => { const F = d.h.fl[d.h.fl.length - 1]; const t = F.mem.find(m => m.p === "tsuka2" && m.z1 - m.z0 > 150); t.z0 += 50; }],
+  ["H4h 小屋束の頭を 50 下げる", "dh-hako", "H4h", d => { const F = d.h.fl[d.h.fl.length - 1]; const t = F.mem.find(m => m.p === "tsuka2" && m.z1 - m.z0 > 150); t.z1 -= 50; }],
+  ["H5u 母屋を 100 持ち上げる（束なしで浮く）", "dh-hako", "H5", d => { const F = d.h.fl[d.h.fl.length - 1]; const ms = F.mem.filter(m => m.p === "moya"); const z = ms[0].z0; ms.filter(m => near(m.z0, z, 1)).forEach(m => { m.z0 += 100; m.z1 += 100; }); }],
+  ["H7n 屋根を受ける内部の桁を立体から消す", "dh-hako", "H7n", d => { const Y = d.k.koya, F = d.h.fl[d.h.fl.length - 1]; const l = Y.lines[0]; const before = F.mem.length; F.mem = F.mem.filter(m => !(m.t === "beam" && /keta|hari/.test(m.p) && (Y.bax === "x" ? near(m.a[1], l.c) && near(m.b[1], l.c) : near(m.a[0], l.c) && near(m.b[0], l.c)) && !(m.a[0] <= 1 && m.b[0] <= 1))); if (F.mem.length === before) throw new Error("消す桁なし c=" + l.c + " bax=" + Y.bax); }],
+  ["H7h 内部の桁を 105 に細く", "kakunin", "H7h", d => { const Y = d.k.koya, F = d.h.fl[d.h.fl.length - 1]; let n = 0; (Y.uke || []).forEach(u => F.mem.forEach(m => { if (m.t === "beam" && /keta|hari/.test(m.p) && (m.g === "hone" || m.g === "koya") && (Y.bax === "x" ? near(m.a[1], u.c) && near(m.b[1], u.c) : near(m.a[0], u.c) && near(m.b[0], u.c)) && m.z1 - m.z0 > 106) { m.z1 = m.z0 + 105; n++; } })); if (!n) throw new Error("太い内部の桁なし"); }],
+  ["H7k 小屋梁を 105 に細く", "kakunin", "H7k", d => { const F = d.h.fl[d.h.fl.length - 1]; let n = 0; F.mem.forEach(m => { if (m.t === "beam" && m.p === "hari" && m.g === "koya" && m.z1 - m.z0 > 106) { m.z0 = m.z1 - 105; n++; } }); if (!n) throw new Error("小屋梁なし"); }],
+  ["H7y 2階の床の梁を 105 に細く", "kakunin", "H7y", d => { let n = 0; d.h.fl.forEach(F => F.mem.forEach(m => { if (m.t === "beam" && m.p === "hari" && (m.g === "ten" || m.g === "yuka") && m.z1 - m.z0 > 200) { m.z0 = m.z1 - 105; n++; } })); if (!n) throw new Error("太い床梁なし"); }],
+];
+let ok = 0; const ng = [];
+for (const [nm, h, want, fn] of T) {
+  const d = load(h); let err = "";
+  try { fn(d); } catch (e) { err = String(e.message); }
+  const L = err ? [] : run(d), neu = L.filter(x => !base[h].has(x.key));
+  const hit = neu.find(x => x.key.startsWith(want));
+  if (hit) ok++; else ng.push(`${nm}${err ? "（壊せない：" + err + "）" : ""} → 新しく出た網の目：${neu.map(x => x.key).join("・") || "なし"}`);
+}
+console.log(`網の試し：捕まえた ${ok}／${T.length}` + (ng.length ? "　もれ ↓" : "（わざと壊した所を、全部の網の目が捕まえた）"));
+ng.slice(0, 10).forEach(x => console.log("  × " + x));
+process.exit(ng.length ? 1 : 0);

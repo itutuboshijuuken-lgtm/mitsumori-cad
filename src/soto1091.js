@@ -24,7 +24,9 @@
 (function(G){
 "use strict";
 if (G.SOTO1091) return;
-var STORY = 2850, GLV = -550, TK = 120;
+var GLV = -550, TK = 120;
+/* CAD-1208：階の高さは正本 kaidaka1208 から（前は固定の 2850）。外壁の面積（下の階の壁の高さ）もこの高さで数える */
+function STORY(){ try { if (typeof kaidaka1208 === "function"){ var v = kaidaka1208(); if (v > 1500) return v; } } catch(e){} return 2850; }
 var C_NURI = 0x1D6FE0, C_KAE = 0xE8590C, C_KASA = 0x9C36B5, C_COK = 0x0B7A75, C_FIX = 0x2F9E44;
 var KN = { kabe: "外壁", hafu: "破風", hana: "鼻隠し", noki: "軒天", toi: "雨樋", yane: "屋根" };
 var WORKS = {
@@ -75,7 +77,7 @@ function floorsOf(){
 function geo(){
   var F = floorsOf(), n = F.length, faces = [], skins = [], top = n ? F[n - 1] : null;
   F.forEach(function(fl, fi){
-    var P = fl.P, m = P.length, base = fi * STORY, isTop = fi === n - 1, zTop = isTop ? base + fl.ch : base + STORY, z0 = fi === 0 ? -60 : base, i;
+    var P = fl.P, m = P.length, base = fi * STORY(), isTop = fi === n - 1, zTop = isTop ? base + fl.ch : base + STORY(), z0 = fi === 0 ? -60 : base, i;
     for (i = 0; i < m; i++){
       var a = P[i], b = P[(i + 1) % m], L = Math.hypot(b[0] - a[0], b[1] - a[1]); if (L < 30) continue;
       var ux = (b[0] - a[0]) / L, uy = (b[1] - a[1]) / L, nx = uy, ny = -ux;
@@ -87,10 +89,10 @@ function geo(){
         if (u1 - u0 < 50 || hh < 50) return;
         wins.push({ u0: u0, u1: u1, z0: base + sl, z1: base + sl + hh }); wA += (u1 - u0) * hh / 1e6; wP += 2 * ((u1 - u0) + hh) / 1000;
       });
-      var hEst = isTop ? fl.ch + 300 : STORY + (fi === 0 ? 100 : 0);   /* 見積の高さ：水切りから軒天（または上の階の床）まで */
+      var hEst = isTop ? fl.ch + 300 : STORY() + (fi === 0 ? 100 : 0);   /* 見積の高さ：水切りから軒天（または上の階の床）まで */
       faces.push({ id: fl.k + "-" + i, fl: fl.k, i: i, a: [a[0], a[1]], b: [b[0], b[1]], n: [nx, ny], ux: ux, uy: uy, L: L, z0: z0, z1: zTop, top: isTop, above: null, hEst: hEst, winA: wA, winP: wP });
       if (!fl.real) skins.push({ a: [a[0], a[1]], b: [b[0], b[1]], n: [nx, ny], z0: base, z1: base + fl.ch, holes: wins });
-      else if (!isTop) skins.push({ a: [a[0], a[1]], b: [b[0], b[1]], n: [nx, ny], z0: fl.ch, z1: STORY, holes: [] });   /* 階の間の帯 */
+      else if (!isTop) skins.push({ a: [a[0], a[1]], b: [b[0], b[1]], n: [nx, ny], z0: fl.ch, z1: STORY(), holes: [] });   /* 階の間の帯 */
     }
   });
   faces.forEach(function(f){   /* 上に2階の面が無い1階の面は、そこに軒がある（下屋） */
@@ -106,9 +108,9 @@ function geo(){
   /* CAD-1156：ふた。① 2階建てで、1階だけの所（下屋）がある時は、1階の上（階の間の帯の上）をふさぐ（屋根は2階の上にしか作らないので、ここが空いて中が見えていた）
      ② いちばん上の階のふた（fb）：屋根を作れなかった時だけ立体の側が使う（外形の形で屋根が作れない時も、中が透けないように） */
   var lids = [];
-  if (n > 1 && faces.some(function(f){ return f.fl === F[0].k && f.top; })) lids.push({ P: F[0].P, z: STORY });
-  if (top) lids.push({ P: top.P, z: (n - 1) * STORY + top.ch, fb: 1 });
-  return { faces: faces, skins: skins, lids: lids, up: n > 1 ? STORY : 0, upCh: top ? top.ch : 0, floors: n };
+  if (n > 1 && faces.some(function(f){ return f.fl === F[0].k && f.top; })) lids.push({ P: F[0].P, z: STORY() });
+  if (top) lids.push({ P: top.P, z: (n - 1) * STORY() + top.ch, fb: 1 });
+  return { faces: faces, skins: skins, lids: lids, up: n > 1 ? STORY() : 0, upCh: top ? top.ch : 0, floors: n };
 }
 
 function wk(kind, w){ var L = (kind === "cok" ? COK : WORKS[kind]) || []; for (var i = 0; i < L.length; i++) if (L[i].w === w) return L[i]; return null; }
@@ -174,7 +176,7 @@ function partsOf(g){
     add(yp);
   }
   if (g.floors > 1) g.faces.forEach(function(f){ if (f.fl !== 1 || !f.top) return;   /* 下屋（上に2階が無い1階の辺）：ふたのふちに鼻隠し・雨樋 */
-    var S = [[[f.a[0], f.a[1], STORY], [f.b[0], f.b[1], STORY]]], dir = dirName(f.n), x;
+    var S = [[[f.a[0], f.a[1], STORY()], [f.b[0], f.b[1], STORY()]]], dir = dirName(f.n), x;
     x = add(linePart("hana:g" + f.id, "hana", S, f.n, { dir: dir, geya: 1 })); if (x) x.fids = [f.id];
     x = add(linePart("toi:g" + f.id, "toi", S, f.n, { dir: dir, geya: 1 })); if (x){ x.fids = [f.id]; gut.push({ a: S[0][0], b: S[0][1], n: f.n }); }
   });
@@ -663,7 +665,8 @@ window.addEventListener("mado-change", function(){
 });
 hook();
 
-G.SOTO1091 = { open: open, close: close, on: function(){ return ON; }, geo: geo, qty: function(){ if (!GEO || !PT) push3d(); return qty(); }, tap: tapPart, all: paintAll, price: price, state: function(){ return peek(); },
+G.SOTO1091 = { story: function(){ return STORY(); },   /* CAD-1208：外の工事の階の高さ（見回りが読む） */
+  open: open, close: close, on: function(){ return ON; }, geo: geo, qty: function(){ if (!GEO || !PT) push3d(); return qty(); }, tap: tapPart, all: paintAll, price: price, state: function(){ return peek(); },
   parts: function(){ if (!PT) push3d(); return PT ? PT.list.map(function(p){ return { k: p.k, kind: p.kind, name: p.name, L: Math.round(p.L), n: p.n }; }) : []; },
   card: function(){ return CARD ? { k: CARD.k, step: CARD.step, w: CARD.w, alt: CARD.alt } : null; },
   line: function(k){ var p = PT && PT.by[k]; return p ? p.segs.map(function(sg){ return [pickPt(p, sg.a), pickPt(p, sg.b)]; }) : null; },   /* 検査用：部品の見えている線（mm） */

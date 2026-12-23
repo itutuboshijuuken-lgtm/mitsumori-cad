@@ -16,7 +16,7 @@
     if (d === "n") return { top: [cx, r.y0], bot: [cx, r.y1] }; if (d === "s") return { top: [cx, r.y1], bot: [cx, r.y0] };
     if (d === "e") return { top: [r.x1, cy], bot: [r.x0, cy] }; return { top: [r.x0, cy], bot: [r.x1, cy] }; }
   function partsOf(o){ try { return window.__st306 ? __st306.partsOf(o) : null; } catch(e){ return null; } }
-  function heightOf(o){ return +o.kh || ((typeof S !== "undefined" && S) ? ((S.ch || 2400) + (+S.dosa || 240) + (S.fuko > 0 ? S.fuko + 40 : 0)) : 2640); }
+  function heightOf(o){ return +o.kh || ((typeof S !== "undefined" && S) ? kaidaka1208() : 2640); }   /* CAD-1208 */
   function crosses(r, walls){ var m = 40; return (walls || []).some(function(w){ if (!w || w.st === "remove") return false; var x1 = +w.x1, y1 = +w.y1, x2 = +w.x2, y2 = +w.y2; if (![x1, y1, x2, y2].every(isFinite)) return false;
     if (Math.abs(x1 - x2) < 1){ var x = x1; return x > r.x0 + m && x < r.x1 - m && Math.max(y1, y2) > r.y0 + m && Math.min(y1, y2) < r.y1 - m; }
     if (Math.abs(y1 - y2) < 1){ var y = y1; return y > r.y0 + m && y < r.y1 - m && Math.max(x1, x2) > r.x0 + m && Math.min(x1, x2) < r.x1 - m; } return false; }); }

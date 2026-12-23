@@ -384,7 +384,7 @@
     var fi = s.fi || 0; if (!rd || !rd.ok || !(fi > 0)) return;
     var sn = arr(s.fl)[fi - 1] && arr(s.fl)[fi - 1].snap, tk = isObj(sn) ? arr(sn.tenken) : [];
     rd.below = { fi: fi - 1, stairs: tk.filter(function(o){ return isObj(o) && o.k === "stair" && typeof o.x === "number" && typeof o.y === "number"; }).map(function(o, i){
-      return { id: o.nid || ("s" + i), x: o.x, y: o.y, dir: o.dir || "n", raw: clone(o), kh: o.kh || ((sn.ch || s.ch || 2400) + (s.dosa || 240)) };
+      return { id: o.nid || ("s" + i), x: o.x, y: o.y, dir: o.dir || "n", raw: clone(o), kh: o.kh || kaidaka1208() };   /* CAD-1208：下の階の階段の高さ＝階の高さ（正本） */
     }) };
   }
 

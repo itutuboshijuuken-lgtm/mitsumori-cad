@@ -19,7 +19,7 @@ var B = null;   /* {o, bar, draft, q, pk:{kind, dir}} */
 
 function esc395(s){ return String(s == null ? "" : s).replace(/&/g, "&amp;").replace(/</g, "&lt;"); }
 function fd319(v){ try { if (typeof fmtD319 === "function") return fmtD319(v); } catch(e){} return fmt(v); }
-function H395(){ var o = B && B.o; return (o && o.kh) || ((typeof S !== "undefined" && S) ? (S.ch || 2400) + (S.dosa || 240) : 2640); }
+function H395(){ var o = B && B.o; return (o && o.kh) || ((typeof S !== "undefined" && S) ? kaidaka1208() : 2640); }   /* CAD-1208 */
 function T395(){ return Math.max(1, (typeof best200750 === "function" ? best200750(H395()) : Math.ceil(H395() / 190)) - 1); }   /* CAD-751：新しく置く階段の図面の段（踏み板）＝段数−1（段数は蹴上げ200に一番近い数） */
 function tot395(){ return (B ? B.draft : []).reduce(function(a, q){ return a + (q.t === "m" ? (q.kind || 0) : (q.n || 0)); }, 0); }
 function partLbl395(q){ return q.t === "s" ? "直" + q.n + "段" : (q.kind === 1 ? "踊り場" : (q.dir === "R" ? "右廻り" : "左廻り") + q.kind + "段"); }
@@ -73,8 +73,8 @@ function ensureDom395(){
   document.getElementById("stB395X").onclick = function(){ closeBuilder395(); };
   document.getElementById("stB395KH").onclick = function(){
     if (!B) return;
-    var o = B.o, aH = (S.ch || 2400) + (S.dosa || 240);
-    openPad({ title: "階段の階高", sub: "段数の計算に使います（自動は天井高＋胴差 ＝ " + fmt(aH) + "）", value: Math.round(o.kh || aH),
+    var o = B.o, aH = kaidaka1208();   /* CAD-1208 */
+    openPad({ title: "階段の階高", sub: "段数の計算に使います（自動は天井高＋ふところ＋胴差＋床40 ＝ " + fmt(aH) + "。矩計図と同じ）", value: Math.round(o.kh || aH),
       extra: [{ label: "自動に戻す", fn: function(){ try { if (typeof closePad === "function") closePad(); } catch(e){} if (o.kh){ pushUndo(); delete o.kh; save(); drawPlan(); } if (B) render395(); } }],
       done: function(v){ if (v){ pushUndo(); if (Math.round(v) === aH) delete o.kh; else o.kh = Math.round(v); save(); drawPlan(); } if (B) render395(); } });
   };

@@ -1,0 +1,484 @@
+// 網6　大工の決まり・骨組みのつながり（CAD-1208 Fable 12/23。設計 §6 網6）
+// 翔伍の決まり（小屋梁は1,820以内・母屋には束・柱は土台の上・ドアは部屋の中へ…）と、Opus の点検（12/23）の案を、網の目にした物。
+// 見るのは見回りの口の MIMAWARI.kozo()（図面集・見積と同じ骨組み）と MIMAWARI.hone()（立体の骨組みの部材）。
+// アプリの計算はなぞらない。「場所と長さ」だけを、かんたんな決まりで確かめる（作る側が間違えていても見つかる）。
+const AMI = "大工の決まり", AMI2 = "骨組み";
+const TOL = 60;          /* 同じ通り・同じ場所とみなすずれ（mm） */
+const ZT = 12;           /* 高さが「当たっている」とみなすずれ（mm）。床の厚み 36 と 40 の差があるため */
+const f0 = v => Math.round(v).toLocaleString("ja-JP");
+const r0 = v => Math.round(v);
+
+/* ---------- 形の道具 ---------- */
+const segD = (p, a, b) => { const dx = b[0] - a[0], dy = b[1] - a[1], L2 = dx * dx + dy * dy, u = L2 ? Math.max(0, Math.min(1, ((p[0] - a[0]) * dx + (p[1] - a[1]) * dy) / L2)) : 0; return Math.hypot(p[0] - a[0] - dx * u, p[1] - a[1] - dy * u); };
+const inPoly = (P, x, y) => { let c = false; for (let i = 0, j = P.length - 1; i < P.length; j = i++) { const a = P[i], b = P[j]; if ((a[1] > y) !== (b[1] > y) && x < (b[0] - a[0]) * (y - a[1]) / (b[1] - a[1]) + a[0]) c = !c; } return c; };
+const edgeD = (P, p) => { let m = Infinity; for (let i = 0; i < P.length; i++) m = Math.min(m, segD(p, P[i], P[(i + 1) % P.length])); return m; };
+const inOrOn = (P, p, tol = TOL) => inPoly(P, p[0], p[1]) || edgeD(P, p) <= tol;
+const ax2 = (ax, c, a, b) => ax === "x" ? [[a, c], [b, c]] : [[c, a], [c, b]];   /* KOZO の線：ax＝"x" は横の線（y＝c）、"y" は縦の線（x＝c） */
+const ptOn = (ax, c, t) => ax === "x" ? [t, c] : [c, t];
+/* 2本の線の交わる所（a→b の上の距離 t と、c→d の上の割合 s）。平行なら null */
+const cross = (a, b, c, d) => { const ux = b[0] - a[0], uy = b[1] - a[1], vx = d[0] - c[0], vy = d[1] - c[1], den = ux * vy - uy * vx; if (Math.abs(den) < 1e-6) return null; const t = ((c[0] - a[0]) * vy - (c[1] - a[1]) * vx) / den, s = ((c[0] - a[0]) * uy - (c[1] - a[1]) * ux) / den, L = Math.hypot(ux, uy); return { t: t * L, s, L, p: [a[0] + ux * t, a[1] + uy * t] }; };
+const where = p => `x${f0(p[0])}・y${f0(p[1])}`;
+const lineNm = (a, b) => Math.abs(a[1] - b[1]) < 2 ? `y${f0(a[1])} の通り（x${f0(Math.min(a[0], b[0]))}〜${f0(Math.max(a[0], b[0]))}）` : Math.abs(a[0] - b[0]) < 2 ? `x${f0(a[0])} の通り（y${f0(Math.min(a[1], b[1]))}〜${f0(Math.max(a[1], b[1]))}）` : `${where(a)}〜${where(b)}`;
+
+/* ---------- ページの中で集める ---------- */
+export async function atsume(h) {
+  return h.page.evaluate(async () => {
+    const o = { k: null, hn: null, err: "" };
+    try { o.k = MIMAWARI.kozo(); } catch (e) { o.err = "kozo：" + String((e && e.message) || e).slice(0, 120); }
+    try { if (o.k && o.k.zo) o.hn = await MIMAWARI.hone(); } catch (e) { o.err += " hone：" + String((e && e.message) || e).slice(0, 120); }
+    return o;
+  });
+}
+
+/* ---------- 階を切り替えて戻す（2階のある家）：骨組み・見積が変わらないか（CAD-1208） ----------
+   この画面で階を切り替えた後だけ、家の骨組みの画面・階ごとの見積で、梁と柱の大きさが変わっていた（KOZO が「一時の差し替え」を取り違える）。開き直すと直るので、見つけにくい型。
+   家を変える（切り替えると、開いた階の「古い形→新しい形」の直しが掛かる）ので、ほかの網が集め終わってから呼ぶ */
+export async function oufuku(h) {
+  return h.page.evaluate(async () => {
+    if (!(Array.isArray(S.fl) && S.fl.length > 1)) return null;
+    const o = { err: "", hone: [], mitsu: [], sa: 0 };
+    try {
+      const sigM = () => { const M = MIMAWARI.mitsumori(); return { mitsu: M.mitsu, rows: M.rows.filter(r => !r.chui).map(r => [r.koji, r.name, r.qty, r.spec].join("｜")) }; };
+      const sigH = async () => { const x = await MIMAWARI.hone(); const L = []; x.fl.forEach((f, i) => (f.mem || []).forEach(m => L.push([i + 1 + "階", m.p, m.g, m.a ? m.a.map(Math.round).join("・") + "→" + m.b.map(Math.round).join("・") : Math.round(m.x != null ? m.x : (m.x0 + m.x1) / 2) + "・" + Math.round(m.y != null ? m.y : (m.y0 + m.y1) / 2), Math.round(m.z0) + "〜" + Math.round(m.z1)].join(" ")))); return L; };
+      const M0 = sigM(), H0 = await sigH(), back = S.fi || 0, other = back === 0 ? 1 : 0, t0 = window.toast;
+      window.toast = function(){};
+      try { flSwitch(other); await new Promise(r => setTimeout(r, 300)); flSwitch(back); await new Promise(r => setTimeout(r, 300)); } finally { window.toast = t0; }
+      const M1 = sigM(), H1 = await sigH();
+      const h0 = new Set(H0), h1 = new Set(H1); o.hone = H0.filter(x => !h1.has(x)).map(x => "消えた " + x).concat(H1.filter(x => !h0.has(x)).map(x => "増えた " + x)); o.honeN = o.hone.length; o.hone = o.hone.slice(0, 3);
+      o.ato = M1;   /* 戻した後の見積。開いてすぐの見積（網2が最初に集めた物）と、見方の側で比べる（途中の網が先に「直し」を掛けていても見つかる様に） */
+    } catch (e) { o.err = String((e && e.message) || e).slice(0, 140); }
+    return o;
+  });
+}
+export function oufukuMikata(o, it, K, a) {
+  if (!o) return; const f = it.key, ie = it.name;
+  if (o.err) { K.add(AMI2, "kiroku", "Mk|err|" + f, "階を切り替えて戻す試しが動かない：" + o.err, ie); return; }
+  if (o.honeN) K.add(AMI2, "shiraseru", "Mk|hone|" + f, `階を切り替えて戻すと、立体の骨組みが変わる：${o.honeN}本（例：${o.hone.join("／")}）`, ie, "Mk|hone");
+  const M0 = a && a.M1; if (!M0 || M0.err || !o.ato) return;
+  const rows0 = M0.rows.filter(r => !r.chui).map(r => [r.koji, r.name, r.qty, r.spec].join("｜")), r1 = new Set(o.ato.rows), kieta = rows0.filter(x => !r1.has(x)), sa = Math.round((o.ato.mitsu || 0) - (M0.mitsu || 0));
+  if (kieta.length || Math.abs(sa) >= 1) K.add(AMI, "shiraseru", "Mk|mitsu|" + f, `階を切り替えて戻すと、開いてすぐの見積と変わる：${kieta.length}行・合計 ${sa >= 0 ? "+" : ""}${sa.toLocaleString("ja-JP")}円（例：${kieta.slice(0, 3).map(x => x.split("｜").slice(1, 4).join("｜").slice(0, 70)).join("／")}）`, ie, "Mk|mitsu");
+}
+
+/* ---------- 見方 ---------- */
+/* a＝見積と注意（02_suuji の atsume）、d＝上の atsume。opt.kiroku＝全部「記録だけ」で出す（くじの家：新しい形の家で空振りが無いのを確かめるまで。設計 §2-5） */
+export function mikata(d, a, it, K, opt) {
+  if (!d || !d.k) { if (d && d.err) K.add(AMI, "kiroku", "D0|" + it.key, "骨組みが読めない：" + d.err, it.name); return; }
+  const k = d.k, ie = it.name, f = it.key, out = [];
+  const add = (ami, kyu, id, t, grp) => out.push({ ami, kyu, id, t, grp });
+  try { doors(k, add); } catch (e) { add(AMI, "kiroku", "Dx|doors", "ドアの向きの網が動かない：" + String(e.message).slice(0, 80)); }
+  if (k.zo) {
+    for (const [nm, fn] of [["takasa", takasa], ["koya", koya], ["hashira", hashira], ["yuka", yuka], ["kiso", kiso], ["nagasa", nagasa], ["mitsu", mitsu], ["kamiZu", kamiZu]]) {
+      try { fn(k, add, a); } catch (e) { add(AMI, "kiroku", "Dx|" + nm, `網の目（${nm}）が動かない：` + String(e.message).slice(0, 100)); }
+    }
+    if (d.hn && !d.hn.err) { try { tsunagari(k, d.hn, add); } catch (e) { add(AMI2, "kiroku", "Hx", "骨組みのつながりの網が動かない：" + String(e.message).slice(0, 100)); } }
+    else if (d.hn && d.hn.err) add(AMI2, "kiroku", "Hx|err", "立体の骨組みが読めない：" + d.hn.err);
+  }
+  /* 同じ網の目で何か所も出た時は、1行にまとめる（例を2つ） */
+  const G = new Map();
+  out.forEach(o => { const g = G.get(o.id) || { o, n: 0, rei: [] }; g.n++; if (g.rei.length < 2) g.rei.push(o.t); G.set(o.id, g); });
+  for (const [id, g] of G) K.add(g.o.ami, opt && opt.kiroku ? "kiroku" : g.o.kyu, id + "|" + f, g.n > 1 ? `${g.rei[0]}　ほか ${g.n - 1}か所（例：${g.rei[1]}）` : g.rei[0], ie, g.o.grp || "");
+  return out;
+}
+
+/* ===== D18　階の高さ（1FL〜2FL）が、使っている所どうしで同じか（Opus 12/23 の1） ===== */
+function takasa(k, add) {
+  const T = k.takasa; if (!T || !(T.sei > 0)) return;
+  const sei = T.sei, bad = [];
+  const cmp = (nm, v) => { if (v == null) return; if (Math.abs(v - sei) > 1.5) bad.push(`${nm} ${f0(v)}`); };
+  cmp("立面図", T.ritsumen);
+  if (T.fn != null) cmp("正本の関数", T.fn);
+  if (Array.isArray(T.hone) && T.hone.length > 1) cmp("家の骨組みの画面", T.hone[1]);
+  cmp("歩く立体", T.rittai); cmp("外の工事", T.soto);
+  (k.fl[0].kaidan || []).forEach(s => { if (s.kh > 0 || !(s.n > 0)) return; cmp("階段の段数（" + s.n + "段）", s.n * s.riser); });
+  const hand = (k.fl[0].kaidan || []).some(s => s.kh > 0);
+  if (!hand) (T.kaidanZu || []).slice(0, 1).forEach(p => cmp("階段の図", p.H));
+  if (T.toshi != null && k.roof && Math.abs(T.toshi - (k.roof.Lc + (k.set.dosa || 240) + k.roof.Lc2)) > 1.5) bad.push(`通し柱 ${f0(T.toshi)}`);
+  if (bad.length) add(AMI, "shiraseru", "D18", `階の高さ（1階の床〜2階の床）が場所でちがう：矩計図・柱は ${f0(sei)} なのに、${bad.join("／")}`, "D18");
+}
+
+/* ===== 小屋組（翔伍 12/08・12/18、Opus 12/23 の3・4） ===== */
+function koya(k, add) {
+  const C = k.koya985, Y = k.yane; if (!C || !C.ok || !Y) return;
+  const P = Y.P || (k.fl[k.fl.length - 1] || {}).soto || [];
+  if (P.length < 3) return;
+  const beams = (C.beams || []).concat(C.tobi || []), tori = C.tori || [], tobiSet = new Set(C.tobi || []);
+  const ukeAt = p => beams.some(b => segD(p, b.a, b.b) <= TOL) || edgeD(P, p) <= TOL || tori.some(t => segD(p, t[0], t[1]) <= TOL);
+  const moyaP = +C.moyaP || 910;
+  /* D4 母屋・棟木が、家の中か壁の線の上にあるか（屋根の出の先に浮いていないか） */
+  const soto = [];
+  (C.mem || []).forEach(m => {
+    const mid = [(m.a[0] + m.b[0]) / 2, (m.a[1] + m.b[1]) / 2];
+    /* 線の上の点を 455 ごとに見て、家の中・壁の上の点が1つも無ければ「外」 */
+    const L = Math.hypot(m.b[0] - m.a[0], m.b[1] - m.a[1]); let naka = 0, n = 0;
+    for (let t = 0; t <= L; t += 455) { const p = [m.a[0] + (m.b[0] - m.a[0]) * t / L, m.a[1] + (m.b[1] - m.a[1]) * t / L]; n++; if (inOrOn(P, p)) naka++; }
+    m._naka = naka > 0;
+    if (!naka) { soto.push(m); add(AMI, "shiraseru", "D4", `${m.top ? "棟木" : "母屋"}が壁の外に浮いている：${lineNm(m.a, m.b)}（いちばん近い壁から ${f0(edgeD(P, mid))}。束も立たない）`, "D4"); }
+  });
+  /* D5 片流れの高い側の壁（水上）・棟の線の上に、垂木を受ける材（母屋・棟木）があるか。翔伍 12/18「矢切でも棟の母屋を忘れない」 */
+  (Y.lines || []).forEach(l => {
+    if (l.k !== "mizu" && l.k !== "mune") return;
+    const a = [l.a[0], l.a[1]], b = [l.b[0], l.b[1]], L = Math.hypot(b[0] - a[0], b[1] - a[1]); if (L < 300) return;
+    let target = [a, b];
+    if (l.k === "mizu") {   /* 水上の線は屋根の出の先。その下（内側）のいちばん近い平行な壁の線を探す */
+      let best = null;
+      for (let i = 0; i < P.length; i++) { const p = P[i], q = P[(i + 1) % P.length], el = Math.hypot(q[0] - p[0], q[1] - p[1]); if (el < 300) continue;
+        const cr = Math.abs((b[0] - a[0]) * (q[1] - p[1]) - (b[1] - a[1]) * (q[0] - p[0])) / (L * el); if (cr > 0.02) continue;
+        const dd = segD([(p[0] + q[0]) / 2, (p[1] + q[1]) / 2], a, b); if (dd > 1500) continue;
+        /* 線に沿った重なり */
+        const ux = (b[0] - a[0]) / L, uy = (b[1] - a[1]) / L, s0 = (p[0] - a[0]) * ux + (p[1] - a[1]) * uy, s1 = (q[0] - a[0]) * ux + (q[1] - a[1]) * uy, ov = Math.min(L, Math.max(s0, s1)) - Math.max(0, Math.min(s0, s1));
+        if (ov < 300) continue; if (!best || dd < best.dd) best = { dd, p, q }; }
+      if (!best) return; target = [best.p, best.q];
+    }
+    const [p, q] = target, el = Math.hypot(q[0] - p[0], q[1] - p[1]); let cov = 0, n = 0;
+    for (let t = 227.5; t < el; t += 455) { const pt = [p[0] + (q[0] - p[0]) * t / el, p[1] + (q[1] - p[1]) * t / el]; n++; if ((C.mem || []).some(m => segD(pt, m.a, m.b) <= TOL)) cov++; }
+    if (n && cov < n * 0.8) add(AMI, "shiraseru", "D5", `${l.k === "mizu" ? "片流れの高い側の壁" : "棟"}の上に、垂木を受ける材（${l.k === "mizu" ? "母屋" : "棟木"}）が無い：${lineNm(p, q)}`, "D5");
+  });
+  /* D1・D2 母屋ごと：受け（小屋梁・飛び梁・壁）と受けの間が 1,820 以内か。小屋梁と交わる所ぜんぶに束があるか。束が1本も無い母屋は無いか */
+  (C.mem || []).forEach(m => {
+    if (m._naka === false) return;
+    const L = Math.hypot(m.b[0] - m.a[0], m.b[1] - m.a[1]); if (L < 300) return;
+    const ux = (m.b[0] - m.a[0]) / L, uy = (m.b[1] - m.a[1]) / L, at = t => [m.a[0] + ux * t, m.a[1] + uy * t];
+    /* 家の中にある区間 */
+    const ts = [0, L]; for (let i = 0; i < P.length; i++) { const c = cross(m.a, m.b, P[i], P[(i + 1) % P.length]); if (c && c.t > 0 && c.t < L && c.s >= -1e-6 && c.s <= 1 + 1e-6) ts.push(c.t); }
+    ts.sort((x, y) => x - y); const iv = [];
+    for (let i = 0; i + 1 < ts.length; i++) { const mid = at((ts[i] + ts[i + 1]) / 2); if (ts[i + 1] - ts[i] > 1 && inOrOn(P, mid, 2)) { const last = iv[iv.length - 1]; if (last && ts[i] <= last[1] + 1) last[1] = ts[i + 1]; else iv.push([ts[i], ts[i + 1]]); } }
+    const tk = (C.tsuka || []).filter(t => segD([t.x, t.y], m.a, m.b) <= 30).map(t => (t.x - m.a[0]) * ux + (t.y - m.a[1]) * uy).sort((x, y) => x - y);
+    if (!tk.length && iv.length) add(AMI, "shiraseru", "D2n", `${m.top ? "棟木" : "母屋"}に束が1本も無い：${lineNm(m.a, m.b)}`, "D2n");
+    iv.forEach(v => {
+      if (v[1] - v[0] < 300) return;
+      /* 受け：区間の両端（壁の上）＋小屋梁・飛び梁と交わる所 */
+      const uk = [v[0], v[1]], bx = [];
+      /* 束が要る所（bx）は「小屋梁」と交わる所だけ。飛び梁は、決まった束を受けるための短い梁なので、受け（uk）には数えるが「交わる所ぜんぶに束」は求めない
+         （寄棟の総2階：母屋の通りに、棟木の束を受ける飛び梁の端が当たる所。束の間は 1,820 以内で足りている） */
+      beams.forEach(b => { const c = cross(m.a, m.b, b.a, b.b); if (c && c.t > v[0] - 1 && c.t < v[1] + 1 && c.s > -0.02 && c.s < 1.02) { uk.push(c.t); if (!tobiSet.has(b)) bx.push(c.t); } });
+      uk.sort((x, y) => x - y);
+      for (let i = 0; i + 1 < uk.length; i++) if (uk[i + 1] - uk[i] > 1820 + 5) {
+        /* 間に束があれば（飛び梁で受けている等）よい */
+        const mids = tk.filter(t => t > uk[i] + 30 && t < uk[i + 1] - 30); let prev = uk[i], ok = true; mids.concat([uk[i + 1]]).forEach(t => { if (t - prev > 1820 + 5) ok = false; prev = t; });
+        if (!ok) add(AMI, "shiraseru", "D1", `母屋の受けの間が 1,820 を超える（棟上げで母屋・束を組めない）：${lineNm(at(uk[i]), at(uk[i + 1]))}＝${f0(uk[i + 1] - uk[i])}`, "D1");
+      }
+      bx.forEach(t => { if (!tk.some(s => Math.abs(s - t) <= TOL)) add(AMI, "shiraseru", "D2", `母屋と小屋梁が交わる所に束が無い：${where(at(t))}`, "D2"); });
+      /* 束と束の間 */
+      const inb = tk.filter(t => t >= v[0] - 30 && t <= v[1] + 30);
+      for (let i = 0; i + 1 < inb.length; i++) if (inb[i + 1] - inb[i] > 1820 + 5) add(AMI, "shiraseru", "D2w", `母屋の束と束の間が 1,820 を超える：${lineNm(at(inb[i]), at(inb[i + 1]))}＝${f0(inb[i + 1] - inb[i])}`, "D2w");
+    });
+  });
+  /* D3 束の下に受け（小屋梁・飛び梁・壁の桁・屋根を受ける通り）があるか */
+  (C.tsuka || []).forEach(t => { if (!ukeAt([t.x, t.y])) add(AMI, "shiraseru", "D3", `小屋束の下に受ける材が無い（浮いた束）：${where([t.x, t.y])}`, "D3"); });
+  /* D6 母屋の間隔（水平）が 910 を超えない：同じ面で、となりの母屋まで */
+  const byF = new Map(); (C.mem || []).forEach(m => { if (m._naka === false) return; const kk = m.top ? "top" : String(m.f); if (!byF.has(kk)) byF.set(kk, []); byF.get(kk).push(m); });
+  (Y.faces || []).forEach((fc, fi) => {
+    const L = (byF.get(String(fi)) || []).slice(), up = [-fc.n[0], -fc.n[1]], vOf = m => up[0] * (m.a[0] + m.b[0]) / 2 + up[1] * (m.a[1] + m.b[1]) / 2;
+    const vs = L.map(vOf).concat((byF.get("top") || []).filter(m => { const mid = [(m.a[0] + m.b[0]) / 2, (m.a[1] + m.b[1]) / 2]; return inOrOn(fc.poly.map(p => [p[0], p[1]]), mid, 400); }).map(vOf)).concat([fc.c]).sort((x, y) => x - y);
+    for (let i = 0; i + 1 < vs.length; i++) if (vs[i + 1] - vs[i] > moyaP + 5) add(AMI, "shiraseru", "D6", `母屋の間隔（水平）が ${f0(moyaP)} を超える：${f0(vs[i + 1] - vs[i])}（軒の桁から ${f0(vs[i] - fc.c)} の所）`, "D6");
+  });
+  /* D15 束の長さ（見積と同じ長さ）が 0 以下の母屋が無いか（ゆるい勾配で母屋が小屋梁に当たる。Opus 12/23 の4） */
+  const neg = ((k.roof && k.roof.ms) || []).filter(m => !(m.L > 0));
+  if (neg.length) add(AMI, "shiraseru", "D15", `束の長さが 0 以下になる母屋が ${neg.length} 通り（勾配がゆるく、母屋が小屋梁に当たる：${neg.map(m => f0(m.L)).join("・")}）。見積の束にも入っていない`, "D15");
+}
+
+/* ===== 柱（翔伍 11/28「柱を大引に立てるのは…土台の上でないと」・施行令42条） ===== */
+function hashira(k, add) {
+  const Q = k.kiso, B = k.build; if (!Q || !Q.ok) return;
+  const base = (Q.perim || []).concat(Q.rises || []).map(r => ax2(r.ax, r.c, r.a, r.b));
+  const onBase = p => base.some(s => segD(p, s[0], s[1]) <= 40);
+  const dodai = (Q.dodai || []).map(r => ax2(r.ax, r.c, r.a, r.b)), obiki = (Q.obiki || []).map(r => ax2(r.ax, r.c, r.a, r.b));
+  const light = new Set((Q.lightCols || []).map(c => r0(c.x) + "," + r0(c.y)));
+  (Q.p1 || []).forEach(c => {
+    const p = [c.x, c.y], isL = c.bear === false || light.has(r0(c.x) + "," + r0(c.y));
+    if (!isL) {
+      /* D7 重さを受ける柱：基礎の立ち上がりの線の上。人通口の上ではない */
+      if (!onBase(p)) add(AMI, "shiraseru", "D7", `重さを受ける1階の柱が、基礎の立ち上がりの上に無い：${where(p)}（柱は土台＋基礎の上。大引の上はだめ）`, "D7");
+      (Q.jin || []).forEach(j => { const jp = ptOn(j.ax, j.c, j.t), along = j.ax === "x" ? Math.abs(p[0] - jp[0]) : Math.abs(p[1] - jp[1]), off = j.ax === "x" ? Math.abs(p[1] - jp[1]) : Math.abs(p[0] - jp[0]); if (off <= 40 && along < (j.w || 600) / 2 - 1) add(AMI, "shiraseru", "D7j", `人通口の真上に、重さを受ける柱がある：${where(p)}`, "D7j"); });
+    } else if (!dodai.concat(obiki).some(s => segD(p, s[0], s[1]) <= 40)) add(AMI, "shiraseru", "D8", `1階の柱の下に、土台も大引も無い：${where(p)}`, "D8");
+  });
+  if (!B || !B.ok || !B.two) return;
+  /* D9 2階の柱の下：1階の柱か、梁（胴差・床梁・小梁・戸袋の上の梁） */
+  const segs = [];
+  (B.lines || []).forEach(L => (L.pcs || []).forEach(pc => segs.push(ax2(L.ax, L.c, pc.a, pc.b))));
+  (B.joists || []).forEach(j => segs.push(ax2(j.ax, j.c, j.a, j.b)));
+  (B.obeam || []).forEach(o => { if (o.ax != null && o.bx != null) segs.push([[o.ax, o.ay], [o.bx, o.by]]); });
+  const kos = (B.ko || []).map(j => ax2(j.ax, j.c, j.a, j.b));   /* 小つなぎ（剛床の合板の受け 105角）：重さを受けない柱（ふかし壁など）だけ、ここに立ってよい */
+  (B.p2 || []).forEach(c => { const p = [c.x, c.y];
+    if ((B.p1 || []).some(q => Math.hypot(q.x - c.x, q.y - c.y) <= 40)) return;
+    if (segs.some(s => segD(p, s[0], s[1]) <= TOL)) return;
+    if (!(c.N > 0.05) && kos.some(s => segD(p, s[0], s[1]) <= TOL)) return;
+    add(AMI, "shiraseru", "D9", `2階の柱の真下に、1階の柱も梁も無い：${where(p)}${c.N > 0.05 ? "（重さ " + c.N + "kN を受ける柱）" : ""}`, "D9"); });
+  /* D10 2階の壁の下に、梁か1階の壁があるか（455 ごとに見る） */
+  const f2 = k.fl[1]; if (!f2) return;
+  const w1 = (k.fl[0].runs || []).filter(r => r.wf !== "open" && !r.op).map(r => [r.a, r.b]);
+  (f2.runs || []).forEach(r => { if (r.wf === "open" || r.wf === "fuka" || r.op) return;   /* ふかし壁（下地だけの壁）は、床の上に立てるので見ない */ const L = r.L; let ng = 0, at = null;
+    for (let t = 227.5; t < L; t += 455) { const p = [r.a[0] + (r.b[0] - r.a[0]) * t / L, r.a[1] + (r.b[1] - r.a[1]) * t / L]; if (!segs.some(s => segD(p, s[0], s[1]) <= TOL) && !w1.some(s => segD(p, s[0], s[1]) <= TOL)) { ng++; at = at || p; } }
+    if (ng) add(AMI, "shiraseru", "D10", `2階の壁の下に梁が無い所がある：${lineNm(r.a, r.b)} のうち ${where(at)} あたり（${ng}か所）`, "D10"); });
+}
+
+/* ===== 1階の床組（翔伍：大引@910・束@910・大引は4m以内） ===== */
+function yuka(k, add) {
+  const Q = k.kiso; if (!Q || !Q.ok) return;
+  const tsuka = (Q.tsuka || []).map(t => [t.x, t.y]);
+  (Q.obiki || []).forEach(o => {
+    const s = ax2(o.ax, o.c, o.a, o.b), L = o.b - o.a;
+    if (L > 4000 + 1) add(AMI, "shiraseru", "D11L", `大引が 4m を超える：${lineNm(s[0], s[1])}＝${f0(L)}`, "D11L");
+    /* 束：両端（土台・基礎の上）と束の間が 910 以内 */
+    const ts = tsuka.filter(p => segD(p, s[0], s[1]) <= 40).map(p => o.ax === "x" ? p[0] : p[1]).concat([o.a, o.b]).sort((x, y) => x - y);
+    for (let i = 0; i + 1 < ts.length; i++) if (ts[i + 1] - ts[i] > 910 + 5) add(AMI, "shiraseru", "D11t", `大引の束の間が 910 を超える：${lineNm(ptOn(o.ax, o.c, ts[i]), ptOn(o.ax, o.c, ts[i + 1]))}＝${f0(ts[i + 1] - ts[i])}`, "D11t");
+  });
+  /* 大引の間隔：床のますごと（大引と直交の向きに、ますの縁と大引を並べて 910 以内） */
+  (Q.cells || []).forEach(c => {
+    if (c.kind !== "floor" || !c.rect) return;
+    const ins = (Q.obiki || []).filter(o => { const m = ptOn(o.ax, o.c, (o.a + o.b) / 2); return m[0] > c.x0 - 2 && m[0] < c.x1 + 2 && m[1] > c.y0 - 2 && m[1] < c.y1 + 2; });
+    if (!ins.length) { if (Math.min(c.w, c.h) > 910 + 5) add(AMI, "shiraseru", "D11n", `床のますに大引が無い：${f0(c.w)}×${f0(c.h)}（x${f0(c.x0)}・y${f0(c.y0)} から）`, "D11n"); return; }
+    const ax = ins[0].ax, lo = ax === "x" ? c.y0 : c.x0, hi = ax === "x" ? c.y1 : c.x1, cs = ins.filter(o => o.ax === ax).map(o => o.c).concat([lo, hi]).sort((x, y) => x - y);
+    for (let i = 0; i + 1 < cs.length; i++) if (cs[i + 1] - cs[i] > 910 + 5) add(AMI, "shiraseru", "D11p", `大引の間隔が 910 を超える：${f0(cs[i + 1] - cs[i])}（ます x${f0(c.x0)}・y${f0(c.y0)}）`, "D11p");
+  });
+}
+
+/* ===== 基礎・土台・アンカー・人通口・点検口 ===== */
+function kiso(k, add, a) {
+  const Q = k.kiso; if (!Q || !Q.ok) return;
+  const cols = (Q.p1 || []).map(c => [c.x, c.y]), anc = (Q.anchors || []).map(c => [c.x, c.y]);
+  (Q.dodai || []).forEach(d => {
+    const on = p => { const s = ax2(d.ax, d.c, d.a, d.b); return segD(p, s[0], s[1]) <= 3; }, tOf = p => d.ax === "x" ? p[0] : p[1];
+    const ct = cols.filter(on).map(tOf), at = anc.filter(on).map(tOf).sort((x, y) => x - y);
+    /* D12 継ぎ目は柱の真下を避ける（翔伍 12/08）。継ぎ目の近く（上木の端）にアンカー */
+    (d.js || []).forEach(t => {
+      const near = ct.filter(c => Math.abs(c - t) < 150);
+      if (near.length) add(AMI, "shiraseru", "D12", `土台の継ぎ目が柱の真下に近い：${where(ptOn(d.ax, d.c, t))}（柱から ${f0(Math.abs(near[0] - t))}）`, "D12");
+      if (!at.some(x => Math.abs(x - t) <= 400)) add(AMI, "shiraseru", "D12a", `土台の継ぎ目の近く（上木の端）にアンカーが無い：${where(ptOn(d.ax, d.c, t))}`, "D12a");
+    });
+    /* D13 アンカー：土台の端から 300 以内に1本、間は 2,700 以内 */
+    const L = d.b - d.a; if (L < 600) return;
+    if (!at.length) { add(AMI, "shiraseru", "D13n", `土台にアンカーが1本も無い：${lineNm(...ax2(d.ax, d.c, d.a, d.b))}`, "D13n"); return; }
+    if (at[0] - d.a > 300 + 5 || d.b - at[at.length - 1] > 300 + 5) add(AMI, "kiroku", "D13e", `土台の端から 300 以内にアンカーが無い：${lineNm(...ax2(d.ax, d.c, d.a, d.b))}（端から ${f0(Math.max(at[0] - d.a, d.b - at[at.length - 1]))}）`, "D13e");
+    for (let i = 0; i + 1 < at.length; i++) if (at[i + 1] - at[i] > 2700 + 5) add(AMI, "shiraseru", "D13", `アンカーの間が 2.7m を超える：${lineNm(ptOn(d.ax, d.c, at[i]), ptOn(d.ax, d.c, at[i + 1]))}＝${f0(at[i + 1] - at[i])}`, "D13");
+  });
+  /* D14 人通口：耐力壁の下に開けない */
+  (Q.jin || []).forEach(j => { const w = (j.w || 600) / 2;
+    (Q.tw || []).forEach(t => { if (t.ax !== j.ax || Math.abs(t.c - j.c) > 3 || !t.kind || t.kind === "none") return; if (Math.min(t.b, j.t + w) - Math.max(t.a, j.t - w) > 5) add(AMI, "shiraseru", "D14", `耐力壁の下に人通口がある：${where(ptOn(j.ax, j.c, j.t))}`, "D14"); }); });
+  /* D14g 床下：点検口のあるますから、人通口で全部のますへ行けるか（行けないますは、アプリが注意を出しているか） */
+  const cells = (Q.cells || []).filter(c => c.kind === "floor"), id = c => c.id;
+  if (cells.length && Q.hatch && Q.hatch.cell != null) {
+    const adj = new Map(); cells.forEach(c => adj.set(id(c), new Set()));
+    (Q.jin || []).forEach(j => { if (adj.has(j.A) && adj.has(j.B)) { adj.get(j.A).add(j.B); adj.get(j.B).add(j.A); } });
+    const seen = new Set([Q.hatch.cell]), st = [Q.hatch.cell]; while (st.length) { const c = st.pop(); (adj.get(c) || []).forEach(n => { if (!seen.has(n)) { seen.add(n); st.push(n); } }); }
+    const ng = cells.filter(c => !seen.has(id(c)));
+    const chui = ((a && a.C) || []).map(x => x.t).join("\n") + "\n" + (k.checks || []).map(x => x.t).join("\n");
+    if (ng.length && !/人通口でつながらない/.test(chui)) add(AMI, "shiraseru", "D14g", `床下で、点検口から行けないますが ${ng.length} つあるのに、注意が出ていない`, "D14g");
+  }
+  /* D15h 床下点検口は洗面所（あれば）。翔伍 11/28「大体洗面所」＝記録だけ */
+  const senmen = (k.fl[0].heya || []).filter(r => /洗面|脱衣/.test(r.name) && r.poly);
+  if (senmen.length && Q.hatch && Q.hatch.x != null && !senmen.some(r => inPoly(r.poly, Q.hatch.x, Q.hatch.y))) {
+    const inn = (k.fl[0].heya || []).find(r => r.poly && inPoly(r.poly, Q.hatch.x, Q.hatch.y));
+    add(AMI, "kiroku", "D15h", `床下点検口が洗面所でなく「${inn ? inn.name : "?"}」にある（翔伍：大体洗面所）`, "D15h");
+  }
+}
+
+/* ===== D16　4mを超える材（運べるのは4mまで。例外：途中で継げない小屋梁の1本物・通し柱） ===== */
+function nagasa(k, add) {
+  const B = k.build, Q = k.kiso, Y = k.koya, over = (nm, L, s) => add(AMI, "shiraseru", "D16|" + nm, `4m を超える材：${nm} ${f0(L)}（${s}）`, "D16|" + nm);
+  if (B && B.ok) {
+    (B.lines || []).forEach(L => (L.pcs || []).forEach(p => { const len = (p.len != null ? p.len : p.b - p.a) + (p.j ? 150 : 0); if (len > 4000 + 1) over(p.role === "dosa" ? "胴差" : "2階床梁", len, lineNm(...ax2(L.ax, L.c, p.a, p.b))); }));
+    (B.joists || []).forEach(j => { if (j.len > 4000 + 1) over("2階の小梁", j.len, lineNm(...ax2(j.ax, j.c, j.a, j.b))); });
+  }
+  if (Q && Q.ok) (Q.dodai || []).forEach(d => { const ts = [d.a].concat((d.js || []).slice().sort((x, y) => x - y), [d.b]); for (let i = 0; i + 1 < ts.length; i++) { const len = ts[i + 1] - ts[i] + (i > 0 ? 150 : 0); if (len > 4000 + 1) over("土台", len, lineNm(ptOn(d.ax, d.c, ts[i]), ptOn(d.ax, d.c, ts[i + 1]))); } });
+  /* 桁・母屋：継ぎ目で分けた長さ */
+  const top = k.fl[k.fl.length - 1];
+  if (top && top.ketaJ) (top.runs || []).forEach((r, i) => { if (r.kind !== "e") return; const js = (top.ketaJ[i] || top.ketaJ[String(i)] || []).slice().sort((x, y) => x - y), ts = [-52.5].concat(js, [r.L + 52.5]); for (let j = 0; j + 1 < ts.length; j++) { const len = ts[j + 1] - ts[j] + (j > 0 ? 150 : 0); if (len > 4000 + 1) over("桁", len, lineNm(r.a, r.b)); } });
+  const C = k.koya985; if (C && C.ok && C.mj) (C.mem || []).forEach((m, i) => { const L = Math.hypot(m.b[0] - m.a[0], m.b[1] - m.a[1]), ts = [0].concat((C.mj[i] || []).slice().sort((x, y) => x - y), [L]); for (let j = 0; j + 1 < ts.length; j++) { const len = ts[j + 1] - ts[j] + (j > 0 ? 150 : 0); if (len > 4000 + 1) over(m.top ? "棟木" : "母屋", len, lineNm(m.a, m.b)); } });
+  /* 小屋梁：1スパンが 3,700 を超えたら「1本物（6m材）」の注意が出ているか */
+  if (Y && Y.ok) { const long = []; (Y.beams || []).forEach(b => (b.spans || []).forEach(s => { if (s.L > 3700 + 1) long.push(s.L); })); if (long.length && !(Y.warn || []).some(w => /1本物|6m/.test(w.t))) add(AMI, "shiraseru", "D16|小屋梁", `小屋梁の1スパンが ${f0(Math.max(...long))}（4m材に入らない）のに、1本物（6m材）の注意が出ていない`, "D16|小屋梁"); }
+}
+
+/* ===== D19　見積の字の決まり（翔伍の標準） ===== */
+function mitsu(k, add, a) {
+  const M = a && a.M1; if (!M || M.err) return;
+  const R = M.rows.filter(r => !r.chui), has = re => R.some(r => re.test(r.name)), rows = re => R.filter(r => re.test(r.name));
+  /* 垂木の留めはタルキック。ひねり金物は使わない（翔伍 12/08） */
+  if (has(/ひねり金物/)) add(AMI, "shiraseru", "D19h", "見積に「ひねり金物」がある（翔伍の決まり：垂木の留めはタルキック）", "D19h");
+  if (has(/^垂木/) && !has(/タルキック/)) add(AMI, "shiraseru", "D19t", "垂木があるのに「タルキック」の行が無い", "D19t");
+  /* 振れ止め・桁行筋交いは 15×90 の貫（翔伍 12/08） */
+  rows(/振れ止め|桁行筋交い/).forEach(r => { if (!/15×90/.test(r.spec)) add(AMI, "shiraseru", "D19n", `${r.name}：15×90 の貫になっていない（${r.spec.slice(0, 30)}）`, "D19n"); });
+  /* 土台・大引は 105角が基本（翔伍 12/16） */
+  rows(/^(土台|大引)[ 　]/).forEach(r => { if (!/105角|105×105/.test(r.spec)) add(AMI, "kiroku", "D19d", `${r.name}：105角でない（${r.spec.slice(0, 30)}）`, "D19d"); });
+  /* 通し柱の長さ＝1階の柱＋胴差＋2階の柱 */
+  if (k.takasa && k.takasa.toshi) rows(/^通し柱/).forEach(r => { const m = r.spec.match(/長さ([\d,]+)/); if (m && Math.abs(+m[1].replace(/,/g, "") - k.takasa.toshi) > 1.5) add(AMI, "shiraseru", "D19c", `通し柱の長さが高さの決まりと合わない：見積 ${m[1]}・決まり ${f0(k.takasa.toshi)}`, "D19c"); });
+  /* 小屋束の本数：立体・小屋伏図（KOYA985）の束のうち、長さのある物と同じか（片流れ・切妻は見積が別の数え方なので見張る） */
+  const C = k.koya985;
+  if (C && C.ok) rows(/^小屋束/).forEach(r => { const m = r.spec.match(/・(\d+)本を/); if (!m) return; const n = +m[1], n985 = (C.tsuka || []).filter(t => t.L > 0).length; if (n985 && n !== n985) add(AMI, "kiroku", "D19k", `小屋束の本数が、見積 ${n}本・小屋伏図と立体 ${n985}本（長さのある束）でちがう`, "D19k"); });
+  /* 内部の桁・小屋梁の受け：屋根を受ける通り（KOZO.koya）の大きさと同じ字か */
+}
+
+/* ===== D17　ドアの向き（翔伍：開き戸は部屋の中へ。廊下側は危ない。トイレ・狭い部屋は外開き。吊元は壁のある方） ===== */
+const PASS = /廊下|ホール|階段|玄関|ポーチ|吹抜|吹き抜け|通路/, TOI = /トイレ|便所|WC|ＷＣ/;
+function doors(k, add) {
+  (k.fl || []).forEach(F => {
+    if (!F) return;
+    const rooms = (F.heya || []).filter(r => r.poly && r.poly.length >= 3), walls = (F.runs || []).filter(r => r.wf !== "open").map(r => [r.a, r.b]);
+    const roomAt = p => { let best = null; rooms.forEach(r => { if (inPoly(r.poly, p[0], p[1]) && (!best || r.area < best.area)) best = r; }); return best; };
+    (F.tobira || []).forEach(d => {
+      if (d.cat !== "室内ドア" || /引|折れ|折戸|開口|ふすま|襖/.test(d.name) || /^(keep|remove)$/.test(d.st)) return;
+      const L = Math.hypot(d.b[0] - d.a[0], d.b[1] - d.a[1]); if (!(L > 0)) return;
+      const ux = (d.b[0] - d.a[0]) / L, uy = (d.b[1] - d.a[1]) / L, nv = [-uy, ux], u0 = d.pos, u1 = d.pos + d.w, um = (u0 + u1) / 2, mid = [d.a[0] + ux * um, d.a[1] + uy * um];
+      const rA = roomAt([mid[0] + nv[0] * 300, mid[1] + nv[1] * 300]), rB = roomAt([mid[0] - nv[0] * 300, mid[1] - nv[1] * 300]);
+      if (!rA || !rB) return;   /* 外壁のドア・部屋の分からない所は見ない */
+      const depth = (r, dir) => { let m = 0; r.poly.forEach(p => { const v = (p[0] - mid[0]) * dir[0] + (p[1] - mid[1]) * dir[1]; if (v > m) m = v; }); return m; };
+      const cls = (r, dir) => TOI.test(r.name) ? "toi" : depth(r, dir) < d.w + 100 ? "semai" : PASS.test(r.name) ? "pass" : "heya";
+      const cA = cls(rA, nv), cB = cls(rB, [-nv[0], -nv[1]]);
+      /* 開く側の決まり：トイレ・狭い部屋へは開かない。部屋と廊下なら部屋へ。どちらも部屋・どちらも廊下は、決まり無し */
+      const rank = { toi: -2, semai: -1, pass: 0, heya: 1 }, want = rank[cA] > rank[cB] ? 1 : rank[cB] > rank[cA] ? -1 : 0;
+      const nIn = 1;   /* 間仕切り（室内ドア）だけ見るので、外形の中外は要らない */
+      const sideOf = flip => nIn * ((flip & 1) ? -1 : 1);   /* ＋1＝nv の側（rA）へ開く */
+      const nmSide = s => s > 0 ? rA.name : rB.name;
+      const why = want ? ((want > 0 ? cB : cA) === "toi" ? "トイレは外開き" : (want > 0 ? cB : cA) === "semai" ? "狭い部屋は外開き" : "廊下・ホール・階段の側に開くと危ない") : "";
+      /* 吊元の決まり：開く側で、扉の端から 300 以内に直交の壁がある方。両方にあれば、どちらでもよい */
+      const hingeOk = (flip, side) => { const sn = [nv[0] * side, nv[1] * side]; let d0 = Infinity, d1 = Infinity;
+        walls.forEach(([p, q]) => { const vx = q[0] - p[0], vy = q[1] - p[1], l = Math.hypot(vx, vy); if (!(l > 1) || Math.abs((vx * ux + vy * uy) / l) > 0.05) return;
+          const da = (p[0] - d.a[0]) * sn[0] + (p[1] - d.a[1]) * sn[1], db = (q[0] - d.a[0]) * sn[0] + (q[1] - d.a[1]) * sn[1]; if (Math.max(da, db) < 100 || Math.min(da, db) > 150) return;
+          const uc = (p[0] - d.a[0]) * ux + (p[1] - d.a[1]) * uy; if (uc <= u0 + 1) d0 = Math.min(d0, u0 - uc); if (uc >= u1 - 1) d1 = Math.min(d1, uc - u1); });
+        const mine = (flip & 2) ? d1 : d0, other = (flip & 2) ? d0 : d1;
+        return { ok: !(mine > 300 && other <= 300), mine, other }; };
+      const loc = `${F.f}階「${rA.name}」と「${rB.name}」の間のドア`;
+      /* アプリのおすすめ（今見ている階だけ）：決まりに合っているか */
+      if (d.rec != null) {
+        if (want && sideOf(d.rec) !== want) add(AMI, "shiraseru", "D17r", `ドアのおすすめの向きが決まりと逆：${loc} が「${nmSide(sideOf(d.rec))}」へ開く（${why}）`, "D17r");
+        const hg = hingeOk(d.rec, sideOf(d.rec)); if (!hg.ok) add(AMI, "shiraseru", "D17h", `ドアのおすすめの吊元が、壁の無い方：${loc}（吊元の側の壁まで ${hg.mine === Infinity ? "なし" : f0(hg.mine)}・反対は ${f0(hg.other)}）`, "D17h");
+      } else if (d.rec === null && want && !(cA === "heya" && cB === "heya")) {
+        add(AMI, "kiroku", "D17x", `ドアのおすすめの向きが出ない：${loc}（決まりなら「${nmSide(want)}」へ開く）`, "D17x");
+      }
+      /* 今の向き（保存されている向き）：決まりと逆なら記録だけ（翔伍が自分で決めた向きかもしれないので） */
+      if (want && sideOf(d.flip) !== want) add(AMI, "kiroku", "D17", `ドアが決まりと逆へ開いている：${loc} が「${nmSide(sideOf(d.flip))}」へ（${why}）`, "D17");
+    });
+  });
+}
+
+/* ===== 紙＝立体・見積（小屋伏図・母屋伏図の束・母屋・小屋梁の場所。CAD-1208 で見つけた「紙だけ別の数え方」の戻りを見張る） =====
+   a.kami＝図面集の一覧（口の kami()。札 data-mm の付いた絵の場所 zu）。骨組みは KOYA985（立体・見積と同じ物） */
+function kamiZu(k, add, a) {
+  const C = k.koya985, L = (a && a.kami) || []; if (!C || !C.ok) return;
+  const want = (C.tsuka || []).filter(t => t.L > 0).map(t => [t.x, t.y]);
+  const memL = (C.mem || []).map(m => [m.a, m.b]), beamL = (C.beams || []).map(b => [b.a, b.b]);
+  /* 線 s が、線の集まり Ls のどれかの「通り」の上にあるか（向きが同じ・ずれ 30 以内） */
+  const onLine = (s, Ls) => Ls.some(l => { const dx = l[1][0] - l[0][0], dy = l[1][1] - l[0][1], n = Math.hypot(dx, dy) || 1, d = p => Math.abs((p[0] - l[0][0]) * dy - (p[1] - l[0][1]) * dx) / n; return d(s[0]) <= 30 && d(s[1]) <= 30; });
+  L.forEach(sh => { const z = sh.zu; if (!z) return; const nm = `${sh.no} ${sh.name}`;
+    if (z.tsuka.length || want.length) { const soto = z.tsuka.filter(p => !want.some(w => Math.hypot(w[0] - p[0], w[1] - p[1]) <= 30)), nai = want.filter(w => !z.tsuka.some(p => Math.hypot(w[0] - p[0], w[1] - p[1]) <= 30));
+      if (soto.length || nai.length) add(AMI, "shiraseru", "D20t|" + sh.no, `${nm}の小屋束が、立体・見積の束とちがう：紙だけにある ${soto.length}本${soto.length ? "（" + where(soto[0]) + "）" : ""}・紙に無い ${nai.length}本${nai.length ? "（" + where(nai[0]) + "）" : ""}`, "D20t"); }
+    if (z.moya.length) { const zs = z.moya.map(v => [[v[0], v[1]], [v[2], v[3]]]), bad = zs.filter(s => !onLine(s, memL)), nai = memL.filter(l => Math.hypot(l[1][0] - l[0][0], l[1][1] - l[0][1]) > 700 && !zs.some(s => onLine(s, [l])));
+      if (bad.length || nai.length) add(AMI, "shiraseru", "D20m|" + sh.no, `${nm}の母屋・棟木が、立体・見積の母屋とちがう通りにある：紙だけの通り ${bad.length}本${bad.length ? "（" + lineNm(bad[0][0], bad[0][1]) + "）" : ""}・紙に無い通り ${nai.length}本${nai.length ? "（" + lineNm(nai[0][0], nai[0][1]) + "）" : ""}`, "D20m"); }
+    if (z.hari.length) { const zs = z.hari.map(v => [[v[0], v[1]], [v[2], v[3]]]), bad = zs.filter(s => !onLine(s, beamL)), nai = beamL.filter(l => !zs.some(s => onLine(s, [l])));
+      if (bad.length || nai.length) add(AMI, "shiraseru", "D20h|" + sh.no, `${nm}の小屋梁が、立体・見積の小屋梁とちがう通りにある：紙だけの通り ${bad.length}本${bad.length ? "（" + lineNm(bad[0][0], bad[0][1]) + "）" : ""}・紙に無い通り ${nai.length}スパン${nai.length ? "（" + lineNm(nai[0][0], nai[0][1]) + "）" : ""}`, "D20h"); }
+  });
+}
+
+/* ===== 骨組みのつながり（立体の部材。Opus 12/23 の2・3・5・6） ===== */
+function tsunagari(k, hn, add) {
+  const fz = hn.fz || [0], nF = hn.fl.length, ch = k.set.ch || 2400;
+  /* 階を積んだ高さにそろえる */
+  const M = [];
+  hn.fl.forEach((F, i) => { if (!F) return; (F.mem || []).forEach(m => { const o = Object.assign({ fi: i, Z0: m.z0 + (fz[i] || 0), Z1: m.z1 + (fz[i] || 0) }, m); M.push(o); }); });
+  const yoko = M.filter(m => m.t === "beam" && /^(keta|hari|tobi|dodai|obiki|moya)$/.test(m.p));
+  const hari = yoko.filter(m => /^(keta|hari|tobi)$/.test(m.p));
+  const hasUp = i => hn.fl[i] && hn.fl[i].up;
+  /* ---- H1 柱の頭：横の材の下端に当たっているか（階を積んだ形＝家の骨組みの画面） ---- */
+  const hashira = M.filter(m => m.t === "post" && m.p === "hashira");
+  hashira.forEach(c => {
+    if (c.z1 < ch - 150 || c.z0 > 300) return;   /* 腰壁・垂れ壁の柱 */
+    const p = [c.x, c.y];
+    /* 積んだ形：上に階のある階の「上の階の梁（ten）」は使わない（上の階の番で描く物が正）。いちばん上の階は hone の桁・頭つなぎ */
+    const cand = hari.filter(b => (b.fi === c.fi ? b.g !== "ten" && b.g !== "yuka" : (b.fi === c.fi + 1 && b.g === "yuka")) && segD(p, b.a, b.b) <= TOL && b.Z1 > c.Z0 + 500);
+    if (!cand.length) { add(AMI2, "shiraseru", "H1n", `柱の上に横の材（桁・梁）が無い：${c.fi + 1}階 ${where(p)}`, "H1n"); return; }
+    const best = cand.reduce((x, y) => Math.abs(y.Z0 - c.Z1) < Math.abs(x.Z0 - c.Z1) ? y : x), gap = best.Z0 - c.Z1;
+    if (gap > ZT) add(AMI2, "shiraseru", "H1", `柱が上の梁に届いていない（家の骨組みの画面）：${c.fi + 1}階 ${where(p)}・すき間 ${f0(gap)}（柱の天 ${f0(c.Z1)}・梁の下 ${f0(best.Z0)}・梁せい ${f0(best.Z1 - best.Z0)}）`, "H1");
+    else if (gap < -ZT) add(AMI2, "shiraseru", "H1k", `柱が上の梁に食い込んでいる（家の骨組みの画面）：${c.fi + 1}階 ${where(p)}・重なり ${f0(-gap)}（梁せい ${f0(best.Z1 - best.Z0)}）`, "H1k");
+    /* 歩く立体の見え方（上に階のある階：同じ階の ten の梁） */
+    if (hasUp(c.fi)) {
+      const cw = hari.filter(b => b.fi === c.fi && b.g === "ten" && segD(p, b.a, b.b) <= TOL);
+      if (cw.length) { const bw = cw.reduce((x, y) => y.z0 < x.z0 ? y : x), gw = bw.z0 - c.z1;
+        if (gw > ZT) add(AMI2, "shiraseru", "H1w", `柱が上の梁に届いていない（歩く立体）：${c.fi + 1}階 ${where(p)}・すき間 ${f0(gw)}（梁せい ${f0(bw.z1 - bw.z0)}）`, "H1w");
+        else if (gw < -ZT) add(AMI2, "shiraseru", "H1wk", `柱が上の梁に食い込んでいる（歩く立体）：${c.fi + 1}階 ${where(p)}・重なり ${f0(-gw)}（梁せい ${f0(bw.z1 - bw.z0)}・梁の下 ${f0(bw.z0)}）`, "H1wk"); }
+    }
+  });
+  /* 梁が天井より下に出ていないか（歩く立体：上の階の梁の下端が、天井高より下） */
+  hn.fl.forEach((F, i) => { if (!F || !F.up) return; const low = (F.mem || []).filter(m => m.t === "beam" && m.g === "ten" && /^(keta|hari)$/.test(m.p) && m.z0 < ch - 1);
+    if (low.length) { const w = low.reduce((x, y) => y.z0 < x.z0 ? y : x); add(AMI2, "shiraseru", "H1c", `上の階の梁が、天井（${f0(ch)}）より下に出ている（歩く立体）：${i + 1}階 ${lineNm(w.a, w.b)}・梁の下 ${f0(w.z0)}・梁せい ${f0(w.z1 - w.z0)}（${low.length}本）`, "H1c"); } });
+  /* ---- H2 柱の足：土台・大引・梁の天に乗っているか ---- */
+  hashira.forEach(c => { if (c.z0 > 300) return; const p = [c.x, c.y];
+    const under = yoko.filter(b => b.fi === c.fi && (b.g === "yuka" || b.g === "kiso") && segD(p, b.a, b.b) <= TOL);
+    if (!under.length) { add(AMI2, "shiraseru", "H2n", `柱の下に横の材（土台・大引・梁）が無い：${c.fi + 1}階 ${where(p)}`, "H2n"); return; }
+    const best = under.reduce((x, y) => Math.abs(y.z1 - c.z0) < Math.abs(x.z1 - c.z0) ? y : x), gap = c.z0 - best.z1;
+    if (Math.abs(gap) > ZT) add(AMI2, "shiraseru", "H2", `柱の足が下の材に${gap > 0 ? "届いていない" : "食い込んでいる"}：${c.fi + 1}階 ${where(p)}・${f0(Math.abs(gap))}`, "H2"); });
+  /* ---- H3 横の材（桁・梁・小屋梁）の端に受けがあるか。同じ通りで続く材の継ぎ目は、300 以内に受けがあるか ---- */
+  const posts = M.filter(m => m.t === "post" && (m.p === "hashira"));
+  const sup = (b, e, self) => {
+    /* 柱の頭（同じ階・下の階） */
+    if (posts.some(c => Math.hypot(c.x - e[0], c.y - e[1]) <= 90 && Math.abs(c.Z1 - b.Z0) <= ZT + 30 && (c.fi === b.fi || c.fi === b.fi - 1))) return "柱";
+    /* 交わる・当たる別の横の材（向きがちがう物）で、高さが重なるか、下で受けている */
+    for (const o of hari) { if (o === b || o === self) continue; if (o.fi !== b.fi && !(o.fi === b.fi - 1 && o.g === "hone") && !(o.fi === b.fi + 1 && b.g === "hone")) continue;
+      if (b.g === "ten" !== (o.g === "ten")) continue;
+      const dx1 = b.b[0] - b.a[0], dy1 = b.b[1] - b.a[1], dx2 = o.b[0] - o.a[0], dy2 = o.b[1] - o.a[1], cr = Math.abs(dx1 * dy2 - dy1 * dx2) / ((Math.hypot(dx1, dy1) * Math.hypot(dx2, dy2)) || 1);
+      if (cr < 0.3) continue;   /* 同じ向き（続きの材）は別に見る */
+      if (segD(e, o.a, o.b) > 90) continue;
+      const ov = Math.min(b.Z1, o.Z1) - Math.max(b.Z0, o.Z0); if (ov >= 15 || Math.abs(o.Z1 - b.Z0) <= ZT) return "梁"; }
+    return "";
+  };
+  const groups = [["2階の床の梁", b => b.g === "yuka" && b.fi > 0 && /^(keta|hari)$/.test(b.p)], ["小屋梁", b => b.g === "koya" && /^(hari|tobi)$/.test(b.p) && (b.z1 - b.z0) > 100 && (b.w || 0) >= 100]];
+  groups.forEach(([nm, pick]) => {
+    const L = hari.filter(pick);
+    L.forEach(b => { const len = Math.hypot(b.b[0] - b.a[0], b.b[1] - b.a[1]); if (len < 400) return;
+      [[b.a, b.b], [b.b, b.a]].forEach(([e, far]) => {
+        if (sup(b, e)) return;
+        /* 続きの材（同じ通り・同じ高さで、端どうしが当たる）＝継ぎ目：その材の側か、この材の側の 300 以内に受けがあるか */
+        const ux = (far[0] - e[0]) / len, uy = (far[1] - e[1]) / len;
+        const nx = L.find(o => o !== b && Math.abs(o.Z1 - b.Z1) <= ZT && (Math.hypot(o.a[0] - e[0], o.a[1] - e[1]) <= 5 || Math.hypot(o.b[0] - e[0], o.b[1] - e[1]) <= 5) && Math.abs((o.b[0] - o.a[0]) * uy - (o.b[1] - o.a[1]) * ux) / Math.hypot(o.b[0] - o.a[0], o.b[1] - o.a[1]) < 0.05);
+        if (nx) { for (let t = 50; t <= 300; t += 50) { if (sup(b, [e[0] + ux * t, e[1] + uy * t]) || sup(nx, [e[0] - ux * t, e[1] - uy * t], b)) return; }
+          add(AMI2, "shiraseru", "H3j|" + nm, `${nm}の継ぎ目の下に受け（柱・桁・梁）が無い：${where(e)}`, "H3j|" + nm); return; }
+        add(AMI2, "shiraseru", "H3|" + nm, `${nm}の端に受け（柱・桁・梁）が無い：${where(e)}（${lineNm(b.a, b.b)}）`, "H3|" + nm);
+      }); });
+  });
+  /* ---- H4 小屋束：足が梁・桁の天に乗っているか。頭が母屋の下に当たっているか ---- */
+  const tsuka2 = M.filter(m => m.t === "box" && m.p === "tsuka2"), moya = yoko.filter(m => m.p === "moya");
+  const koyaB = hari.filter(b => b.g === "koya" || b.g === "hone");
+  tsuka2.forEach(t => { const p = [(t.x0 + t.x1) / 2, (t.y0 + t.y1) / 2];
+    const un = koyaB.filter(b => b.fi === t.fi && segD(p, b.a, b.b) <= TOL + 30).map(b => Math.abs(b.z1 - t.z0));
+    if (!un.length || Math.min(...un) > ZT + 8) add(AMI2, "shiraseru", "H4f", `小屋束の足が、梁・桁の天に乗っていない：${where(p)}（${un.length ? "ずれ " + f0(Math.min(...un)) : "下に材なし"}）`, "H4f");
+    const up = moya.filter(b => b.fi === t.fi && segD(p, b.a, b.b) <= TOL).map(b => Math.abs(b.z0 - t.z1));
+    if (!up.length || Math.min(...up) > ZT + 8) add(AMI2, "shiraseru", "H4h", `小屋束の頭が、母屋の下に当たっていない：${where(p)}`, "H4h");
+    if (t.z1 - t.z0 < 30) add(AMI2, "kiroku", "H4s", `小屋束が短すぎる：${where(p)}・${f0(t.z1 - t.z0)}`, "H4s"); });
+  /* ---- H5 母屋と小屋梁が交わる所：束があるか、母屋が梁の天にじかに乗っているか（食い込み・浮きはだめ） ---- */
+  const kb = hari.filter(b => b.g === "koya" && /^(hari|tobi)$/.test(b.p) && (b.w || 0) >= 100 && (b.z1 - b.z0) > 100); let kui = 0, uki = 0, rei = "";
+  moya.forEach(m => kb.forEach(b => { if (b.fi !== m.fi) return; const c = cross(m.a, m.b, b.a, b.b); if (!c || c.t < -1 || c.t > c.L + 1 || c.s < -0.01 || c.s > 1.01) return;
+    if (tsuka2.some(t => t.fi === m.fi && Math.abs((t.x0 + t.x1) / 2 - c.p[0]) <= TOL && Math.abs((t.y0 + t.y1) / 2 - c.p[1]) <= TOL)) return;
+    const g = m.z0 - b.z1; if (g < -ZT) { kui++; rei = rei || `${where(c.p)} で ${f0(-g)}`; } else if (g > ZT + 8 && b.p !== "tobi") { uki++; rei = rei || `${where(c.p)} で ${f0(g)} 浮き`; } }));   /* 浮き：飛び梁は決まった束だけを受けるので数えない（上の D2 と同じ） */
+  if (kui) add(AMI2, "shiraseru", "H5k", `母屋が小屋梁に食い込んでいる（束も立たない）：${kui}か所（${rei}）`, "H5k");
+  if (uki) add(AMI2, "shiraseru", "H5u", `母屋と小屋梁の間が空いているのに束が無い：${uki}か所（${rei}）`, "H5u");
+  /* ---- H7 立体と図面・見積の大きさ：屋根を受ける通り（内部の桁）・2階の床の梁・小屋梁 ---- */
+  const Y = k.koya, topI = nF - 1;
+  if (Y && Y.ok) {
+    const segsOf = l => (Y.two ? (l.cov || []) : []).map(v => Y.bax === "x" ? [[v[0], l.c], [v[1], l.c]] : [[l.c, v[0]], [l.c, v[1]]]);
+    const P = (k.yane && k.yane.P) || [];
+    (Y.lines || []).forEach(l => {
+      let segs = segsOf(l);
+      if (!Y.two && P.length) {   /* 平屋：通りは家の端から端まで */
+        const a = Y.bax === "x" ? [Math.min(...P.map(p => p[0])), l.c] : [l.c, Math.min(...P.map(p => p[1]))], b = Y.bax === "x" ? [Math.max(...P.map(p => p[0])), l.c] : [l.c, Math.max(...P.map(p => p[1]))];
+        const ts = [0], L = Math.hypot(b[0] - a[0], b[1] - a[1]); for (let i = 0; i < P.length; i++) { const c = cross(a, b, P[i], P[(i + 1) % P.length]); if (c && c.s >= 0 && c.s <= 1 && c.t > 0 && c.t < L) ts.push(c.t); } ts.push(L); ts.sort((x, y) => x - y);
+        segs = []; for (let i = 0; i + 1 < ts.length; i++) { const m = [a[0] + (b[0] - a[0]) * (ts[i] + ts[i + 1]) / 2 / L, a[1] + (b[1] - a[1]) * (ts[i] + ts[i + 1]) / 2 / L]; if (ts[i + 1] - ts[i] > 300 && inOrOn(P, m, 2)) segs.push([[a[0] + (b[0] - a[0]) * ts[i] / L, a[1] + (b[1] - a[1]) * ts[i] / L], [a[0] + (b[0] - a[0]) * ts[i + 1] / L, a[1] + (b[1] - a[1]) * ts[i + 1] / L]]); }
+      }
+      segs.forEach(sg => { const L = Math.hypot(sg[1][0] - sg[0][0], sg[1][1] - sg[0][1]); let nashi = 0, hoso = 0, n = 0, hmin = 1e9;
+        /* 設計の大きさ：この通りの uke（受け梁）のいちばん小さいせい。無ければ 105 より大きい事だけ見る */
+        const uk = (Y.uke || []).filter(u => Math.abs(u.c - l.c) <= 3), want = uk.length ? Math.min(...uk.map(u => u.h)) : 0;
+        for (let t = 227.5; t < L; t += 455) { const p = [sg[0][0] + (sg[1][0] - sg[0][0]) * t / L, sg[0][1] + (sg[1][1] - sg[0][1]) * t / L]; n++;
+          const on = hari.filter(b => b.fi === topI && (b.g === "hone" || b.g === "koya") && segD(p, b.a, b.b) <= TOL && Math.abs((b.b[0] - b.a[0]) * (sg[1][1] - sg[0][1]) - (b.b[1] - b.a[1]) * (sg[1][0] - sg[0][0])) / (Math.hypot(b.b[0] - b.a[0], b.b[1] - b.a[1]) * L) < 0.05);
+          if (!on.length) nashi++; else { const hh = Math.max(...on.map(b => b.z1 - b.z0)); hmin = Math.min(hmin, hh); if (want && hh < want - 1) hoso++; } }
+        if (n && nashi > n * 0.2) add(AMI2, "shiraseru", "H7n", `屋根を受ける通り（小屋梁を受ける内部の桁）が、立体に無い：${lineNm(sg[0], sg[1])}（図面・見積にはある）`, "H7n");
+        else if (hoso) add(AMI2, "shiraseru", "H7h", `小屋梁を受ける内部の桁の大きさが、立体と図面・見積でちがう：${lineNm(sg[0], sg[1])}・立体 105×${f0(hmin)}／図面・見積 105×${f0(want)}`, "H7h"); });
+    });
+    /* 小屋梁の大きさ */
+    let ng = 0, rei2 = ""; (Y.beams || []).forEach(B => (B.spans || []).forEach(s => { const sg = Y.axis === "y" ? [[B.c, s.a], [B.c, s.b]] : [[s.a, B.c], [s.b, B.c]], mid = [(sg[0][0] + sg[1][0]) / 2, (sg[0][1] + sg[1][1]) / 2];
+      const on = hari.filter(b => b.fi === topI && b.g === "koya" && segD(mid, b.a, b.b) <= TOL && (b.w || 0) >= 100); if (!on.length || !on.some(b => Math.abs((b.z1 - b.z0) - s.h) <= 1)) { ng++; rei2 = rei2 || `${lineNm(sg[0], sg[1])}（図面 105×${s.h}・立体 ${on.length ? "105×" + f0(on[0].z1 - on[0].z0) : "なし"}）`; } }));
+    if (ng) add(AMI2, "shiraseru", "H7k", `小屋梁の大きさ・場所が、立体と図面・見積でちがう：${ng}スパン（${rei2}）`, "H7k");
+  }
+  const B = k.build;
+  if (B && B.ok && nF > 1) { let ng = 0, rei3 = "";
+    (B.lines || []).forEach(L => (L.pcs || []).forEach(p => { const sg = ax2(L.ax, L.c, p.a, p.b), mid = [(sg[0][0] + sg[1][0]) / 2, (sg[0][1] + sg[1][1]) / 2];
+      const on = hari.filter(b => b.fi === 1 && b.g === "yuka" && segD(mid, b.a, b.b) <= TOL); if (!on.some(b => Math.abs((b.z1 - b.z0) - p.h) <= 1)) { ng++; rei3 = rei3 || `${lineNm(sg[0], sg[1])}（図面 105×${p.h}）`; } }));
+    if (ng) add(AMI2, "shiraseru", "H7y", `2階の床の梁の大きさ・場所が、立体と図面・見積でちがう：${ng}本（${rei3}）`, "H7y"); }
+}

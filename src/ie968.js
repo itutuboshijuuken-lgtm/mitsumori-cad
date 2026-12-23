@@ -81,13 +81,18 @@
           F.yuka.add(at(KG.kiso)); F.yuka.add(at(KG.yuka)); F.kabe.add(at(KG.hone)); F.ten.add(at(KG.ten)); F.ten.add(at(KG.koya));   /* 小屋組（小屋梁・束・母屋・棟木・隅木・垂木）は［天井］と一緒に出し分け */ tagsFor(i, dz, cx, cy); }
       }
       if (has[i] && !KG) floorParts(F, i, dz, zb, up, dosa, cx, cy);
-      dz += zb + (up ? (KG ? 150 : dosa) : 180) + 40;   /* 次の階の FL＝桁（胴差）の下＋胴差のせい（KT980 の胴差は 105×150）＋剛床28と仕上げ12 */
+      dz += step1208(up, !!KG);   /* 次の階の FL（step1208） */
     });
     C.top = dz;
     /* CAD-977（翔伍 12/08「めちゃくちゃ重たい」）：同じ色の部材を1つにまとめて描く（2階建で数千本→色の数だけ）。形・色・押す所は同じ */
     ["yuka", "kabe", "ten"].forEach(function(k){ pack(G[k]); G.f.forEach(function(F){ if (F) pack(F[k]); }); });
     return G;
   }
+  /* CAD-1208・1209：次の階の FL までの高さ（階の重ね方）。上に階がある時＝階の高さの正本 kaidaka1208。いちばん上の階は今まで通り（画面の高さを決めるだけ） */
+  function step1208(up, kg){ if (up){ try { if (typeof kaidaka1208 === "function"){ var v = kaidaka1208(); if (v > 1500) return v; } } catch(e){} }   /* CAD-1208：上に階がある時は、階の高さの正本（前は 天井高＋330＋150＋40＝2,920 で、柱が梁に届かなかった） */
+    var ch = +S.ch || 2400, zb = ch + Math.max(+S.fuko || 100, 330), dosa = +S.dosa || 240; return zb + (up ? (kg ? 150 : dosa) : 180) + 40; }
+  /* 各階の床の高さ（1階＝0）。骨組みの画面を開いていなくても出せる */
+  function fz1208(){ var out = [], has = [], dz = 0; eachFloor(function(i){ has[i] = !!(S.edges && S.edges.length); }); eachFloor(function(i, n){ out[i] = dz; var up = false; for (var j = i + 1; j < n; j++) if (has[j]) up = true; dz += step1208(up, !!window.KT980); }); return out; }
   var ZK0 = -450;
   /* CAD-980：はがす所（部屋の「○○から」）を赤に。kind＝neda／obiki／tsuka。今読み込んでいる階の部屋で見る */
   function redAt(kind, x, y){ var r = null; try { r = roomAt(x, y); } catch(e){} if (!r) return false; var e = null; try { e = roomFinOf(r); } catch(x2){} var rr = e && e.rr, si = rr && rr.sel ? ORD.indexOf(rr.sel) : -1; return kind === "neda" ? si >= 2 : kind === "obiki" ? si >= 3 : kind === "tsuka" ? si >= 4 : false; }
@@ -338,5 +343,5 @@
     try { if (C.R){ C.R.dispose(); if (C.R.forceContextLoss) C.R.forceContextLoss(); } } catch(e){}
     try { P.remove(); } catch(e){} P = null; C = null;
   }
-  window.IE968 = {open: open, close: close, openRoom: function(r){ if (P && C) openRoom(r); }, state: function(){ return {open: !!P, away: !!(C && C.away), show: SHOW, fz: C && C.fz ? C.fz.slice() : [], fls: FLS, fi: S.fi || 0, tags: C && C.tags ? C.tags.map(function(t){ return t.text; }) : [], n: C && C.root ? (function(){ var n = 0; C.root.traverse(function(o){ if (o.isMesh) n++; }); return n; })() : 0}; }, tapAt: function(x, y){ if (C && C.R) tapRoom(x, y); }, scr: function(x, y, fi){ if (!C || !C.R) return null; var v = new C.T.Vector3((x - C.cx) / 1000, ((C.fz && C.fz[fi || 0]) || 0) / 1000, (y - C.cy) / 1000).project(C.cam), b = C.R.domElement.getBoundingClientRect(); return [b.left + (v.x + 1) / 2 * b.width, b.top + (1 - v.y) / 2 * b.height]; }, view: function(v){ if (C && C.V){ Object.assign(C.V, v); draw(); } }};
+  window.IE968 = {eachFloor: eachFloor, fz: fz1208, open: open, close: close, openRoom: function(r){ if (P && C) openRoom(r); }, state: function(){ return {open: !!P, away: !!(C && C.away), show: SHOW, fz: C && C.fz ? C.fz.slice() : [], fls: FLS, fi: S.fi || 0, tags: C && C.tags ? C.tags.map(function(t){ return t.text; }) : [], n: C && C.root ? (function(){ var n = 0; C.root.traverse(function(o){ if (o.isMesh) n++; }); return n; })() : 0}; }, tapAt: function(x, y){ if (C && C.R) tapRoom(x, y); }, scr: function(x, y, fi){ if (!C || !C.R) return null; var v = new C.T.Vector3((x - C.cx) / 1000, ((C.fz && C.fz[fi || 0]) || 0) / 1000, (y - C.cy) / 1000).project(C.cam), b = C.R.domElement.getBoundingClientRect(); return [b.left + (v.x + 1) / 2 * b.width, b.top + (1 - v.y) / 2 * b.height]; }, view: function(v){ if (C && C.V){ Object.assign(C.V, v); draw(); } }};
 })();

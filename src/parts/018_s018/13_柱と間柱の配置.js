@@ -449,7 +449,7 @@ function calc00(){
   function stairRows(){
     const st = (S.tenken || []).filter(o => o.k === "stair"); if (!st.length) return;
     const nm = {s: ["kaidan", "階段（直階段）"], L: ["kaidanL", "階段（かね折れ）"], M: ["kaidanM", "階段（回り階段）"], D: ["kaidanM", "階段（下回り）"], U: ["kaidanM", "階段（上回り）"], B: ["kaidanM", "階段（上下回り）"]};   /* CAD-299：新形（下回り・上回り・上下回り）は回り系の単価 kaidanM に寄せ、行名だけ形の名前にする */
-    const autoH = (S.ch || 2400) + (S.dosa || 240);
+    const autoH = kaidaka1208();   /* CAD-1208 */
     const by = {};
     st.forEach(o => { const t = o.sf ? (({s: "s", k: o.tn === 1 ? "L" : "M", d: "D", u: "U", b: "B"})[o.sf] || "s") : ((o.st || "s") === "N" ? "M" : (o.st || "s")), H = o.kh || autoH, nn = stN741(o, H), kk = t + "|" + H + "|" + nn; if (!by[kk]) by[kk] = {t, H, n: nn, c: 0, os: []}; by[kk].c++; by[kk].os.push(o); });   /* CAD-389：積み上げ用に階段そのものも集める */   /* CAD-299：集計の型は形（sf）と段数（tn）から決める。sf の無い旧データは従来通り（N は M に寄せる）。かね折れ1段だけ L（踊り場の手すり +910 が従来通り残る） */
     Object.keys(by).forEach(kk => { const g = by[kk], n = g.n, R = g.H / n, railL = Math.round(((n - 1) * Math.hypot(227.5, R) + (g.t === "L" ? 910 : 0)) / 100) / 10;   /* CAD-268：手すりの長さは、段先を結ぶ斜めの実長（かね折れは踊り場の分を足す）。片側1本 */
@@ -1422,7 +1422,9 @@ if (cut198 > 0){ const fo198 = Math.min(clOld, cut198); clOld -= fo198; clNew = 
     /* CAD-985：寄棟の小屋束は、母屋・棟木と小屋梁・飛び梁の交わる所を1本ずつ（小屋伏図・立体と同じ。角の束を辺ごとに2回数えない）。入母屋は今まで通り */
     if (K985 && !R.iri){ Object.keys(tsuka).forEach(k => delete tsuka[k]); K985.tsuka.forEach(t => { const L = KOYA985.lenOf(R, t); if (L > 0){ const k = Math.round(L); tsuka[k] = (tsuka[k] || 0) + 1; } }); }
   } else {
-    ms.forEach(m => { if (m.L > 0){ const k = Math.round(m.L); tsuka[k] = (tsuka[k] || 0) + rowsB; } });
+    /* CAD-1208：切妻・片流れの小屋束も、母屋と小屋梁の交わる所を1本ずつ（小屋伏図・立体と同じ KOYA985）。四角でない家（L字など）で、家の外の分まで数えていた */
+    if (K985) K985.tsuka.forEach(t => { const L = KOYA985.lenOf(R, t); if (L > 0){ const k = Math.round(L); tsuka[k] = (tsuka[k] || 0) + 1; } });
+    else ms.forEach(m => { if (m.L > 0){ const k = Math.round(m.L); tsuka[k] = (tsuka[k] || 0) + rowsB; } });
     const moyaLen = D + kerA + kerB; ms.forEach(() => moyaNeeds.push(moyaLen));
   }
   const runs = kata ? [W + nokiA + nokiB] : R.mune ? [R.mp + nokiA, W - R.mp + nokiB] : [W / 2 + nokiA, W / 2 + nokiB];
@@ -1908,7 +1910,7 @@ if (cut198 > 0){ const fo198 = Math.min(clOld, cut198); clOld -= fo198; clNew = 
   if (ashPro){ ashibaA = ashPro.A; rows.push({grp: "足場工事", ash: true}); }
   work(S.ashK === "waku" ? "ashibaW" : "ashiba", "足場" + (S.ashK === "waku" ? "（枠組）" : "（くさび式）") + gaiSfx, ashibaA, "㎡", ashPro ? `${ashPro.spec} × ${fmt(workP(S.ashK === "waku" ? "ashibaW" : "ashiba").p)}円` : undefined);
   try { if (window.ASH230) window.ASH230(rows, work, ashibaA, wallLen, topGL, two, ashPro); } catch(e){}
-  if (two && !(S.tenken || []).some(o => o.k === "stair")){ if (typeof stairAuto389 === "function" && workP("kaidan").avg) rows.push(...stairAuto389((S.ch || 2400) + (S.dosa || 240))); else work("kaidan", "階段", 1, "か所"); }   /* CAD-389：自動の階段も直階段として積み上げ＋手間（単価を自分で入れている時は従来の1行） */
+  if (two && !(S.tenken || []).some(o => o.k === "stair")){ if (typeof stairAuto389 === "function" && workP("kaidan").avg) rows.push(...stairAuto389(kaidaka1208())); else work("kaidan", "階段", 1, "か所"); }   /* CAD-389：自動の階段も直階段として積み上げ＋手間（単価を自分で入れている時は従来の1行） */
   S.sashes.forEach(s => { const r = sashRow(s, two); if (r) rows.push(r); const el248 = s.cat === "玄関" && s.elock ? ELOCK248.find(x => x[0] === s.elock) : null; if (el248 && sState(s) === "new"){ const w = workP(el248[2]); rows.push({name: `電子錠 ${el248[1]}`, spec: `玄関 ${s.name} に取付`, qty: `${s.n}台`, cost: w.p * s.n, avg: w.avg, fix: {kind: "work", key: el248[2]}}); } if (s.cat === "室内ドア" && s.glass && sState(s) === "new"){ const wg = workP("doorGlass"); rows.push({name: "ドア ガラス入り差額", spec: `室内 ${s.name} ${s.w}×${s.h}`, qty: `${s.n}枚`, cost: wg.p * s.n, avg: wg.avg, fix: {kind: "work", key: "doorGlass"}}); }   /* CAD-283：ガラス入り差額（1枚ごと） */ tobRows581(s).forEach(x => rows.push(x));   /* CAD-581：両側薄壁の戸袋の行（選んだ時だけ） */ wakuRows(s, two).forEach(x => rows.push(x)); });   /* CAD-248：電子錠を選んだ時だけ行を出す */ const wm206 = wakuMatRow206(); if (wm206) rows.push(wm206); tfrRows().forEach(x => rows.push(x)); tareRows().forEach(x => rows.push(x)); pillarRows().forEach(x => rows.push(x));
   winAcc694(work);   /* CAD-694 */
   /* CAD-391：従来の大工手間（人工の積み上げ）の計算は廃止。下の行で「大工手間（基本）」に置き換えた */   /* CAD-248：刻み・間仕切りの扱いを明示 */

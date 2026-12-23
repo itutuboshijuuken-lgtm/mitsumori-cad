@@ -23,7 +23,7 @@ function partsOf(o){
 }
 function khOf(o){
   var v = o && +o.kh; if (fin(v) && v > 1500) return v;
-  try { if (typeof S !== "undefined" && S) return (S.ch || 2400) + (S.dosa || 240); } catch(e){}
+  try { if (typeof S !== "undefined" && S) return kaidaka1208(); } catch(e){}   /* CAD-1208 */
   return 2640;
 }
 /* 段の箱を、立体の stairGeo と同じ歩き方で並べる（入口の辺の左の角 A＝[0,0]、最初は上（-y）へ） */

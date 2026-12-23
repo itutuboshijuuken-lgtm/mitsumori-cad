@@ -128,7 +128,7 @@
     var A = window.__st306; if (!A) return "";
     var parts = A.partsOf(o), sf = A.sfOfParts(parts);
     var T = A.totalOf(parts);
-    var Hgt = o.kh || ((S.ch || 2400) + (S.dosa || 240));
+    var Hgt = o.kh || kaidaka1208();   /* CAD-1208 */
     var C751 = (typeof stairCount750 === "function") ? stairCount750(o, Hgt) : null;   /* CAD-751：見積・立体と同じ数え方 */
     var nE = C751 ? C751.n : Math.max(1, Math.ceil(Hgt / 190)), RE = Hgt / nE;
     var tds = C751 ? C751.parts.filter(function(q){ return q.t === "s"; }).map(function(q){ return Math.round(q.td || TD377); }) : [];
@@ -202,7 +202,7 @@
     }
   }
   function sig377(){
-    try { return stairs377().map(function(o){ return [o.x, o.y, o.dir, o.st, o.sf, o.tn, o.t2, o.kh, o.w, o.d, JSON.stringify(o.parts || null)].join(","); }).join("|") + "#" + (S.ch || "") + "/" + (S.dosa || "") + "/" + S.mode; } catch(e){ return ""; }
+    try { return stairs377().map(function(o){ return [o.x, o.y, o.dir, o.st, o.sf, o.tn, o.t2, o.kh, o.w, o.d, JSON.stringify(o.parts || null)].join(","); }).join("|") + "#" + (S.ch || "") + "/" + (S.dosa || "") + "/" + (S.fuko || "") + "/" + S.mode; } catch(e){ return ""; }
   }
   function pcSegInit377(){
     var bar = document.getElementById("pvBar");

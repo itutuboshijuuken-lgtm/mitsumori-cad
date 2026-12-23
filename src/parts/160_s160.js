@@ -529,7 +529,7 @@ function build(S,T,opt){const doors546=[];/* CAD-546：近づくと開く扉の�
    try{flLoad(tg);S.fl=[{name:'',snap:null}];S.fi=0;S.floors=1;st.org=org538();ob=build(S,T,{mode:'in',renderer:r,w,h,rot:st.rot,room:st.room,shadow:o.shadow});st.swapped=true;
     const keep=st.obj;st.obj=ob;try{st.start525=startFp525()}catch(e){}st.obj=keep}finally{flLoad(cur);S.fl=kfl;S.fi=kfi;S.floors=kfs}
    /* CAD-539：上の階は、下の階の階段の所に吹き抜け（暗い四角）を描き、地面を階の高さぶん下げる（窓の外が2階の高さに見える） */
-   try{const up=k;if(up>0&&ob){const dh=up*((S.ch||2400)+(S.dosa||240))/1000;ob.scene.traverse(x=>{if(x.userData&&x.userData.gnd538)x.position.y=-dh});
+   try{const up=k;if(up>0&&ob){const dh=up*(typeof kaidaka1208==="function"?kaidaka1208():((S.ch||2400)+(S.dosa||240)))/1000;ob.scene.traverse(x=>{if(x.userData&&x.userData.gnd538)x.position.y=-dh});
      (st.stDn||[]).forEach(g=>{const xs=g.corners.map(p=>(p[0]-st.org[0])/1000),zs=g.corners.map(p=>(p[1]-st.org[1])/1000),x0=Math.min(...xs),x1=Math.max(...xs),z0=Math.min(...zs),z1=Math.max(...zs);
       const pl=new T.Mesh(new T.PlaneGeometry(x1-x0,z1-z0),new T.MeshBasicMaterial({color:0x2a2620}));pl.rotation.x=-Math.PI/2;pl.position.set((x0+x1)/2,.45+.025,(z0+z1)/2);ob.root.add(pl);
       try{const sm=new T.MeshStandardMaterial({color:0xb58a5c,roughness:.55});g.boxes().forEach(q=>{const bx0=(q.x0-st.org[0])/1000,bx1=(q.x1-st.org[0])/1000,bz0=(q.y0-st.org[1])/1000,bz1=(q.y1-st.org[1])/1000,y0=.45-g.kh/1000,y1=y0+q.top/1000;if(bx1-bx0<.005||bz1-bz0<.005)return;const bg=new T.BoxGeometry(bx1-bx0,y1-y0,bz1-bz0);const mb=new T.Mesh(bg,sm);mb.position.set((bx0+bx1)/2,(y0+y1)/2,(bz0+bz1)/2);ob.root.add(mb)})}catch(e){}

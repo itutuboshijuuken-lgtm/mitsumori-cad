@@ -420,7 +420,7 @@ function fitLen394(skel, L0, o){
   if (n < 0){ presetErr394 = "長さが足りないため変えられません"; return null; }
   if (T > 0){
     var total = T + n;
-    var H = (o && o.kh) || ((typeof S !== "undefined" && S) ? (S.ch || 2400) + (S.dosa || 240) : 2640);
+    var H = (o && o.kh) || ((typeof S !== "undefined" && S) ? kaidaka1208() : 2640);   /* CAD-1208 */
     if (total < 1 || H / total > 230){ presetErr394 = "蹴上が230を超えるため変えられません"; return null; }
   }
   if (si >= 0 && T === 0 && n < 1) n = 1;

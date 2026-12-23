@@ -43,7 +43,7 @@ function stN741(o, H){ try { if (o && o.k === "stair"){ var c = stairCount750(o,
    立体の RITTAI.stairCount があればそれを使う（同じ数を見積・平面図・立体で） */
 function best200750(H){ var b = 2, bd = Infinity; for (var n = 2; n <= 40; n++){ var d = Math.abs(H / n - 200); if (d < bd - 1e-9){ bd = d; b = n; } } return b; }
 function stairCount750(o, H){
-  H = +H || +o.kh || ((S.ch || 2400) + (+S.dosa || 240));
+  H = +H || +o.kh || kaidaka1208();   /* CAD-1208：階の高さは正本から（前は 天井高＋胴差 で、懐と2階の床の厚みが抜けていた） */
   try { if (window.RITTAI && typeof RITTAI.stairCount === "function"){ var r0 = RITTAI.stairCount(o, H); if (r0 && r0.n > 0) return r0; } } catch(e){}
   var A = window.__st306; if (!A) return null;
   var P = A.partsOf(o), TDv = 227.5, wind = 0, sIdx = [], Ls = 0, drawn = A.totalOf(P);

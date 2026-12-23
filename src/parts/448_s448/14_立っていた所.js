@@ -86,7 +86,7 @@
     if (OUTG && sig === OUTSIG) return;
     if (OUTG){ scene.remove(OUTG); OUTG.traverse(function(o){ if (o.geometry) try { o.geometry.dispose(); } catch(e){} if (o.userData && o.userData.sky1151 && o.material) try { o.material.dispose(); } catch(e){} }); OUTG = null; }   /* CAD-1156：空の材も捨てる（空の絵は使い回す） */
     OUTSIG = sig; if (!sig) return;
-    var G = new T.Group(), acc = new Acc(), O = ring(M.outl), n = O.length, sgA = polyArea(O) > 0 ? 1 : -1, os = -sgA, gl = GL - (M.fi || 0) * 2850, i;   /* os＝外向きが ＋t か −t か。2階を見ている時は、地面をその分だけ下げる */
+    var G = new T.Group(), acc = new Acc(), O = ring(M.outl), n = O.length, sgA = polyArea(O) > 0 ? 1 : -1, os = -sgA, gl = GL - (M.fi || 0) * kaiH1208(), i;   /* os＝外向きが ＋t か −t か。2階を見ている時は、地面をその分だけ下げる */
     var xs = O.map(function(p){ return p[0]; }), ys = O.map(function(p){ return p[1]; }), b = { x0: Math.min.apply(null, xs), y0: Math.min.apply(null, ys), x1: Math.max.apply(null, xs), y1: Math.max.apply(null, ys) }, cx = (b.x0 + b.x1) / 2, cy = (b.y0 + b.y1) / 2;
     var ext = M.doors.filter(function(d){ return d.ext; }), ent = ext.filter(function(d){ return d.entry; })[0] || null, HG = 60000;
     var partsAll = [], accG = new Acc(), sq = [[cx - HG, cy - HG], [cx + HG, cy - HG], [cx + HG, cy + HG], [cx - HG, cy + HG]], allP = sq.concat(O);   /* 地面は、家の外形の外だけ（家の中を見ている時に、床の下の地面を描く手間をなくす） */

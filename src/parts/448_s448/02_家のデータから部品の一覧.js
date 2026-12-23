@@ -65,12 +65,13 @@
     for (k = 0; k < I.length; k++){ P3[I[k]] = { t: "s", n: got[k], td: P2[I[k]].n * TD / got[k] }; }
     return { n: N, treads: N - 1, riser: kh / N, div: 1, parts: P3 };
   }
+  function kaiAuto1208(ch, ds){ try { if (typeof kaidaka1208 === "function"){ var v = kaidaka1208(); if (v > 1500) return v; } } catch(e){} return ch + ((fin(+ds) && +ds >= 50 && +ds <= 1000) ? +ds : 240); }
   function stairGeo(o, cx, cy, dir, chDef, ds, khF){   /* khF＝階の高さを外から決める時（下の階の階段。Fable 700） */
     var A3 = window.__st306, MW = 910, TD = 227.5, HV = [[0, -1], [1, 0], [0, 1], [-1, 0]], hi = 0, A = [0, 0], tr = [], rn = [], k;
     if (!A3 || typeof A3.partsOf !== "function" || !o || typeof o !== "object") return null;
     if (!o.parts && !o.sf && o.st && String(o.st).toLowerCase() !== "s") return null;   /* 古い記録（並びも形も無い）で曲がる階段は、平面図の絵が前の描き方なので、今までの台のまま */
     var parts = A3.partsOf(o); if (!Array.isArray(parts) || !parts.length) return null;
-    var ch = (fin(chDef) && chDef > 1500) ? chDef : 2400, kh = (fin(+khF) && +khF > 1500) ? +khF : (fin(+o.kh) && +o.kh > 1500) ? +o.kh : ch + ((fin(+ds) && +ds >= 50 && +ds <= 1000) ? +ds : 240);   /* 階の高さ：記録の kh。無い時は 天井高＋胴差（base.dosa。無ければ 240） */
+    var ch = (fin(chDef) && chDef > 1500) ? chDef : 2400, kh = (fin(+khF) && +khF > 1500) ? +khF : (fin(+o.kh) && +o.kh > 1500) ? +o.kh : kaiAuto1208(ch, ds);   /* 階の高さ：記録の kh。無い時は正本（CAD-1208 kaidaka1208＝天井高＋ふところ＋胴差＋床40。矩計図と同じ） */
     var PL = stairPlan(parts, kh); parts = PL.parts;   /* 段数の決まりで、直の所の枚数を割り直す（Fable 700） */
     if (parts[0].t === "m") hi = parts[0].dir === "R" ? 3 : 1;   /* 最初が廻りの時は、箱へ横から入る */
     parts.forEach(function(q, qi){

@@ -215,3 +215,17 @@ function save(){
 }
 let step = S.mode === "pt" ? 4 : S.edges ? 2 : 1;
 
+/* ===== CAD-1208（Fable 12/23。Opus の点検「階高が場所ごとに4通り：階段 2,640／矩計図・柱 2,780／歩く立体 2,850／骨組みの画面 2,920」）=====
+   階の高さ（1階の床〜2階の床）は、ここ1か所で出す。
+   階の高さ＝1階の天井高＋ふところ＋胴差のせい＋2階の床の厚み40
+   （矩計図 A-03・立面図・柱の長さ roof() の Lc／Hd・通し柱の長さと同じ決まり。2,400＋100＋240＋40＝2,780）
+   階段（段数・蹴上げ・図・見積・加工図）・歩く立体・家の骨組みの画面・外の工事は、みんなここを見る。自分で「天井高＋胴差」を足さない。
+   階段に手で入れた階高（o.kh）がある時は、今まで通りその数字が先。 */
+function kaidaka1208(){
+  var s = (typeof S !== "undefined" && S) ? S : {}, ch = +s.ch || 2400;
+  /* 2階を見ている時・ほかの階を読み込んでいる途中の S.ch は1階の天井高とは限らないので、本当の1階（KOZO.pure）から */
+  try { var p1 = (window.KOZO && KOZO.pure) ? KOZO.pure(1) : null; if (p1 && +p1.ch > 0) ch = +p1.ch; else if (!window.KOZO && Array.isArray(s.fl) && s.fl.length > 1 && (s.fi || 0) > 0 && s.fl[0] && s.fl[0].snap && +s.fl[0].snap.ch > 0) ch = +s.fl[0].snap.ch; } catch(e){}
+  var fk = +s.fuko; if (!(fk >= 0)) fk = 100;
+  return Math.round(ch + fk + (+s.dosa || 240) + 40);
+}
+

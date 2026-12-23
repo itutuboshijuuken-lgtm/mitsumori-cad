@@ -35,6 +35,7 @@
     return n;
   }
   window.RITTAI = {
+    kaidaka: function(){ return kaiH1208(); },   /* CAD-1208：歩く立体の階の高さ（見回りが読む） */
     tatamiCells: function(nx, ny){ try { return tatamiCells(nx, ny).map(function(m){ return m.slice(); }); } catch(e){ return null; } },   /* CAD-901：畳の割り付け（半畳のます目の [左,上,右,下]）。平面図も同じ形で描けるように */
     peers: function(list){ try { return peers843(list); } catch(e){ return -1; } },   /* CAD-843 */
     myMark: function(){ return MARKO && MARKP ? MARKP.slice() : null; },

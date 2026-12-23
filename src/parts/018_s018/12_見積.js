@@ -174,7 +174,7 @@ function calc(){
       if (!hasStair293){
         const w293 = workP("kaidan");
         const fl293 = ashAt291 >= 0 ? ashFl291 : (labAt291 >= 0 ? labFl291 : 0);
-        const rows293 = (typeof stairAuto389 === "function" && w293.avg) ? stairAuto389((S.ch || 2400) + (S.dosa || 240)) : [{name: "階段", spec: `${fmt(1, 1)}か所 × ${fmt(w293.p)}円`, qty: "", cost: w293.p, avg: w293.avg, miss: !w293.p, fix: {kind: "work", key: "kaidan"}, q: 1}];   /* CAD-389：自動の階段は積み上げ（材料）＋手間の2行。単価を自分で入れている時は従来の1行 */
+        const rows293 = (typeof stairAuto389 === "function" && w293.avg) ? stairAuto389(kaidaka1208()) : [{name: "階段", spec: `${fmt(1, 1)}か所 × ${fmt(w293.p)}円`, qty: "", cost: w293.p, avg: w293.avg, miss: !w293.p, fix: {kind: "work", key: "kaidan"}, q: 1}];   /* CAD-389：自動の階段は積み上げ（材料）＋手間の2行。単価を自分で入れている時は従来の1行 */
         rows293.forEach(r293 => { r293.fl = fl293; });
         let ins293 = rows.length;
         if (ashAt291 >= 0){ let j293 = ashAt291; while (j293 < rows.length && (rows[j293].ash || /^足場/.test(rows[j293].name || ""))) j293++; ins293 = j293; }

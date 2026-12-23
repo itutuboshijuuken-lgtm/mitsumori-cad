@@ -51,13 +51,16 @@ export function mikata(a, mono, it, K) {
     const nd = mono.tategu.filter(o => /室内ドア/.test(o.cat) && tsukuru(o)).length, ed = R.filter(r => /^室内 ?ドア|引戸|引き戸|片開き|親子ドア|折れ戸/.test(r.name) && !/玄関|勝手口|取付手間|見切り|クローゼット|収納|窓枠/.test(r.name)).reduce((s2, r) => s2 + (num((String(r.qty).match(/[\d.]+/) || [0])[0]) || (+r.genka > 0 ? 1 : 0)), 0);   /* カタログの商品の行（数量の欄が空）は1台 */
     if (nd !== ed) K.add(AMI, "kiroku", "E8d|" + f, `図面の室内ドア ${nd}か所・見積の室内ドア ${ed}台（図面にあるのに見積に無い／見積にあるのに図面に無い）`, ie);
   }
-  /* E11 翔伍の正解（ie/<家>.seikai.txt：名前の一部｜数量｜ゆるし%） */
+  /* E11 翔伍の正解（ie/<家>.seikai.txt：名前の一部｜数量｜ゆるし%｜仕様に入っているはずの字（無くてもよい）） */
   readT(path.join(TEST, "ie", f + ".seikai.txt")).split("\n").forEach(line => {
     line = line.trim(); if (!line || line.startsWith("#")) return;
-    const [nm, q, yu] = line.split("｜"); const want = num(q), tol = +(yu || 10);
+    const [nm, q, yu, ji] = line.split("｜"); const want = num(q), tol = +(yu || 10);
     const rows = R.filter(r => r.name.includes(nm.trim()));
     if (!rows.length) return K.add(AMI, "shiraseru", "E11x|" + f + "|" + nm, `翔伍の正解「${nm}」の行が見積に無い`, ie);
     const got = rows.reduce((s2, r) => s2 + (num((String(r.qty).match(/[\d.]+/) || [0])[0]) || 0), 0);
     if (Math.abs(got - want) > want * tol / 100) K.add(AMI, "shiraseru", "E11|" + f + "|" + nm, `翔伍の正解と違う：${nm} 正解 ${q}・見積 ${got}（ゆるし${tol}%）`, ie);
+    /* CAD-1208：4つ目＝仕様に入っているはずの字（本数×長さ など。空白は無視） */
+    const sp = t => String(t).replace(/\s+/g, "");
+    if (ji && ji.trim() && !rows.some(r => sp(r.spec).includes(sp(ji)))) K.add(AMI, "shiraseru", "E11s|" + f + "|" + nm, `翔伍の正解と違う：${nm} の仕様に「${ji.trim()}」が無い（今：${rows[0].spec.slice(0, 60)}）`, ie);
   });
 }

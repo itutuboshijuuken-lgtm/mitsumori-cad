@@ -3,6 +3,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { TEST, openIe, boot, waitIdle, sleep } from "../lib/kiso.mjs";
 import * as D from "../lib/daihon.mjs";
+import * as A8 from "./08_daiku.mjs";
 
 const AMI = "向き";
 /* 決まった台本：内装リフォーム2部屋と、L字の新築、箱の新築（CAD-1198：桁の継ぎ目・人通口・配線の向きを見張る） */
@@ -34,6 +35,8 @@ export async function hitotsu(br, base, map, K, allKak, item, muki, opt = {}) {
     h0.phase = "見積"; M0 = await mitsu(h0);
     if (M0.err) { bad.push("見積が数えられない：" + M0.err); K.add(AMI, "shiraseru", "kata|err|" + M0.err.replace(/\d+/g, "#").slice(0, 50), `${name}：見積が数えられない（${M0.err}）`, "", "kataerr|" + M0.err.replace(/\d+/g, "#").slice(0, 50)); }
     h0.perr.forEach(e => K.add(AMI, "shiraseru", "kata|perr|" + e.m.replace(/\d+/g, "#").slice(0, 60), `${name}：エラーで止まった（${e.phase}）：${e.m}`, "", "kataperr|" + e.m.replace(/\d+/g, "#").slice(0, 60)));
+    /* CAD-1208：大工の決まり・骨組みのつながり（新築の台本の家・くじの家） */
+    if (opt.daiku && !M0.err && item.d.mode === "zo") { try { h0.phase = "大工の決まり"; const dk = await A8.atsume(h0), C = await h0.page.evaluate(() => { try { return MIMAWARI.chui(); } catch (e) { return []; } }); A8.mikata(dk, { M1: M0, C }, { key: "dh:" + name, name }, K, { kiroku: !!opt.daikuKiroku }); } catch (e) { K.add("大工の決まり", "kiroku", "Dx|" + name, `${name}：大工の決まりの網が動かない（${String(e.message).slice(0, 80)}）`, ""); } }
     /* E5 戻す・進める（明かりを1つ足して） */
     if (opt.undo && !M0.err) {
       h0.phase = "戻す";
@@ -79,7 +82,7 @@ export async function kuji(br, base, map, K, allKak, { kazu, seed0, made }) {
     const seed = seed0 + i, d = D.kuji(seed), item = { name: `くじの家 #${seed}`, d };
     const K1 = { L: [], add(...a) { this.L.push(a); K.add(...a); }, note: t => K.note(t) };
     const muki = [MUKI[seed % MUKI.length]];
-    const r = await hitotsu(br, base, map, K1, allKak, item, muki, {});
+    const r = await hitotsu(br, base, map, K1, allKak, item, muki, { daiku: true, daikuKiroku: true });   /* くじの家の大工の決まりは「記録だけ」から */
     n++;
     if (r.bad) { dame++; await chiisaku(br, base, map, item, muki, K); }
   }

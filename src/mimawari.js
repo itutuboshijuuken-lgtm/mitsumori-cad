@@ -36,7 +36,11 @@
     var names = box.querySelectorAll(".dzActName"), L = [];
     box.querySelectorAll(".dzSheet").forEach(function(sh, i){
       var t = names[i] ? names[i].textContent : "", m = t.match(/^(\S+)\s+(.*)$/), svg = sh.querySelector("svg.dzSvg");
-      L.push({no: m ? m[1] : t, name: m ? m[2] : "", ok: !/この図面は、まだ描けません/.test(sh.textContent), sen: svg ? svg.querySelectorAll("line,path,polyline,polygon,rect,circle,ellipse").length : 0, ji: svg ? svg.querySelectorAll("text").length : 0});
+      var o = {no: m ? m[1] : t, name: m ? m[2] : "", ok: !/この図面は、まだ描けません/.test(sh.textContent), sen: svg ? svg.querySelectorAll("line,path,polyline,polygon,rect,circle,ellipse").length : 0, ji: svg ? svg.querySelectorAll("text").length : 0};
+      /* CAD-1208：小屋伏図・母屋伏図の束・母屋・小屋梁の「家の上の場所」（絵に付けた札 data-mm）。網6 D20 が立体・見積の骨組みと比べる */
+      var mm = svg ? svg.querySelectorAll("[data-mm]") : [];
+      if (mm.length){ o.zu = {tsuka: [], moya: [], hari: []}; Array.prototype.forEach.call(mm, function(e){ var v = String(e.getAttribute("data-mm")).split(",").map(Number), c = String(e.getAttribute("class") || ""); if (/fsTsuka/.test(c)) o.zu.tsuka.push(v); else if (/fsMoyaSeg|fsMuneSeg/.test(c)) o.zu.moya.push(v.concat([/fsMune/.test(c) ? 1 : 0])); else if (/fsHariSeg/.test(c)) o.zu.hari.push(v); }); }
+      L.push(o);
     });
     if (!opt.keep) kamiClose();
     return L;
@@ -73,6 +77,86 @@
       })();
     });
   }
+  /* ====== 骨組みを読む口（CAD-1208 Fable 12/23。大工の決まりの網・骨組みのつながりの網・構造の検算の網が使う） ======
+     読むだけ。家も計算も変えない。図面集・見積・立体が使っている同じ関数（framePos・KOZO・KOYA985・TSUGI987・wallSegs406core・nValue406・roof）の答えを、そのまま写して渡す。
+     網の方は、この写しを「アプリとは別の、かんたんな決まり」で確かめる（アプリの計算をもう一度なぞらない＝作る側の間違いを見つけられる）。 */
+  var cp = function(v){ try { return JSON.parse(JSON.stringify(v, function(k, x){ return typeof x === "function" ? undefined : (typeof x === "number" ? (isFinite(x) ? Math.round(x * 10) / 10 : null) : x); })); } catch(e){ return null; } };
+  var nkai = function(){ return q(function(){ return Array.isArray(S.fl) && S.fl.length > 1 ? S.fl.length : 1; }, 1); };
+  /* 階ごとに読む（図面集と同じ withFloor416。2階建てまで） */
+  function kaiGoto(fn){ var n = Math.min(2, nkai()), out = []; for (var f = 1; f <= n; f++){ (function(f){ out.push(q(function(){ return n > 1 ? withFloor416(f, function(){ return fn(f, n); }) : fn(1, 1); }, null)); })(f); } return out; }
+  function kozo(){
+    var o = {ver: 1, mode: q(function(){ return S.mode; }, ""), kai: nkai(), fi: q(function(){ return S.fi || 0; }, 0), zo: false};
+    o.set = q(function(){ return cp({roof: S.roof, k: S.k, ridge: S.ridge, high: S.high, noki: S.noki, keraba: S.keraba, moyaP: S.moyaP, hariP: S.hariP, taruP: S.taruP, modul: S.modul, ch: S.ch, ch2: S.ch2, fuko: S.fuko, fuko2: S.fuko2, dosa: S.dosa, dfl: S.dfl, keta: S.keta, hari: S.hari, moya: S.moya, tsuka: S.tsuka, kisoNew: !!S.kisoNew, floors: S.floors, floorKoho: S.floorKoho, plyG: S.plyG, koSec: S.koSec, tr: S.tr, suji: S.suji, gaiheki: S.gaiheki, roofW: S.roofW, precut: !!S.precut}); }, {});
+    /* 階ごと：外形・壁・柱・間柱・部屋・建具・階段・耐力壁 */
+    o.fl = kaiGoto(function(f, n){
+      var F = q(function(){ return framePos(); }, {}) || {}, md = q(function(){ return MADO.read(); }, null), cur = n === 1 || (f - 1) === (S.fi || 0);
+      return cp({f: f, cur: cur, ch: S.ch,
+        soto: q(function(){ return pts(); }, []),
+        runs: (F.runs || []).map(function(r){ return {a: [r.ax, r.ay], b: [r.bx, r.by], L: r.L, kind: r.kind, wf: r.wf || "full", op: r.op ? 1 : 0, ops: r.ops || [], cats: (r.opsD || []).map(function(d){ return (d && d.cat) || ""; }), postT: r.postT || []}; }),
+        posts: (F.posts || []).filter(function(p){ return p.k; }).map(function(p){ return {x: p.x, y: p.y, k: p.k}; }),
+        studs: (F.studs || []).filter(function(p){ return p.k; }).map(function(p){ return {x: p.x, y: p.y, k: p.k, th: p.thick ? 1 : 0}; }),
+        hang: F.hang994 || [],
+        ketaJ: f === n ? q(function(){ return TSUGI987.keta(F); }, null) : null,
+        heya: md && md.rooms ? md.rooms.map(function(r){ return {name: String(r.disp || r.name || ""), poly: r.poly, area: r.area}; }) : [],
+        /* 建具：a→b＝付いている壁の線、pos＝a からの距離。rec・warn（アプリのおすすめの向き・警告）は今見ている階だけ（ほかの階は「下の階の階段」が合わないので出さない） */
+        tobira: (S.sashes || []).filter(function(sa){ return sa && sa.drawn !== false && sa.host; }).map(function(sa){ var sg = q(function(){ return hostSeg(sa.host); }, null); if (!sg) return null;
+          return {cat: sa.cat || "", name: sa.name || "", w: sa.w, h: sa.h, pos: sa.pos || 0, flip: sa.flip || 0, st: sa.st || "new", ht: sa.host.t, a: sg[0], b: sg[1],
+            rec: cur ? q(function(){ return doorRec752(sa); }, null) : undefined, warn: cur ? q(function(){ return doorWarn752(sa); }, "") : undefined}; }).filter(Boolean),
+        kaidan: (S.tenken || []).filter(function(t){ return t && t.k === "stair"; }).map(function(t){ var c = q(function(){ return stairCount750(t); }, null); return {x: t.x, y: t.y, dir: t.dir, w: t.w, d: t.d, kh: t.kh || 0, st: t.st || "", n: c ? c.n : null, riser: c ? c.riser : null}; }),
+        mono: (S.tenken || []).filter(function(t){ return t && t.k !== "stair"; }).map(function(t){ return {k: t.k, x: t.x, y: t.y}; }),
+        akari: (S.lights || []).map(function(l){ return {k: l.k, x: l.x, y: l.y}; }),
+        taiheki: q(function(){ var W = wallSegs406core(f); return {segs: (W.segs || []).map(function(g){ return {a: [g.A.x, g.A.y], b: [g.B.x, g.B.y], L: g.L, kind: g.kind || "none", ext: !!g.ext, user: !!g.user}; }), need: W.need, have: W.have, q: W.q, rq: W.rq}; }, null)
+      });
+    });
+    o.roof = q(function(){ var R = roof(); return cp({two: !!R.two, spanY: !!R.spanY, W: R.W, D: R.D, Lc: R.Lc, Lc2: R.Lc2, Hd: R.Hd, Hk: R.Hk, high: R.high, ms: R.ms, kerA: R.kerA, kerB: R.kerB, nokiA: R.nokiA, nokiB: R.nokiB, t: R.t}); }, null);
+    /* 階の高さ（1FL〜2FL）：使っている所ごと。sei＝矩計図・立面図・柱の長さと同じ決まり（胴差の天＋2階の床40−1階の床） */
+    o.takasa = q(function(){ var R = roof(); if (!R.two) return null; return cp({
+      sei: R.Hd + 40 - (+S.dfl || 0),
+      fn: typeof kaidaka1208 === "function" ? q(function(){ return kaidaka1208(); }, null) : null,
+      toshi: R.Lc + (+S.dosa || 240) + R.Lc2, toshiSei: R.Lc + (+S.dosa || 240) + R.Lc2,
+      ritsumen: q(function(){ var E = elevGeo1076(); return E.zFL2 ? E.zFL2 - E.zFL : null; }, null),
+      hone: q(function(){ return window.IE968 && IE968.fz ? IE968.fz() : null; }, null),
+      rittai: q(function(){ return window.RITTAI && RITTAI.kaidaka ? RITTAI.kaidaka() : null; }, null),
+      soto: q(function(){ return window.SOTO1091 && SOTO1091.story ? SOTO1091.story() : null; }, null),
+      kaidanZu: q(function(){ return window.KAIDAN ? KAIDAN.posts().map(function(p){ return {H: p.H, n: p.n, riser: p.riser}; }) : null; }, null)
+    }); }, null);
+    var zo = o.mode === "zo" && q(function(){ return !!S.kisoNew && !!(S.edges && S.edges.length); }, false);
+    o.zo = zo;
+    if (!zo) return o;
+    o.build = q(function(){ var K = KOZO.build(); if (!K) return null; return cp({ok: !!K.ok, two: !!K.two, dir: K.dir,
+      lines: (K.lines || []).map(function(L){ return {ax: L.ax, c: L.c, pcs: (L.pcs || []).map(function(p){ return {a: p.a, b: p.b, h: p.h, len: p.len, role: p.role, j: p.jointA ? 1 : 0}; }), spans: (L.spans || []).map(function(g){ return {a: g.a, b: g.b, h: g.h, w2: g.w2 ? 1 : 0}; })}; }),
+      joists: K.joists, ko: K.ko, p1: K.p1, p2: K.p2, joint: K.joint, holes: K.holes, obeam: K.obeam, add1: K.add1, bear: K.bear, light: K.light, w1: K.w1, w2: K.w2, colN: K.colN, mat: K.mat, matK: K.matK, ld: K.ld, warn: K.warn, poly1: K.poly1, poly2: K.poly2}); }, null);
+    o.kiso = q(function(){ var Q = KOZO.kiso(); if (!Q) return null; return cp({ok: !!Q.ok, rises: Q.rises, perim: Q.perim, jin: Q.jin, cells: Q.cells, anchors: Q.anchors, dodai: Q.dodai, obiki: Q.obiki, ko: Q.ko, neda: Q.neda, tsuka: Q.tsuka, zones: Q.zones, tw: Q.tw, hatch: Q.hatch, slab: Q.slab, p1: Q.p1, lightCols: Q.lightCols, colNo: Q.colNo, ancNeed: Q.ancNeed, ancFar: Q.ancFar, tsugiBad: Q.tsugiBad, entDoors: Q.entDoors, jinGroups: Q.jinGroups, nuno: !!Q.nuno, goushou: !!Q.goushou, warn: Q.warn, poly: Q.poly}); }, null);
+    o.koya = q(function(){ var Y = KOZO.koya(); if (!Y) return null; return cp({ok: !!Y.ok, two: !!Y.two, axis: Y.axis, bax: Y.bax, lines: Y.lines, gaps: Y.gaps, beams: Y.beams, uke: Y.uke, maxL: Y.maxL, maxH: Y.maxH, q: Y.q, baseH: Y.baseH, mat: Y.mat, warn: Y.warn}); }, null);
+    o.koya985 = q(function(){ var C = KOYA985.calc(); if (!C) return null; var R = q(function(){ return roof(); }, null);
+      return cp({ok: !!C.ok, why: C.why || "", src: C.src, bc: C.bc, beams: C.beams, tobi: C.tobi, tori: C.tori, mem: C.mem, moyaP: C.moyaP,
+        tsuka: (C.tsuka || []).map(function(t){ return {x: t.x, y: t.y, zs: t.zs, k: t.k, top: !!t.top, on: t.on || "", L: R ? q(function(){ return KOYA985.lenOf(R, t); }, null) : null}; }),
+        mj: C.ok ? q(function(){ return TSUGI987.moya(C); }, null) : null}); }, null);
+    o.yane = q(function(){ var r = ROOF973.res(); if (!r || !r.ok) return null; return cp({P: r.P0 || r.P, href: r.href, top: r.top, lines: r.lines, faces: (r.faces || []).map(function(f){ return {n: f.n, s: f.s, c: f.c, poly: f.poly}; })}); }, null);
+    o.nchi = q(function(){ var N = nValue406(); return cp({cols: N.cols, cnt: N.cnt, over: N.over, anchors: N.anchors, unplaced: N.unplaced}); }, null);
+    o.hd = q(function(){ return cp((KOZO.hdList() || []).map(function(h){ return {x: h.x, y: h.y, nm: h.nm}; })); }, null);
+    o.hashira = q(function(){ return cp(KOZO.colCheck()); }, null);
+    o.checks = q(function(){ return cp(KOZO.checks()); }, null);
+    return o;
+  }
+  /* 骨組みの立体（KT980）の部材を、階ごとに。家の骨組みの画面（IE968）と同じ読み方・同じ重ね方（fz＝各階の床の高さ）。
+     上に階のある階は、歩く立体と同じく「上の階の梁」も入る（g＝ten の keta・hari）。高さ z0・z1 は、その階の床から */
+  function three1208(){ if (window.THREE) return Promise.resolve(true); return new Promise(function(res){ try { var bin = atob(document.getElementById("threeSrc254").textContent.replace(/\s+/g, "")), by = new Uint8Array(bin.length); for (var i = 0; i < bin.length; i++) by[i] = bin.charCodeAt(i); var sc = document.createElement("script"); sc.textContent = new TextDecoder("utf-8").decode(by); document.head.appendChild(sc); } catch(e){} res(!!window.THREE); }); }
+  var HONE_P = {dodai: 1, obiki: 1, tsuka: 1, kiso: 1, neda: 1, hashira: 1, ma: 1, uke: 1, keta: 1, hari: 1, tobi: 1, moya: 1, tsuka2: 1};
+  function hone(){
+    return three1208().then(function(ok){
+      if (!ok || !window.KT980 || !window.IE968 || !IE968.eachFloor) return {err: "立体の道具が読めない"};
+      var T = window.THREE, out = {fz: q(function(){ return IE968.fz(); }, [0]), fl: []}, has = [];
+      IE968.eachFloor(function(i){ has[i] = !!(S.edges && S.edges.length); });
+      IE968.eachFloor(function(i, n){
+        var up = false; for (var j = i + 1; j < n; j++) if (has[j]) up = true;
+        var G = null, er = ""; try { G = KT980.build(T, {fi: i, up: up, gl: -450, log: true}); } catch(x){ er = String((x && x.message) || x).slice(0, 120); }
+        out.fl[i] = {up: up, err: er, src: G && G.info ? G.info.src : null, mem: G && G.info && G.info.log ? G.info.log.filter(function(m){ return HONE_P[m.p]; }) : []};
+        try { if (G) KT980.dispose(G); } catch(x){}
+      });
+      return out;
+    });
+  }
   window.MIMAWARI = {
     ver: 1,
     /* 現場1つ分の記録を仮の現場「見回り」として開く（ページを開き直す）。翔伍の現場一覧のほかの現場には触らない */
@@ -86,11 +170,14 @@
     },
     ready: ready,
     /* 後から読むカタログ（造作材など）が読めたか。読めない時（電波なし）は見回りが時間で切る */
-    ready0: function(){ return q(function(){ return !window.ZOU935 || ZOU935.ready; }, true); },
+    /* CAD-1208：加工図（kakou.js・kaidan.js。開いて少し後で読む）も待つ。届く前に図面集を数えて「K-01 が消えた」と空振りした（12/23 朝の止める級）。まだなら読み直しを頼む */
+    ready0: function(){ var z = q(function(){ return !window.ZOU935 || ZOU935.ready; }, true), kk = q(function(){ return !window.__kakou1016 || (!!window.KAKOU && !!window.KAIDAN); }, true);
+      if (!kk) q(function(){ window.__kakou1016(); return 1; }, 0); return z && kk; },
     mitsumori: mitsumori,
     chui: chui,
     kami: kami, kamiClose: kamiClose,
     mono: mono,
+    kozo: kozo, hone: hone,   /* CAD-1208：骨組みを読む口（上の説明） */
     kiroku: function(){ return JSON.parse(JSON.stringify(S)); },
     hozon: function(){ try { save(); return true; } catch(e){ return false; } },
     /* 戻す・進める：画面のボタンと同じ所を押す（ボタンが無い時は false） */

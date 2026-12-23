@@ -6,13 +6,15 @@
      ・表示だけ。見積は変えない（段階2から、層を押して変えると見積の記録を直す） */
   /* はがす所を赤に（部屋の「○○から」＝ rr.sel。家の骨組みの画面と同じ決まり） */
   function red980(kind, x, y){ var r = null; try { r = window.roomAt(x, y); } catch(e){} if (!r) return false; var e = null; try { e = roomFinOf(r); } catch(x2){} var rr = e && e.rr, si = rr && rr.sel ? ["fin", "ply", "neda", "obiki", "tsuka"].indexOf(rr.sel) : -1; return kind === "neda" ? si >= 2 : kind === "obiki" ? si >= 3 : kind === "tsuka" ? si >= 4 : false; }
+  /* CAD-1208：歩く立体の「階の高さ」（上の階を見ている時に、地面・下の階を下げる量）＝正本 kaidaka1208（前は固定の 2850） */
+  function kaiH1208(){ try { if (typeof kaidaka1208 === "function"){ var v = kaidaka1208(); if (v > 1500) return v; } } catch(e){} return 2850; }
   function sk980(){
     if (!window.KT980 || !MODEL || !scene || !T) return null;
     var sig = ""; try { sig = JSON.stringify([MODEL.rev, MODEL.fi, MODEL.pid, S.danW || 0, S.danF || 0, S.danC || 0, S.danPW || "", S.danPC || "", S.danPF || "", JSON.stringify(S.dk1006 || null), S.tr || "", S.kisoType || "", S.floor || "", S.ch || 0, S.fuko || 0, S.colPe || 0, S.colPi || 0, (S.sashes || []).length, (S.parts2D || []).length, S.mabaSec || "", S.mabaKata || "", S.floorKoho || "", S.joistSec || "", S.suji || "", JSON.stringify(S.roomFin || []), S.rfMawari ? 1 : 0]); } catch(e){ sig = String(Math.random()); }
     if (SK980 && SKSIG980 === sig) return SK980;
     if (SK980){ scene.remove(SK980.root); try { KT980.dispose(SK980.G); } catch(e){} SK980 = null; }
     SKSIG980 = sig;
-    var G = null; try { G = KT980.build(T, { gl: GL - (MODEL.fi || 0) * 2850, ch: MODEL.ch, red: red980 }); } catch(e){ warn("骨組みを作れませんでした", e); G = null; }
+    var G = null; try { G = KT980.build(T, { gl: GL - (MODEL.fi || 0) * kaiH1208(), ch: MODEL.ch, red: red980 }); } catch(e){ warn("骨組みを作れませんでした", e); G = null; }
     if (!G) return null;
     var g = new T.Group(); g.name = "kt980";
     ["kiso", "yuka", "hone", "ten", "koya", "dan", "danC", "ply", "noji", "sash"].forEach(function(k){ G[k].name = "kt_" + k; g.add(G[k]); });

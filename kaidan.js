@@ -41,6 +41,8 @@
   var LIM = { T: [15, 60], p: [0, 40], t: [3, 30], d: [5, 40], st: [9, 45], sd: [3, 30], fin: [0, 40] };
   /* CAD-1202：巻物（makimono.html）からも使う。巻物は家の記録 S を持たないので、use() で渡された入れ物（kd1199 と save）を使う */
   var ST = null;
+  /* CAD-1208：階の高さは正本（kaidaka1208＝天井高＋ふところ＋胴差＋床40。矩計図・柱と同じ）。巻物から使う時（ST＝巻物の入れ物）は、入れ物の数字で今まで通り */
+  function kdH1208(s){ try { if (!ST && typeof kaidaka1208 === "function"){ var v = kaidaka1208(); if (v > 1500) return v; } } catch(e){} return (+s.ch || 2400) + (+s.dosa || 240); }
   function st(){ if (ST) return ST; try { return (typeof S !== "undefined" && S && !(S instanceof Element)) ? S : null; } catch(e){ return null; } }
   function conf(){
     var s = (st() && st().kd1199) || {}, c = {}, k;
@@ -67,7 +69,7 @@
   function posts(){
     var out = [], A = window.__st306, s = st(); if (!A || !s) return out;
     stairs().forEach(function(o, si){
-      var c = null, parts, H = +o.kh || ((+s.ch || 2400) + (+s.dosa || 240));
+      var c = null, parts, H = +o.kh || kdH1208(s);
       try { if (typeof stairCount750 === "function") c = stairCount750(o, H); } catch(e){}
       parts = (c && Array.isArray(c.parts) && c.parts.length) ? c.parts : A.partsOf(o);
       var tot = 0; parts.forEach(function(q){ tot += q.t === "m" ? (q.kind || 0) : (q.n || 0); });
@@ -657,7 +659,7 @@
   }
   function pcModel(si){
     var s = st(), A306 = window.__st306, o = stairs()[si]; if (!o || !A306 || !s) return null;
-    var C = conf(), H = +o.kh || ((+s.ch || 2400) + (+s.dosa || 240)), c = null, parts;
+    var C = conf(), H = +o.kh || kdH1208(s), c = null, parts;
     try { if (typeof stairCount750 === "function") c = stairCount750(o, H); } catch(e){}
     parts = (c && Array.isArray(c.parts) && c.parts.length) ? c.parts : A306.partsOf(o);
     var tot = 0; parts.forEach(function(q){ tot += q.t === "m" ? (q.kind || 0) : (q.n || 0); });

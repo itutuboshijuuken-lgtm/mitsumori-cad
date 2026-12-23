@@ -70,24 +70,29 @@
     var G = {kiso: new T.Group(), yuka: new T.Group(), hone: new T.Group(), ten: new T.Group(), koya: new T.Group(), dan: new T.Group(), danC: new T.Group(), ply: new T.Group(), noji: new T.Group(), sash: new T.Group()};
     var info = {src: {}, n: {}, dan: {w: false, f: false, c: false}};
     var PART = {}; Object.keys(COL).forEach(function(k){ PART[COL[k]] = k; });
+    /* CAD-1208：部材の記録（見回りの口 MIMAWARI.hone が読む。opt.log の時だけ）。t＝形（beam 横・post 縦・box 四角・slope 斜め）、g＝組、p＝部材の名前、高さは今の階の床から */
+    var LOG = opt.log ? [] : null, gn1208 = function(g){ for (var k in G) if (G[k] === g) return k; return ""; }, pn1208 = function(c){ return Array.isArray(c) ? (c[1] || PART[c[0]] || "") : (PART[c] || ""); }, r1208 = function(v){ return Math.round(v * 10) / 10; };
     /* c＝色、または [色, 部材の名前]。部材の名前は、押した時にどの層か知るため（RITTAI の工程のつまみ） */
     function mat(c, op){ var part = ""; if (Array.isArray(c)){ part = c[1]; c = c[0]; } var k = c + "|" + (op || 1) + "|" + part; if (!MATS[k]){ MATS[k] = new T.MeshStandardMaterial({color: c, roughness: 0.82, metalness: 0, transparent: !!op && op < 1, opacity: op || 1, depthWrite: !(op && op < 1)}); MATS[k].userData.part = part || PART[c] || ""; if (/^dan[WCF]$/.test(part)){ var dp = danP(part); if (dp){ MATS[k].map = danTex(T, dp.k); MATS[k].roughness = dp.k === "film" ? .55 : dp.k === "board" ? .7 : .95; } } } return MATS[k]; }   /* CAD-1182：断熱材の表面 */
     function cnt(k){ info.n[k] = (info.n[k] || 0) + 1; }
     /* 四角（図面の x0〜x1・y0〜y1、高さ z0〜z1） */
     function box(g, x0, x1, y0, y1, z0, z1, c, op){
       if (!(Math.abs(x1 - x0) > 0.5) || !(Math.abs(y1 - y0) > 0.5) || !(z1 - z0 > 0.5)) return null;
+      if (LOG) LOG.push({t: "box", g: gn1208(g), p: pn1208(c), x0: r1208(Math.min(x0, x1)), x1: r1208(Math.max(x0, x1)), y0: r1208(Math.min(y0, y1)), y1: r1208(Math.max(y0, y1)), z0: r1208(z0), z1: r1208(z1)});
       var m = new T.Mesh(UG, mat(c, op)); m.scale.set(Math.abs(x1 - x0) * K, (z1 - z0) * K, Math.abs(y1 - y0) * K); m.position.set((x0 + x1) / 2 * K, (z0 + z1) / 2 * K, (y0 + y1) / 2 * K); g.add(m); return m;
     }
     /* 横の材（a→b の線の上、幅 w、高さ z0〜z1。off＝線から横にずらす mm） */
     function beam(g, a, b, w, z0, z1, c, off, op){
       var dx = b[0] - a[0], dy = b[1] - a[1], L = Math.hypot(dx, dy); if (L < 1 || !(z1 - z0 > 0.5)) return null;
       var ux = dx / L, uy = dy / L, o = off || 0, m = new T.Mesh(UG, mat(c, op));
+      if (LOG) LOG.push({t: "beam", g: gn1208(g), p: pn1208(c), a: [r1208(a[0] - uy * o), r1208(a[1] + ux * o)], b: [r1208(b[0] - uy * o), r1208(b[1] + ux * o)], w: r1208(w), z0: r1208(z0), z1: r1208(z1)});
       m.scale.set(L * K, (z1 - z0) * K, w * K); m.rotation.y = Math.atan2(-uy, ux);
       m.position.set(((a[0] + b[0]) / 2 - uy * o) * K, (z0 + z1) / 2 * K, ((a[1] + b[1]) / 2 + ux * o) * K); g.add(m); return m;
     }
     /* 縦の材（柱・間柱・束）。ux・uy＝壁の向き（along＝壁に沿う幅、across＝壁の厚さの向き） */
     function post(g, x, y, ux, uy, along, across, z0, z1, c){
       if (!(z1 - z0 > 0.5)) return null;
+      if (LOG) LOG.push({t: "post", g: gn1208(g), p: pn1208(c), x: r1208(x), y: r1208(y), w: r1208(along), d: r1208(across), z0: r1208(z0), z1: r1208(z1)});
       var m = new T.Mesh(UG, mat(c)); m.scale.set(along * K, (z1 - z0) * K, across * K); m.rotation.y = Math.atan2(-(uy || 0), (ux == null ? 1 : ux)); m.position.set(x * K, (z0 + z1) / 2 * K, y * K); g.add(m); return m;
     }
     /* 斜めの材（筋交い）：壁の線の上の点 A（s＝0）から、壁に沿って s0,z0 → s1,z1。w＝見付け（90）、t＝厚さ（45）、off＝壁の芯からの出 */
@@ -233,19 +238,39 @@
     var onR17 = function(r, x, y){ var dx = r.bx - r.ax, dy = r.by - r.ay, L2 = dx * dx + dy * dy; if (!L2) return false; var t = ((x - r.ax) * dx + (y - r.ay) * dy) / L2; if (t < -0.002 || t > 1.002) return false; return Math.hypot(r.ax + dx * t - x, r.ay + dy * t - y) <= 2; };
     var span17 = function(x, y){ if (!LOW17.length || FULL17.some(function(r){ return onR17(r, x, y); })) return null; var r = LOW17.filter(function(q){ return onR17(q, x, y); })[0]; if (!r) return null;
       var h = +r.hq || 900; return r.wf === "koshi" ? { lo: null, hi: Math.max(ZD + 200, h - 25) } : { lo: Math.max(ZD + 200, (ch || 2400) - h + 25), hi: null }; };
-    var zTopP = function(k){ return k === "p" && !up ? zb : zb; };
-    (F.posts || []).forEach(function(p){ if (!p.k) return; var s17 = span17(p.x, p.y); post(G.hone, p.x, p.y, 1, 0, 105, 105, (s17 && s17.lo !== null) ? s17.lo : ZD, (s17 && s17.hi !== null) ? s17.hi : zTopP(p.k), COL.hashira); cnt("hashira"); });
+    /* CAD-1208（Opus 12/23 の点検「1階の柱が2階の梁に届いていない／梁330が天井より下に出て柱と重なる」）：
+       上に階がある時、梁（胴差・床梁・小梁）の天＝階の高さ（正本 kaidaka1208）−2階の床の厚み（合板＋仕上げ12）。2階の番で描く梁と同じ高さ。
+       柱・外まわりの間柱は「真上の梁の下端」まで（胴差150の下の柱は長く、梁330の下の柱は短い）。真上に梁の無い柱は今まで通り 天井高＋ふところ まで */
+    /* CAD-1208（Opus 12/23 の点検「小屋梁を受ける内部の桁が、立体と図面・見積でちがう」）：屋根を受ける通り（KOZO.koya）を立体にも。
+       2階建：2階の壁の上の受け梁（uke。大きさは乗る小屋梁の重さから）／平屋：通りは家の端から端まで（大きさは見積と同じ intGirderH） */
+    var UK1208 = [];
+    if (!up){ try { var KYu = (window.KOZO && KOZO.koya) ? KOZO.koya() : null;
+        if (KYu && KYu.ok){ var bxu = KYu.bax === "x";
+          if (KYu.two) (KYu.uke || []).forEach(function(u){ if (u.b - u.a > 30) UK1208.push({a: bxu ? [u.a, u.c] : [u.c, u.a], b: bxu ? [u.b, u.c] : [u.c, u.b], h: +u.h || 180}); });
+          else { var gh1208 = 180; try { gh1208 = +intGirderH().h || 180; } catch(e){} (KYu.lines || []).forEach(function(l){ clipLine(P, bxu ? [0, 1] : [1, 0], l.c).forEach(function(sg){ UK1208.push({a: sg[0], b: sg[1], h: gh1208}); }); }); }
+        } } catch(e){ UK1208 = []; } }
+    /* 内部の桁の高さ：天は外まわりの桁の天（zb＋桁せい）にそろえる（小屋梁・小屋束の足・見積の束の長さと同じ高さ）。せいが桁より大きい分は下へ出る。
+       その下の柱・間柱は、内部の桁の下端まで（前は下端を柱の天にそろえていて、天が桁より 150 高くなり、束の足が桁の中に埋まっていた） */
+    var ukAt1208 = function(x, y){ var best = null; UK1208.forEach(function(u){ var dx = u.b[0] - u.a[0], dy = u.b[1] - u.a[1], L2 = dx * dx + dy * dy, t = L2 ? Math.max(0, Math.min(1, ((x - u.a[0]) * dx + (y - u.a[1]) * dy) / L2)) : 0; if (Math.hypot(x - u.a[0] - dx * t, y - u.a[1] - dy * t) <= 60 && (!best || u.h > best.h)) best = u; }); return best; };
+    var ukBot1208 = function(u){ return zb + KH - Math.max(105, u.h); };
+    var ZT1208 = (function(){ var kh = 0; try { kh = typeof kaidaka1208 === "function" ? kaidaka1208() : 0; } catch(e){} return kh > 1500 ? kh - (PG + 12) : zb + num(S.dosa, 240) + 4; })();
+    var hUp1208 = function(x, y){ if (!up || !KZ) return 0; var h = 0, hit = function(ax, c, a, b, hh){ var t = ax === "x" ? x : y, o = ax === "x" ? y : x; if (Math.abs(o - c) <= 60 && t >= a - 60 && t <= b + 60 && hh > h) h = hh; };
+      (KZ.lines || []).forEach(function(L){ (L.pcs || []).forEach(function(p){ hit(L.ax, L.c, p.a, p.b, p.h || 150); }); });
+      (KZ.joists || []).forEach(function(q){ hit(q.ax, q.c, q.a, q.b, q.h || 105); });
+      return h; };
+    var zTopP = function(k, x, y){ var h = hUp1208(x, y); if (h) return ZT1208 - h; var u = up ? null : ukAt1208(x, y); return u ? ukBot1208(u) : zb; };
+    (F.posts || []).forEach(function(p){ if (!p.k) return; var s17 = span17(p.x, p.y); post(G.hone, p.x, p.y, 1, 0, 105, 105, (s17 && s17.lo !== null) ? s17.lo : ZD, (s17 && s17.hi !== null) ? s17.hi : zTopP(p.k, p.x, p.y), COL.hashira); cnt("hashira"); });
     /* 間柱の太さ＝仕様の mabaSec（45×105 など）。数え方 mabaKata＝mix の時だけ、継ぎ目（thick）以外は30（framePos・見積と同じ） */
     var MS = [45, 105]; try { MS = mabaSecP(); } catch(e){} var mix = S.mabaKata === "mix", mw = function(th){ return mix ? (th ? MS[0] : 30) : MS[0]; }, MD = MS[1] || 105;
     /* CAD-995（翔伍 12/08「中はごうしょうの上に間柱をたてます」）：剛床の階は、間仕切りの間柱を合板の上から立てる（柱・外周の間柱は合板を欠いて胴差・土台から） */
-    (F.studs || []).forEach(function(s){ if (!s.k) return; var w = mw(s.thick), s17 = span17(s.x, s.y), z0 = (gsF && s.k === "p") ? ZD + PG : ZD, z1 = s.k === "p" ? Math.min(zb, ch + 80) : zb;
+    (F.studs || []).forEach(function(s){ if (!s.k) return; var w = mw(s.thick), s17 = span17(s.x, s.y), z0 = (gsF && s.k === "p") ? ZD + PG : ZD, z1 = s.k === "p" ? Math.min(zb, ch + 80, zTopP(s.k, s.x, s.y)) : zTopP(s.k, s.x, s.y);
       if (s17){ if (s17.hi !== null) z1 = s17.hi; if (s17.lo !== null) z0 = s17.lo; }
       post(G.hone, s.x, s.y, s.ux, s.uy, w, MD, z0, z1, COL.ma); cnt("ma" + w); });
     (F.opStuds || []).forEach(function(s){
       var w = mw(s.thick), sill = +s.sill || 0, head = sill + (+s.h || 0);
       if (s.seg === "dn" && sill > 60) post(G.hone, s.x, s.y, s.ux, s.uy, w, MD, ZD, sill - 45, COL.ma);
-      else if (s.seg === "up") post(G.hone, s.x, s.y, s.ux, s.uy, w, MD, head + 45, zb, COL.ma);
-      else if (s.seg === "side") post(G.hone, s.x, s.y, s.ux, s.uy, w, MD, ZD, zb, COL.ma);
+      else if (s.seg === "up") post(G.hone, s.x, s.y, s.ux, s.uy, w, MD, head + 45, zTopP("f", s.x, s.y), COL.ma);
+      else if (s.seg === "side") post(G.hone, s.x, s.y, s.ux, s.uy, w, MD, ZD, zTopP("f", s.x, s.y), COL.ma);
       cnt("opStud");
     });
     var extRuns = [], KJ987 = null; try { KJ987 = (!up && window.TSUGI987) ? TSUGI987.keta(F) : null; } catch(e){ KJ987 = null; }
@@ -291,14 +316,24 @@
       /* 上の横架材：上に階がある→胴差・梁は KOZO で描く（無ければ外まわりに胴差）／いちばん上の階→外まわりは桁 105×180、間仕切りは頭つなぎ 105×105 */
       if (up){ if (!KZ && r.kind === "e") beam(G.hone, A, [r.bx, r.by], 105, zb, zb + num(S.dosa, 240), COL.keta); }
       else if (r.kind === "e" && KJ987){ TSUGI987.split(-52.5, r.L + 52.5, KJ987[(F.runs || []).indexOf(r)], 6).forEach(function(v){ beam(G.hone, at(v[0]), at(v[1]), 105, zb, zb + KH, COL.keta); }); }   /* CAD-987：桁は柱の真上で継ぐ（見積・小屋伏図と同じ継ぎ目） */
+      else if (r.kind !== "e" && UK1208.length){   /* CAD-1208：内部の桁の乗る所は、頭つなぎを描かない（同じ所に2本重ねない） */
+        var cut = []; UK1208.forEach(function(u){ var da = Math.abs((u.a[0] - r.ax) * r.uy - (u.a[1] - r.ay) * r.ux), db = Math.abs((u.b[0] - r.ax) * r.uy - (u.b[1] - r.ay) * r.ux); if (da > 60 || db > 60) return; var t0 = (u.a[0] - r.ax) * r.ux + (u.a[1] - r.ay) * r.uy, t1 = (u.b[0] - r.ax) * r.ux + (u.b[1] - r.ay) * r.uy; cut.push([Math.min(t0, t1), Math.max(t0, t1)]); });
+        cut.sort(function(p, q){ return p[0] - q[0]; }); var c0 = -52.5; cut.forEach(function(v){ if (v[0] - c0 > 30) beam(G.hone, at(c0), at(Math.min(v[0], r.L + 52.5)), 105, zb, zb + 105, COL.keta); c0 = Math.max(c0, v[1]); }); if (r.L + 52.5 - c0 > 30) beam(G.hone, at(c0), at(r.L + 52.5), 105, zb, zb + 105, COL.keta);
+      }
       else beam(G.hone, at(-52.5), at(r.L + 52.5), 105, zb, zb + (r.kind === "e" ? KH : 105), COL.keta);
     });
+    /* CAD-1208：屋根を受ける通り＝小屋梁を受ける内部の桁（小屋伏図 S-03・見積と同じ線と大きさ）。天は外まわりの桁の天にそろえる */
+    UK1208.forEach(function(u){ beam(G.hone, u.a, u.b, 105, ukBot1208(u), zb + KH, COL.keta); cnt("uchiketa"); });
+    /* 平屋の「内部の柱」（見積の行と同じ：通りと間仕切りの交点＋「柱か壁を入れる所」の提案）。提案の柱は、動かせる仮の柱なので半透明 */
+    if (!up && low && UK1208.length){ try { var IP1208 = (typeof intPostList === "function" ? intPostList().list : []) || [], GP1208 = (typeof intGirderH === "function" ? intGirderH().prop : []) || [];
+        IP1208.forEach(function(q){ post(G.hone, q.x, q.y, 1, 0, 105, 105, ZD, zTopP("k", q.x, q.y), COL.hashira); cnt("uchibashira"); });
+        GP1208.forEach(function(q){ box(G.hone, q.x - 52.5, q.x + 52.5, q.y - 52.5, q.y + 52.5, ZD, zTopP("k", q.x, q.y), [COL.hashira, "hashiraKari"], 0.5); cnt("uchibashiraKari"); }); } catch(e){} }
     /* CAD-994：いちばん上の階で、引き戸の戸袋の中の柱を抜いた所は、開口の上の梁（柱から柱。大きさは KOZO の obeam＝見積と同じ）。天は頭つなぎ・桁にそろえて下へ */
     if (!up) (F.hang994 || []).forEach(function(h, i){ var ob = (KZ && KZ.obeam && KZ.obeam.length === F.hang994.length) ? KZ.obeam[i] : null, hh = ob ? +ob.h || 150 : 150, top = zb + (h.kind === "e" ? KH : 105);
       beam(G.hone, [h.ax, h.ay], [h.bx, h.by], 105, top - hh, top + 1, COL.hari); cnt("obeam"); });
     /* 2階建の1階：2階の床の胴差・梁・小梁（2階床伏図と同じ）。天＝胴差の上 */
     if (up && low && KZ && !opt.skipUp){   /* 家の骨組みの画面（階を重ねる）は、上の階の番で描くので skipUp */
-      var ZT = zb + 150;
+      var ZT = ZT1208;   /* CAD-1208：前は 桁の下＋150 に固定（梁330の下端が天井より下に出ていた） */
       /* 天井より上なので、天井と同じ組（「上から」見る時は消す） */
       (KZ.lines || []).forEach(function(L){ (L.pcs || []).forEach(function(p){ beam(G.ten, pt(L.ax, L.c, p.a), pt(L.ax, L.c, p.b), 105, ZT - (p.h || 150), ZT, p.role === "dosa" ? COL.keta : COL.hari); cnt("hari"); }); });
       (KZ.joists || []).forEach(function(q){ beam(G.ten, pt(q.ax, q.c, q.a), pt(q.ax, q.c, q.b), 105, ZT - (q.h || 105), ZT, COL.hari); cnt("kobari"); });
@@ -404,6 +439,7 @@
     }
     function sloped(g, A, B, w, h, zoff, c){   /* A・B＝[x, y, z]。上の面が線から zoff（下へ負）、幅 w、せい h */
       var dx = B[0] - A[0], dy = B[1] - A[1], dz = B[2] - A[2], L = Math.hypot(dx, dy, dz), Lh = Math.hypot(dx, dy); if (L < 1 || Lh < 1) return null;
+      if (LOG) LOG.push({t: "slope", g: gn1208(g), p: pn1208(c), a: [r1208(A[0]), r1208(A[1]), r1208(A[2])], b: [r1208(B[0]), r1208(B[1]), r1208(B[2])], w: r1208(w), h: r1208(h), zoff: r1208(zoff)});
       var X = new T.Vector3(dx / L, dz / L, dy / L), Z = new T.Vector3(-dy / Lh, 0, dx / Lh), Y = new T.Vector3().crossVectors(Z, X);
       var m = new T.Mesh(UG, mat(c)); m.quaternion.setFromRotationMatrix(new T.Matrix4().makeBasis(X, Y, Z)); m.scale.set(L * K, h * K, w * K);
       var o = zoff - h / 2; m.position.set(((A[0] + B[0]) / 2 + Y.x * o) * K, ((A[2] + B[2]) / 2 + Y.y * o) * K, ((A[1] + B[1]) / 2 + Y.z * o) * K); g.add(m); return m;
@@ -603,6 +639,7 @@
 
     /* 同じ色の部材を1つにまとめて描く（CAD-977 と同じ。数千本→色の数だけ） */
     Object.keys(G).forEach(function(k){ pack(T, G[k], UG); G[k].traverse(function(o){ if (o.isMesh){ o.castShadow = !o.material.transparent; o.receiveShadow = true; } }); });
+    if (LOG) info.log = LOG;
     G.info = info; G.mats = MATS; G.geo = UG;
     return G;
   }

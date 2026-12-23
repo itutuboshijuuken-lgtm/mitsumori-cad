@@ -21,6 +21,7 @@ import * as A4 from "./ami/04_rittai.mjs";
 import * as A5 from "./ami/05_kata.mjs";
 import * as A6 from "./ami/06_gamen.mjs";
 import * as A7 from "./ami/07_e.mjs";
+import * as A8 from "./ami/08_daiku.mjs";
 import { dataDir } from "./lib/kiso.mjs";
 
 const argv = process.argv.slice(2);
@@ -99,12 +100,16 @@ async function hitoie(it) {
     const Z = /^kara/.test(it.key) ? null : await A6.zumen(h).catch(() => null);
     const a = await A2.atsume(h, S.base);
     const mono = await A2b.atsume(h);
+    const DK = /^kara/.test(it.key) ? null : await A8.atsume(h).catch(() => null);   /* 網6：大工の決まり・骨組みのつながり（CAD-1208） */
     const L = await A3.atsume(h, { kuwashiku: AMI_ON.has("kami") });
     const R4 = AMI_ON.has("rittai") && !/^kara/.test(it.key) ? await A4.atsume(h) : null;
+    const OF = DK ? await A8.oufuku(h).catch(() => null) : null;   /* 階を切り替えて戻す（家を変えるので、集め終わってから） */
     h.phase = "おわり";
     A1.ie(h, it, K, sotoOk);
     A2.kimari(a, it, K);
     A2b.mikata(a, mono, it, K);
+    if (DK) A8.mikata(DK, Object.assign({}, a, { kami: A3.listOf(L) }), it, K);   /* kami＝図面集の一覧（D20：紙の小屋伏図＝立体・見積） */
+    if (OF) A8.oufukuMikata(OF, it, K, a);
     A3.mikata(L, it, K, { ci: CI, prev: PM.kasanari && PM.kasanari[it.key] });
     if (AMI_ON.has("kami")) ENV.kasanari[it.key] = A3.kazuOf(L);
     if (KIJUN) { const b1 = A2.kijunKaku(a, it, sha, RIYU), b2 = A3.kijunKaku(L, it); [b1, b2].filter(Boolean).forEach(b => kijunBun.push(b)); if (R4) A4.kijunKaku(R4, it); }
@@ -129,9 +134,10 @@ await Promise.all(workers);
 if (!only && !has("--kata-nashi")) {
   const tk = Date.now(), kataMemo = [];
   const jobs = [];
-  if (ALL) { A5.KIMATTA.forEach(it => jobs.push(() => A5.hitotsu(browser, S.base, map, K, allKak, it, A5.MUKI, { undo: true }))); A5.KIMATTA.forEach(it => jobs.push(() => A5.tochu(browser, S.base, map, K, allKak, it))); }
+  if (ALL) { A5.KIMATTA.forEach(it => jobs.push(() => A5.hitotsu(browser, S.base, map, K, allKak, it, A5.MUKI, { undo: true, daiku: true }))); A5.KIMATTA.forEach(it => jobs.push(() => A5.tochu(browser, S.base, map, K, allKak, it))); }
   else { jobs.push(() => A5.hitotsu(browser, S.base, map, K, allKak, A5.KIMATTA[0], [A5.MUKI[2]], { undo: true }));
-    jobs.push(() => A5.hitotsu(browser, S.base, map, K, allKak, A5.KIMATTA[1], [A5.MUKI[2]], {})); }   /* CAD-1198：新築も、鏡に映して同じ見積かを毎回見る（L字の新築） */
+    jobs.push(() => A5.hitotsu(browser, S.base, map, K, allKak, A5.KIMATTA[1], [A5.MUKI[2]], { daiku: true }));
+    jobs.push(() => A5.hitotsu(browser, S.base, map, K, allKak, A5.KIMATTA[2], [], { daiku: true })); }   /* CAD-1208：箱の新築にも大工の決まりの網（向きの試しは無し＝開くのは1回） */   /* CAD-1198：新築も、鏡に映して同じ見積かを毎回見る（L字の新築） */
   A5.nokoshita().forEach(it => jobs.push(() => A5.hitotsu(browser, S.base, map, K, allKak, it, it.muki.length ? it.muki : [A5.MUKI[2]], {})));
   const q2 = jobs.slice(); await Promise.all([0, 1].map(async () => { while (q2.length) await q2.shift()(); }));
   if (ALL) { const seed0 = Math.floor(Date.now() / 86400000) * 1000, made = Date.now() + (+(val("--kuji-fun") || 8)) * 60000;
