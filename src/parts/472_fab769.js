@@ -593,9 +593,10 @@
     var RF = roof(), two = !!RF.two, spanY = !!RF.spanY, has2 = Array.isArray(S.fl) && S.fl.length > 1; out.two = two; out.spanY = spanY;
     if (!two && has2){ out.why = "階ごとに計算する家"; return out; }
     var top = (two && has2) ? 2 : 1, Rt = raw(top), skew = [], Wt = walls(Rt, top, skew), poly = Rt.poly, bb = Rt.bb;
-    if (skew.length){ out.why = "斜めの壁があります"; return out; }
-    for (var pi = 0; pi < poly.length; pi++){ var pa = poly[pi], pb = poly[(pi + 1) % poly.length]; if (Math.abs(pa[0] - pb[0]) > 1 && Math.abs(pa[1] - pb[1]) > 1){ out.why = "外の形に斜めの辺があります"; return out; } }
-    if (two && has2){ var R1 = raw(1), sk1 = []; if (!samePoly(R1.poly, poly)){ out.why = "1階と2階の形が違います"; return out; } walls(R1, 1, sk1); if (sk1.length){ out.why = "斜めの壁があります"; return out; } }   /* 基礎の新しい計算が使えない家（1階に斜めの壁）は、小屋も前の決まりのまま＝そろえる */
+    /* CAD-1211（翔伍 12/24「斜めの家の構造計算」）：斜めの外壁（外形の斜めの辺）は計算する。小屋梁は 910 の格子のまま、外形（斜めの辺もふくむ）から外形まで＝斜めの壁の桁に乗る。
+       斜めの間仕切りがある家は、まだ前の決まりのまま（基礎とそろえる） */
+    if (skew.some(function(q){ return q.r.kind !== "e"; })){ out.why = "斜めの間仕切りがあります"; return out; }
+    if (two && has2){ var R1 = raw(1), sk1 = []; if (!samePoly(R1.poly, poly)){ out.why = "1階と2階の形が違います"; return out; } walls(R1, 1, sk1); if (sk1.some(function(q){ return q.r.kind !== "e"; })){ out.why = "斜めの間仕切りがあります"; return out; } }   /* 基礎の新しい計算が使えない家（1階に斜めの間仕切り）は、小屋も前の決まりのまま＝そろえる */
     var bax = spanY ? "x" : "y", lo = spanY ? bb.y0 : bb.x0, hi = spanY ? bb.y1 : bb.x1, d0 = spanY ? bb.x0 : bb.y0, d1 = spanY ? bb.x1 : bb.y1, Dl = d1 - d0;
     if (!(hi - lo > 1) || !(Dl > 1)) return out;
     var MK = muki(), fC = spanY ? MK.fy : MK.fx, fD = spanY ? MK.fx : MK.fy; out.muki = MK;   /* CAD-1198：fC＝通り（c）を数える向き・fD＝小屋梁を並べる向き */
@@ -659,6 +660,22 @@
             out.uke.push({c: l.c, a: s0, b: e0, L: Lg, h: nd.h, over: !!nd.over, nb: nb});
             if (nd.over && (!ukOver || Lg > ukOver.L)) ukOver = {L: Lg, p: bax === "x" ? [(s0 + e0) / 2, l.c] : [l.c, (s0 + e0) / 2]}; } }); });
       if (ukOver) out.warn.push({lv: 2, t: "2階の壁の上の桁（小屋梁の受け）が、柱と柱の間 " + Math.round(ukOver.L).toLocaleString("ja-JP") + "mm で、105×450でも足りません：その間に柱を足してください", p: ukOver.p}); }
+    /* CAD-1211：斜めの外壁の上の桁。柱と柱の間を1スパンにして、柱の間に乗る小屋梁の重さ（その小屋梁の端のスパンの半分）と桁の自重で、要る大きさを確かめる（受けの桁 uke と同じ計算）。
+       柱の真上（60mm 以内）に乗る小屋梁は、柱へそのまま下りる。桁の標準の大きさ（S.keta）で足りない時は注意 */
+    out.ketaD = [];
+    (function(){ var MTd = mat("keta"), PT = Rt.posts || [], kH = +S.keta || 180, worst = null;
+      for (var i = 0; i < poly.length; i++){ var A = poly[i], B = poly[(i + 1) % poly.length]; if (Math.abs(A[0] - B[0]) < 1 || Math.abs(A[1] - B[1]) < 1) continue;
+        var Ld = Math.hypot(B[0] - A[0], B[1] - A[1]), ux = (B[0] - A[0]) / Ld, uy = (B[1] - A[1]) / Ld, tOf = function(x, y){ return (x - A[0]) * ux + (y - A[1]) * uy; }, dOf = function(x, y){ return Math.abs((x - A[0]) * uy - (y - A[1]) * ux); };
+        var ts = [0, Ld]; PT.forEach(function(p){ if (dOf(p.x, p.y) <= 2){ var t = tOf(p.x, p.y); if (t > 1 && t < Ld - 1 && !ts.some(function(v){ return Math.abs(v - t) < 2; })) ts.push(t); } }); ts.sort(function(a, b){ return a - b; });
+        var ends = []; (out.beams || []).forEach(function(Bm){ [[Bm.a, Bm.spans[0]], [Bm.b, Bm.spans[Bm.spans.length - 1]]].forEach(function(e){ if (!e[1]) return; var p = bax === "x" ? [Bm.c, e[0]] : [e[0], Bm.c]; if (dOf(p[0], p[1]) > 3) return; var t = tOf(p[0], p[1]); if (t < -1 || t > Ld + 1) return; ends.push({t: t, P: wl * e[1].L / 2}); }); });
+        var item = {A: [A[0], A[1]], B: [B[0], B[1]], L: Ld, ux: ux, uy: uy, spans: []};
+        for (var k = 0; k + 1 < ts.length; k++){ var s0 = ts[k], e0 = ts[k + 1], Lg = e0 - s0, nn = Math.max(1, Math.round(Lg / 113.75)), pl = [], nb = 0; if (Lg < 2) continue;
+          for (var u = 0; u < nn; u++) pl.push({a: (u + 0.5) * Lg / nn, P: 0.15 * Lg / nn});
+          ends.forEach(function(q){ if (q.t > s0 + 60 && q.t < e0 - 60){ pl.push({a: q.t - s0, P: q.P}); nb++; } });
+          var nd = needH(Lg, beamCalc(Lg, pl), MTd, false, 105, 250); item.spans.push({a: s0, b: e0, L: Lg, h: nd.h, over: !!nd.over, nb: nb});
+          if (nd.h > kH && (!worst || nd.h > worst.h)) worst = {h: nd.h, L: Lg, p: [A[0] + ux * (s0 + e0) / 2, A[1] + uy * (s0 + e0) / 2], over: !!nd.over}; }
+        out.ketaD.push(item); }
+      if (worst) out.warn.push({lv: worst.over ? 2 : 1, t: f2 + "斜めの壁の上の桁（柱と柱の間 " + Math.round(worst.L).toLocaleString("ja-JP") + "mm）に小屋梁が乗るので、桁 105×" + kH + " では足りません（105×" + worst.h + " が要ります）：その間に柱を足すか、桁を大きくしてください", p: worst.p}); })();
     out.lines = lines; out.mat = MT; out.q = q; out.pitch = pitch; out.N = N; out.baseH = baseH; out.lo = lo; out.hi = hi; out.d0 = d0; out.d1 = d1; out.bax = bax; out.axis = spanY ? "y" : "x"; out.ok = true;
     return out;
   }
@@ -726,7 +743,7 @@
   }
   /* CAD-1211（翔伍 12/24「斜めの家の構造計算」「ぜんぶやって」）：斜めの外壁は、段ごとに計算へ入れていく（NN1211：1＝斜めの壁に合わせて計算済み）。
      注意の字は、できた所・まだの所を書く。斜めの間仕切りがある家は、まだ前の決まりのまま（前の字）。全部できたら、仕口・金物を確かめる注意だけを残す */
-  var NN1211 = {kiso: 1, yuka2: 1, koya: 0, taiku: 0};
+  var NN1211 = {kiso: 1, yuka2: 1, koya: 1, taiku: 0};
   function nanameTxt(){
     var v = naname(); if (!v) return null;
     if (v.walls) return {old: true, chk: "斜めの間仕切りがある家は、構造の計算（基礎・土台・大引・梁・柱の位置と本数）が、まだあてになりません：斜めの所は、四角い家の決まりで数えています。構造は設計士に確かめてください",

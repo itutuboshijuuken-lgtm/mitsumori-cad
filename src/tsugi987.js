@@ -167,6 +167,7 @@
     var n = (P || []).length, o = []; if (n < 3) return o; var ar = 0; for (var i = 0; i < n; i++){ var p = P[i], q = P[(i + 1) % n]; ar += p[0] * q[1] - q[0] * p[1]; }
     for (var j = 0; j < n; j++){ var V = P[j], A0 = P[(j - 1 + n) % n], B0 = P[(j + 1) % n], li = Math.hypot(V[0] - A0[0], V[1] - A0[1]), lo = Math.hypot(B0[0] - V[0], B0[1] - V[1]); if (li < 1 || lo < 1) continue;
       var di = [(V[0] - A0[0]) / li, (V[1] - A0[1]) / li], dO = [(B0[0] - V[0]) / lo, (B0[1] - V[1]) / lo], cr = di[0] * dO[1] - di[1] * dO[0]; if (Math.abs(cr) < 0.3) continue;
+      if (Math.abs(cr) < 0.99) continue;   /* CAD-1211：火打梁は直角の角だけ（斜めの外壁の角には入れない） */
       var cvx = (cr > 0) === (ar > 0), a = Math.min(530, li / 2, lo / 2);
       o.push({a: cvx ? [V[0] - di[0] * a, V[1] - di[1] * a] : [V[0] + di[0] * a, V[1] + di[1] * a], b: [V[0] + dO[0] * a, V[1] + dO[1] * a], cvx: cvx}); }
     return o;

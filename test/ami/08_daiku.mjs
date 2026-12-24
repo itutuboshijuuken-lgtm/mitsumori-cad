@@ -181,8 +181,10 @@ function koya(k, add, a) {
   /* D6 母屋の間隔（水平）が 910 を超えない：同じ面で、となりの母屋まで */
   const byF = new Map(); (C.mem || []).forEach(m => { if (m._naka === false) return; const kk = m.top ? "top" : String(m.f); if (!byF.has(kk)) byF.set(kk, []); byF.get(kk).push(m); });
   (Y.faces || []).forEach((fc, fi) => {
-    const L = (byF.get(String(fi)) || []).slice(), up = [-fc.n[0], -fc.n[1]], vOf = m => up[0] * (m.a[0] + m.b[0]) / 2 + up[1] * (m.a[1] + m.b[1]) / 2;
-    const vs = L.map(vOf).concat((byF.get("top") || []).filter(m => { const mid = [(m.a[0] + m.b[0]) / 2, (m.a[1] + m.b[1]) / 2]; return inOrOn(fc.poly.map(p => [p[0], p[1]]), mid, 400); }).map(vOf)).concat([fc.c]).sort((x, y) => x - y);
+    const L = (byF.get(String(fi)) || []).slice(), up = fc.nk ? [-fc.nk[0] / 1e6, -fc.nk[1] / 1e6] : [-fc.n[0], -fc.n[1]], vOf = m => up[0] * (m.a[0] + m.b[0]) / 2 + up[1] * (m.a[1] + m.b[1]) / 2;
+    /* 棟木は、この面に近い方の端で測る（CAD-1214：短い棟木＝寄棟の妻側の面・斜めの面では、真ん中で測ると頂点より先になって、間隔を多く数えていた） */
+    const vTop = m => Math.min(up[0] * m.a[0] + up[1] * m.a[1], up[0] * m.b[0] + up[1] * m.b[1]);
+    const vs = L.map(vOf).concat((byF.get("top") || []).filter(m => { const mid = [(m.a[0] + m.b[0]) / 2, (m.a[1] + m.b[1]) / 2]; return inOrOn(fc.poly.map(p => [p[0], p[1]]), mid, 400); }).map(vTop)).concat([fc.c]).sort((x, y) => x - y);
     for (let i = 0; i + 1 < vs.length; i++) if (vs[i + 1] - vs[i] > moyaP + 5) add(AMI, "shiraseru", "D6", `母屋の間隔（水平）が ${f0(moyaP)} を超える：${f0(vs[i + 1] - vs[i])}（軒の桁から ${f0(vs[i] - fc.c)} の所）`, "D6");
   });
   /* D15 束を立てない所（翔伍 12/24「B：束なしで母屋を梁に直接乗せる」。Opus 12/23 の4 の答え）：

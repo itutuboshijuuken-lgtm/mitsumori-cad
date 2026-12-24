@@ -134,7 +134,7 @@
         tsuka: (C.tsuka || []).map(function(t){ return {x: t.x, y: t.y, zs: t.zs, k: t.k, top: !!t.top, on: t.on || "", L: R ? q(function(){ return KOYA985.lenOf(R, t); }, null) : null, Lr: typeof t.L === "number" ? t.L : null, L0: typeof t.L0 === "number" ? t.L0 : null, jika: !!t.jika, kaki: t.kaki || 0, kai: t.kai || 0, kake: !!t.kake, kx: t.kx || 0}; }),
         grid: !!C.grid, MS: C.MS || null, tmin: C.tmin || null, jika: C.jika || [], osame: C.osame || "", lim: C.lim || null, sage: C.sage || 0, need: !!C.need,   /* CAD-1210：束が立たない母屋の納め方（kake・sage・kaki）・小屋梁を下げた量 */   /* CAD-1209：母屋を通り芯に合わせたか・束を立てない通り（束なしで梁に乗せる） */
         mj: C.ok ? q(function(){ return TSUGI987.moya(C); }, null) : null}); }, null);
-    o.yane = q(function(){ var r = ROOF973.res(); if (!r || !r.ok) return null; return cp({P: r.P0 || r.P, href: r.href, top: r.top, lines: r.lines, faces: (r.faces || []).map(function(f){ return {n: f.n, s: f.s, c: f.c, poly: f.poly}; })}); }, null);
+    o.yane = q(function(){ var r = ROOF973.res(); if (!r || !r.ok) return null; return cp({P: r.P0 || r.P, href: r.href, top: r.top, lines: r.lines, faces: (r.faces || []).map(function(f){ return {n: f.n, nk: [Math.round(f.n[0] * 1e6), Math.round(f.n[1] * 1e6)], s: f.s, c: f.c, poly: f.poly, cut: f.cut ? 1 : 0}; })   /* CAD-1211：nk＝面の向き×100万（斜めの面は、0.1 の丸めでは向きが狂う）。cut＝斜めの辺で切った面 */}); }, null);
     o.nchi = q(function(){ var N = nValue406(); return cp({cols: N.cols, cnt: N.cnt, over: N.over, anchors: N.anchors, unplaced: N.unplaced}); }, null);
     o.hd = q(function(){ return cp((KOZO.hdList() || []).map(function(h){ return {x: h.x, y: h.y, nm: h.nm}; })); }, null);
     o.hashira = q(function(){ return cp(KOZO.colCheck()); }, null);

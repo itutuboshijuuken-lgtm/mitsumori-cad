@@ -34,7 +34,7 @@ export function dataDir() {
   const ci = path.join(ROOT, "_data", "data");
   if (fs.existsSync(ci)) return ci;
   const dst = path.join(OUT, "_data"), shaF = path.join(dst, "sha.txt");
-  git("fetch", "-q", "--depth=1", "origin", "data:refs/remotes/origin/data");
+  git("fetch", "-q", "--depth=1", "origin", "+data:refs/remotes/origin/data");   /* 頭の + が要る（浅い取り方では早送りにならず、+ が無いと黙って断られて、古いカタログのまま見回っていた。CAD-1214） */
   const sha = git("rev-parse", "origin/data");
   if (sha && readT(shaF).trim() !== sha) {
     fs.rmSync(dst, { recursive: true, force: true }); fs.mkdirSync(dst, { recursive: true });

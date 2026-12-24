@@ -1899,10 +1899,12 @@ if (cut198 > 0){ const fo198 = Math.min(clOld, cut198); clOld -= fo198; clNew = 
   work(roofKey(), roofLbl("屋根"), roofA, "㎡");
   if (r973z && window.RW974) RW974.zoYaku(r973z, {work});   /* CAD-974：ガルバの時は板金の役物（棟・隅棟・谷・ケラバ・軒先・壁際・水上）を①の形の長さで */
   /* CAD-410：小屋裏の換気（切妻・片流れ＝棟換気、寄棟＝軒裏換気）と火打梁（外周の角1か所に1本） */
-  try { const pp410 = pts(), nC = pp410.length;
-    if (S.roof === "yose"){ const per410 = pp410.reduce((a, q, i) => a + Math.hypot(pp410[(i + 1) % nC][0] - q[0], pp410[(i + 1) % nC][1] - q[1]), 0) / 1000; work("nokiKanki", "小屋裏換気（軒裏換気）", per410, "m"); }
+  try { const pp410 = pts(), dg1211 = (a, b) => Math.abs(a[0] - b[0]) > 1 && Math.abs(a[1] - b[1]) > 1;
+    /* CAD-1211：火打梁は直角の角だけ（斜めの外壁の角には入れない。小屋伏図・立体の TSUGI987.hiuchi と同じ） */
+    const nC = pp410.length - pp410.filter((q, i) => dg1211(pp410[(i - 1 + pp410.length) % pp410.length], q) || dg1211(q, pp410[(i + 1) % pp410.length])).length;
+    if (S.roof === "yose"){ const per410 = pp410.reduce((a, q, i) => a + Math.hypot(pp410[(i + 1) % pp410.length][0] - q[0], pp410[(i + 1) % pp410.length][1] - q[1]), 0) / 1000; work("nokiKanki", "小屋裏換気（軒裏換気）", per410, "m"); }
     else work("munaKanki", S.roof === "kata" ? "小屋裏換気（片流れの水上 換気部材）" : "小屋裏換気（棟換気）", D / 1000, "m");
-    lum("hari", "火打梁", 90, 90, Array(nC).fill(750), `90×90・外周の角${nC}か所（小屋${two ? "・2階床は剛床" : ""}）`, true); work("hiuchiKana", "火打金物", nC, "本");
+    if (nC > 0){ lum("hari", "火打梁", 90, 90, Array(nC).fill(750), `90×90・外周の${nC < pp410.length ? "直角の" : ""}角${nC}か所（小屋${two ? "・2階床は剛床" : ""}）`, true); work("hiuchiKana", "火打金物", nC, "本"); }
   } catch(e){}
   if (R.mune && !r973z) work("roofYaku", "棟違い 雨押え・段差の役物", (D + kerA + kerB) / 1000, "m");
   if (R.iri && !r973z) work("roofYaku", "入母屋 妻の下の水切り・雨押え", 2 * (W - 2 * R.ia) / 1000, "m");

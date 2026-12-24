@@ -195,11 +195,84 @@ function calc(o){
   for (i = 0; i < mE; i++){ if (Et[i] !== "k" || Eo[i] < 0) continue; var hz = 0; lines.forEach(function(l){ if ((l.L === i || l.R === i) && l.k === "mizu") hz += l.len; }); if (hz > 0.5 * dist(E[i], E[(i + 1) % mE])) edges[Eo[i]].lbl = "水上"; }
   return { ok: true, faces: faces, lines: lines, tot: tot, eave: E, eaveOrg: Eo, edges: edges, warn: warn, z0: z0, href: href, top: z0 + SK.T, P: P, org: org };
 }
+/* ---------- CAD-1211（翔伍 12/24「斜めの家の構造計算」）：斜めの辺のケラバ ----------
+   斜めの外壁の上の屋根（切妻・片流れ）は、斜めの辺を［ケラバ］にする＝四角い家の屋根をそのまま掛けて、斜めの壁の線（＋ケラバの出）で切った形。
+   ＝棟・母屋・小屋梁は 910 の縦横のまま。斜めの所の屋根の端は、斜めに上がる破風になる（見積の CAD-784 と同じ考え：斜めの辺は破風・矢切の間柱）。
+   寄棟の様に斜めの辺も軒にしたい時は、屋根の画面でその辺を［軒］にする（今まで通り、斜めの面ができる）。
+   ふつうの斜めの角（出隅を切った形）は、今までの計算（ケラバの辺は動かない）で、そのままこの形になる（切った形と同じ結果。node で確かめた）。
+   ちがうのは、斜めの辺の端が入隅の時だけ：今までの計算だと、屋根の段が斜めの線の先（家の中）へ伸びる。この時だけ「切る」：
+   sqOff：斜めの辺 A→B を、外側の角 C を足した A→C→B に置き換えた外形（角を直角に戻した形）。足した辺の決まりは、一直線につながるとなりの辺と同じ（無ければ legs か ケラバ）。
+   calcC：その形で calc して、面と線を斜めの線で切る。切るのは、斜めの辺のそば（辺に直角の帯の中）だけ。うまく切れない時は、今までの計算に戻す */
+function isDg(P, i){ var a = P[i], b = P[(i + 1) % P.length]; return Math.abs(a[0] - b[0]) > 1 && Math.abs(a[1] - b[1]) > 1; }
+/* 切る辺：ケラバの斜めの辺で、端が入隅・となりの辺は縦横 */
+function cutIdx(P, t){
+  var n = P.length, sg = area(P) > 0 ? 1 : -1, o = [], rf = function(j){ var a = P[(j + n - 1) % n], b = P[j], c = P[(j + 1) % n]; return crs(sub(b, a), sub(c, b)) * sg < -1e-6; };
+  for (var i = 0; i < n; i++){ if (t[i] !== "k" || !isDg(P, i) || isDg(P, (i + n - 1) % n) || isDg(P, (i + 1) % n)) continue; if (rf(i) || rf((i + 1) % n)) o.push(i); }
+  return o;
+}
+/* 角を直角に戻した外形。mark[i] が真の辺（斜め）を A→C→B にする。続いた斜めの辺（mark が続く）は、まとめて1つの角にする（ひな形用） */
+function sqOff(P0, t0, s0, legs, mark){
+  var n = P0.length, sg = area(P0) > 0 ? 1 : -1, P = [], t = [], s = [], cuts = [], idx = [], back = [];
+  var col = function(u, w){ return Math.abs(crs(u, w)) < 1e-6 * Math.hypot(u[0], u[1]) * Math.hypot(w[0], w[1]) && dot(u, w) > 0; };
+  var mk = function(i){ return !!(mark && mark[i]) && isDg(P0, i); };
+  var st = 0; if (mk(0)){ for (var z = 0; z < n; z++){ if (!mk((n - z) % n)){ st = (n - z + 1) % n; break; } } }   /* 斜めの並びの頭から始める */
+  for (var q = 0; q < n; q++){ var i = (st + q) % n, A = P0[i];
+    if (!mk(i)){ idx[i] = P.length; P.push([A[0], A[1]]); t.push(t0[i]); s.push(s0 ? s0[i] : 0); back.push(i); continue; }
+    var j = i, m = 1; while (m < n && mk((j + 1) % n)){ j = (j + 1) % n; m++; }   /* i〜j が続いた斜め */
+    var B = P0[(j + 1) % n], C1 = [B[0], A[1]], C2 = [A[0], B[1]], C = crs(sub(B, A), sub(C1, A)) * sg < 0 ? C1 : C2;   /* 外側の角 */
+    var ip = (i + n - 1) % n, ix = (j + 1) % n, pv = sub(A, P0[ip]), l1 = sub(C, A), nv = sub(P0[(ix + 1) % n], B), l2 = sub(B, C), cA = col(pv, l1) && !mk(ip), cB = col(nv, l2) && !mk(ix);
+    for (var w = 0; w < m; w++) idx[(i + w) % n] = P.length;
+    P.push([A[0], A[1]]); t.push(cA ? t0[ip] : ((legs && legs[i] && legs[i][0]) || "k")); s.push(cA && s0 ? s0[ip] : (s0 ? s0[i] : 0)); back.push(cA ? ip : -1);
+    P.push(C); t.push(cB ? t0[ix] : ((legs && legs[i] && legs[i][1]) || "k")); s.push(cB && s0 ? s0[ix] : (s0 ? s0[i] : 0)); back.push(cB ? ix : -1);
+    if (m === 1) cuts.push({ A: [A[0], A[1]], B: [B[0], B[1]], C: C, e: i });
+    q += m - 1;
+  }
+  return { P: P, t: t, s: s, cuts: cuts, idx: idx, back: back };
+}
+function calcC(o){
+  var t0 = (o.t || []).map(function(t){ return t === "c" ? "k" : t; }), P0 = (o.P || []).map(function(p){ return [+p[0], +p[1]]; }), n0 = P0.length;
+  var plain = function(){ return calc(Object.assign({}, o, { t: t0 })); };
+  var ci = n0 >= 4 ? cutIdx(P0, P0.map(function(_, j){ return t0[j] || "n"; })) : [];
+  if (!ci.length) return plain();
+  var mark = P0.map(function(_, j){ return ci.indexOf(j) >= 0; });
+  var Q = sqOff(P0, P0.map(function(_, j){ return t0[j] || "n"; }), P0.map(function(_, j){ return o.s && +o.s[j] > 0 ? +o.s[j] : 0; }), o.legs, mark);
+  var r = calc({ P: Q.P, t: Q.t, s: Q.s, k: o.k, noki: o.noki, keraba: o.keraba, href: o.href });
+  if (!r.ok || !r.faces.length || (r.warn && r.warn.length)) return plain();
+  var ker = Math.max(0, +o.keraba || 0), noki = Math.max(0, +o.noki || 0), m = Math.max(noki, ker) + 100, faces = r.faces, lines = r.lines;
+  var bk = function(v){ return v >= 0 && Q.back[v] != null ? Q.back[v] : -1; }, Eo = (r.eaveOrg || []).map(bk);
+  var pA = function(q){ var a = 0; for (var j = 0; j < q.length; j++){ var u = q[j], w = q[(j + 1) % q.length]; a += u[0] * w[1] - w[0] * u[1]; } return Math.abs(a) / 2; };
+  var mk = function(f, poly, cut){ var ev = 0; for (var j = 0; j < poly.length; j++){ var u = poly[j], w = poly[(j + 1) % poly.length]; if (Math.abs(u[2] - f.zE) < 1 && Math.abs(w[2] - f.zE) < 1) ev += Math.hypot(w[0] - u[0], w[1] - u[1]); }
+    var g = Object.assign({}, f, { poly: poly, area: pA(poly) * Math.sqrt(1 + f.s * f.s) / 1e6, eave: ev }); if (cut) g.cut = true; return g; };
+  Q.cuts.forEach(function(c){
+    var L = dist(c.A, c.B), u = [(c.B[0] - c.A[0]) / L, (c.B[1] - c.A[1]) / L], nin = [-u[1], u[0]]; if (dot(nin, sub(c.C, c.A)) > 0) nin = [-nin[0], -nin[1]];   /* 家の中へ向く向き（角 C と反対の側） */
+    var c0 = dot(nin, c.A) - ker, nout = [-nin[0], -nin[1]], tA = dot(u, c.A), inSlab = function(p){ var t = dot(u, p) - tA; return t >= -m && t <= L + m; }, nf = [], nl = [];
+    Eo.push(c.e); var vi = Eo.length - 1;   /* 切った線の「外の側」＝もとの斜めの辺（外の工事の破風が、この番号で辺を見つける） */
+    faces.forEach(function(f){ var outp = clip(f.poly, nout, -c0); if (!outp || pA(outp) < 100){ nf.push(f); return; }
+      var inp = clip(f.poly, nin, c0), conf = outp.every(inSlab);
+      if (inp && pA(inp) >= 100){ nf.push(mk(f, inp, true));
+        for (var j = 0; j < inp.length; j++){ var a = inp[j], b = inp[(j + 1) % inp.length]; if (Math.abs(dot(nin, a) - c0) < 0.5 && Math.abs(dot(nin, b) - c0) < 0.5){ var l3 = Math.hypot(b[0] - a[0], b[1] - a[1], b[2] - a[2]); if (l3 > 1) nl.push({ k: "kera", a: a, b: b, len: l3, L: f.ei, R: vi, cut: c.e }); } } }
+      if (!conf) [clip(outp, [-u[0], -u[1]], -(tA - m)), clip(outp, u, tA + L + m)].forEach(function(pc){ if (pc && pA(pc) >= 100) nf.push(mk(f, pc, false)); });
+    });
+    lines.forEach(function(l){ var da = dot(nin, l.a) - c0, db = dot(nin, l.b) - c0;
+      if (da >= -1e-6 && db >= -1e-6){ nl.push(l); return; }
+      if (da < 0 && db < 0){ if (!inSlab([(l.a[0] + l.b[0]) / 2, (l.a[1] + l.b[1]) / 2])) nl.push(l); return; }
+      var tt = da / (da - db), X = [l.a[0] + (l.b[0] - l.a[0]) * tt, l.a[1] + (l.b[1] - l.a[1]) * tt, l.a[2] + (l.b[2] - l.a[2]) * tt], kA = da >= 0, ia = kA ? l.a : X, ib = kA ? X : l.b, oa = kA ? X : l.a, ob = kA ? l.b : X;
+      if (!inSlab([(oa[0] + ob[0]) / 2, (oa[1] + ob[1]) / 2])){ nl.push(l); return; }
+      var len = Math.hypot(ib[0] - ia[0], ib[1] - ia[1], ib[2] - ia[2]); if (len > 0.5) nl.push(Object.assign({}, l, { a: ia, b: ib, len: len })); });
+    faces = nf; lines = nl;
+  });
+  if (!faces.length) return plain();
+  var tot = { area: 0, mune: 0, sumi: 0, tani: 0, kera: 0, mizu: 0, kabe: 0, noki: 0 };
+  faces.forEach(function(f){ tot.area += f.area; tot.noki += f.eave; }); lines.forEach(function(l){ if (tot[l.k] != null) tot[l.k] += l.len; });
+  faces = faces.map(function(f){ return Object.assign({}, f, { e: bk(f.e) }); });
+  var edges = P0.map(function(_, j){ if (mark[j]) return { t: "k", lbl: "ケラバ" }; return r.edges[Q.idx[j]] || { t: t0[j], lbl: t0[j] === "n" ? "軒" : t0[j] === "k" ? "ケラバ" : "壁際" }; });
+  return Object.assign({}, r, { faces: faces, lines: lines, tot: tot, edges: edges, eaveOrg: Eo, org: (r.org || []).map(bk), cutC: Q.cuts, Psq: Q.P });
+}
 /* 屋根の上の高さ（平面の点 x,y）。どの面にも入らなければ null */
 function inPoly(poly, x, y){ var c = false; for (var i = 0, j = poly.length - 1; i < poly.length; j = i++){ var a = poly[i], b = poly[j]; if ((a[1] > y) !== (b[1] > y) && x < (b[0] - a[0]) * (y - a[1]) / (b[1] - a[1]) + a[0]) c = !c; } return c; }
 function hAt(R, x, y){ var best = null; (R.faces || []).forEach(function(f){ if (!inPoly(f.poly, x, y)) return; var z = R.href + ((-f.n[0]) * x + (-f.n[1]) * y - f.c) * f.s; if (best === null || z > best) best = z; }); return best; }
 
-var API = { calc: calc, skel: skel, hAt: hAt, inPoly: inPoly, v: 973 };   /* live・redraw・close は下で足す（CAD-974） */
+var API = { calc: calcC, calc0: calc, sqOff: sqOff, cutIdx: cutIdx, skel: skel, hAt: hAt, inPoly: inPoly, v: 973 };   /* CAD-1211：calc は、端が入隅の斜めのケラバを「切る」 */   /* live・redraw・close は下で足す（CAD-974） */
 G.ROOF973 = Object.assign(G.ROOF973 || {}, API);
 if (typeof module !== "undefined" && module.exports) module.exports = API;
 if (typeof document === "undefined") return;
@@ -213,8 +286,27 @@ function edgeGeo(P){ return P.map(function(a, i){ var b = P[(i + 1) % P.length],
 function sigOf(P){ return P.length + ":" + P.map(function(q){ return Math.round(q[0]) + "," + Math.round(q[1]); }).join(";"); }
 function outN(P, i){ var a = P[i], b = P[(i + 1) % P.length], L = dist(a, b) || 1, nx = (b[1] - a[1]) / L, ny = -(b[0] - a[0]) / L; return area(P) > 0 ? [nx, ny] : [-nx, -ny]; }   /* 外向き（平面の y は下向き） */
 /* ひな形（今の屋根の形の選び方から）：yose 寄棟／kata 片流れ（low＝低い側 U/D/L/R）／それ以外 切妻（ridge x＝棟が横） */
+/* CAD-1211：斜めの辺がある家のひな形。切妻・片流れは、斜めの辺をケラバ（屋根を斜めの壁の線で切る）。ほかの辺は、角を直角に戻した形（一直線の点は省く）のひな形から。
+   前は、斜めの辺が向きだけで軒になったり、辺が5本以上＝L字の決まり（腕の先だけケラバ）に入って、屋根がばらばらになった。
+   寄棟は、今まで通り全部の辺が軒（斜めの辺にも面ができる） */
+function simp1211(P){ var Q = P.map(function(p){ return [p[0], p[1]]; }), ch = true; while (ch && Q.length > 3){ ch = false; for (var j = 0; j < Q.length; j++){ var m = Q.length, a = Q[(j + m - 1) % m], b = Q[j], c = Q[(j + 1) % m], u = sub(b, a), w = sub(c, b);
+      if (dist(a, b) < 1 || (Math.abs(crs(u, w)) < 1e-6 * Math.hypot(u[0], u[1]) * Math.hypot(w[0], w[1]) && dot(u, w) > 0)){ Q.splice(j, 1); ch = true; break; } } }
+  var on = function(p, a, b){ var dx = b[0] - a[0], dy = b[1] - a[1], L2 = dx * dx + dy * dy, t = L2 > 0 ? ((p[0] - a[0]) * dx + (p[1] - a[1]) * dy) / L2 : 0; return t >= -1e-6 && t <= 1 + 1e-6 && Math.hypot(p[0] - a[0] - dx * t, p[1] - a[1] - dy * t) < 1; };
+  return { P: Q, of: function(a, b){ for (var k = 0; k < Q.length; k++) if (on(a, Q[k], Q[(k + 1) % Q.length]) && on(b, Q[k], Q[(k + 1) % Q.length])) return k; return -1; } }; }
 function tmpl(P, shape, opt){
-  var s = S_() || {}, hsI = (s.house >= 0) ? s.house : -1, t = [];
+  var dg = P.map(function(_, i){ return isDg(P, i); });
+  if (shape === "yose" || !dg.some(Boolean) || dg.every(Boolean)) return tmpl0(P, shape, opt);
+  var s = S_() || {}, hsI = (s.house >= 0) ? s.house : -1, Q = sqOff(P, P.map(function(){ return "n"; }), null, null, dg), M = simp1211(Q.P), tm = tmpl0(M.P, shape, Object.assign({}, opt || {}, { noHouse: true }));
+  var t = P.map(function(a, i){ if (i === hsI && s.mode !== "shin") return "w"; if (dg[i]) return "k"; var k = M.of(a, P[(i + 1) % P.length]); return k >= 0 ? tm[k] : "n"; });
+  if (t.indexOf("n") < 0) return tmpl0(P, shape, opt);   /* 軒が1つも無い形にはしない（今までの決め方に戻す） */
+  return t;
+}
+/* 「切る」辺で足した辺（角 C までの2本）のうち、となりの辺と一直線でない物の決まり：向きだけで決める（切妻＝棟と平行の辺が軒、片流れ＝低い側が軒） */
+function legs1211(P, t){ var ci = P.length >= 4 ? cutIdx(P, t) : []; if (!ci.length) return null;
+  var out = {}, s = S_() || {}, mark = P.map(function(_, i){ return ci.indexOf(i) >= 0; }), Q = sqOff(P, t, null, null, mark), tq = tmpl0(Q.P, shapeNow(), { ridge: s.ridge || "x", noHouse: true });
+  Q.cuts.forEach(function(c){ out[c.e] = [tq[Q.idx[c.e]], tq[Q.idx[c.e] + 1]]; }); return out; }
+function tmpl0(P, shape, opt){
+  var s = S_() || {}, hsI = (s.house >= 0 && !(opt && opt.noHouse)) ? s.house : -1, t = [];
   var dirOf = function(nv){ return Math.abs(nv[0]) >= Math.abs(nv[1]) ? (nv[0] > 0 ? "R" : "L") : (nv[1] > 0 ? "D" : "U"); };
   var low = (opt && opt.low) || null;
   if (shape === "kata" && !low){ var hs = ""; try { hs = houseSide(); } catch(e){} var hi = s.high === "auto" || !s.high ? (hs || "U") : s.high; low = { U: "D", D: "U", L: "R", R: "L" }[hi] || "D"; }
@@ -266,7 +358,7 @@ function res(){
   var x = st(); if (!x) return { ok: false, msg: "外形がありません" };
   var p = prm(), t = x.r.e.map(function(q){ return q.t; }), key = JSON.stringify([x.r.sig, t, p]);
   if (CACHE.k === key) return CACHE.r;
-  var r = calc({ P: x.P, t: t, k: p.k, noki: p.noki, keraba: p.keraba, href: p.href }); r.P0 = x.P; r.t0 = t; r.prm = p;
+  var r = calcC({ P: x.P, t: t, k: p.k, noki: p.noki, keraba: p.keraba, href: p.href, legs: legs1211(x.P, t) }); r.P0 = x.P; r.t0 = t; r.prm = p;   /* CAD-1211：端が入隅の斜めのケラバは「切る」 */
   CACHE = { k: key, r: r }; return r;
 }
 /* 屋根伏図・垂木伏図・野地板の図・断面が使う面の形（roofPlanes413 と同じ形で渡す） */
@@ -279,7 +371,10 @@ function planes413(){
   r.lines.forEach(function(l){ var sg = [[l.a[0], l.a[1]], [l.b[0], l.b[1]]]; if (l.k === "mune" || l.k === "mizu") out.ridges.push(sg); else if (l.k === "sumi" || l.k === "tani") out.hips.push(sg); });
   return out;
 }
-function on(){ var s = S_(); return !!(s && s.roof973 && s.roof973.on); }
+/* CAD-1211：新築・増築で、外形に斜めの辺がある家は、屋根の画面を開いていなくても、いつもこの形（斜めの辺で切った屋根）を使う。
+   前は、小屋組・立体だけこの形で、垂木伏図・野地板・屋根の面積（見積）は四角い屋根のままだった（同じ家で屋根の形が2つ） */
+function dgOn1211(s){ try { if (!s || s.mode !== "zo") return false; var P = outline(); return P.some(function(_, i){ return isDg(P, i); }); } catch(e){ return false; } }
+function on(){ var s = S_(); return !!(s && ((s.roof973 && s.roof973.on) || dgOn1211(s))); }
 /* CAD-974：②工事の選び方・見積が使う（①の形で作った屋根。作っていない家は null） */
 G.ROOF973.live = function(){ if (!on()) return null; try { var r = res(); return r && r.ok ? r : null; } catch(e){ return null; } };
 (function hook(){ if (typeof G.roofPlanes413 !== "function"){ setTimeout(hook, 300); return; } if (G.roofPlanes413.__r973) return;
@@ -327,12 +422,12 @@ function draw(){
     });
   }
   h += '<polygon points="' + P.map(X).join(" ") + '" fill="none" stroke="#8e8e93" stroke-width="1" stroke-dasharray="5 3"/>';   /* 外壁の線 */
-  var p = prm(), lbls = r.ok ? r.edges : (x ? x.r.e.map(function(q){ return { t: q.t, lbl: q.t === "n" ? "軒" : q.t === "k" ? "ケラバ" : "壁際" }; }) : []), boxes = [];
+  var p = prm(), lbls = r.ok ? r.edges : (x ? x.r.e.map(function(q){ return { t: q.t, lbl: q.t === "n" ? "軒" : (q.t === "k" || q.t === "c") ? "ケラバ" : "壁際" }; }) : []), boxes = [];
   P.forEach(function(a, i){
     var b = P[(i + 1) % P.length], A = [a[0] * sc + ox, a[1] * sc + oy], B = [b[0] * sc + ox, b[1] * sc + oy], Lp = Math.hypot(B[0] - A[0], B[1] - A[1]), nv = outN(P, i), t = (x.r.e[i] || {}).t || "n";
     h += '<line data-i="' + i + '" x1="' + A[0].toFixed(1) + '" y1="' + A[1].toFixed(1) + '" x2="' + B[0].toFixed(1) + '" y2="' + B[1].toFixed(1) + '" stroke="' + (i === SEL ? "#2f6fdf" : "transparent") + '" stroke-width="' + (i === SEL ? 3 : 1) + '" stroke-dasharray="' + (i === SEL ? "4 3" : "") + '"/>';
     h += '<line data-i="' + i + '" x1="' + A[0].toFixed(1) + '" y1="' + A[1].toFixed(1) + '" x2="' + B[0].toFixed(1) + '" y2="' + B[1].toFixed(1) + '" stroke="transparent" stroke-width="26"/>';
-    var lb = (lbls[i] || {}).lbl || "軒", off = (t === "n" ? p.noki : t === "k" ? p.keraba : 0) * sc + 15, mx = (A[0] + B[0]) / 2 + nv[0] * off, my = (A[1] + B[1]) / 2 + nv[1] * off;
+    var lb = (lbls[i] || {}).lbl || "軒", off = (t === "n" ? p.noki : (t === "k" || t === "c") ? p.keraba : 0) * sc + 15, mx = (A[0] + B[0]) / 2 + nv[0] * off, my = (A[1] + B[1]) / 2 + nv[1] * off;
     var w = lb.length * 12 + 12, hh = 20, bx = { x: mx - w / 2, y: my - hh / 2, w: w, h: hh };
     if (Lp < 18) return;
     if (boxes.some(function(o){ return bx.x < o.x + o.w + 2 && bx.x + bx.w + 2 > o.x && bx.y < o.y + o.h + 2 && bx.y + bx.h + 2 > o.y; })){   /* 重なる時は小さい点だけ */
@@ -341,7 +436,7 @@ function draw(){
     h += '<g data-i="' + i + '"><rect x="' + bx.x.toFixed(1) + '" y="' + bx.y.toFixed(1) + '" width="' + w + '" height="' + hh + '" rx="10" fill="' + c[0] + '" stroke="' + (i === SEL ? "#2f6fdf" : c[2]) + '" stroke-width="' + (i === SEL ? 2 : 1) + '"' + (i === SEL ? ' stroke-dasharray="3 2"' : "") + '/><text x="' + mx.toFixed(1) + '" y="' + (my + 4.5).toFixed(1) + '" text-anchor="middle" font-size="12.5" font-weight="700" fill="' + c[1] + '">' + esc(lb) + "</text></g>";
   });
   pv.querySelector("svg").innerHTML = h;
-  pv.querySelector(".tip").textContent = MSG || (r.ok ? "辺の札をタップで［軒］⇄［ケラバ］。2本指で拡大" : r.msg);
+  pv.querySelector(".tip").textContent = MSG || (r.ok ? (P.some(function(_, i){ return isDg(P, i); }) ? "辺の札をタップで［軒］⇄［ケラバ］（斜めの辺：ケラバ＝屋根を壁の線で切る／軒＝斜めの面）。2本指で拡大" : "辺の札をタップで［軒］⇄［ケラバ］。2本指で拡大") : r.msg);
 }
 function seg(k, list, cur, extra){ return list.map(function(v){ return '<button type="button" data-' + k + '="' + v[0] + '" aria-pressed="' + (String(cur) === String(v[0])) + '">' + v[1] + (v[2] ? "<small>" + v[2] + "</small>" : "") + "</button>"; }).join("") + (extra || ""); }
 function panel(r){
@@ -350,7 +445,7 @@ function panel(r){
   if (BOX._tab === "w" && G.RW974){ var hw = ""; try { hw = G.RW974.panel(r, BOX); } catch(e){ hw = '<div class="wn">' + esc(String(e && e.message || e)) + "</div>"; }
     pn.innerHTML = h + hw + '<div class="ft"><button type="button" data-back="1">◀ 図面に戻る</button><button type="button" class="go" data-v3="1">3Dで見る</button></div>'; return; }
   h += '<div class="rw"><b>形のもと</b>' + seg("tp", [["yose", "寄棟"], ["kiri", "切妻", "もう1回で棟の向き"], ["kata", "片流れ", "もう1回で向き"]], sh) + "</div>";
-  if (SEL >= 0 && x && x.r.e[SEL]) h += '<div class="rw"><b>選んだ辺</b>' + seg("et", [["n", "軒"], ["k", "ケラバ"], ["w", "壁際", "家・壁に付く"]], x.r.e[SEL].t) + "</div>";
+  if (SEL >= 0 && x && x.r.e[SEL]) h += '<div class="rw"><b>選んだ辺</b>' + seg("et", [["n", "軒"], ["k", "ケラバ"], ["w", "壁際", "家・壁に付く"]], x.r.e[SEL].t === "c" ? "k" : x.r.e[SEL].t) + "</div>";
   var KS = [2, 3, 4, 5, 6]; h += '<div class="rw"><b>勾配</b>' + seg("k", KS.map(function(v){ return [v, v + "寸"]; }), p.k) + '<button type="button" data-kx="1" aria-pressed="' + (KS.indexOf(p.k) < 0) + '">' + (KS.indexOf(p.k) < 0 ? p.k + "寸" : "他") + "</button></div>";
   /* CAD-1210（翔伍 12/24「選択できるようにして。おすすめを標準にして」）：束が立たない母屋の納め方。屋根がゆるくて束の立たない母屋がある家の時だけ、勾配のすぐ下に出す。
      何も選ばなければ標準（梁の間に掛ける）。前の屋根の画面の［詳しい設定］・立体の小屋組の板と同じ名前・同じ記録（S.moyaOsame） */
