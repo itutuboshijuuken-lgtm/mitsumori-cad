@@ -4,6 +4,9 @@
 #   ② data 枝のカタログ・絵（data/）を一緒に入れる
 #   ③ アプリのページ（GitHub Pages）として配る
 # 作る側の物（src・tools・試験・説明）は配らない。置き場が非公開でも、アプリのページは開ける。
+# ※ 置き場の設定（Settings → Pages → Source）が「枝からそのまま配る」のままなので、GitHub の「pages build and deployment」も main に入れるたびに動く。
+#    あちらが後に終わると、data/（カタログ・絵）の無いページになる（CAD-1212 からカタログはページの data/ から読むので、全部消える）。
+#    だから、あちらが終わるのを待ってから配り、配った後に data/ があるかを確かめ、無ければ配り直す。設定を「GitHub Actions」に変えれば、あちらは動かなくなる
 # ※ data 枝には data-haifu.yml（この「配る」を動かす合図）がある。
 name: 配る
 on:
@@ -15,6 +18,7 @@ permissions:
   contents: read
   pages: write
   id-token: write
+  actions: read
 concurrency:
   group: pages
   cancel-in-progress: true
@@ -44,6 +48,15 @@ jobs:
       - uses: actions/upload-pages-artifact@v3
         with:
           path: _site
+      - name: 枝からの配りが終わるのを待つ
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          for i in $(seq 1 36); do
+            n=$(gh run list -R "$GITHUB_REPOSITORY" --limit 20 --json name,status -q '[.[]|select(.name=="pages build and deployment" and .status!="completed")]|length' 2>/dev/null || echo 0)
+            [ "$n" = "0" ] && break
+            sleep 5
+          done
       - id: d
         uses: actions/deploy-pages@v4
         continue-on-error: true
@@ -51,4 +64,14 @@ jobs:
       - if: steps.d.outcome == 'failure'
         run: sleep 30
       - if: steps.d.outcome == 'failure'
+        uses: actions/deploy-pages@v4
+      # 配った後に、カタログ（data/）がページにあるかを確かめる。無ければ、枝からの配りに上書きされているので、もう1回配る（CAD-1212）
+      - id: k
+        env:
+          U: https://${{ github.repository_owner }}.github.io/${{ github.event.repository.name }}/data/catalog/index.json
+        run: |
+          ok=0
+          for i in 1 2 3 4; do sleep 10; if curl -sf -o /dev/null "$U?t=$RANDOM$i"; then ok=1; else ok=0; fi; done
+          echo "ok=$ok" >> "$GITHUB_OUTPUT"; echo "カタログ：$ok"
+      - if: steps.k.outputs.ok != '1'
         uses: actions/deploy-pages@v4
