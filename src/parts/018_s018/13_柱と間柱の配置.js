@@ -61,6 +61,19 @@ function framePos(){
        反対の角からの柱が455おきに混ざり、間柱は窓の柱から数え直して182で消され、半分に割った319おきになっていた。斜めの壁は今まで通り壁の始まりから */
     const ph454 = (r, P) => { const hx = Math.abs(r.ux) > 0.99, hy = Math.abs(r.uy) > 0.99; if (!hx && !hy) return 0; const s0 = hx ? r.ax : r.ay, sg = hx ? Math.sign(r.ux) : Math.sign(r.uy), o0 = hx ? bb454.x0 : bb454.y0; return ((sg * (o0 - s0)) % P + P) % P; };
     const on910 = (r, t) => { const p = ph454(r, M4), d = ((t - p) % M4 + M4) % M4; return d < 1 || d > M4 - 1; };
+    /* CAD-1211（翔伍 12/24「斜めの家の構造計算」→ 骨組みの考えに「それでよい」）：新築・増築の斜めの外壁の柱は、角と、通り芯が斜めの壁に当たる所。
+       通り芯＝外形の左上の角から 910 ごと。たて・よこの通りのうち、壁に多く当たる方が先（柱の間は 910〜1,287）。もう片方の通りは、柱から 455 以上離れた所だけ足す。
+       窓などで間が 1,820 を超える所は、等分で足す。前は壁の始まりから 910 ごとで、通り芯の上の梁・大引・小屋梁の端が柱に乗らなかった */
+    const dg1211 = r => r.kind === "e" && S.mode === "zo" && !S.__no1211 && Math.abs(r.ux) <= 0.99 && Math.abs(r.uy) <= 0.99;
+    const grid1211 = r => { const o = [], priX = Math.abs(r.ux) >= Math.abs(r.uy);
+      [true, false].forEach(isX => { const u = isX ? r.ux : r.uy, s0 = isX ? r.ax : r.ay, o0 = isX ? bb454.x0 : bb454.y0; if (Math.abs(u) < 1e-6) return; const c0 = Math.min(s0, s0 + u * r.L), c1 = Math.max(s0, s0 + u * r.L);
+        for (let k = Math.ceil((c0 - o0) / M4 - 1e-6); o0 + k * M4 <= c1 + 1e-6; k++){ const t = (o0 + k * M4 - s0) / u; if (t > 0.5 && t < r.L - 0.5) o.push({t, pri: isX === priX}); } });
+      return o; };
+    const fill1211 = (r, a, b, ts) => { const G = grid1211(r).filter(g => g.t > a + M2 - 0.5 && g.t < b - M2 + 0.5 && !inOp(r, g.t)).sort((p, q) => p.t - q.t), got = [], far = t => got.every(v => Math.abs(v - t) >= M2 - 0.5);
+      G.forEach(g => { if (g.pri && far(g.t)) got.push(g.t); }); G.forEach(g => { if (!g.pri && far(g.t)) got.push(g.t); });
+      const all = [a, ...got, b].sort((p, q) => p - q);
+      for (let i = 0; i + 1 < all.length; i++){ const gap = all[i + 1] - all[i]; if (gap > 1820.5){ const n = Math.ceil(gap / 1820 - 1e-9); for (let k = 1; k < n; k++){ const t = all[i] + gap * k / n; if (!inOp(r, t)) got.push(t); } } }
+      got.forEach(t => ts.add(t)); };
     /* CAD-985（翔伍 12/08「なんで1820以上とばしてあるん？サッシ1820の内内でピッタリはいるやろ」・11/21「柱が窓に合わせて動く」）：
        窓の両脇の柱は、サッシ＋両側の柱の面とすき間（52.5＋7.5）が納まる、いちばん狭い柱の間（455の倍数）にする。
        455の割り付けでその間に納まる時はそのまま。窓が割り付けからずれていて広くなる時だけ、半端（227.5）の位置に立てて狭い方に納める（窓の真ん中に近い方）。
@@ -117,6 +130,7 @@ function framePos(){
       for (let i = 0; i + 1 < arr.length; i++){
         if (r.kind === "p" && r.q && typeof partForm292 === "function" && /^(koshi|tare)$/.test(partForm292(r.q))) break;   /* CAD-1017（翔伍 12/08「柱が3本続いてるし」）：腰壁・垂れ壁は重さを受けないので、910ごとの柱で埋めない（両端・取り合いの柱と455の間柱だけ） */
         let a = arr[i]; const b = arr[i + 1]; let guard = 0;
+        if (dg1211(r)){ fill1211(r, a, b, ts); continue; }   /* CAD-1211：斜めの外壁は、通り芯が当たる所 */
         const cp = r.kind === "e" ? colPe : (S.mode === "zo" ? colPi : colP);
         while (b - a > cp + 0.5 && guard++ < 60){
           const ph4 = ph454(r, M4); let cand = ph4 + Math.floor((a + cp - ph4) / M4 + 1e-9) * M4;   /* CAD-1010：通り芯の910の上 */

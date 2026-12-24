@@ -17,12 +17,14 @@ export function kiroku(d, muki = {}) {
   P = P.slice(s).concat(P.slice(0, s));
   const o = P[0], T = p => { const q = T0(p); return [Math.round(q[0] - o[0]), Math.round(q[1] - o[1])]; };
   P = P.map(p => [Math.round(p[0] - o[0]), Math.round(p[1] - o[1])]);
-  const edges = P.map((p, i) => { const q = P[(i + 1) % n], dx = q[0] - p[0], dy = q[1] - p[1]; return { d: dx > 0 ? "R" : dx < 0 ? "L" : dy > 0 ? "D" : "U", v: Math.abs(dx || dy), set: true, auto: false }; });
+  /* CAD-1211：斜めの辺（dx・dy の両方がある辺）は、アプリと同じ形（d:"A"・dx・dy・v＝長さ）で入れる */
+  const edges = P.map((p, i) => { const q = P[(i + 1) % n], dx = q[0] - p[0], dy = q[1] - p[1]; return (dx && dy) ? { d: "A", dx, dy, v: Math.round(Math.hypot(dx, dy)), set: true, auto: false } : { d: dx > 0 ? "R" : dx < 0 ? "L" : dy > 0 ? "D" : "U", v: Math.abs(dx || dy), set: true, auto: false }; });
   const parts2D = (d.shikiri || []).map((s2, i) => { const a = T([s2[0], s2[1]]), b = T([s2[2], s2[3]]); return { x1: a[0], y1: a[1], x2: b[0], y2: b[1], isNew: true, id: "mmp" + i, nid: "p" + (i + 1) }; });
   const sashes = [];
   (d.mado || []).forEach((m, i) => {
     const a = T(m.a), b = T(m.b), mx = (a[0] + b[0]) / 2, my = (a[1] + b[1]) / 2;
-    const k = P.findIndex((p, j) => { const q = P[(j + 1) % n]; return (p[0] === q[0] && Math.abs(mx - p[0]) < 1 && my >= Math.min(p[1], q[1]) && my <= Math.max(p[1], q[1])) || (p[1] === q[1] && Math.abs(my - p[1]) < 1 && mx >= Math.min(p[0], q[0]) && mx <= Math.max(p[0], q[0])); });
+    let k = P.findIndex((p, j) => { const q = P[(j + 1) % n]; return (p[0] === q[0] && Math.abs(mx - p[0]) < 1 && my >= Math.min(p[1], q[1]) && my <= Math.max(p[1], q[1])) || (p[1] === q[1] && Math.abs(my - p[1]) < 1 && mx >= Math.min(p[0], q[0]) && mx <= Math.max(p[0], q[0])); });
+    if (k < 0) k = P.findIndex((p, j) => { const q = P[(j + 1) % n], ex = q[0] - p[0], ey = q[1] - p[1], L2 = ex * ex + ey * ey; if (!ex || !ey || !L2) return false; const u = ((mx - p[0]) * ex + (my - p[1]) * ey) / L2; return u >= 0 && u <= 1 && Math.hypot(mx - p[0] - ex * u, my - p[1] - ey * u) < 2; });   /* CAD-1211：斜めの辺の上の窓 */
     if (k < 0) return;
     const p0 = P[k], len = edges[k].v, d0 = Math.min(Math.hypot(a[0] - p0[0], a[1] - p0[1]), Math.hypot(b[0] - p0[0], b[1] - p0[1]));
     sashes.push(Object.assign({}, MADO, { w: m.w || MADO.w, h: m.h || MADO.h, cat: m.cat || MADO.cat, name: m.name || MADO.name }, { wall: k, n: 1, price: 0, drawn: true, host: { t: "e", i: k }, pos: Math.max(0, Math.min(len - (m.w || MADO.w), Math.round(d0))), flip: 0, st: "new", nid: "s" + (i + 1), id: "mms" + i }));

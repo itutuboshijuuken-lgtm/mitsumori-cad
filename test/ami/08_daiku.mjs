@@ -77,7 +77,7 @@ export function mikata(d, a, it, K, opt) {
   const add = (ami, kyu, id, t, grp) => out.push({ ami, kyu, id, t, grp });
   try { doors(k, add); } catch (e) { add(AMI, "kiroku", "Dx|doors", "ドアの向きの網が動かない：" + String(e.message).slice(0, 80)); }
   if (k.zo) {
-    for (const [nm, fn] of [["takasa", takasa], ["koya", koya], ["hashira", hashira], ["yuka", yuka], ["kiso", kiso], ["nagasa", nagasa], ["mitsu", mitsu], ["kamiZu", kamiZu]]) {
+    for (const [nm, fn] of [["takasa", takasa], ["koya", koya], ["hashira", hashira], ["yuka", yuka], ["yukaNaname", yukaNaname], ["kiso", kiso], ["nagasa", nagasa], ["mitsu", mitsu], ["kamiZu", kamiZu]]) {
       try { fn(k, add, a); } catch (e) { add(AMI, "kiroku", "Dx|" + nm, `網の目（${nm}）が動かない：` + String(e.message).slice(0, 100)); }
     }
     if (d.hn && !d.hn.err) { try { tsunagari(k, d.hn, add); } catch (e) { add(AMI2, "kiroku", "Hx", "骨組みのつながりの網が動かない：" + String(e.message).slice(0, 100)); } }
@@ -226,9 +226,9 @@ function koya(k, add, a) {
 /* ===== 柱（翔伍 11/28「柱を大引に立てるのは…土台の上でないと」・施行令42条） ===== */
 function hashira(k, add) {
   const Q = k.kiso, B = k.build; if (!Q || !Q.ok) return;
-  const base = (Q.perim || []).concat(Q.rises || []).map(r => ax2(r.ax, r.c, r.a, r.b));
+  const base = (Q.perim || []).concat(Q.rises || []).map(r => ax2(r.ax, r.c, r.a, r.b)).concat((Q.perimD || []).map(e => [e.A, e.B]));   /* CAD-1211：斜めの辺の立ち上がり */
   const onBase = p => base.some(s => segD(p, s[0], s[1]) <= 40);
-  const dodai = (Q.dodai || []).map(r => ax2(r.ax, r.c, r.a, r.b)), obiki = (Q.obiki || []).map(r => ax2(r.ax, r.c, r.a, r.b));
+  const dodai = (Q.dodai || []).map(r => ax2(r.ax, r.c, r.a, r.b)).concat((Q.dodaiD || []).map(d => [d.A, d.B])), obiki = (Q.obiki || []).map(r => ax2(r.ax, r.c, r.a, r.b));
   const light = new Set((Q.lightCols || []).map(c => r0(c.x) + "," + r0(c.y)));
   (Q.p1 || []).forEach(c => {
     const p = [c.x, c.y], isL = c.bear === false || light.has(r0(c.x) + "," + r0(c.y));
@@ -271,7 +271,7 @@ function yuka(k, add) {
   });
   /* 大引の間隔：床のますごと（大引と直交の向きに、ますの縁と大引を並べて 910 以内） */
   (Q.cells || []).forEach(c => {
-    if (c.kind !== "floor" || !c.rect) return;
+    if (c.kind !== "floor" || !c.rect || c.cut) return;   /* 斜めの辺で切れたます（cut）は下の D11q で見る */
     const ins = (Q.obiki || []).filter(o => { const m = ptOn(o.ax, o.c, (o.a + o.b) / 2); return m[0] > c.x0 - 2 && m[0] < c.x1 + 2 && m[1] > c.y0 - 2 && m[1] < c.y1 + 2; });
     if (!ins.length) { if (Math.min(c.w, c.h) > 910 + 5) add(AMI, "shiraseru", "D11n", `床のますに大引が無い：${f0(c.w)}×${f0(c.h)}（x${f0(c.x0)}・y${f0(c.y0)} から）`, "D11n"); return; }
     const ax = ins[0].ax, lo = ax === "x" ? c.y0 : c.x0, hi = ax === "x" ? c.y1 : c.x1, cs = ins.filter(o => o.ax === ax).map(o => o.c).concat([lo, hi]).sort((x, y) => x - y);
@@ -279,24 +279,39 @@ function yuka(k, add) {
   });
 }
 
+/* D11q 斜めの辺で切れた床のます（CAD-1211）：床のどこも、大引か土台（基礎の上）から 455 以内か。
+   大引 910 間隔と同じ事を、ますの形に関係なく確かめる（227.5 ごとの点で見る） */
+function yukaNaname(k, add) {
+  const Q = k.kiso; if (!Q || !Q.ok || !Q.poly) return;
+  const cutC = (Q.cells || []).filter(c => c.kind === "floor" && c.cut); if (!cutC.length) return;
+  const sup = (Q.obiki || []).map(o => ax2(o.ax, o.c, o.a, o.b)).concat((Q.dodai || []).map(r => ax2(r.ax, r.c, r.a, r.b)), (Q.dodaiD || []).map(d => [d.A, d.B]));
+  cutC.forEach(c => { let worst = null;
+    for (let x = c.x0 + 113.75; x < c.x1; x += 227.5) for (let y = c.y0 + 113.75; y < c.y1; y += 227.5) { if (!inPoly(Q.poly, x, y)) continue; let dmin = Infinity; sup.forEach(s => { dmin = Math.min(dmin, segD([x, y], s[0], s[1])); }); if (dmin > 455 + TOL && (!worst || dmin > worst.d)) worst = { d: dmin, p: [x, y] }; }
+    if (worst) add(AMI, "shiraseru", "D11q", `斜めの辺で切れた床のますに、大引・土台から 455 より遠い所がある：${where(worst.p)}（いちばん近い材から ${f0(worst.d)}）`, "D11q"); });
+}
+
 /* ===== 基礎・土台・アンカー・人通口・点検口 ===== */
 function kiso(k, add, a) {
   const Q = k.kiso; if (!Q || !Q.ok) return;
-  const cols = (Q.p1 || []).map(c => [c.x, c.y]), anc = (Q.anchors || []).map(c => [c.x, c.y]);
-  (Q.dodai || []).forEach(d => {
-    const on = p => { const s = ax2(d.ax, d.c, d.a, d.b); return segD(p, s[0], s[1]) <= 3; }, tOf = p => d.ax === "x" ? p[0] : p[1];
+  const cols = (Q.p1 || []).map(c => [c.x, c.y]), anc = (Q.anchors || []).concat(Q.anchorsD || []).map(c => [c.x, c.y]);
+  /* CAD-1211：斜めの辺の土台（dodaiD）も同じ決まりで見る。位置は、辺の始まりの角からの長さ（縦横の土台と同じ形の記録に直す） */
+  const DD = (Q.dodai || []).concat((Q.dodaiD || []).map(d => { const L = Math.hypot(d.B[0] - d.A[0], d.B[1] - d.A[1]); return { ax: "d", A: d.A, B: d.B, a: 0, b: L, js: d.js, ux: (d.B[0] - d.A[0]) / L, uy: (d.B[1] - d.A[1]) / L }; }));   /* 向きは A・B から（口の数字は 0.1 で丸めてある） */
+  const ax2 = (ax, c, a2, b2, d) => ax === "d" ? [[d.A[0] + d.ux * a2, d.A[1] + d.uy * a2], [d.A[0] + d.ux * b2, d.A[1] + d.uy * b2]] : (ax === "x" ? [[a2, c], [b2, c]] : [[c, a2], [c, b2]]);
+  const ptOn = (ax, c, t, d) => ax === "d" ? [d.A[0] + d.ux * t, d.A[1] + d.uy * t] : (ax === "x" ? [t, c] : [c, t]);
+  DD.forEach(d => {
+    const on = p => { const s = ax2(d.ax, d.c, d.a, d.b, d); return segD(p, s[0], s[1]) <= 3; }, tOf = p => d.ax === "d" ? (p[0] - d.A[0]) * d.ux + (p[1] - d.A[1]) * d.uy : d.ax === "x" ? p[0] : p[1];
     const ct = cols.filter(on).map(tOf), at = anc.filter(on).map(tOf).sort((x, y) => x - y);
     /* D12 継ぎ目は柱の真下を避ける（翔伍 12/08）。継ぎ目の近く（上木の端）にアンカー */
     (d.js || []).forEach(t => {
       const near = ct.filter(c => Math.abs(c - t) < 150);
-      if (near.length) add(AMI, "shiraseru", "D12", `土台の継ぎ目が柱の真下に近い：${where(ptOn(d.ax, d.c, t))}（柱から ${f0(Math.abs(near[0] - t))}）`, "D12");
-      if (!at.some(x => Math.abs(x - t) <= 400)) add(AMI, "shiraseru", "D12a", `土台の継ぎ目の近く（上木の端）にアンカーが無い：${where(ptOn(d.ax, d.c, t))}`, "D12a");
+      if (near.length) add(AMI, "shiraseru", "D12", `土台の継ぎ目が柱の真下に近い：${where(ptOn(d.ax, d.c, t, d))}（柱から ${f0(Math.abs(near[0] - t))}）`, "D12");
+      if (!at.some(x => Math.abs(x - t) <= 400)) add(AMI, "shiraseru", "D12a", `土台の継ぎ目の近く（上木の端）にアンカーが無い：${where(ptOn(d.ax, d.c, t, d))}`, "D12a");
     });
     /* D13 アンカー：土台の端から 300 以内に1本、間は 2,700 以内 */
     const L = d.b - d.a; if (L < 600) return;
-    if (!at.length) { add(AMI, "shiraseru", "D13n", `土台にアンカーが1本も無い：${lineNm(...ax2(d.ax, d.c, d.a, d.b))}`, "D13n"); return; }
-    if (at[0] - d.a > 300 + 5 || d.b - at[at.length - 1] > 300 + 5) add(AMI, "kiroku", "D13e", `土台の端から 300 以内にアンカーが無い：${lineNm(...ax2(d.ax, d.c, d.a, d.b))}（端から ${f0(Math.max(at[0] - d.a, d.b - at[at.length - 1]))}）`, "D13e");
-    for (let i = 0; i + 1 < at.length; i++) if (at[i + 1] - at[i] > 2700 + 5) add(AMI, "shiraseru", "D13", `アンカーの間が 2.7m を超える：${lineNm(ptOn(d.ax, d.c, at[i]), ptOn(d.ax, d.c, at[i + 1]))}＝${f0(at[i + 1] - at[i])}`, "D13");
+    if (!at.length) { add(AMI, "shiraseru", "D13n", `土台にアンカーが1本も無い：${lineNm(...ax2(d.ax, d.c, d.a, d.b, d))}`, "D13n"); return; }
+    if (at[0] - d.a > 300 + 5 || d.b - at[at.length - 1] > 300 + 5) add(AMI, "kiroku", "D13e", `土台の端から 300 以内にアンカーが無い：${lineNm(...ax2(d.ax, d.c, d.a, d.b, d))}（端から ${f0(Math.max(at[0] - d.a, d.b - at[at.length - 1]))}）`, "D13e");
+    for (let i = 0; i + 1 < at.length; i++) if (at[i + 1] - at[i] > 2700 + 5) add(AMI, "shiraseru", "D13", `アンカーの間が 2.7m を超える：${lineNm(ptOn(d.ax, d.c, at[i], d), ptOn(d.ax, d.c, at[i + 1], d))}＝${f0(at[i + 1] - at[i])}`, "D13");
   });
   /* D14 人通口：耐力壁の下に開けない */
   (Q.jin || []).forEach(j => { const w = (j.w || 600) / 2;

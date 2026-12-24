@@ -212,7 +212,7 @@ function calc(){
       const ns = [];
       if (zoAttached()) ns.push({name: "既存の解体工事", spec: "増築の取り合いで、既存を壊す工事は", note: "この見積に含まれていません"});
       if (zoBeta()) if (S.danNew266 && S.mode === "zo") ns.push({name: "断熱", spec: `断熱等級${+S.dannetsuGrade || 4}の目安の厚さで見積もっています（地域${region266()}）`, note: "窓の性能で等級は変わります。設計の確認が必要です"});
-      try { if (window.KOZO && KOZO.naname && KOZO.naname()) ns.push({name: "斜めの壁・外形の構造", spec: "斜めの所がある家は、基礎・土台・大引・梁・柱の位置と本数を、四角い家の決まりで数えています", note: "⚠ 構造の計算は、まだあてになりません。設計士の確認が必要です"}); } catch(e){}   /* CAD-897（翔伍の指示 11/29） */
+      try { const nn1211 = (window.KOZO && KOZO.nanameTxt) ? KOZO.nanameTxt() : null; if (nn1211) ns.push({name: nn1211.name, spec: nn1211.spec, note: nn1211.note}); } catch(e){}   /* CAD-897（翔伍の指示 11/29） */
       ns.push(S.kisoType === "nuno" ? {name: "基礎の形", spec: "基礎は、布基礎（床下は防湿コンクリート）として見積もっています", note: "ベタ基礎は「基礎の種類」で切り替えられます"} : {name: "基礎の形", spec: "基礎は、ベタ基礎として見積もっています", note: "布基礎は「基礎の種類」で切り替えられます"});
       if (ns.length && C && Array.isArray(C.rows) && !C.rows.some(r => r.zoNote)) C.rows.unshift({grp: zoAttached() ? "ご注意（増築）" : "ご注意"}, ...ns.map(n => Object.assign({qty: "", cost: 0, zoNote: true}, n)));
     } catch(e){}

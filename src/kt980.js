@@ -149,6 +149,10 @@
           cuts.forEach(function(c){ if (c[0] - at > 1) beam(G.kiso, pt(L.ax, L.c, at), pt(L.ax, L.c, c[0]), 150, GL, TK, COL.kiso); at = Math.max(at, c[1]); cnt("jin"); });
           if (L.b + 75 - at > 1) beam(G.kiso, pt(L.ax, L.c, at), pt(L.ax, L.c, L.b + 75), 150, GL, TK, COL.kiso);
         });
+        /* CAD-1211：斜めの辺の立ち上がりと土台（KOZO.kiso の perimD・dodaiD。位置は辺の始まりの角からの長さ）。角は、となりの辺の幅の中まで伸ばす */
+        (Q.perimD || []).forEach(function(e){ beam(G.kiso, [e.A[0] - e.ux * 40, e.A[1] - e.uy * 40], [e.B[0] + e.ux * 40, e.B[1] + e.uy * 40], 150, GL, TK, COL.kiso); });
+        (Q.dodaiD || []).forEach(function(d){ var at1211 = function(t){ return [d.A[0] + d.ux * t, d.A[1] + d.uy * t]; }, sp1211 = window.TSUGI987 ? TSUGI987.split(-30, d.L + 30, d.js, 6) : [[-30, d.L + 30]];
+          sp1211.forEach(function(v){ beam(G.yuka, at1211(v[0]), at1211(v[1]), 105, ZD - 105, ZD, COL.dodai); }); cnt("dodai"); });
         (Q.dodai || []).forEach(function(d){ var sp987 = window.TSUGI987 ? TSUGI987.split(d.a - 52.5, d.b + 52.5, d.js, 6) : [[d.a - 52.5, d.b + 52.5]];   /* CAD-987：継ぎ目（柱の真下を避ける）で分けて描く＝見積・基礎伏図と同じ */
           sp987.forEach(function(v){ beam(G.yuka, pt(d.ax, d.c, v[0]), pt(d.ax, d.c, v[1]), 105, ZD - 105, ZD, COL.dodai); }); cnt("dodai"); });
         (Q.cells || []).forEach(function(c){ if (c.kind === "doma") box(G.kiso, c.x0, c.x1, c.y0, c.y1, GL + 50, -190, COL.doma); });
@@ -184,7 +188,8 @@
       (Q.ko || []).forEach(function(q){ beam(G.yuka, pt(q.ax, q.c, q.a), pt(q.ax, q.c, q.b), KO.w, ZD - KO.h, ZD, [redL("obiki", q, COL.obiki), "ko"]); cnt("ko"); });   /* 天は大引とそろえる（前は45下がって合板に届いていなかった） */
       (Q.tsuka || []).forEach(function(t){ box(G.yuka, t.x - 45, t.x + 45, t.y - 45, t.y + 45, GL + 50, ZD - OB, red("tsuka", t.x, t.y, COL.tsuka)); cnt("tsuka"); });
       if (!goushou) (Q.neda || []).forEach(function(q){ beam(G.yuka, pt(q.ax, q.c, q.a), pt(q.ax, q.c, q.b), 45, ZD, ZD + NH, redL("neda", q, COL.neda)); cnt("neda"); });
-      (Q.cells || []).forEach(function(c){ if (c.kind === "floor") floorRects.push([c.x0, c.x1, c.y0, c.y1]); });
+      if (Q.diag && RM) RM.rooms.forEach(function(r){ if (!roomKind(r)) rects(r).forEach(function(q){ floorRects.push(q); }); });   /* CAD-1211：斜めの辺がある家は、ますの四角だと斜めの壁の外へはみ出すので、部屋の形から */
+      else (Q.cells || []).forEach(function(c){ if (c.kind === "floor") floorRects.push([c.x0, c.x1, c.y0, c.y1]); });
     } else if (low && RM){
       info.src.yuka = "rule";
       var O = P[0] || [0, 0];
