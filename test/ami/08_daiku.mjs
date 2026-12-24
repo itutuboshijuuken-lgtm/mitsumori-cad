@@ -20,6 +20,9 @@ const cross = (a, b, c, d) => { const ux = b[0] - a[0], uy = b[1] - a[1], vx = d
 const where = p => `x${f0(p[0])}・y${f0(p[1])}`;
 const lineNm = (a, b) => Math.abs(a[1] - b[1]) < 2 ? `y${f0(a[1])} の通り（x${f0(Math.min(a[0], b[0]))}〜${f0(Math.max(a[0], b[0]))}）` : Math.abs(a[0] - b[0]) < 2 ? `x${f0(a[0])} の通り（y${f0(Math.min(a[1], b[1]))}〜${f0(Math.max(a[1], b[1]))}）` : `${where(a)}〜${where(b)}`;
 
+/* CAD-1211：斜めの外壁の上の胴差（build.linesD）。向きは A・B から（口の数字は 0.1 で丸めてある）。at(t)＝A からの長さ t の点 */
+const dLines = B => ((B && B.linesD) || []).map(L => { const len = Math.hypot(L.B[0] - L.A[0], L.B[1] - L.A[1]) || 1, ux = (L.B[0] - L.A[0]) / len, uy = (L.B[1] - L.A[1]) / len; return { A: L.A, B: L.B, len, pcs: L.pcs || [], spans: L.spans || [], at: t => [L.A[0] + ux * t, L.A[1] + uy * t] }; });
+
 /* ---------- ページの中で集める ---------- */
 export async function atsume(h) {
   return h.page.evaluate(async () => {
@@ -243,6 +246,7 @@ function hashira(k, add) {
   const segs = [];
   (B.lines || []).forEach(L => (L.pcs || []).forEach(pc => segs.push(ax2(L.ax, L.c, pc.a, pc.b))));
   (B.joists || []).forEach(j => segs.push(ax2(j.ax, j.c, j.a, j.b)));
+  dLines(B).forEach(L => L.pcs.forEach(pc => segs.push([L.at(pc.a), L.at(pc.b)])));   /* CAD-1211：斜めの外壁の上の胴差 */
   (B.obeam || []).forEach(o => { if (o.ax != null && o.bx != null) segs.push([[o.ax, o.ay], [o.bx, o.by]]); });
   const kos = (B.ko || []).map(j => ax2(j.ax, j.c, j.a, j.b));   /* 小つなぎ（剛床の合板の受け 105角）：重さを受けない柱（ふかし壁など）だけ、ここに立ってよい */
   (B.p2 || []).forEach(c => { const p = [c.x, c.y];
@@ -339,6 +343,7 @@ function nagasa(k, add) {
   const B = k.build, Q = k.kiso, Y = k.koya, over = (nm, L, s) => add(AMI, "shiraseru", "D16|" + nm, `4m を超える材：${nm} ${f0(L)}（${s}）`, "D16|" + nm);
   if (B && B.ok) {
     (B.lines || []).forEach(L => (L.pcs || []).forEach(p => { const len = (p.len != null ? p.len : p.b - p.a) + (p.j ? 150 : 0); if (len > 4000 + 1) over(p.role === "dosa" ? "胴差" : "2階床梁", len, lineNm(...ax2(L.ax, L.c, p.a, p.b))); }));
+    dLines(B).forEach(L => L.pcs.forEach(p => { const len = (p.len != null ? p.len : p.b - p.a) + (p.j ? 150 : 0); if (len > 4000 + 1) over("胴差", len, lineNm(L.at(p.a), L.at(p.b))); }));   /* CAD-1211：斜めの胴差 */
     (B.joists || []).forEach(j => { if (j.len > 4000 + 1) over("2階の小梁", j.len, lineNm(...ax2(j.ax, j.c, j.a, j.b))); });
   }
   if (Q && Q.ok) (Q.dodai || []).forEach(d => { const ts = [d.a].concat((d.js || []).slice().sort((x, y) => x - y), [d.b]); for (let i = 0; i + 1 < ts.length; i++) { const len = ts[i + 1] - ts[i] + (i > 0 ? 150 : 0); if (len > 4000 + 1) over("土台", len, lineNm(ptOn(d.ax, d.c, ts[i]), ptOn(d.ax, d.c, ts[i + 1]))); } });
@@ -558,5 +563,7 @@ function tsunagari(k, hn, add) {
   if (B && B.ok && nF > 1) { let ng = 0, rei3 = "";
     (B.lines || []).forEach(L => (L.pcs || []).forEach(p => { const sg = ax2(L.ax, L.c, p.a, p.b), mid = [(sg[0][0] + sg[1][0]) / 2, (sg[0][1] + sg[1][1]) / 2];
       const on = hari.filter(b => b.fi === 1 && b.g === "yuka" && segD(mid, b.a, b.b) <= TOL); if (!on.some(b => Math.abs((b.z1 - b.z0) - p.h) <= 1)) { ng++; rei3 = rei3 || `${lineNm(sg[0], sg[1])}（図面 105×${p.h}）`; } }));
+    dLines(B).forEach(L => L.pcs.forEach(p => { const sg = [L.at(p.a), L.at(p.b)], mid = L.at((p.a + p.b) / 2);   /* CAD-1211：斜めの外壁の上の胴差 */
+      const on = hari.filter(b => b.fi === 1 && b.g === "yuka" && segD(mid, b.a, b.b) <= TOL); if (!on.some(b => Math.abs((b.z1 - b.z0) - p.h) <= 1)) { ng++; rei3 = rei3 || `${lineNm(sg[0], sg[1])}（図面 105×${p.h}・斜めの胴差）`; } }));
     if (ng) add(AMI2, "shiraseru", "H7y", `2階の床の梁の大きさ・場所が、立体と図面・見積でちがう：${ng}本（${rei3}）`, "H7y"); }
 }

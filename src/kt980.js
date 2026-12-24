@@ -221,6 +221,7 @@
       /* 2階の床：2階床伏図（KOZO）の胴差・梁・小梁。天＝床から 合板（24・28）＋仕上げ12 下 */
       if (KZ){ info.src.yuka = "KOZO";
         (KZ.lines || []).forEach(function(L){ (L.pcs || []).forEach(function(p){ beam(G.yuka, pt(L.ax, L.c, p.a), pt(L.ax, L.c, p.b), 105, ZD - (p.h || 150), ZD, p.role === "dosa" ? COL.keta : COL.hari); cnt("hari"); }); });
+        (KZ.linesD || []).forEach(function(L){ (L.pcs || []).forEach(function(p){ beam(G.yuka, [L.A[0] + L.ux * p.a, L.A[1] + L.uy * p.a], [L.A[0] + L.ux * p.b, L.A[1] + L.uy * p.b], 105, ZD - (p.h || 150), ZD, COL.keta); cnt("hari"); }); });   /* CAD-1211：斜めの外壁の上の胴差 */
         (KZ.joists || []).forEach(function(q){ beam(G.yuka, pt(q.ax, q.c, q.a), pt(q.ax, q.c, q.b), 105, ZD - (q.h || 105), ZD, COL.hari); cnt("kobari"); });
         /* CAD-992（翔伍 12/08「2階床の小繋は？剛床どうやって止めるつもりなん？」）：剛床の合板の長い辺を受ける小つなぎ（小梁と直交・910ごと・天は梁とそろえる。KOZO.build の ko＝2階床伏図・見積と同じ） */
         (KZ.ko || []).forEach(function(q){ beam(G.yuka, pt(q.ax, q.c, q.a), pt(q.ax, q.c, q.b), KO.w, ZD - KO.h, ZD, COL.obiki); cnt("ko2"); });
@@ -262,9 +263,12 @@
     var hUp1208 = function(x, y){ if (!up || !KZ) return 0; var h = 0, hit = function(ax, c, a, b, hh){ var t = ax === "x" ? x : y, o = ax === "x" ? y : x; if (Math.abs(o - c) <= 60 && t >= a - 60 && t <= b + 60 && hh > h) h = hh; };
       (KZ.lines || []).forEach(function(L){ (L.pcs || []).forEach(function(p){ hit(L.ax, L.c, p.a, p.b, p.h || 150); }); });
       (KZ.joists || []).forEach(function(q){ hit(q.ax, q.c, q.a, q.b, q.h || 105); });
+      (KZ.linesD || []).forEach(function(L){ var t = (x - L.A[0]) * L.ux + (y - L.A[1]) * L.uy, dd = Math.abs((x - L.A[0]) * L.uy - (y - L.A[1]) * L.ux); if (dd > 60) return; (L.pcs || []).forEach(function(p){ if (t >= p.a - 60 && t <= p.b + 60 && (p.h || 150) > h) h = p.h || 150; }); });   /* CAD-1211：斜めの胴差の下の柱 */
       return h; };
     var zTopP = function(k, x, y){ var h = hUp1208(x, y); if (h) return ZT1208 - h; var u = up ? null : ukAt1208(x, y); return u ? ukBot1208(u) : zb; };
-    (F.posts || []).forEach(function(p){ if (!p.k) return; var s17 = span17(p.x, p.y); post(G.hone, p.x, p.y, 1, 0, 105, 105, (s17 && s17.lo !== null) ? s17.lo : ZD, (s17 && s17.hi !== null) ? s17.hi : zTopP(p.k, p.x, p.y), COL.hashira); cnt("hashira"); });
+    /* CAD-1211：斜めの外壁だけに乗っている柱（角でない柱）は、壁の向きに回して描く */
+    var dgDir1211 = function(x, y){ var d = null, axis = false; (F.runs || []).forEach(function(r){ if (r.op || !onR17(r, x, y)) return; var L = Math.hypot(r.bx - r.ax, r.by - r.ay); if (!(L > 1)) return; var ux = (r.bx - r.ax) / L, uy = (r.by - r.ay) / L; if (Math.abs(ux) > 0.99 || Math.abs(uy) > 0.99) axis = true; else d = [ux, uy]; }); return axis ? null : d; };
+    (F.posts || []).forEach(function(p){ if (!p.k) return; var s17 = span17(p.x, p.y), dr1211 = dgDir1211(p.x, p.y); post(G.hone, p.x, p.y, dr1211 ? dr1211[0] : 1, dr1211 ? dr1211[1] : 0, 105, 105, (s17 && s17.lo !== null) ? s17.lo : ZD, (s17 && s17.hi !== null) ? s17.hi : zTopP(p.k, p.x, p.y), COL.hashira); cnt("hashira"); });
     /* 間柱の太さ＝仕様の mabaSec（45×105 など）。数え方 mabaKata＝mix の時だけ、継ぎ目（thick）以外は30（framePos・見積と同じ） */
     var MS = [45, 105]; try { MS = mabaSecP(); } catch(e){} var mix = S.mabaKata === "mix", mw = function(th){ return mix ? (th ? MS[0] : 30) : MS[0]; }, MD = MS[1] || 105;
     /* CAD-995（翔伍 12/08「中はごうしょうの上に間柱をたてます」）：剛床の階は、間仕切りの間柱を合板の上から立てる（柱・外周の間柱は合板を欠いて胴差・土台から） */
@@ -341,6 +345,7 @@
       var ZT = ZT1208;   /* CAD-1208：前は 桁の下＋150 に固定（梁330の下端が天井より下に出ていた） */
       /* 天井より上なので、天井と同じ組（「上から」見る時は消す） */
       (KZ.lines || []).forEach(function(L){ (L.pcs || []).forEach(function(p){ beam(G.ten, pt(L.ax, L.c, p.a), pt(L.ax, L.c, p.b), 105, ZT - (p.h || 150), ZT, p.role === "dosa" ? COL.keta : COL.hari); cnt("hari"); }); });
+      (KZ.linesD || []).forEach(function(L){ (L.pcs || []).forEach(function(p){ beam(G.ten, [L.A[0] + L.ux * p.a, L.A[1] + L.uy * p.a], [L.A[0] + L.ux * p.b, L.A[1] + L.uy * p.b], 105, ZT - (p.h || 150), ZT, COL.keta); cnt("hari"); }); });   /* CAD-1211：斜めの外壁の上の胴差 */
       (KZ.joists || []).forEach(function(q){ beam(G.ten, pt(q.ax, q.c, q.a), pt(q.ax, q.c, q.b), 105, ZT - (q.h || 105), ZT, COL.hari); cnt("kobari"); });
       (KZ.ko || []).forEach(function(q){ beam(G.ten, pt(q.ax, q.c, q.a), pt(q.ax, q.c, q.b), KO.w, ZT - KO.h, ZT, COL.obiki); cnt("ko2"); });   /* CAD-992：2階床の小つなぎ（下から見た所） */
     }
