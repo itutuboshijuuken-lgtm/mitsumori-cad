@@ -23,6 +23,9 @@ const lineNm = (a, b) => Math.abs(a[1] - b[1]) < 2 ? `y${f0(a[1])} の通り（x
 /* CAD-1211：斜めの外壁の上の胴差（build.linesD）。向きは A・B から（口の数字は 0.1 で丸めてある）。at(t)＝A からの長さ t の点 */
 const dLines = B => ((B && B.linesD) || []).map(L => { const len = Math.hypot(L.B[0] - L.A[0], L.B[1] - L.A[1]) || 1, ux = (L.B[0] - L.A[0]) / len, uy = (L.B[1] - L.A[1]) / len; return { A: L.A, B: L.B, len, pcs: L.pcs || [], spans: L.spans || [], at: t => [L.A[0] + ux * t, L.A[1] + uy * t] }; });
 
+/* CAD-1218：斜めの間仕切り（構造を持たせない壁）だけに乗っている柱か。fi＝階（0 から）。その柱は床（剛床）の上に立ち、梁も土台も求めない */
+const dgpAt = (k, fi, p) => { const F = (k.fl || [])[fi]; if (!F) return false; let on = false, other = false; (F.runs || []).forEach(r => { if (r.op || segD(p, r.a, r.b) > 3) return; if (r.kind === "p" && Math.abs(r.a[0] - r.b[0]) > 1 && Math.abs(r.a[1] - r.b[1]) > 1) on = true; else other = true; }); return on && !other; };
+
 /* ---------- ページの中で集める ---------- */
 export async function atsume(h) {
   return h.page.evaluate(async () => {
@@ -260,6 +263,7 @@ function hashira(k, add) {
   const light = new Set((Q.lightCols || []).map(c => r0(c.x) + "," + r0(c.y)));
   (Q.p1 || []).forEach(c => {
     const p = [c.x, c.y], isL = c.bear === false || light.has(r0(c.x) + "," + r0(c.y));
+    if (dgpAt(k, 0, p)) return;   /* CAD-1218：斜めの間仕切りの柱は、床の上（土台・大引を求めない） */
     if (!isL) {
       /* D7 重さを受ける柱：基礎の立ち上がりの線の上。人通口の上ではない */
       if (!onBase(p)) add(AMI, "shiraseru", "D7", `重さを受ける1階の柱が、基礎の立ち上がりの上に無い：${where(p)}（柱は土台＋基礎の上。大引の上はだめ）`, "D7");
@@ -275,6 +279,7 @@ function hashira(k, add) {
   (B.obeam || []).forEach(o => { if (o.ax != null && o.bx != null) segs.push([[o.ax, o.ay], [o.bx, o.by]]); });
   const kos = (B.ko || []).map(j => ax2(j.ax, j.c, j.a, j.b));   /* 小つなぎ（剛床の合板の受け 105角）：重さを受けない柱（ふかし壁など）だけ、ここに立ってよい */
   (B.p2 || []).forEach(c => { const p = [c.x, c.y];
+    if (c.dgp && dgpAt(k, 1, p)) return;   /* CAD-1218：2階の斜めの間仕切りの柱は、床の上（下に梁を求めない） */
     if ((B.p1 || []).some(q => Math.hypot(q.x - c.x, q.y - c.y) <= 40)) return;
     if (segs.some(s => segD(p, s[0], s[1]) <= TOL)) return;
     if (!(c.N > 0.05) && kos.some(s => segD(p, s[0], s[1]) <= TOL)) return;
@@ -481,6 +486,7 @@ function tsunagari(k, hn, add) {
   hashira.forEach(c => {
     if (c.z1 < ch - 150 || c.z0 > 300) return;   /* 腰壁・垂れ壁の柱 */
     const p = [c.x, c.y];
+    if (dgpAt(k, c.fi, p)) return;   /* CAD-1218：斜めの間仕切りの柱は、天井の上まで（上に梁を求めない） */
     /* 積んだ形：上に階のある階の「上の階の梁（ten）」は使わない（上の階の番で描く物が正）。いちばん上の階は hone の桁・頭つなぎ */
     const cand = hari.filter(b => (b.fi === c.fi ? b.g !== "ten" && b.g !== "yuka" : (b.fi === c.fi + 1 && b.g === "yuka")) && segD(p, b.a, b.b) <= TOL && b.Z1 > c.Z0 + 500);
     if (!cand.length) { add(AMI2, "shiraseru", "H1n", `柱の上に横の材（桁・梁）が無い：${c.fi + 1}階 ${where(p)}`, "H1n"); return; }
@@ -505,6 +511,7 @@ function tsunagari(k, hn, add) {
     if (low.length) { const w = low.reduce((x, y) => y.z0 < x.z0 ? y : x); add(AMI2, "shiraseru", "H1c", `上の階の梁が、天井（${f0(ch)}）より下に出ている（歩く立体）：${i + 1}階 ${lineNm(w.a, w.b)}・梁の下 ${f0(w.z0)}・梁せい ${f0(w.z1 - w.z0)}（${low.length}本）`, "H1c"); } });
   /* ---- H2 柱の足：土台・大引・梁の天に乗っているか ---- */
   hashira.forEach(c => { if (c.z0 > 300) return; const p = [c.x, c.y];
+    if (dgpAt(k, c.fi, p)) return;   /* CAD-1218：斜めの間仕切りの柱は、床（剛床の合板）の上 */
     const under = yoko.filter(b => b.fi === c.fi && (b.g === "yuka" || b.g === "kiso") && segD(p, b.a, b.b) <= TOL);
     if (!under.length) { add(AMI2, "shiraseru", "H2n", `柱の下に横の材（土台・大引・梁）が無い：${c.fi + 1}階 ${where(p)}`, "H2n"); return; }
     const best = under.reduce((x, y) => Math.abs(y.z1 - c.z0) < Math.abs(x.z1 - c.z0) ? y : x), gap = c.z0 - best.z1;

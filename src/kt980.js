@@ -268,7 +268,9 @@
     var zTopP = function(k, x, y){ var h = hUp1208(x, y); if (h) return ZT1208 - h; var u = up ? null : ukAt1208(x, y); return u ? ukBot1208(u) : zb; };
     /* CAD-1211：斜めの外壁だけに乗っている柱（角でない柱）は、壁の向きに回して描く */
     var dgDir1211 = function(x, y){ var d = null, axis = false; (F.runs || []).forEach(function(r){ if (r.op || !onR17(r, x, y)) return; var L = Math.hypot(r.bx - r.ax, r.by - r.ay); if (!(L > 1)) return; var ux = (r.bx - r.ax) / L, uy = (r.by - r.ay) / L; if (Math.abs(ux) > 0.99 || Math.abs(uy) > 0.99) axis = true; else d = [ux, uy]; }); return axis ? null : d; };
-    (F.posts || []).forEach(function(p){ if (!p.k) return; var s17 = span17(p.x, p.y), dr1211 = dgDir1211(p.x, p.y); post(G.hone, p.x, p.y, dr1211 ? dr1211[0] : 1, dr1211 ? dr1211[1] : 0, 105, 105, (s17 && s17.lo !== null) ? s17.lo : ZD, (s17 && s17.hi !== null) ? s17.hi : zTopP(p.k, p.x, p.y), COL.hashira); cnt("hashira"); });
+    /* CAD-1218：斜めの間仕切りだけに乗っている柱（構造を持たせない壁の柱）は、間仕切りの間柱と同じく、床（剛床の合板）の上から、天井の上まで */
+    var dgp1218 = function(x, y){ var on = false, other = false; (F.runs || []).forEach(function(r){ if (r.op || !onR17(r, x, y)) return; if (r.kind === "p" && Math.abs(r.ax - r.bx) > 1 && Math.abs(r.ay - r.by) > 1) on = true; else other = true; }); return on && !other; };
+    (F.posts || []).forEach(function(p){ if (!p.k) return; var s17 = span17(p.x, p.y), dr1211 = dgDir1211(p.x, p.y), dp1218 = dgp1218(p.x, p.y); post(G.hone, p.x, p.y, dr1211 ? dr1211[0] : 1, dr1211 ? dr1211[1] : 0, 105, 105, (s17 && s17.lo !== null) ? s17.lo : (dp1218 && gsF) ? ZD + PG : ZD, (s17 && s17.hi !== null) ? s17.hi : dp1218 ? Math.min(zb, ch + 80, zTopP(p.k, p.x, p.y)) : zTopP(p.k, p.x, p.y), COL.hashira); cnt("hashira"); });
     /* 間柱の太さ＝仕様の mabaSec（45×105 など）。数え方 mabaKata＝mix の時だけ、継ぎ目（thick）以外は30（framePos・見積と同じ） */
     var MS = [45, 105]; try { MS = mabaSecP(); } catch(e){} var mix = S.mabaKata === "mix", mw = function(th){ return mix ? (th ? MS[0] : 30) : MS[0]; }, MD = MS[1] || 105;
     /* CAD-995（翔伍 12/08「中はごうしょうの上に間柱をたてます」）：剛床の階は、間仕切りの間柱を合板の上から立てる（柱・外周の間柱は合板を欠いて胴差・土台から） */
