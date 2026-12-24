@@ -23,7 +23,7 @@ export function ie(h, it, K, sotoOk) {
   P.forEach(e => K.add(AMI, "tomeru", "perr|" + e.m.replace(/\d+/g, "#").slice(0, 100), `エラーで止まった（${e.phase}）：${e.m}`, it.name));
   const C = new Map(); h.cerr.forEach(e => C.set(e.m.replace(/\d+/g, "#").slice(0, 100), e));
   C.forEach((e, k) => K.add(AMI, "kiroku", "cerr|" + k, `console.error（${e.phase}）：${e.m.slice(0, 140)}`, it.name));
-  [...h.soto].filter(x => x && !sotoOk.has(x)).forEach(x => K.add(AMI, "shiraseru", "soto|" + x, `知らない先へ通信しようとした：${x}`, it.name));
+  [...h.soto].filter(x => x && !sotoOk.has(x)).forEach(x => K.add(AMI, "shiraseru", "soto|" + x, x === "raw.githubusercontent.com" ? "置き場（raw.githubusercontent.com）から直に読んでいる所がある：置き場を非公開にすると読めなくなる。読み先は window.DATA1212・CAT705_BASE（src/parts/001_base861.js）を使う" : `知らない先へ通信しようとした：${x}`, it.name));
 }
 /* 全部の家の隠れたエラー（まとめて） → 新しい物は知らせる。控えにある物は借金 */
 export function kakureta(all, K, opt) {

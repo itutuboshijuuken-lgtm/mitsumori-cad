@@ -164,6 +164,7 @@ function loadProject(id){
      起動直後の掃除は末尾ブロックの即時呼び出しが担っていた。その段階を再現するため、
      印 HB.__czReady187（blk84 の末尾で立てる）が有る時だけ呼ぶ --- */
   if (HB.__czReady187) cleanZones187();
+  if (window.wcKaiwake1212) wcKaiwake1212();   /* CAD-1212：壁・天井の商品を階ごとに分ける（前の保存） */
 }
 loadProject(PJ.cur);
 /* ---------- CAD-142：保存の失敗を見える形に ----------

@@ -1918,7 +1918,7 @@ if (cut198 > 0){ const fo198 = Math.min(clOld, cut198); clOld -= fo198; clNew = 
     if (cm > 0) work("caulkM", "サッシまわり コーキング", cm, "m", `${ext.reduce((x, s) => x + s.n, 0)}か所のまわり＋10% ＝ ${fmt(cm, 1)}m × ${fmt(workP("caulkM").p)}円`); }
   if (S.cloth){   /* CAD-258: 新築も内装と同じ仕上げ材（クロス/塗装/左官）を選べる。選んだ仕上げの分だけクロスから引く（二重に数えない） */
     const WZ = {paint: ["wallPaint", "壁 塗装"], diato: ["wallDiato", "壁 珪藻土（塗り）"], shikkui: ["wallShikkui", "壁 漆喰（塗り）"], juraku: ["wallJuraku", "壁 聚楽（塗り）"], seni: ["wallSeni", "壁 繊維壁（砂壁）"], ita: ["wallIta", "壁 板張り（羽目板）"], kesho: ["wallKesho", "壁 化粧合板"]},
-          wm = WZ[S.rfWallMat] ? S.rfWallMat : "", cm = S.rfCeilMat === "paint" ? "paint" : CPANEL959[S.rfCeilMat] ? S.rfCeilMat : "", wc831 = (typeof wcCuts831 === "function") ? wcCuts831(S.ch) : { tw: 0, tc: 0, items: [] }, wA = Math.max(0, inner1 + inner2 - wc831.tw), cA = Math.max(0, nobe - wc831.tc);   /* CAD-831：カタログで選んだ壁・天井の分は、ここから引く */
+          wm = WZ[S.rfWallMat] ? S.rfWallMat : "", cm = S.rfCeilMat === "paint" ? "paint" : CPANEL959[S.rfCeilMat] ? S.rfCeilMat : "", wc831 = wcCutsIe1212(S.ch), wA = Math.max(0, inner1 + inner2 - wc831.tw), cA = Math.max(0, nobe - wc831.tc);   /* CAD-831：カタログで選んだ壁・天井の分は、ここから引く */
     if (wm && wA > 0){ work(WZ[wm][0], WZ[wm][1], wA, "㎡"); if ((wm === "diato" || wm === "shikkui" || wm === "juraku") && S.rfSakanBase !== false) work("wallShitaji", "壁 左官 下地調整", wA, "㎡"); }   /* CAD-959：下地調整は左官3つだけ */
     if (cm === "paint" && cA > 0) work("ceilPaint", "天井 塗装", cA, "㎡");
     if (CM959[cm] && cA > 0) work(CM959[cm][0], CM959[cm][1], cA, "㎡");   /* ラミテンは仕上げ済みなので塗装もクロスも無し */
@@ -2275,6 +2275,7 @@ function fixRow(r){
   if (f.kind === "daikuBase391"){ openPad({title: "大工手間 基本坪単価", sub: PR.work.daikuTsubo ? "原価の単価（空のまま決定で初期値に戻ります）" : `初期値 ${fmt(workP("daikuTsubo").p)}円/坪（棟上げ込み）で計算しています。自分の単価に変えられます`, unit: "円/坪", value: workP("daikuTsubo").p || "", done: v => { PR.work.daikuTsubo = v || 0; saveP(); drawEst(); }}); }
   else if (f.kind === "work"){ if (window.TE1004 && TE1004.has(f.key) && TE1004.ask(f.key, drawEst)) return; const w = WORK.find(x => x[0] === f.key); openPad({title: w[1], sub: PR.work[f.key] ? "原価の単価" : `今は平均 ${fmt(w[4])}（仮）`, unit: w[2], value: PR.work[f.key] || "", done: v => { PR.work[f.key] = v || 0; if (PR.d1004) delete PR.d1004[f.key]; saveP(); drawEst(); }}); }
   else if (f.kind === "teika379"){ const mk = f.maker; openPad({title: `${mk} の掛率`, sub: KAKE379.by[mk] ? "メーカー別の掛率です（空のまま決定で、全体の掛率に戻ります）" : `今は全体の掛率 ${fmt(KAKE379.all, 1)}% を使っています`, unit: "%", value: KAKE379.by[mk] || "", done: v => { if (v == null || !(v > 0)) delete KAKE379.by[mk]; else KAKE379.by[mk] = v; saveKake379(); drawEst(); }}); }
+  else if (f.kind === "wcat1212") wcErabi1212(f);   /* CAD-1212：値段の無い壁・天井の商品は、選び直す */
   else if (f.kind === "ninku") openPad({title: "大工の人工（この現場）", sub: `空のまま決定で、坪${fmt(workP("ninkuT").p, 1)}人工の自動に戻ります`, unit: "人工", value: S.ninkuN || "", done: v => { S.ninkuN = v || null; save(); drawEst(); }});
   else if (f.kind === "kotsu"){ const K = S.kotsu = S.kotsu || {}; openPad({title: "現場までの距離（片道）", unit: "km", value: K.km || "", done: v => { K.km = v || 0; save(); drawEst(); }}); }
   else if (f.kind === "shokei") openPad({title: "諸経費（1式）", unit: "円", value: S.shokei.mode === "fix" ? S.shokei.v : "", done: v => { S.shokei = {mode: "fix", v: v || 0}; save(); drawEst(); }});

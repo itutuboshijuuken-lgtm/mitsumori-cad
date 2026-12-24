@@ -2,14 +2,23 @@
    翔伍さん「アプリを、まるごとしまっておく仕組みもやって」
    ・開く時はまずネットから新しい版を取りに行く（4秒待っても来なければ、しまっておいた版で開く）
    ・ネットから取れた物は、しまい直す（次に電波が無くても最新に近い版で開ける）
-   ・カタログなどのデータ（raw.githubusercontent.com）も同じ扱い */
+   ・カタログなどのデータ（アプリのページの data/）も同じ扱い
+   CAD-1212：カタログの読み先を、置き場（raw.githubusercontent.com）からアプリのページの data/ に替えた（置き場を非公開にしても読める様に）。
+   前の名前でしまってある分は、新しい名前に付け替える（電波の無い現場でも、今までしまった物がそのまま使える） */
 var C = "mcad-916";
+function tsukekae1212(){
+  return caches.open(C).then(function(c){ return c.keys().then(function(ks){ return Promise.all(ks.map(function(q){
+    var m = q.url.match(/^https:\/\/raw\.githubusercontent\.com\/[^\/]+\/mitsumori-cad\/data\/data\/([^?#]+)/); if (!m) return null;
+    var n = new URL("data/" + m[1], self.registration.scope).href;
+    return c.match(n).then(function(h){ return h ? null : c.match(q).then(function(r){ return r && r.ok ? c.put(n, r) : null; }); }).then(function(){ return c.delete(q); }).catch(function(){});
+  })); }); }).catch(function(){});
+}
 self.addEventListener("install", function(e){
   self.skipWaiting();
   e.waitUntil(caches.open(C).then(function(c){ return c.addAll(["./", "./index.html", "./version.json"]).catch(function(){}); }));
 });
 self.addEventListener("activate", function(e){
-  e.waitUntil(caches.keys().then(function(ks){ return Promise.all(ks.filter(function(k){ return k.indexOf("mcad-") === 0 && k !== C; }).map(function(k){ return caches.delete(k); })); }).then(function(){ return self.clients.claim(); }));
+  e.waitUntil(caches.keys().then(function(ks){ return Promise.all(ks.filter(function(k){ return k.indexOf("mcad-") === 0 && k !== C; }).map(function(k){ return caches.delete(k); })); }).then(tsukekae1212).then(function(){ return self.clients.claim(); }));
 });
 self.addEventListener("fetch", function(e){
   var q = e.request; if (q.method !== "GET") return;

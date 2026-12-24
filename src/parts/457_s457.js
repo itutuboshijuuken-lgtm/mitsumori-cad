@@ -8,11 +8,11 @@
 (function(){
   "use strict";
   if (window.CAT705) return;
-  var BASE = window.CAT705_BASE || "https://raw.githubusercontent.com/itutuboshijuuken-lgtm/mitsumori-cad/data/data/catalog/";
+  var BASE = window.CAT705_BASE || "data/catalog/";
   var MK = { odelic: "オーデリック", tachikawa: "タチカワブラインド", aiphone: "アイホン", ykkap: "YKK AP", lixil: "LIXIL", daiken: "大建工業", panasonic: "Panasonic", noda: "ノダ", woodone: "ウッドワン", toto: "TOTO", ykk: "YKK AP", takara: "タカラスタンダード", sankyo: "三協アルミ", eidai: "永大産業", cleanup: "クリナップ" };
   var GROUP = { "ユニットバス": ["ユニットバス"], "室内ドア": ["室内ドア", "襖・障子"], "クローゼット": ["収納扉", "クローゼット", "襖・障子"],   /* CAD-899：襖・障子（スマエル等）も選べる */ "掃き出し": ["サッシ", "窓"], "腰窓": ["サッシ", "窓"], "小窓": ["サッシ", "窓"], "FIX": ["サッシ", "窓"], "玄関": ["玄関ドア"], "勝手口": ["勝手口ドア", "玄関ドア"] };
   var idx = null, files = Object.create(null), seenMakers = [];
-  function mkName(id){ return MK[id] || String(id || "").toUpperCase(); }
+  function mkName(id){ return MK[id] || (window.MKJ1212 && MKJ1212[String(id || "").toLowerCase()]) || String(id || "").toUpperCase(); }   /* CAD-1212：名前の正本は 248（英字のままの60社を日本語に） */
   function get(url){ return fetch(url, { cache: "no-cache" }).then(function(r){ if (!r.ok) throw new Error(r.status); return r.json(); }); }
   function loadIndex(){ if (idx) return Promise.resolve(idx); return get(BASE + "index.json").then(function(j){ idx = Array.isArray(j) ? j : []; idx.forEach(function(e){ var n = mkName(e.maker); if (seenMakers.indexOf(n) < 0) seenMakers.push(n); }); return idx; }); }
   /* CAD-848：設備（見積の「設備」＝S.extras）も、枝dataの index.json の group で自動で出す（翔伍「住宅でいる物ぜんぶ」）。
@@ -432,7 +432,7 @@
   function curStep740(S){ for (var i = 0; i < S.length; i++) if (!S[i].done && S[i].id !== "__ok") return i; return S.length - 1; }
   var BTN740 = "min-height:44px;padding:6px 14px;font-size:15px;text-align:left;white-space:normal;width:auto;max-width:100%;flex:0 1 auto";
   /* CAD-903：選択肢に絵（じゅうちゃんが pick の values に書いた "img"。枝 data の場所）があれば、ボタンの左に出す */
-  var IMG903 = "https://raw.githubusercontent.com/itutuboshijuuken-lgtm/mitsumori-cad/data/";
+  var IMG903 = (window.DATA1212 || "data/").replace(/data\/$/, "");   /* 絵の名前（v.img）が data/ から始まるので、その手前まで */
   function img903(v){ return (v && typeof v.img === "string" && /^data\/[\w\-\/.]+\.(png|jpe?g|webp)$/i.test(v.img)) ? "<img src='" + IMG903 + v.img + "' alt='' loading='lazy' style='flex:0 0 auto;width:52px;height:52px;object-fit:contain;border-radius:6px;background:#F4F1EA' onerror=\"this.remove()\">" : ""; }
   /* CAD-1026（翔伍 12/08「これ俺でもなに？ってなる」）：カタログの専門の名前（Vレール方式・アウトセットなど）に、押す前に分かる短い説明を付ける。上から順に最初に当たった物 */
   var DESC1026 = [

@@ -24,6 +24,7 @@ var TR = [
 ];
 function tradeOf(x){
   if (x.cat === "内装仕上げ"){ var n = x.name;
+    if (x.wcg) return x.wcg === "塗り壁" ? "sakan" : /羽目板|腰壁パネル|天井材/.test(x.wcg) ? "daiku" : "cross";   /* CAD-1212：カタログの壁・天井は種類で（羽目板・腰壁・天井材＝大工、クロス・タイル・エコカラット＝クロス・内装） */
     if (/フローリング|無垢|ヘリンボーン|框|巾木|幅木|見切|畳寄せ|床 下地|根太|合板/.test(n)) return "daiku";   /* CAD-1139：「幅木」の字でも大工へ（前は「巾木」の字だけで、幅木の行がクロス・内装に入っていた） */
     if (/漆喰|珪藻土|聚楽|繊維壁|左官|モルタル/.test(n)) return "sakan";
     if (/塗装|塗り/.test(n)) return "toso";

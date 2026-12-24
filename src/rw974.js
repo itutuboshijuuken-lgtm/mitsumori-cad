@@ -90,7 +90,7 @@ var GRPS = ["屋根材", "屋根役物", "ルーフィング", "野地板", "屋
 var MKN = { nichiha: "ニチハ", ig: "アイジー工業", igkogyo: "アイジー工業", kmew: "ケイミュー", keimu: "ケイミュー", jfe: "JFE鋼板", nittetsu: "日鉄鋼板", nisshinsteel: "日鉄鋼板", sekino: "セキノ興産", gantan: "元旦ビューティ工業", inagaki: "稲垣商事", tanita: "タニタハウジングウェア", yodoko: "淀川製鋼所", tajima: "田島ルーフィング", nisshin: "日新工業", shizuoka: "静岡瀝青工業", shizureki: "静岡瀝青工業", dupont: "デュポン", nipponpaint: "日本ペイント", kansai: "関西ペイント", sk: "エスケー化研", skk: "エスケー化研", astec: "アステックペイント", mizutani: "水谷ペイント", rock: "ロックペイント", seimu: "セイム", tsuruya: "鶴弥", shinto: "新東", nafco: "ナフコ" };
 var CK = "rw974cat", CAT = { ready: false, rows: [], at: 0, busy: false, tried: false };
 try { var c0 = JSON.parse(localStorage.getItem(CK) || "null"); if (c0 && Array.isArray(c0.rows)){ CAT.rows = c0.rows; CAT.at = c0.at || 0; CAT.ready = c0.rows.length > 0; } } catch(e){}
-function base(){ return G.CAT705_BASE || "https://raw.githubusercontent.com/itutuboshijuuken-lgtm/mitsumori-cad/data/data/catalog/"; }
+function base(){ return G.CAT705_BASE || "data/catalog/"; }
 function get(u){ return fetch(u, { cache: "no-cache" }).then(function(r){ if (!r.ok) throw new Error(r.status); return r.json(); }); }
 function flat(e, d){
   var mk = String(e.maker || (d && d.maker) || "").toLowerCase(), maker = e.makerName || (d && d.makerName) || MKN[mk] || e.maker || mk, ser = (d && d.series) || e.seriesName || e.series || "";

@@ -174,7 +174,7 @@
     woodC: { f: "tex-muku30-photo.jpg", n: "tex-muku30-photo-n.jpg", r: "tex-muku30-photo-r.jpg", m: 1.3, full: 1024 },
     herring: { f: "tex-herring-photo.jpg", n: "tex-herring-photo-n.jpg", r: "tex-herring-photo-r.jpg", m: 3.4, full: 1024 },
     doma: { f: "tex-doma-photo.jpg", n: "tex-doma-photo-n.jpg", r: "tex-doma-photo-r.jpg", m: 1.1, full: 1024 }, grainV: { f: "tex-whiteoak-vertical.png", m: .9, gray: .9 }, hair945: { f: "tex-stainless-hairline.png", m: .5, gray: .82 } };
-  (function(){ try { var b = (window.CAT705_BASE || "https://raw.githubusercontent.com/itutuboshijuuken-lgtm/mitsumori-cad/data/data/catalog/").replace(/catalog\/?$/, "catalog-img/tex/");
+  (function(){ try { var b = (window.CAT705_BASE || "data/catalog/").replace(/catalog\/?$/, "catalog-img/tex/");
     Object.keys(TEXIMG).forEach(function(k){ var o = TEXIMG[k], im = new Image(); im.crossOrigin = "anonymous";
       im.onload = function(){ o.img = im; var t = TEXS[k]; if (t && t.image && imgDraw945(t.image, k)){ t.repeat.set(1 / o.m, 1 / o.m); t.needsUpdate = true; } if (o.full){ try { photoFl1157(k); } catch(e){} } try { ask(); } catch(e){} };   /* CAD-1159：絵がまだ無い・作り直された時も、床の材料を写真に替える */
       im.src = b + o.f;

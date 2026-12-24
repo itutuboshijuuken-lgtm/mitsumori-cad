@@ -739,13 +739,21 @@ function wcCuts831(ch){
   });
   return out;
 }
+/* CAD-1212：家ぜんぶの壁・天井の商品（新築・増築の見積）。2階を1階にまとめて数えている間（__pure765）は、間仕切りが2階分重なっていて部屋が細かく切れるので、
+   階ごとの本当の部屋で数えて足す（前は LDK 30.4㎡ の天井が、2階の壁で切れた 7.4㎡ になり、部屋の名前も違っていた。2階の間仕切りのアクセントは抜けていた） */
+function wcCutsIe1212(ch){
+  const Q = window.__pure765; if (!Q || !Q.a || !Q.b) return wcCuts831(ch);
+  const out = { cutW: {}, cutC: {}, tw: 0, tc: 0, items: [] };
+  [1, 2].forEach(f => { const c = withFloor416(f, () => { const o = wcCuts831(S.ch); o.items.forEach(x => { x.lb = (f === 2 ? "2階 " : "") + (x.r ? roomLbl(x.r) : "部屋の外"); }); return o; }); out.tw += c.tw; out.tc += c.tc; out.items = out.items.concat(c.items); });
+  return out;
+}
 /* CAD-1106：部屋の壁（天井）が「そのまま（工事なし）」か（リフォームだけ） */
 function wcKeep1106(r, k){ if (S.mode !== "rf") return false; const e = (typeof roomFinOf === "function" ? roomFinOf(r) : null) || {}; return (e[k || "w"] || (k === "c" ? S.rfCeil : S.rfWall) || "none") === "none"; }
 /* CAD-1106：1画面で選んだ品の行。標準の色＝今のクロスの行のまま（何も足さない）。色・柄物＝差額、機能＝差額。壁がそのままの部屋の「一面だけ」＝その面の張り替え */
 function wcRows1106(cuts, rows, workP, cid){
   const G = new Map();
   cuts.items.filter(x => x.k1106 && (cid == null || x.cid === cid)).forEach(x => {
-    const it = x.it, pn = x.part === "天井" ? "天井クロス" : "壁クロス", add = (k, nm) => { const key = k + "|" + nm; if (!G.has(key)) G.set(key, { k: k, nm: nm, a: 0, rooms: [] }); const g = G.get(key); g.a += x.a; const rl = x.r ? roomLbl(x.r) : "部屋の外"; if (g.rooms.indexOf(rl) < 0) g.rooms.push(rl); };
+    const it = x.it, pn = x.part === "天井" ? "天井クロス" : "壁クロス", add = (k, nm) => { const key = k + "|" + nm; if (!G.has(key)) G.set(key, { k: k, nm: nm, a: 0, rooms: [] }); const g = G.get(key); g.a += x.a; const rl = x.lb || (x.r ? roomLbl(x.r) : "部屋の外"); if (g.rooms.indexOf(rl) < 0) g.rooms.push(rl); };
     if (x.own) add("cloth", "壁クロス 張替え（一面だけ）");
     if (it.k1106 === "k1000") add("cl1000d1106", pn + " " + (x.part === "アクセント" ? "一面を" : "") + (it.colName || "色・柄物") + "にする（差額）");
     else if (Array.isArray(it.func) && it.func.length){ const FL = { "汚れ": "汚れが拭ける", "キズ": "キズに強い", "におい": "においを減らす", "カビ": "カビに強い" }; add("clFnd1106", pn + " " + it.func.map(f => FL[f] || f).join("・") + "タイプにする（差額）"); }
@@ -757,7 +765,7 @@ function wcRows831(cuts, rows, workP, cid){
   if (!cuts || !cuts.items.length) return;
   wcRows1106(cuts, rows, workP, cid);
   const G = new Map();
-  cuts.items.filter(x => !x.k1106 && (cid == null || x.cid === cid)).forEach(x => { const k = [x.part, x.it.maker, x.it.name, x.it.colName || ""].join("|"); if (!G.has(k)) G.set(k, { part: x.part, it: x.it, a: 0, rooms: [] }); const g = G.get(k); g.a += x.a; g.rooms.push(x.r ? roomLbl(x.r) : "部屋の外"); });
+  cuts.items.filter(x => !x.k1106 && (cid == null || x.cid === cid)).forEach(x => { const k = [x.part, x.it.maker, x.it.name, x.it.colName || "", x.it.hb || ""].join("|"); if (!G.has(k)) G.set(k, { part: x.part, it: x.it, a: 0, rooms: [], r: x.r }); const g = G.get(k), lb = x.lb || (x.r ? roomLbl(x.r) : "部屋の外"); g.a += x.a; if (g.rooms.indexOf(lb) < 0) g.rooms.push(lb); });
   G.forEach(g => {
     if (g.it.g === "塗り壁" && g.it.wk){   /* CAD-841：塗り壁（珪藻土・聚楽・漆喰）は材工の単価で。下地調整も今までの決まり（付けない設定でなければ付ける） */
       const it2 = g.it, w2 = workP(it2.wk), nm2 = (g.part === "アクセント" ? "壁（この面）" : g.part) + " " + it2.name + (it2.colName ? "（" + it2.colName + "）" : ""), wh2 = cid == null ? g.rooms.join("・") + "　" : "";
@@ -765,10 +773,27 @@ function wcRows831(cuts, rows, workP, cid){
       if (S.rfSakanBase !== false){ const ws = workP("wallShitaji"); rows.push({ name: nm2 + "（下地調整）", spec: `${fmt(g.a, 1)}㎡ × ${fmt(ws.p)}円`, qty: "", cost: g.a * ws.p, avg: ws.avg, miss: !ws.p, fix: { kind: "work", key: "wallShitaji" }, q: g.a }); }
       return;
     }
-    const it = g.it, a = g.a, rate = tkRatePct379(it.maker), u = it.price > 0 ? Math.round(it.price * rate / 100) : 0, nm = g.part + " " + it.maker + " " + it.name + (it.colName ? "（" + it.colName + "）" : ""), where = cid == null ? g.rooms.join("・") + "　" : "";
-    rows.push({ name: nm + "（材料）", spec: u ? `${where}${fmt(a, 1)}㎡ ＋5%（切り物の余り）＝ ${fmt(a * 1.05, 1)}㎡ × ${fmt(u)}円（定価${fmt(it.price)}円/㎡ × 掛率${fmt(rate, 1)}%・${it.maker}）` : `${where}${fmt(a, 1)}㎡　カタログに㎡あたりの値段が無い品です。単価を入れてください`, qty: "", cost: a * u * 1.05, miss: !u, fix: { kind: "teika379", maker: it.maker }, q: a });
+    /* CAD-1212：前に選んで保存してある、㎡の値段が無い品（帯・1式の物）は0円になっていた → カタログから値段を探し、無ければ仮の値段（理由を書く）。行を押すと選び直せる */
+    const hz = g.it.price > 0 ? { p: g.it.price } : (window.WCAT828 && WCAT828.hosei ? WCAT828.hosei(g.it) : { p: 0 });
+    const it = g.it, a = g.a, rate = tkRatePct379(it.maker), u = hz.p > 0 ? Math.round(hz.p * rate / 100) : 0, nm = g.part + " " + it.maker + " " + it.name + (it.colName ? "（" + it.colName + "）" : ""), where = cid == null ? g.rooms.join("・") + "　" : "";
+    const hbT = it.hb && String(it.hb).length <= 40 && !hz.kari ? `品番 ${it.hb}　` : "";   /* CAD-1212：クロスは名前が「一般壁紙」だけなので、頼む時に要る品番を出す（職人さんに送る拾い出しにも出る） */
+    rows.push({ name: nm + "（材料）", spec: u ? `${hbT}${where}${fmt(a, 1)}㎡ ＋5%（切り物の余り）＝ ${fmt(a * 1.05, 1)}㎡ × ${fmt(u)}円（定価${fmt(hz.p)}円/㎡ × 掛率${fmt(rate, 1)}%・${it.maker}）${hz.kari ? "　※" + hz.msg : ""}` : `${where}${fmt(a, 1)}㎡　${hz.wait ? "カタログを読んでいます…" : "カタログに㎡あたりの値段が無い品です。選び直してください"}`, qty: "", cost: a * u * 1.05, avg: !!hz.kari, miss: !u, fix: hz.kari || !u ? { kind: "wcat1212", part: g.part, it: it, r: g.r, maker: it.maker } : { kind: "teika379", maker: it.maker }, q: a, wcg: it.g });
     const lk = WCLAB831[it.g] || "wcClothL", lw = workP(lk);
-    rows.push({ name: nm + "（張り手間）", spec: `${fmt(a, 1)}㎡ × ${fmt(lw.p)}円`, qty: "", cost: a * lw.p, avg: lw.avg, miss: !lw.p, fix: { kind: "work", key: lk }, q: a });
+    rows.push({ name: nm + "（張り手間）", spec: `${fmt(a, 1)}㎡ × ${fmt(lw.p)}円`, qty: "", cost: a * lw.p, avg: lw.avg, miss: !lw.p, fix: { kind: "work", key: lk }, q: a, wcg: it.g });
+  });
+}
+/* CAD-1212：見積の行（値段の無い壁・天井の商品）から、その場で選び直す。同じ品を使っている所をまとめて替える */
+function wcErabi1212(f){
+  if (!f || !f.it || !window.WCAT828 || !WCAT828.pick) return;
+  const nmOf = c => [c.maker, c.name, c.hb || "", c.colName || ""].join("|"), key = nmOf(f.it), wc = f.part === "壁" ? "w" : f.part === "天井" ? "c" : "";
+  WCAT828.pick(f.r || { label: "" }, wc || (f.part === "アクセント" ? "a" : "p"), null, null, it => {
+    if (!it && !wc) return;
+    pushUndo(); let n = 0;
+    if (wc) S.wcat827 = (S.wcat827 || []).filter(o => { if (o[wc] && nmOf(o[wc]) === key){ n++; if (it) o[wc] = it; else delete o[wc]; } return o.w || o.c; });
+    else (S.fx || []).forEach(x => { if (x.cat && nmOf(x.cat) === key){ x.cat = it; n++; } });
+    save(); try { drawPlan(); } catch(e){} try { RITTAI.sync(); } catch(e){}
+    toast(it ? `${n}か所を「${it.maker} ${it.name || it.hb || ""}${it.colName ? "・" + it.colName : ""}」にしました` : "商品を外しました（標準の仕上げに戻ります）");
+    drawEst();
   });
 }
 /* CAD-830：壁に沿って付ける物（枕棚・中段・カウンター・キッチン・洗面・下駄箱など）の、壁と壁の間の長さ（内法）。

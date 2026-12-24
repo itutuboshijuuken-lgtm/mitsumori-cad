@@ -95,9 +95,9 @@
     else if (g === "洗面化粧台") f = "basin-vanity";
     else if (g === "ユニットバス" || g === "風呂") f = "bath-unit";
     else if (g === "室内ドア") f = "door-single-walnut";
-    return f ? "<img src='https://raw.githubusercontent.com/itutuboshijuuken-lgtm/mitsumori-cad/data/data/catalog-img/perse/" + f + ".png' alt='' loading='lazy' style='flex:0 0 auto;width:56px;height:56px;object-fit:cover;border-radius:8px;background:#F4F1EA' onerror=\"this.remove()\">" : "";
+    return f ? "<img src='" + (window.DATA1212 || "data/") + "catalog-img/perse/" + f + ".png' alt='' loading='lazy' style='flex:0 0 auto;width:56px;height:56px;object-fit:cover;border-radius:8px;background:#F4F1EA' onerror=\"this.remove()\">" : "";
   }
-  function im903b(v){ return (v && typeof v.img === "string" && /^data\/[\w\-\/.]+\.(png|jpe?g|webp)$/i.test(v.img)) ? "<img src='https://raw.githubusercontent.com/itutuboshijuuken-lgtm/mitsumori-cad/data/" + v.img + "' alt='' loading='lazy' style='display:block;width:64px;height:64px;object-fit:contain;margin:0 auto 2px;border-radius:6px;background:#F4F1EA' onerror=\"this.remove()\">" : ""; }   /* CAD-903：選択肢の絵 */
+  function im903b(v){ return (v && typeof v.img === "string" && /^data\/[\w\-\/.]+\.(png|jpe?g|webp)$/i.test(v.img)) ? "<img src='" + (window.DATA1212 || "data/").replace(/data\/$/, "") + v.img + "' alt='' loading='lazy' style='display:block;width:64px;height:64px;object-fit:contain;margin:0 auto 2px;border-radius:6px;background:#F4F1EA' onerror=\"this.remove()\">" : ""; }   /* CAD-903：選択肢の絵 */
   /* CAD-1081（翔伍 12/12「これなにが違うのか全然わかりません」）：同じ絵と名前だけでは違いが分からないので、グレード（普及・中級・高級）と、
      ひとこと（tags.say：何が標準か）を名前の下に出す。値段は、見えた行から読む（前は30種類より多いと値段を出していなかった） */
   function item(e, sub){ var tg = e.tags || {}, sb = [mk(e), tg.grade || "", sub || ""].filter(Boolean).join("・");

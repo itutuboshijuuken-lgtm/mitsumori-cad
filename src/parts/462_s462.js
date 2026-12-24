@@ -17,24 +17,27 @@
   var GEN = { "工事": 1, "そのほかの工事": 1, "木材": 1, "合板・ボード・金物": 1, "断熱材": 1, "諸経費": 1, "交通費・移動": 1, "足場工事": 1, "近隣挨拶": 1 };
   /* 品名で決める物。上から順に当てて、最初に当たった工事に入れる（[工事, 当たる言葉, 当たっても外す言葉]） */
   var RULES = [
+    /* CAD-1212：「清掃・そのほか」に迷い込んでいた行（壁・天井の商品、FIX・掃き出し、点検口、地盤調査、木くずなど）を、その工事へ。［職人さんに送る］もこの分けを使うので、内装屋さん・サッシ屋さんの拾い出しから抜けていた */
+    [13, /^(壁|天井|アクセント|壁の一部|壁（この面）)[ 　].*（(材料|張り手間|材工|下地調整)）/],
+    [9, /^(FIX|掃き出し|上げ下げ|縦すべり|横すべり|すべり出し|ルーバー|オーニング|出窓|面格子)/],
     [22, /諸経費|確認申請|設計料|検査|交通費|移動の手間|近隣挨拶|申請/],
     [0, /仮設|足場|支柱|踏み板|壁つなぎ|養生|^手すり（1\.8m）/],
-    [1, /解体|撤去|処分|はつり|壁を消す/],
-    [2, /基礎|生コン|人通口|アンカー|差し筋/],
+    [1, /解体|撤去|処分|はつり|壁を消す|木くず|廃プラ|がれき|ボードくず/],
+    [2, /基礎|生コン|人通口|アンカー|差し筋|地盤/],
     [6, /屋根|瓦|小屋裏換気|軒天|雨樋|竪樋|軒樋|庇|板金/],
     [7, /外壁|サイディング|透湿|胴縁|水切り|コーキング|モルタル/],
     [8, /断熱/],
     [10, /玄関|勝手口|親子ドア|オーバースライダー/, /巾木|幅木|框|ボンド|土間|タイル|ポーチ|床/],   /* CAD-1073：玄関巾木・框・ボンドは「玄関」の字があってもドアではない（内装・造作へ） */
     [11, /ドア|引き戸|引戸|引違い戸|折れ戸|片開き|片引き|建具|襖|障子|ランマ|クローゼット/, /窓|サッシ/],
     [9, /サッシ|窓|ガラス|シャッター|網戸|雨戸/],
-    [16, /トイレ|便器|便座/],
+    [16, /トイレ|便器|便座|紙巻/],
     [14, /キッチン|コンロ|レンジフード|食洗/],
-    [15, /ユニットバス|浴室|浴槽|洗面|洗濯/],
+    [15, /ユニットバス|浴室|浴槽|洗面|洗濯|タオル/],
     [17, /給水|排水|給湯|配管|水栓|エコキュート/],
     [18, /コンセント|スイッチ|照明|分電盤|電気|火災警報|ダウンライト|シーリング|配線|ブレーカー|^DL|^CL|LAN|テレビ|インターホン/],
     [19, /エアコン|換気/],
     [20, /外構|フェンス|柵|カーポート|駐車|門柱|門扉|ブロック|土間コン|デッキ|ポーチ/],
-    [12, /階段|造作|収納|棚|カウンター|巾木受け|垂れ壁|ニッチ|框|戸袋/],
+    [12, /階段|造作|収納|棚|カウンター|巾木受け|垂れ壁|ニッチ|框|戸袋|点検口|手すり|下地補強|吊戸/],
     [13, /クロス|壁紙|^床 |フローリング|フロアタイル|クッションフロア|ＣＦ|畳|幅木|巾木|見切り|塗装|パテ/],
     [4, /合板|ボード|鋼製束|釘|ビス/],
     [5, /大工手間|手間|人工/],
@@ -93,7 +96,7 @@
     if (!C || !C.rows) return [];
     return rowsOf(C).rows.filter(kariOf).sort(function(a, b){ return (b.r.cost || 0) - (a.r.cost || 0); });
   }
-  function fillShut(){ if (F7.box){ F7.box.remove(); F7.box = null; } var ix = document.getElementById("e7idx"); if (ix) ix.style.display = ""; }
+  function fillShut(){ if (F7.box){ F7.box.remove(); F7.box = null; } var ix = document.getElementById("e7idx"); if (ix) ix.style.display = "flex"; }   /* CAD-1212："" に戻すと縦並びが崩れて、開き直した後の目次が上に寄っていた */
   function fillOpen(k){
     var v = frame(); fillShut(); F7.skip = {}; F7.cur = k || "";
     var p = document.createElement("div"); p.id = "e7fill";
@@ -128,7 +131,7 @@
       + (r.spec ? '<div style="margin-top:4px;font-size:12.5px;color:#6B5B45;word-break:break-all">' + esc(r.spec) + "</div>" : "")
       + '<div style="margin-top:10px;font-size:14px">今の仮（原価）：<b style="font-size:21px">' + fm(r.cost) + '</b>円</div>' + (x.c > (+r.cost || 0) + 1 ? '<div style="font-size:12px;color:#6B5B45;margin-top:2px">見積の一覧では利益込みで ' + fm(x.c) + '円</div>' : "") + '</div>'   /* CAD-1008：原価と一覧の金額が違って見えるので、両方出す */
       + '<div style="display:flex;flex-direction:column;gap:8px;margin-top:12px">'
-      + (own ? '<button type="button" style="' + BT + '" data-fa="own">自分の単価を入れる</button>' : "")
+      + (own ? '<button type="button" style="' + BT + '" data-fa="own">' + (f.kind === "wcat1212" ? "商品を選び直す" : "自分の単価を入れる") + '</button>' : "")
       + '<button type="button" style="' + BT + '" data-fa="gyo">業者さんの金額<small style="display:block;font-size:12px;font-weight:600;color:#6B5B45">この現場だけ・一式</small></button>'
       + '<button type="button" style="' + BT + '" data-fa="bt">別途にする<small style="display:block;font-size:12px;font-weight:600;color:#6B5B45">合計から外して、見積書に「別途工事」</small></button>'
       + '<button type="button" style="' + BT + ';background:transparent;border-style:dashed;color:#6B5B45" data-fa="later">あとで</button></div>';
@@ -426,9 +429,9 @@
     if (!show){ if (ix) ix.remove(); V.mid.style.paddingRight = ""; return; }
     var hs = [].slice.call(V.mid.querySelectorAll(".e7h[data-c]")).filter(function(h){ var b = h.querySelector("b"), v = b ? +String(b.textContent).replace(/[^\d\-]/g, "") : 1; return v !== 0; });   /* CAD-1043（翔伍「見積もり項目がないのは出さなくていい」）：合計0円の工事は目次に出さない */
     if (hs.length < 4){ if (ix) ix.remove(); V.mid.style.paddingRight = ""; return; }
-    V.mid.style.paddingRight = "30px";   /* 目次の分、金額が隠れないように */
+    V.mid.style.paddingRight = "36px";   /* 目次の分、金額とカードの枠が隠れないように（目次の幅 33） */
     if (!ix){
-      ix = document.createElement("div"); ix.id = "e7idx"; bx.appendChild(ix);
+      ix = document.createElement("div"); ix.id = "e7idx"; bx.insertBefore(ix, bx.lastElementChild);   /* CAD-1212：いちばん後ろ（下のボタンの帯の後）に足すと、白い画面の色付け（最後の箱＝下の帯）が目次に付いて、カードの右端を白く隠していた */
       ix.style.cssText = "position:absolute;right:1px;z-index:5;display:flex;flex-direction:column;justify-content:center;align-items:center;padding:4px 0;touch-action:none;user-select:none;-webkit-user-select:none";
       var go = function(cy){
         var r = ix.getBoundingClientRect(), its = ix.children; if (!its.length) return;
@@ -444,15 +447,18 @@
       ix.addEventListener("pointerdown", function(e){ if (e.pointerType === "mouse"){ go(e.clientY); setTimeout(function(){ bub1040(null); }, 600); } });
     }
     if (!V.mid.dataset.ix1040){ V.mid.dataset.ix1040 = "1"; var tq = 0; V.mid.addEventListener("scroll", function(){ if (tq) return; tq = requestAnimationFrame(function(){ tq = 0; here1040(); }); }, { passive: true }); }
-    var c = document.getElementById("e7c"), mr = V.mid.getBoundingClientRect(), br = bx.getBoundingClientRect(), topY = (c ? c.getBoundingClientRect().bottom : mr.top) - br.top + 6;
-    ix.style.top = Math.max(mr.top - br.top + 6, topY) + "px"; ix.style.bottom = (br.bottom - mr.bottom + 6) + "px";
-    ix.innerHTML = hs.map(function(h){ var nm = CATS[+h.dataset.c] || ""; return '<div data-c="' + h.dataset.c + '" style="flex:0 1 auto;font-size:10.5px;font-weight:800;color:#8A6A3A;line-height:1.25;padding:1px 4px;margin:0 2px;border-radius:6px">' + esc(SH790[nm] || nm.replace(/工事$/, "").slice(0, 2)) + "</div>"; }).join("");
+    /* CAD-1212：目次は、一覧の右端の空けてある帯（36px）の上から下までを使う。前は「検索の下」から始めていたので、開いた時は残りが低く、
+       はみ出した字が下の［見積書・細かい設定］に重なっていた。低い画面（横向き）は字を小さく詰め、それでも入らない時は間引く（iPhone の連絡先と同じ） */
+    var mr = V.mid.getBoundingClientRect(), br = bx.getBoundingClientRect(), H = mr.height - 12, one = H / hs.length, sm = one < 15.2, nth = Math.max(1, Math.ceil(10.5 * hs.length / Math.max(1, H)));
+    ix.style.top = (mr.top - br.top + 6) + "px"; ix.style.bottom = (br.bottom - mr.bottom + 6) + "px"; ix.style.overflow = "hidden"; ix.style.padding = sm ? "0" : "4px 0";
+    ix.innerHTML = hs.filter(function(h, i){ return i % nth === 0; }).map(function(h){ var nm = CATS[+h.dataset.c] || ""; return '<div data-c="' + h.dataset.c + '" style="flex:0 0 auto;font-size:' + (sm ? "9px;line-height:10px;padding:0 4px" : "10.5px;line-height:1.25;padding:1px 4px") + ';font-weight:800;color:#8A6A3A;margin:0 2px;border-radius:6px">' + esc(SH790[nm] || nm.replace(/工事$/, "").slice(0, 2)) + "</div>"; }).join("");
     here1040();
   }
+  window.addEventListener("resize", function(){ if (V && V.open && !F7.box && document.getElementById("e7idx")) idx790(true); });   /* CAD-1212：横向きにした時も、目次の高さを取り直す */
   /* ===== CAD-1040（翔伍 12/09「右の仮設、解体、基礎って書いてあるだけだから、今見てるところ色つけた方がわかりやすくないか？もっといい案」）=====
      ① 右の目次は、今見ている工事に色の札（スクロールに合わせて動く）
      ② 目次をなぞっている間は、iPhone の連絡先の大きい字と同じく、真ん中に工事の名前とその合計を大きく出す（離すと消える） */
-  function cur1040(c){ var ix = document.getElementById("e7idx"); if (!ix) return; [].forEach.call(ix.children, function(e2){ var on = e2.dataset.c === String(c); e2.style.background = on ? "#1F6FB5" : ""; e2.style.color = on ? "#fff" : ""; }); }
+  function cur1040(c){ var ix = document.getElementById("e7idx"); if (!ix) return; var K = [].map.call(ix.children, function(e2){ return +e2.dataset.c; }); if (K.indexOf(+c) < 0) c = K.filter(function(k){ return k < +c; }).pop(); [].forEach.call(ix.children, function(e2){ var on = e2.dataset.c === String(c); e2.style.background = on ? "#1F6FB5" : ""; e2.style.color = on ? "#fff" : ""; }); }
   function here1040(){
     if (!V || !V.mid) return; var hs = [].slice.call(V.mid.querySelectorAll(".e7h[data-c]")); if (!hs.length) return;
     var top = parseFloat(getComputedStyle(V.mid).getPropertyValue("--e7top")) || 120, y = V.mid.getBoundingClientRect().top + top + 14, c = hs[0].dataset.c;
@@ -503,10 +509,10 @@
 
   function open(){ var v = frame(); v.box.style.display = "flex"; v.open = true; fil = "all"; q = ""; var c = document.getElementById("e7c"); if (c) c.innerHTML = ""; draw(); v.mid.scrollTop = 0; }
   function close(){ fillShut(); if (!V) return; keep(); V.box.style.display = "none"; V.open = false; }
-  window.EST721 = { v: 2, open: open, close: close, fill: function(k){ fillOpen(k); }, isOpen: function(){ return !!(V && V.open); },
+  window.EST721 = { v: 2, open: open, close: close, saiga: function(){ if (V && V.open && !F7.box){ var y = V.mid.scrollTop; draw(); V.mid.scrollTop = y; } },   /* CAD-1212：後から読んだカタログの値段で描き直す */ fill: function(k){ fillOpen(k); }, isOpen: function(){ return !!(V && V.open); },
     _groups: function(){ try { var R = rowsOf(calc()).rows, g = {}; R.forEach(function(x){ var n = CATS[x.cat]; g[n] = g[n] || [n, 0, 0]; g[n][1]++; g[n][2] += Math.round(x.c); }); return CATS.map(function(n){ return g[n]; }).filter(Boolean); } catch(e){ return null; } },
     _rows: function(){ try { return rowsOf(calc()).rows.map(function(x){ return [CATS[x.cat], x.name, Math.round(x.c), x.place]; }); } catch(e){ return null; } },
     _tick: tick, _cats: CATS,
     _rowsCost: function(){ try { return rowsOf(calc()).rows.filter(function(x){ return !x.off && !x.bt; }).map(function(x){ var f = x.r.fix || {}; return { k: x.key, cat: CATS[x.cat], name: x.name, place: x.place, qty: String(x.r.qty || ""), cost: +x.r.cost || 0, kind: f.kind || "", key: f.key || "", gy: x.gy }; }); } catch(e){ return null; } },   /* CAD-1139：工事台帳の予算に渡す（原価・行の鍵・工事の分け。外した行と別途は渡さない） */
-    _rowsFull: function(){ try { return rowsOf(calc()).rows.filter(function(x){ return !x.off; }).map(function(x){ return { cat: CATS[x.cat], name: x.name, place: x.place, qty: String(x.r.qty || ""), spec: String(x.r.spec || ""), q: x.r.q }; }); } catch(e){ return null; } } };   /* CAD-1036：職種ごとの拾い出し（金額なし）に渡す */
+    _rowsFull: function(){ try { return rowsOf(calc()).rows.filter(function(x){ return !x.off; }).map(function(x){ return { cat: CATS[x.cat], name: x.name, place: x.place, qty: String(x.r.qty || ""), spec: String(x.r.spec || ""), q: x.r.q, wcg: x.r.wcg || "" }; }); } catch(e){ return null; } } };   /* CAD-1036：職種ごとの拾い出し（金額なし）に渡す */
 })();

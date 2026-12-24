@@ -105,7 +105,7 @@
   var IL902 = { herringbone: ["floor-herringbone.png", "ヘリンボーン", "flHerring", "", 1], chevron: ["floor-chevron.png", "シェブロン", "flHerring", "chevron"], wide: ["floor-wide.png", "幅広フローリング", "flComp", "wide"],
     dark: ["floor-dark.png", "ウォールナット", "flComp", "walnut"], white: ["floor-white.png", "ホワイトオーク", "flComp", "whiteoak"], tilebig: ["floor-tile-big.png", "大判タイル", "floorFin", "big"],
     terrazzo: ["floor-tile-terrazzo.png", "テラゾー", "floorFin", "terrazzo"], marble: ["floor-cf-marble.png", "大理石柄CF", "flCF", "marble"], ryukyu: ["floor-tatami-ryukyu.png", "琉球畳", "tatami", "ryukyu"], carpet: ["floor-carpet.png", "タイルカーペット", "flCarpet", ""] };
-  var IL902_BASE = "https://raw.githubusercontent.com/itutuboshijuuken-lgtm/mitsumori-cad/data/data/illust/";
+  var IL902_BASE = (window.DATA1212 || "data/") + "illust/";
   function ill902(keys){
     keys = keys || Object.keys(IL902);
     return "<div style='margin-top:12px;font-size:14px;font-weight:800'>絵で選ぶ</div>" +

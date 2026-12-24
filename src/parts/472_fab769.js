@@ -1315,7 +1315,7 @@
   /* CAD-1080（翔伍 12/12「じゅうちゃんにたのんで」）：ほかのメーカーのホールダウンの寸法の表。じゅうちゃんが data 枝の data/catalog/kanamono/holddown.json に入れると、
      仕様の画面の「ほかのメーカー」に、メーカーと製品が自動で出る（選ぶと S.hdOff＝柱の半分＋face、S.hdMaker・S.hdProd・S.hdFace・S.hdEmbed に入る）。
      face（柱の面からアンカーM16の芯まで）が入っていない製品は出さない（数字を作らない）。届く前・読めない時は、今まで通り数字で入れる */
-  var HDM1080 = {items: null, asked: false}, HDM_URL1080 = "https://raw.githubusercontent.com/itutuboshijuuken-lgtm/mitsumori-cad/data/data/catalog/kanamono/holddown.json", HDM_KEY1080 = "hdm1080";
+  var HDM1080 = {items: null, asked: false}, HDM_URL1080 = (window.DATA1212 || "data/") + "catalog/kanamono/holddown.json", HDM_KEY1080 = "hdm1080";
   function hdmClean(d){ var a = (d && Array.isArray(d.items)) ? d.items : []; return a.filter(function(q){ return q && q.maker && q.name && isFinite(+q.face) && +q.face >= 5 && +q.face <= 150; }).map(function(q){ return {maker: String(q.maker).slice(0, 30), name: String(q.name).slice(0, 60), face: +q.face, embed: (isFinite(+q.embed) && +q.embed > 0) ? +q.embed : null, note: q.note ? String(q.note).slice(0, 120) : ""}; }); }
   function hdMakers(cb){ if (HDM1080.items === null){ try { HDM1080.items = hdmClean(JSON.parse(localStorage.getItem(HDM_KEY1080) || "null")); } catch(e){ HDM1080.items = []; } }
     if (!HDM1080.asked && typeof fetch === "function"){ HDM1080.asked = true;

@@ -73,7 +73,6 @@ export function scriptMap(html) {
   return line => { let id = "(頭)"; for (const [l, n] of L) { if (l <= line) id = n; else break; } return id; };
 }
 
-const ALLOW_SOTO = /^(raw\.githubusercontent\.com)$/;
 /* 1軒を開く。kiroku＝現場1つ分の記録（null なら記録なしで開く＝初めての人） */
 export async function openIe(browser, base, kiroku, opt = {}) {
   const vp = opt.vp || { width: 430, height: 932 };
@@ -104,7 +103,7 @@ export async function openIe(browser, base, kiroku, opt = {}) {
     const u = r.request().url();
     if (u.startsWith(base)) return r.continue();
     const m = u.match(/^https:\/\/raw\.githubusercontent\.com\/itutuboshijuuken-lgtm\/mitsumori-cad\/data\/data\/([^?#]+)/);
-    if (m) { const f = path.join(dd, decodeURIComponent(m[1])); if (fs.existsSync(f)) return r.fulfill({ status: 200, body: fs.readFileSync(f), contentType: MIME[path.extname(f).toLowerCase()] || "application/octet-stream" }); return r.fulfill({ status: 404, body: "" }); }
+    if (m) { h.soto.add("raw.githubusercontent.com"); /* CAD-1212：置き場から直に読んでいる印（置き場を非公開にすると読めなくなる）。中身は手元から返す */ const f = path.join(dd, decodeURIComponent(m[1])); if (fs.existsSync(f)) return r.fulfill({ status: 200, body: fs.readFileSync(f), contentType: MIME[path.extname(f).toLowerCase()] || "application/octet-stream" }); return r.fulfill({ status: 404, body: "" }); }
     let host = ""; try { host = new URL(u).host; } catch (e) {}
     if (!u.startsWith("data:") && !u.startsWith("blob:")) h.soto.add(host);
     return r.abort();

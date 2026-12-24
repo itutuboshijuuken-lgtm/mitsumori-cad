@@ -1,7 +1,16 @@
 <!DOCTYPE html>
 <html lang="ja">
 <head>
-<script id="base861">/* CAD-861：Claudeの中（GitHub以外の https）で開いた時は、カタログをページと一緒に置いた1つのまとめファイル（catalog-bundle.json）から読む */ try { if (location.protocol === "https:" && !/github\.io$/.test(location.hostname)){ window.CAT705_BASE = "data/catalog/"; var of861 = window.fetch.bind(window), B861 = null; window.fetch = function(u, o){ var s = String(u && u.url || u), m = s.match(/(?:^|\/)data\/catalog\/([^?#]+)/); if (!m) return of861(u, o); B861 = B861 || of861("catalog-bundle.json").then(function(r){ return r.json(); }); return B861.then(function(b){ var t = b[decodeURIComponent(m[1])]; return t == null ? new Response("", { status: 404 }) : new Response(t, { status: 200, headers: { "Content-Type": "application/json" } }); }); }; } } catch(e){}</script>
+<script id="base861">/* CAD-1212：カタログ・絵の読み先は、ここ1か所で決める（ほかの部材に、置き場の住所を直に書かない。見回り 網1「外への通信」が見張る）。
+   アプリのページには data 枝の中身が data/ として一緒に配られている（.github/workflows/haifu.yml）ので、そこから読む。
+   前は置き場（raw.githubusercontent.com）から直に読んでいて、置き場を非公開にするとカタログ53分類と床の写真が全部読めなくなる所だった（12/24 の点検）。
+   ファイルのまま開いた時（file:）だけ、置き場から直に読む */
+window.DATA1212 = (function(){ try { if (/^https?:$/.test(location.protocol)) return new URL("data/", document.baseURI).href; } catch(e){} return "https://raw.githubusercontent.com/itutuboshijuuken-lgtm/mitsumori-cad/data/data/"; })();
+window.CAT705_BASE = window.DATA1212 + "catalog/";
+/* CAD-861：Claudeの中（GitHub以外の https）で開いた時は、カタログをページと一緒に置いた1つのまとめファイル（catalog-bundle.json）から読む。
+   CAD-1212：まとめファイルが無い所（自分の住所に移した時など）では、ふつうに data/ から読む */
+try { if (location.protocol === "https:" && !/github\.io$/.test(location.hostname)){ var of861 = window.fetch.bind(window), B861 = null; window.fetch = function(u, o){ var s = String(u && u.url || u), m = s.match(/(?:^|\/)data\/catalog\/([^?#]+)/); if (!m) return of861(u, o); B861 = B861 || of861("catalog-bundle.json").then(function(r){ return r.ok ? r.json() : null; }).catch(function(){ return null; }); return B861.then(function(b){ if (!b) return of861(u, o); var t = b[decodeURIComponent(m[1])]; return t == null ? new Response("", { status: 404 }) : new Response(t, { status: 200, headers: { "Content-Type": "application/json" } }); }); }; } } catch(e){}
+</script>
 
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
@@ -1229,6 +1238,7 @@ function loadProject(id){
      起動直後の掃除は末尾ブロックの即時呼び出しが担っていた。その段階を再現するため、
      印 HB.__czReady187（blk84 の末尾で立てる）が有る時だけ呼ぶ --- */
   if (HB.__czReady187) cleanZones187();
+  if (window.wcKaiwake1212) wcKaiwake1212();   /* CAD-1212：壁・天井の商品を階ごとに分ける（前の保存） */
 }
 loadProject(PJ.cur);
 /* ---------- CAD-142：保存の失敗を見える形に ----------
@@ -3218,13 +3228,21 @@ function wcCuts831(ch){
   });
   return out;
 }
+/* CAD-1212：家ぜんぶの壁・天井の商品（新築・増築の見積）。2階を1階にまとめて数えている間（__pure765）は、間仕切りが2階分重なっていて部屋が細かく切れるので、
+   階ごとの本当の部屋で数えて足す（前は LDK 30.4㎡ の天井が、2階の壁で切れた 7.4㎡ になり、部屋の名前も違っていた。2階の間仕切りのアクセントは抜けていた） */
+function wcCutsIe1212(ch){
+  const Q = window.__pure765; if (!Q || !Q.a || !Q.b) return wcCuts831(ch);
+  const out = { cutW: {}, cutC: {}, tw: 0, tc: 0, items: [] };
+  [1, 2].forEach(f => { const c = withFloor416(f, () => { const o = wcCuts831(S.ch); o.items.forEach(x => { x.lb = (f === 2 ? "2階 " : "") + (x.r ? roomLbl(x.r) : "部屋の外"); }); return o; }); out.tw += c.tw; out.tc += c.tc; out.items = out.items.concat(c.items); });
+  return out;
+}
 /* CAD-1106：部屋の壁（天井）が「そのまま（工事なし）」か（リフォームだけ） */
 function wcKeep1106(r, k){ if (S.mode !== "rf") return false; const e = (typeof roomFinOf === "function" ? roomFinOf(r) : null) || {}; return (e[k || "w"] || (k === "c" ? S.rfCeil : S.rfWall) || "none") === "none"; }
 /* CAD-1106：1画面で選んだ品の行。標準の色＝今のクロスの行のまま（何も足さない）。色・柄物＝差額、機能＝差額。壁がそのままの部屋の「一面だけ」＝その面の張り替え */
 function wcRows1106(cuts, rows, workP, cid){
   const G = new Map();
   cuts.items.filter(x => x.k1106 && (cid == null || x.cid === cid)).forEach(x => {
-    const it = x.it, pn = x.part === "天井" ? "天井クロス" : "壁クロス", add = (k, nm) => { const key = k + "|" + nm; if (!G.has(key)) G.set(key, { k: k, nm: nm, a: 0, rooms: [] }); const g = G.get(key); g.a += x.a; const rl = x.r ? roomLbl(x.r) : "部屋の外"; if (g.rooms.indexOf(rl) < 0) g.rooms.push(rl); };
+    const it = x.it, pn = x.part === "天井" ? "天井クロス" : "壁クロス", add = (k, nm) => { const key = k + "|" + nm; if (!G.has(key)) G.set(key, { k: k, nm: nm, a: 0, rooms: [] }); const g = G.get(key); g.a += x.a; const rl = x.lb || (x.r ? roomLbl(x.r) : "部屋の外"); if (g.rooms.indexOf(rl) < 0) g.rooms.push(rl); };
     if (x.own) add("cloth", "壁クロス 張替え（一面だけ）");
     if (it.k1106 === "k1000") add("cl1000d1106", pn + " " + (x.part === "アクセント" ? "一面を" : "") + (it.colName || "色・柄物") + "にする（差額）");
     else if (Array.isArray(it.func) && it.func.length){ const FL = { "汚れ": "汚れが拭ける", "キズ": "キズに強い", "におい": "においを減らす", "カビ": "カビに強い" }; add("clFnd1106", pn + " " + it.func.map(f => FL[f] || f).join("・") + "タイプにする（差額）"); }
@@ -3236,7 +3254,7 @@ function wcRows831(cuts, rows, workP, cid){
   if (!cuts || !cuts.items.length) return;
   wcRows1106(cuts, rows, workP, cid);
   const G = new Map();
-  cuts.items.filter(x => !x.k1106 && (cid == null || x.cid === cid)).forEach(x => { const k = [x.part, x.it.maker, x.it.name, x.it.colName || ""].join("|"); if (!G.has(k)) G.set(k, { part: x.part, it: x.it, a: 0, rooms: [] }); const g = G.get(k); g.a += x.a; g.rooms.push(x.r ? roomLbl(x.r) : "部屋の外"); });
+  cuts.items.filter(x => !x.k1106 && (cid == null || x.cid === cid)).forEach(x => { const k = [x.part, x.it.maker, x.it.name, x.it.colName || "", x.it.hb || ""].join("|"); if (!G.has(k)) G.set(k, { part: x.part, it: x.it, a: 0, rooms: [], r: x.r }); const g = G.get(k), lb = x.lb || (x.r ? roomLbl(x.r) : "部屋の外"); g.a += x.a; if (g.rooms.indexOf(lb) < 0) g.rooms.push(lb); });
   G.forEach(g => {
     if (g.it.g === "塗り壁" && g.it.wk){   /* CAD-841：塗り壁（珪藻土・聚楽・漆喰）は材工の単価で。下地調整も今までの決まり（付けない設定でなければ付ける） */
       const it2 = g.it, w2 = workP(it2.wk), nm2 = (g.part === "アクセント" ? "壁（この面）" : g.part) + " " + it2.name + (it2.colName ? "（" + it2.colName + "）" : ""), wh2 = cid == null ? g.rooms.join("・") + "　" : "";
@@ -3244,10 +3262,27 @@ function wcRows831(cuts, rows, workP, cid){
       if (S.rfSakanBase !== false){ const ws = workP("wallShitaji"); rows.push({ name: nm2 + "（下地調整）", spec: `${fmt(g.a, 1)}㎡ × ${fmt(ws.p)}円`, qty: "", cost: g.a * ws.p, avg: ws.avg, miss: !ws.p, fix: { kind: "work", key: "wallShitaji" }, q: g.a }); }
       return;
     }
-    const it = g.it, a = g.a, rate = tkRatePct379(it.maker), u = it.price > 0 ? Math.round(it.price * rate / 100) : 0, nm = g.part + " " + it.maker + " " + it.name + (it.colName ? "（" + it.colName + "）" : ""), where = cid == null ? g.rooms.join("・") + "　" : "";
-    rows.push({ name: nm + "（材料）", spec: u ? `${where}${fmt(a, 1)}㎡ ＋5%（切り物の余り）＝ ${fmt(a * 1.05, 1)}㎡ × ${fmt(u)}円（定価${fmt(it.price)}円/㎡ × 掛率${fmt(rate, 1)}%・${it.maker}）` : `${where}${fmt(a, 1)}㎡　カタログに㎡あたりの値段が無い品です。単価を入れてください`, qty: "", cost: a * u * 1.05, miss: !u, fix: { kind: "teika379", maker: it.maker }, q: a });
+    /* CAD-1212：前に選んで保存してある、㎡の値段が無い品（帯・1式の物）は0円になっていた → カタログから値段を探し、無ければ仮の値段（理由を書く）。行を押すと選び直せる */
+    const hz = g.it.price > 0 ? { p: g.it.price } : (window.WCAT828 && WCAT828.hosei ? WCAT828.hosei(g.it) : { p: 0 });
+    const it = g.it, a = g.a, rate = tkRatePct379(it.maker), u = hz.p > 0 ? Math.round(hz.p * rate / 100) : 0, nm = g.part + " " + it.maker + " " + it.name + (it.colName ? "（" + it.colName + "）" : ""), where = cid == null ? g.rooms.join("・") + "　" : "";
+    const hbT = it.hb && String(it.hb).length <= 40 && !hz.kari ? `品番 ${it.hb}　` : "";   /* CAD-1212：クロスは名前が「一般壁紙」だけなので、頼む時に要る品番を出す（職人さんに送る拾い出しにも出る） */
+    rows.push({ name: nm + "（材料）", spec: u ? `${hbT}${where}${fmt(a, 1)}㎡ ＋5%（切り物の余り）＝ ${fmt(a * 1.05, 1)}㎡ × ${fmt(u)}円（定価${fmt(hz.p)}円/㎡ × 掛率${fmt(rate, 1)}%・${it.maker}）${hz.kari ? "　※" + hz.msg : ""}` : `${where}${fmt(a, 1)}㎡　${hz.wait ? "カタログを読んでいます…" : "カタログに㎡あたりの値段が無い品です。選び直してください"}`, qty: "", cost: a * u * 1.05, avg: !!hz.kari, miss: !u, fix: hz.kari || !u ? { kind: "wcat1212", part: g.part, it: it, r: g.r, maker: it.maker } : { kind: "teika379", maker: it.maker }, q: a, wcg: it.g });
     const lk = WCLAB831[it.g] || "wcClothL", lw = workP(lk);
-    rows.push({ name: nm + "（張り手間）", spec: `${fmt(a, 1)}㎡ × ${fmt(lw.p)}円`, qty: "", cost: a * lw.p, avg: lw.avg, miss: !lw.p, fix: { kind: "work", key: lk }, q: a });
+    rows.push({ name: nm + "（張り手間）", spec: `${fmt(a, 1)}㎡ × ${fmt(lw.p)}円`, qty: "", cost: a * lw.p, avg: lw.avg, miss: !lw.p, fix: { kind: "work", key: lk }, q: a, wcg: it.g });
+  });
+}
+/* CAD-1212：見積の行（値段の無い壁・天井の商品）から、その場で選び直す。同じ品を使っている所をまとめて替える */
+function wcErabi1212(f){
+  if (!f || !f.it || !window.WCAT828 || !WCAT828.pick) return;
+  const nmOf = c => [c.maker, c.name, c.hb || "", c.colName || ""].join("|"), key = nmOf(f.it), wc = f.part === "壁" ? "w" : f.part === "天井" ? "c" : "";
+  WCAT828.pick(f.r || { label: "" }, wc || (f.part === "アクセント" ? "a" : "p"), null, null, it => {
+    if (!it && !wc) return;
+    pushUndo(); let n = 0;
+    if (wc) S.wcat827 = (S.wcat827 || []).filter(o => { if (o[wc] && nmOf(o[wc]) === key){ n++; if (it) o[wc] = it; else delete o[wc]; } return o.w || o.c; });
+    else (S.fx || []).forEach(x => { if (x.cat && nmOf(x.cat) === key){ x.cat = it; n++; } });
+    save(); try { drawPlan(); } catch(e){} try { RITTAI.sync(); } catch(e){}
+    toast(it ? `${n}か所を「${it.maker} ${it.name || it.hb || ""}${it.colName ? "・" + it.colName : ""}」にしました` : "商品を外しました（標準の仕上げに戻ります）");
+    drawEst();
   });
 }
 /* CAD-830：壁に沿って付ける物（枕棚・中段・カウンター・キッチン・洗面・下駄箱など）の、壁と壁の間の長さ（内法）。
@@ -8292,7 +8327,7 @@ const stockTxt = m => Object.keys(m).sort((a, b) => b - a).map(k => `${k / 1000}
 function openArea(){ return S.sashes.reduce((a, s) => a + opW308(s) * s.h * s.n, 0) / 1e6; }   /* CAD-308：片引き（戸袋あり）は開口の半分だけ引く */
 const EQ_KEYS = new Set(["wKyuto","wKyutoKoji","wKanki","tatamiNew","tatamiOmote","kHon","kSetsubi","kHaiso","kGencho","kWork","kIH","kDuct","kPanel","kPanelM","kPanelH","paraVent","kasagi","ventIn","tQR","tSB","tIttai","tIttaiR","tTankless","tWork","tParts","tTear","tTearai","tRemodel","tAcc","tTesuri","rpFloor","rpCross","rpAmido","rpShoji","tConsent","uHon1216","uHon1616","uHon1620","uKumi","uSetsubi","uDenki","uDan","ubKaitai","uToKan1","uToKan2","uToKan3","uToOsoji","uToWipe","uToLight","uToBar","uLiKan","uLiKanP","uLiJet","uLiOsoji","uLiPack","uTaKata","uTaJet","uTaUru","uTaWash","uTaKan1","uTaKan2","uTaMirL","uTaMirW","uTaGrip","uTaFloor","uKan","kDish","kHood","eLockB","eLockS","eLockE","tWash","sHon","sHon600","sWork","sTear","tearaiHon","tearaiWork","ecoTank","ecoHP","ecoLeg","ecoRemo","ecoWork","ecoTear","ecoBase","eKae","eHik","eIsetsu","eLight","eTekkyo","ePanel","eEco","eAircon","eAirconTear","cloth","clothNew","cfShiki","flCF","floorFin","flSheet","flMuku","flHerring","flCarpet","tosou","tNoki","tFutai","tYane","tYojo","senjo","sYojo","sDown","sUp","siding","yakisugi","nuri","yakumono","caulk","caulkM","roofFin","roofYaku","nokiten","toi","tatedoi","toiKaitai","umS","umM","umL","umWork","bTop","bFrp","bTearF","bDrain","deckHard","deckJinko","deckHinoki","deckRail","deckStep","fenceHinoki","fenceAlu","kisoBase","kisoRise","domaCon","domaFin","namakon","kuuzumi","ashiba","precut","toriai","precutUnpan","gWood","gBoard","gPla","gGareki","gCon","gToki","gomiZan","bisou","hcFloor","hcKitchen","hcBath","hcToilet","hcSenmen","hcAircon","hcWindow","hAlu","hAluWork","pGenkan"]);
 ["jibanSurvey", "jibanKairyo", "kakuninShinsei", "kakuninShinsei1", "kashiHoken", "jousouSet", "jichinsai", "ltCeilFix", "hikomi", "denkiHik478", "chouki478", "tq3_478", "gaikoDoma", "gaikoFence", "gaikoMon", "gaikoCar", "v24First", "v24Third"].forEach(k => EQ_KEYS.add(k));
-function isEq(r){ const f = r.fix || {}; if (r.gyo1000) return true; return f.kind === "sash" || f.kind === "teika379" || EQ_KEYS.has(f.key); }   /* CAD-850：カタログ・定価から選んだ機器も「設備機器・外注」の利益率（前は大工・材料の利益率になっていた。翔伍OK 12/1） */
+function isEq(r){ const f = r.fix || {}; if (r.gyo1000) return true; return f.kind === "sash" || f.kind === "teika379" || f.kind === "wcat1212" || EQ_KEYS.has(f.key); }   /* CAD-850：カタログ・定価から選んだ機器も「設備機器・外注」の利益率（前は大工・材料の利益率になっていた。翔伍OK 12/1） */
 /* CAD-718（Fable）：1階と2階の外形が同じか。形（辺の向き・長さ・始点）だけでくらべる。
    前は JSON の文字どうしでくらべていたので、辺の控え（b0＝なぞった寸法の土台・auto の印。solve が後から書く）の有り無しだけで「ちがう」になり、
    階を足した直後（1階の保管にはまだ b0 が無い）は総2階の計算にならなかった。形は pts() と同じく po・d・v だけで決まる */
@@ -8306,13 +8341,16 @@ function sameOutline2F(a, b){
 // 「外周が同じを2階建て」の計算で、③階の図面の中身（窓・ドア・設備・間仕切りなど）も足して数える
 function mergeUpperFloor(b){
   if (!b) return; const cl = v => JSON.parse(JSON.stringify(v));
+  /* CAD-1212：2階の間仕切りに付けた物（スイッチ・コンセント・紙巻器・手すり・壁掛けテレビなど）も足す。前は壁の番号が1階の間仕切りとぶつかるので外壁の物だけを足していて、間仕切りの物は見積から抜けていた。
+     番号は、足した後の並び（1階の間仕切りの後ろ）に付け替える */
+  const n1212 = (S.parts2D || []).length, mp1212 = {}; { let k = 0; (b.parts2D || []).forEach((q, j) => { if (pState(q) !== "remove") mp1212[100 + j] = 100 + n1212 + k++; }); }
   S.sashes = (S.sashes || []).concat((b.sashes || []).map(s => Object.assign(cl(s), {fl: 2, host: null, drawn: false})));
   S.parts2D = (S.parts2D || []).concat(cl((b.parts2D || []).filter(q => pState(q) !== "remove")).map(q => Object.assign(q, {fl2: 1})));   /* CAD-1009：2階の間仕切りの印（壁のボードを階ごとに分けるため） */
   S.zones = (S.zones || []).concat(cl((b.zones || []).filter(z => z.k === "ub" || z.k === "toilet")));
   S.extras = (S.extras || []).concat(cl(b.extras || []));
   S.tenken = (S.tenken || []).concat(cl(b.tenken || []));
   S.lights = (S.lights || []).concat(cl(b.lights || []));
-  S.fx = (S.fx || []).concat(cl((b.fx || []).filter(f => f.w < 100)));
+  S.fx = (S.fx || []).concat(cl((b.fx || []).filter(f => f.w < 100 || mp1212[f.w]).map(f => f.w < 100 ? f : Object.assign({}, f, {w: mp1212[f.w]}))));
   S.tare = (S.tare || []).concat(cl(b.tare || []));
 }
 function calc(){
@@ -10551,7 +10589,7 @@ if (cut198 > 0){ const fo198 = Math.min(clOld, cut198); clOld -= fo198; clNew = 
     if (cm > 0) work("caulkM", "サッシまわり コーキング", cm, "m", `${ext.reduce((x, s) => x + s.n, 0)}か所のまわり＋10% ＝ ${fmt(cm, 1)}m × ${fmt(workP("caulkM").p)}円`); }
   if (S.cloth){   /* CAD-258: 新築も内装と同じ仕上げ材（クロス/塗装/左官）を選べる。選んだ仕上げの分だけクロスから引く（二重に数えない） */
     const WZ = {paint: ["wallPaint", "壁 塗装"], diato: ["wallDiato", "壁 珪藻土（塗り）"], shikkui: ["wallShikkui", "壁 漆喰（塗り）"], juraku: ["wallJuraku", "壁 聚楽（塗り）"], seni: ["wallSeni", "壁 繊維壁（砂壁）"], ita: ["wallIta", "壁 板張り（羽目板）"], kesho: ["wallKesho", "壁 化粧合板"]},
-          wm = WZ[S.rfWallMat] ? S.rfWallMat : "", cm = S.rfCeilMat === "paint" ? "paint" : CPANEL959[S.rfCeilMat] ? S.rfCeilMat : "", wc831 = (typeof wcCuts831 === "function") ? wcCuts831(S.ch) : { tw: 0, tc: 0, items: [] }, wA = Math.max(0, inner1 + inner2 - wc831.tw), cA = Math.max(0, nobe - wc831.tc);   /* CAD-831：カタログで選んだ壁・天井の分は、ここから引く */
+          wm = WZ[S.rfWallMat] ? S.rfWallMat : "", cm = S.rfCeilMat === "paint" ? "paint" : CPANEL959[S.rfCeilMat] ? S.rfCeilMat : "", wc831 = wcCutsIe1212(S.ch), wA = Math.max(0, inner1 + inner2 - wc831.tw), cA = Math.max(0, nobe - wc831.tc);   /* CAD-831：カタログで選んだ壁・天井の分は、ここから引く */
     if (wm && wA > 0){ work(WZ[wm][0], WZ[wm][1], wA, "㎡"); if ((wm === "diato" || wm === "shikkui" || wm === "juraku") && S.rfSakanBase !== false) work("wallShitaji", "壁 左官 下地調整", wA, "㎡"); }   /* CAD-959：下地調整は左官3つだけ */
     if (cm === "paint" && cA > 0) work("ceilPaint", "天井 塗装", cA, "㎡");
     if (CM959[cm] && cA > 0) work(CM959[cm][0], CM959[cm][1], cA, "㎡");   /* ラミテンは仕上げ済みなので塗装もクロスも無し */
@@ -10908,6 +10946,7 @@ function fixRow(r){
   if (f.kind === "daikuBase391"){ openPad({title: "大工手間 基本坪単価", sub: PR.work.daikuTsubo ? "原価の単価（空のまま決定で初期値に戻ります）" : `初期値 ${fmt(workP("daikuTsubo").p)}円/坪（棟上げ込み）で計算しています。自分の単価に変えられます`, unit: "円/坪", value: workP("daikuTsubo").p || "", done: v => { PR.work.daikuTsubo = v || 0; saveP(); drawEst(); }}); }
   else if (f.kind === "work"){ if (window.TE1004 && TE1004.has(f.key) && TE1004.ask(f.key, drawEst)) return; const w = WORK.find(x => x[0] === f.key); openPad({title: w[1], sub: PR.work[f.key] ? "原価の単価" : `今は平均 ${fmt(w[4])}（仮）`, unit: w[2], value: PR.work[f.key] || "", done: v => { PR.work[f.key] = v || 0; if (PR.d1004) delete PR.d1004[f.key]; saveP(); drawEst(); }}); }
   else if (f.kind === "teika379"){ const mk = f.maker; openPad({title: `${mk} の掛率`, sub: KAKE379.by[mk] ? "メーカー別の掛率です（空のまま決定で、全体の掛率に戻ります）" : `今は全体の掛率 ${fmt(KAKE379.all, 1)}% を使っています`, unit: "%", value: KAKE379.by[mk] || "", done: v => { if (v == null || !(v > 0)) delete KAKE379.by[mk]; else KAKE379.by[mk] = v; saveKake379(); drawEst(); }}); }
+  else if (f.kind === "wcat1212") wcErabi1212(f);   /* CAD-1212：値段の無い壁・天井の商品は、選び直す */
   else if (f.kind === "ninku") openPad({title: "大工の人工（この現場）", sub: `空のまま決定で、坪${fmt(workP("ninkuT").p, 1)}人工の自動に戻ります`, unit: "人工", value: S.ninkuN || "", done: v => { S.ninkuN = v || null; save(); drawEst(); }});
   else if (f.kind === "kotsu"){ const K = S.kotsu = S.kotsu || {}; openPad({title: "現場までの距離（片道）", unit: "km", value: K.km || "", done: v => { K.km = v || 0; save(); drawEst(); }}); }
   else if (f.kind === "shokei") openPad({title: "諸経費（1式）", unit: "円", value: S.shokei.mode === "fix" ? S.shokei.v : "", done: v => { S.shokei = {mode: "fix", v: v || 0}; save(); drawEst(); }});
@@ -12776,7 +12815,8 @@ function fxRows(work, sheet){
   if (sumLen("rod")) work("fxRod", "カーテンレール", sumLen("rod"), "m");
   if (cnt("alarm")) work("fxAlarm", "住宅用火災警報器", cnt("alarm"), "か所");
   if (cnt("hanger")) work("fxHanger", "室内物干し", cnt("hanger"), "か所");
-  const g = fxProj(), byP = {}; F.filter(f => f.k === "accent" && f.pat !== "cat").forEach(f => { const p = f.pat || "gray", w = fxWall(g, f.w); byP[p] = (byP[p] || 0) + accLen829(w, f) * w.H / 1e6; });   /* CAD-829：部屋の印がある物は、その部屋に面した長さだけ */
+  const byP = {}, acc1212 = () => { const g = fxProj(); (S.fx || []).filter(f => f.k === "accent" && f.pat !== "cat").forEach(f => { const p = f.pat || "gray", w = fxWall(g, f.w); byP[p] = (byP[p] || 0) + accLen829(w, f) * w.H / 1e6; }); };   /* CAD-829：部屋の印がある物は、その部屋に面した長さだけ */
+  if (window.__pure765 && __pure765.a && __pure765.b) [1, 2].forEach(n => withFloor416(n, acc1212)); else acc1212();   /* CAD-1212：2階を1階にまとめて数えている間は、階ごとの本当の部屋で（柄物 22.3㎡ が 6.4㎡ になっていた） */
   Object.keys(byP).forEach(p => work("fxAcc_" + p, `アクセントクロス（${ACC[p][0]}）差額`, byP[p], "㎡"));
   /* --- 後段1（旧 blk02内IIFE）：枕棚・中段棚の棚板・棚受け桟。本体と同じブロックの物を使うため直接取り込み --- */
   (S.tenken || []).filter(isShelf).forEach(o => {
@@ -13454,7 +13494,7 @@ function custApply(d, sh){
 const STORE_MAP1079 = { "gb95-36": ["石膏ボード", 9.5, 910, 1820], "gb125-36": ["石膏ボード", 12.5, 910, 1820], "gb95-38": ["石膏ボード", 9.5, 910, 2420], "gb125-38": ["石膏ボード", 12.5, 910, 2420],
   "kc5-36": ["ケイカル板", 5, 910, 1820], "kc6-36": ["ケイカル板", 6, 910, 1820], "kg9": ["構造用合板", 9, 910, 1820], "sh9": ["構造用合板", 9, 910, 1820], "kg12": ["構造用合板", 12, 910, 1820], "sh12": ["構造用合板", 12, 910, 1820], "kg24": ["構造用合板", 24, 910, 1820] };
 let store1079 = null, storeBusy1079 = false, storeErr1079 = "";
-function storeBase1079(){ let b = ""; try { b = window.CAT705 && CAT705.base ? CAT705.base() : ""; } catch(e){} return String(b || "https://raw.githubusercontent.com/itutuboshijuuken-lgtm/mitsumori-cad/data/data/catalog/").replace(/catalog\/?$/, "store/"); }
+function storeBase1079(){ let b = ""; try { b = window.CAT705 && CAT705.base ? CAT705.base() : ""; } catch(e){} return String(b || window.CAT705_BASE || "data/catalog/").replace(/catalog\/?$/, "store/"); }
 function storeSet1079(){ PR.store1079 = Object.assign({ min: 10, n: 25 }, PR.store1079 || {}); return PR.store1079; }
 function carry1079(){ const s = storeSet1079(), day = +(PR.work && PR.work.ninku) || 25000; return Math.round(day / 8 * (s.min * 2 / 60) / Math.max(1, s.n)); }
 function specOf1079(r){ if (r && r.app && r.app.cat) return [r.app.cat, +r.app.t || 0, +r.app.w || 0, +r.app.len || 0]; return STORE_MAP1079[r && r.id] || null; }
@@ -13478,6 +13518,16 @@ function storeRows1079(){
   });
   return out;
 }
+let storeQ1212 = "";
+function storeList1212(){   /* CAD-1212：店の値段の一覧（入れた言葉が全部入っている物。安い順） */
+  const L = $("st1212L"); if (!L) return;
+  const nz = t => String(t || "").normalize("NFKC").toLowerCase(), W = nz(storeQ1212).split(/\s+/).filter(Boolean);
+  if (!W.length){ L.innerHTML = `<p class="hint" style="margin:2px 0">名前を入れると、4つの店の値段が安い順に出ます（ビス・木材・ボード・障子紙・襖紙・網戸のネットなど）</p>`; return; }
+  const R = []; (store1079 || []).forEach(c => c.rows.forEach(r => { const p = +(r && r.price); if (!(p > 0)) return; const t = nz(r.name + " " + ((r.app && r.app.cat) || "") + " " + c.name); if (W.every(w => t.includes(w))) R.push({r: r, c: c, p: p}); }));
+  R.sort((a, b) => a.p - b.p);
+  L.innerHTML = R.length ? `<p class="hint" style="margin:2px 0">${R.length}品${R.length > 40 ? "（安い順に40品まで。言葉を足すと絞れます）" : ""}</p>` + R.slice(0, 40).map(x => `<div style="border-top:1px solid var(--line,#E3E8EE);padding:8px 0;display:flex;gap:10px;align-items:baseline"><div style="flex:1">${esc(x.r.name)}<br><span class="hint" style="font-size:12px">${esc(x.c.name)}・${esc(x.r.checked || x.c.checked || "")} 調べ${/^https:/.test(x.r.url || "") ? `・<a href="${esc(x.r.url)}" target="_blank" rel="noopener">店のページ ›</a>` : ""}</span></div><div style="text-align:right;white-space:nowrap"><b>${fmt(x.p)}円</b><br><span class="hint" style="font-size:12px">税込 ${fmt(x.r.priceTax || Math.round(x.p * 1.1))}円</span></div></div>`).join("")
+    : `<p class="hint" style="margin:2px 0">見つかりません。短い言葉で探してみてください</p>`;
+}
 function drawStore1079(){
   const pl = $("priceList"); if (!pl) return;
   const bx = document.createElement("div"); bx.id = "store1079";   /* 立米単価の箱（m3box873）とは別の印にする（CAD-1005 がその箱を探すため） */
@@ -13496,8 +13546,13 @@ function drawStore1079(){
         ${r.list.length > 1 ? `<div class="hint" style="font-size:12px">ほか：${r.list.slice(1).map(o => esc(o.chain) + " " + fmt(o.p)).join("・")}</div>` : ""}
         ${cheap ? `<button class="btn pri" data-sw1079="${r.i}" type="button" style="margin-top:4px">${esc(b.chain)}に切り替える</button>` : ""}</div>`; }).join("")
       : `<p class="hint">単価表の板に、くらべられる店の値段がまだありません。</p>`;
+    /* CAD-1212：集めた店の値段を全部見る（ビス・木材・障子紙・襖紙・網戸のネットなど。板とくらべる物だけでなく、現場で「いくらだっけ」を探せる様に） */
+    const nAll = store1079.reduce((a, c) => a + c.rows.length, 0);
+    h += `<div style="border-top:1px solid var(--line,#E3E8EE);margin-top:10px;padding-top:10px"><div style="font-weight:700">店の値段を探す（${nAll}品）</div>
+      <input type="search" id="st1212q" value="${esc(storeQ1212)}" placeholder="例：障子紙、網戸、ビス、合板" autocomplete="off" style="width:100%;box-sizing:border-box;min-height:46px;font-size:16px;padding:8px 12px;margin:6px 0;border:1px solid var(--line,#CBD3DC);border-radius:10px"><div id="st1212L"></div></div>`;
   }
   bx.innerHTML = h;
+  if ($("st1212q")){ $("st1212q").oninput = () => { storeQ1212 = $("st1212q").value; storeList1212(); }; storeList1212(); }
   const re = () => drawPrice();
   if ($("st1079go")) $("st1079go").onclick = () => { if (storeBusy1079) return; storeBusy1079 = true; storeErr1079 = ""; re(); loadStore1079().catch(() => { storeErr1079 = "店の値段を読めませんでした。電波のある所でもう一度押してください"; }).then(() => { storeBusy1079 = false; re(); }); };
   $("st1079min").onclick = () => openPad({ title: "店まで片道の時間", sub: "現場（または家）から店までの片道", unit: "分", value: s.min, done: v => { if (v != null && v > 0){ PR.store1079.min = Math.round(v); saveP(); } re(); } });
@@ -37663,7 +37718,19 @@ try { if (!localStorage.getItem("kake879")){   /* CAD-879：ウベモクの見�
 try { if (!localStorage.getItem("kake874")){ if (!KAKE379.by["日立"]) KAKE379.by["日立"] = 23.5; saveKake379(); localStorage.setItem("kake874", "1"); } } catch (e) {}   /* CAD-874：日立（エコキュート）は定価の23.5%（4/12 の内訳書） */   /* CAD-873：翔伍が三和から買う掛率（定価の30〜32%）。初期の65%のままなら31%に */
 function tkEntry379(id){ return TEIKA379.find(t => t.id === id) || null; }
 function cat705Tk(e){ const c = e && e.cat705; return (c && c.teika > 0) ? {id: "cat705", price: c.teika, maker: c.maker, name: c.label, from: false, net1141: c.net1141 ? 1 : 0} : null; }   /* CAD-848：設備をカタログから選んだ時は、その定価を使う */
-function tkRatePct379(maker, grp){ const g = grp && KAKE379.byg ? KAKE379.byg[maker + "|" + grp] : 0; if (g > 0) return g; const b = KAKE379.by[maker]; return (b > 0 ? b : KAKE379.all); }   /* CAD-879：メーカー×種類（例 LIXIL|内窓）の掛率があればそれを使う */
+/* CAD-1212：メーカーの名前の正本（data 枝の記号 → 画面に出す名前）。前は部材ごとに表があり、カタログの画面では60社が「SANGETSU」「KMEW」の様に英字のままで、
+   掛け率の一覧にも「SANGETSU」と「サンゲツ」、「DAIKEN」と「大建工業」が別々に並んでいた（名前が違うので、大建の天井材・羽目板に大建工業の掛け率が効いていなかった）。
+   メーカーを足した時は、ここに1つ足す */
+window.MKJ1212 = { lixil: "LIXIL", toto: "TOTO", panasonic: "Panasonic", takara: "タカラスタンダード", cleanup: "クリナップ", toclas: "トクラス", housetec: "ハウステック", daiken: "大建工業", noda: "ノダ", woodone: "ウッドワン", eidai: "永大産業",
+  woodtec: "朝日ウッドテック", asahi: "朝日ウッドテック", ikuta: "イクタ", toyotex: "東洋テックス", ykk: "YKK AP", ykkap: "YKK AP", sankyo: "三協アルミ", odelic: "オーデリック", tachikawa: "タチカワブラインド", aiphone: "アイホン",
+  sangetsu: "サンゲツ", toli: "東リ", lilycolor: "リリカラ", sincol: "シンコール", tokiwa: "トキワ", runon: "ルノン", tajima: "タジマ", nagoyamosaic: "名古屋モザイク", aica: "アイカ工業", bankyo: "万協", fukuvi: "フクビ化学工業", joto: "城東テクノ", kgpaltec: "ケージーパルテック",
+  mitsubishi: "三菱電機", hitachi: "日立", corona: "コロナ", daikin: "ダイキン", noritz: "ノーリツ", rinnai: "リンナイ", toshiba: "東芝ライテック", jimbo: "神保電器", daiko: "大光電機", koizumi: "コイズミ照明", dnlighting: "DNライティング", endo: "遠藤照明", maxray: "マックスレイ",
+  nichiha: "ニチハ", kmew: "ケイミュー", igkogyo: "アイジー工業", shizureki: "静岡瀝青工業", nisshin: "日新工業", sekino: "セキノ興産", gantan: "元旦ビューティ工業", inagaki: "稲垣商事", tanita: "タニタハウジングウェア", yodoko: "ヨドコウ", jfekouhan: "JFE鋼板", nipponsteel: "日鉄鋼板",
+  shinto: "新東", marusugi: "マルスギ", maruso: "丸惣", kawara100: "石州瓦", nipponpaint: "日本ペイント", kansai: "関西ペイント", skkaken: "エスケー化研", astec: "アステックペイント", mizutani: "水谷ペイント", rockpaint: "ロックペイント", seim: "セイム",
+  toso: "トーソー", kawaguchigiken: "川口技研", technotech: "テクノテック", naka: "ナカ工業", matsuroku: "マツ六", tanaka: "タナカ", kaneshin: "カネシン", nafco: "ナフコ", cainz: "カインズ", konan: "コーナン", komeri: "コメリ" };
+window.mkJ1212 = function(m){ const s = String(m == null ? "" : m); return window.MKJ1212[s.toLowerCase()] || s; };   /* 記号でも、前に英字で保存した名前（SANGETSU・DAIKEN）でも、今の名前に */
+{ let ch = false; ["by", "my"].forEach(b => { const o = KAKE379[b] || {}; Object.keys(o).forEach(k => { const a = k.split("|"), n = [mkJ1212(a[0])].concat(a.slice(1)).join("|"); if (n !== k){ if (o[n] == null) o[n] = o[k]; delete o[k]; ch = true; } }); }); if (ch) saveKake379(); }   /* 英字の名前で入れてあった掛け率も、今の名前へ */
+function tkRatePct379(maker, grp){ maker = mkJ1212(maker); const g = grp && KAKE379.byg ? KAKE379.byg[maker + "|" + grp] : 0; if (g > 0) return g; const b = KAKE379.by[maker]; return (b > 0 ? b : KAKE379.all); }   /* CAD-879：メーカー×種類（例 LIXIL|内窓）の掛率があればそれを使う */
 function tkUnit379(t){ return Math.round(t.price * tkRatePct379(t.maker, t.grp || t.group) / 100); }
 function tkRowObj379(name, t, n2){
   if (t && t.net1141) return {name, spec: `${n2}台 × ${fmt(t.price)}円（ネット価格・参考。通販の値段なので掛率なし・${t.maker}）`, qty: "", cost: t.price * n2, avg: false, fix: {kind: "teika379", maker: t.maker}, q: n2};   /* CAD-1142 */
@@ -37682,7 +37749,7 @@ function tkSelHTML379(e, i){
 }
 function drawKake379(){
   const el = document.getElementById("kakeList379"); if (!el) return;
-  const makers = []; TEIKA379.concat(typeof TEIKA386!== "undefined"? TEIKA386: []).forEach(t => { if (!makers.includes(t.maker)) makers.push(t.maker);}); try { (window.CAT705 ? window.CAT705.makers() : []).forEach(mk => { if (!makers.includes(mk)) makers.push(mk); }); } catch(e){} try { (S.wcat827 || []).forEach(o => ["w", "c"].forEach(k => { const mk = o[k] && o[k].maker; if (mk && !makers.includes(mk)) makers.push(mk); })); } catch(e){}   /* CAD-831：壁・天井で選んだメーカーも */   /* CAD-705：カタログのメーカーも並べる */ /* CAD-386：第2弾のメーカーも並べる */
+  const makers = []; TEIKA379.concat(typeof TEIKA386!== "undefined"? TEIKA386: []).forEach(t => { if (!makers.includes(t.maker)) makers.push(t.maker);}); try { (window.CAT705 ? window.CAT705.makers() : []).forEach(mk => { if (!makers.includes(mk)) makers.push(mk); }); } catch(e){} try { (S.wcat827 || []).concat(...(S.fl || []).map((f, i) => i !== S.fi && f && f.snap && f.snap.wcat827 || [])).forEach(o => ["w", "c"].forEach(k => { const mk = o[k] && o[k].maker; if (mk && !makers.includes(mk)) makers.push(mk); })); } catch(e){} { const u = [...new Set(makers.map(m => mkJ1212(m)))]; makers.length = 0; makers.push(...u); }   /* CAD-1212：同じメーカーを2つの名前で並べない */   /* CAD-831：壁・天井で選んだメーカーも */   /* CAD-705：カタログのメーカーも並べる */ /* CAD-386：第2弾のメーカーも並べる */
   const tg880 = k => (KAKE379.my || {})[k] ? `<span class="my873">自分</span> ` : `<span class="kari">仮</span> `, sm880 = k => (KAKE379.my || {})[k] ? "" : "予測の値・";   /* CAD-880 */
   let h = `<button class="set" data-kake379="__all" type="button"><span>${tg880("__all")}全体の掛率<small>${sm880("__all")}メーカー別が無い時に使う</small></span><b>${fmt(KAKE379.all, 1)}%</b></button>`;
   h += makers.map(mk => { const b = KAKE379.by[mk]; return `<button class="set" data-kake379="${esc(mk)}" type="button"><span>${tg880(mk)}${esc(mk)}<small>${sm880(mk)}${b ? "メーカー別の掛率" : "全体の掛率を使用中"}</small></span><b>${fmt(b || KAKE379.all, 1)}%</b></button>`; }).join("");
@@ -49364,7 +49431,7 @@ body #st2 #zRow button:is(#zUndoBtn,#zRedoBtn):disabled{opacity:.6}
     woodC: { f: "tex-muku30-photo.jpg", n: "tex-muku30-photo-n.jpg", r: "tex-muku30-photo-r.jpg", m: 1.3, full: 1024 },
     herring: { f: "tex-herring-photo.jpg", n: "tex-herring-photo-n.jpg", r: "tex-herring-photo-r.jpg", m: 3.4, full: 1024 },
     doma: { f: "tex-doma-photo.jpg", n: "tex-doma-photo-n.jpg", r: "tex-doma-photo-r.jpg", m: 1.1, full: 1024 }, grainV: { f: "tex-whiteoak-vertical.png", m: .9, gray: .9 }, hair945: { f: "tex-stainless-hairline.png", m: .5, gray: .82 } };
-  (function(){ try { var b = (window.CAT705_BASE || "https://raw.githubusercontent.com/itutuboshijuuken-lgtm/mitsumori-cad/data/data/catalog/").replace(/catalog\/?$/, "catalog-img/tex/");
+  (function(){ try { var b = (window.CAT705_BASE || "data/catalog/").replace(/catalog\/?$/, "catalog-img/tex/");
     Object.keys(TEXIMG).forEach(function(k){ var o = TEXIMG[k], im = new Image(); im.crossOrigin = "anonymous";
       im.onload = function(){ o.img = im; var t = TEXS[k]; if (t && t.image && imgDraw945(t.image, k)){ t.repeat.set(1 / o.m, 1 / o.m); t.needsUpdate = true; } if (o.full){ try { photoFl1157(k); } catch(e){} } try { ask(); } catch(e){} };   /* CAD-1159：絵がまだ無い・作り直された時も、床の材料を写真に替える */
       im.src = b + o.f;
@@ -59551,11 +59618,11 @@ body #st2 #zRow button:is(#zUndoBtn,#zRedoBtn):disabled{opacity:.6}
 (function(){
   "use strict";
   if (window.CAT705) return;
-  var BASE = window.CAT705_BASE || "https://raw.githubusercontent.com/itutuboshijuuken-lgtm/mitsumori-cad/data/data/catalog/";
+  var BASE = window.CAT705_BASE || "data/catalog/";
   var MK = { odelic: "オーデリック", tachikawa: "タチカワブラインド", aiphone: "アイホン", ykkap: "YKK AP", lixil: "LIXIL", daiken: "大建工業", panasonic: "Panasonic", noda: "ノダ", woodone: "ウッドワン", toto: "TOTO", ykk: "YKK AP", takara: "タカラスタンダード", sankyo: "三協アルミ", eidai: "永大産業", cleanup: "クリナップ" };
   var GROUP = { "ユニットバス": ["ユニットバス"], "室内ドア": ["室内ドア", "襖・障子"], "クローゼット": ["収納扉", "クローゼット", "襖・障子"],   /* CAD-899：襖・障子（スマエル等）も選べる */ "掃き出し": ["サッシ", "窓"], "腰窓": ["サッシ", "窓"], "小窓": ["サッシ", "窓"], "FIX": ["サッシ", "窓"], "玄関": ["玄関ドア"], "勝手口": ["勝手口ドア", "玄関ドア"] };
   var idx = null, files = Object.create(null), seenMakers = [];
-  function mkName(id){ return MK[id] || String(id || "").toUpperCase(); }
+  function mkName(id){ return MK[id] || (window.MKJ1212 && MKJ1212[String(id || "").toLowerCase()]) || String(id || "").toUpperCase(); }   /* CAD-1212：名前の正本は 248（英字のままの60社を日本語に） */
   function get(url){ return fetch(url, { cache: "no-cache" }).then(function(r){ if (!r.ok) throw new Error(r.status); return r.json(); }); }
   function loadIndex(){ if (idx) return Promise.resolve(idx); return get(BASE + "index.json").then(function(j){ idx = Array.isArray(j) ? j : []; idx.forEach(function(e){ var n = mkName(e.maker); if (seenMakers.indexOf(n) < 0) seenMakers.push(n); }); return idx; }); }
   /* CAD-848：設備（見積の「設備」＝S.extras）も、枝dataの index.json の group で自動で出す（翔伍「住宅でいる物ぜんぶ」）。
@@ -59975,7 +60042,7 @@ body #st2 #zRow button:is(#zUndoBtn,#zRedoBtn):disabled{opacity:.6}
   function curStep740(S){ for (var i = 0; i < S.length; i++) if (!S[i].done && S[i].id !== "__ok") return i; return S.length - 1; }
   var BTN740 = "min-height:44px;padding:6px 14px;font-size:15px;text-align:left;white-space:normal;width:auto;max-width:100%;flex:0 1 auto";
   /* CAD-903：選択肢に絵（じゅうちゃんが pick の values に書いた "img"。枝 data の場所）があれば、ボタンの左に出す */
-  var IMG903 = "https://raw.githubusercontent.com/itutuboshijuuken-lgtm/mitsumori-cad/data/";
+  var IMG903 = (window.DATA1212 || "data/").replace(/data\/$/, "");   /* 絵の名前（v.img）が data/ から始まるので、その手前まで */
   function img903(v){ return (v && typeof v.img === "string" && /^data\/[\w\-\/.]+\.(png|jpe?g|webp)$/i.test(v.img)) ? "<img src='" + IMG903 + v.img + "' alt='' loading='lazy' style='flex:0 0 auto;width:52px;height:52px;object-fit:contain;border-radius:6px;background:#F4F1EA' onerror=\"this.remove()\">" : ""; }
   /* CAD-1026（翔伍 12/08「これ俺でもなに？ってなる」）：カタログの専門の名前（Vレール方式・アウトセットなど）に、押す前に分かる短い説明を付ける。上から順に最初に当たった物 */
   var DESC1026 = [
@@ -61702,24 +61769,27 @@ body #st2 #zRow button:is(#zUndoBtn,#zRedoBtn):disabled{opacity:.6}
   var GEN = { "工事": 1, "そのほかの工事": 1, "木材": 1, "合板・ボード・金物": 1, "断熱材": 1, "諸経費": 1, "交通費・移動": 1, "足場工事": 1, "近隣挨拶": 1 };
   /* 品名で決める物。上から順に当てて、最初に当たった工事に入れる（[工事, 当たる言葉, 当たっても外す言葉]） */
   var RULES = [
+    /* CAD-1212：「清掃・そのほか」に迷い込んでいた行（壁・天井の商品、FIX・掃き出し、点検口、地盤調査、木くずなど）を、その工事へ。［職人さんに送る］もこの分けを使うので、内装屋さん・サッシ屋さんの拾い出しから抜けていた */
+    [13, /^(壁|天井|アクセント|壁の一部|壁（この面）)[ 　].*（(材料|張り手間|材工|下地調整)）/],
+    [9, /^(FIX|掃き出し|上げ下げ|縦すべり|横すべり|すべり出し|ルーバー|オーニング|出窓|面格子)/],
     [22, /諸経費|確認申請|設計料|検査|交通費|移動の手間|近隣挨拶|申請/],
     [0, /仮設|足場|支柱|踏み板|壁つなぎ|養生|^手すり（1\.8m）/],
-    [1, /解体|撤去|処分|はつり|壁を消す/],
-    [2, /基礎|生コン|人通口|アンカー|差し筋/],
+    [1, /解体|撤去|処分|はつり|壁を消す|木くず|廃プラ|がれき|ボードくず/],
+    [2, /基礎|生コン|人通口|アンカー|差し筋|地盤/],
     [6, /屋根|瓦|小屋裏換気|軒天|雨樋|竪樋|軒樋|庇|板金/],
     [7, /外壁|サイディング|透湿|胴縁|水切り|コーキング|モルタル/],
     [8, /断熱/],
     [10, /玄関|勝手口|親子ドア|オーバースライダー/, /巾木|幅木|框|ボンド|土間|タイル|ポーチ|床/],   /* CAD-1073：玄関巾木・框・ボンドは「玄関」の字があってもドアではない（内装・造作へ） */
     [11, /ドア|引き戸|引戸|引違い戸|折れ戸|片開き|片引き|建具|襖|障子|ランマ|クローゼット/, /窓|サッシ/],
     [9, /サッシ|窓|ガラス|シャッター|網戸|雨戸/],
-    [16, /トイレ|便器|便座/],
+    [16, /トイレ|便器|便座|紙巻/],
     [14, /キッチン|コンロ|レンジフード|食洗/],
-    [15, /ユニットバス|浴室|浴槽|洗面|洗濯/],
+    [15, /ユニットバス|浴室|浴槽|洗面|洗濯|タオル/],
     [17, /給水|排水|給湯|配管|水栓|エコキュート/],
     [18, /コンセント|スイッチ|照明|分電盤|電気|火災警報|ダウンライト|シーリング|配線|ブレーカー|^DL|^CL|LAN|テレビ|インターホン/],
     [19, /エアコン|換気/],
     [20, /外構|フェンス|柵|カーポート|駐車|門柱|門扉|ブロック|土間コン|デッキ|ポーチ/],
-    [12, /階段|造作|収納|棚|カウンター|巾木受け|垂れ壁|ニッチ|框|戸袋/],
+    [12, /階段|造作|収納|棚|カウンター|巾木受け|垂れ壁|ニッチ|框|戸袋|点検口|手すり|下地補強|吊戸/],
     [13, /クロス|壁紙|^床 |フローリング|フロアタイル|クッションフロア|ＣＦ|畳|幅木|巾木|見切り|塗装|パテ/],
     [4, /合板|ボード|鋼製束|釘|ビス/],
     [5, /大工手間|手間|人工/],
@@ -61778,7 +61848,7 @@ body #st2 #zRow button:is(#zUndoBtn,#zRedoBtn):disabled{opacity:.6}
     if (!C || !C.rows) return [];
     return rowsOf(C).rows.filter(kariOf).sort(function(a, b){ return (b.r.cost || 0) - (a.r.cost || 0); });
   }
-  function fillShut(){ if (F7.box){ F7.box.remove(); F7.box = null; } var ix = document.getElementById("e7idx"); if (ix) ix.style.display = ""; }
+  function fillShut(){ if (F7.box){ F7.box.remove(); F7.box = null; } var ix = document.getElementById("e7idx"); if (ix) ix.style.display = "flex"; }   /* CAD-1212："" に戻すと縦並びが崩れて、開き直した後の目次が上に寄っていた */
   function fillOpen(k){
     var v = frame(); fillShut(); F7.skip = {}; F7.cur = k || "";
     var p = document.createElement("div"); p.id = "e7fill";
@@ -61813,7 +61883,7 @@ body #st2 #zRow button:is(#zUndoBtn,#zRedoBtn):disabled{opacity:.6}
       + (r.spec ? '<div style="margin-top:4px;font-size:12.5px;color:#6B5B45;word-break:break-all">' + esc(r.spec) + "</div>" : "")
       + '<div style="margin-top:10px;font-size:14px">今の仮（原価）：<b style="font-size:21px">' + fm(r.cost) + '</b>円</div>' + (x.c > (+r.cost || 0) + 1 ? '<div style="font-size:12px;color:#6B5B45;margin-top:2px">見積の一覧では利益込みで ' + fm(x.c) + '円</div>' : "") + '</div>'   /* CAD-1008：原価と一覧の金額が違って見えるので、両方出す */
       + '<div style="display:flex;flex-direction:column;gap:8px;margin-top:12px">'
-      + (own ? '<button type="button" style="' + BT + '" data-fa="own">自分の単価を入れる</button>' : "")
+      + (own ? '<button type="button" style="' + BT + '" data-fa="own">' + (f.kind === "wcat1212" ? "商品を選び直す" : "自分の単価を入れる") + '</button>' : "")
       + '<button type="button" style="' + BT + '" data-fa="gyo">業者さんの金額<small style="display:block;font-size:12px;font-weight:600;color:#6B5B45">この現場だけ・一式</small></button>'
       + '<button type="button" style="' + BT + '" data-fa="bt">別途にする<small style="display:block;font-size:12px;font-weight:600;color:#6B5B45">合計から外して、見積書に「別途工事」</small></button>'
       + '<button type="button" style="' + BT + ';background:transparent;border-style:dashed;color:#6B5B45" data-fa="later">あとで</button></div>';
@@ -62111,9 +62181,9 @@ body #st2 #zRow button:is(#zUndoBtn,#zRedoBtn):disabled{opacity:.6}
     if (!show){ if (ix) ix.remove(); V.mid.style.paddingRight = ""; return; }
     var hs = [].slice.call(V.mid.querySelectorAll(".e7h[data-c]")).filter(function(h){ var b = h.querySelector("b"), v = b ? +String(b.textContent).replace(/[^\d\-]/g, "") : 1; return v !== 0; });   /* CAD-1043（翔伍「見積もり項目がないのは出さなくていい」）：合計0円の工事は目次に出さない */
     if (hs.length < 4){ if (ix) ix.remove(); V.mid.style.paddingRight = ""; return; }
-    V.mid.style.paddingRight = "30px";   /* 目次の分、金額が隠れないように */
+    V.mid.style.paddingRight = "36px";   /* 目次の分、金額とカードの枠が隠れないように（目次の幅 33） */
     if (!ix){
-      ix = document.createElement("div"); ix.id = "e7idx"; bx.appendChild(ix);
+      ix = document.createElement("div"); ix.id = "e7idx"; bx.insertBefore(ix, bx.lastElementChild);   /* CAD-1212：いちばん後ろ（下のボタンの帯の後）に足すと、白い画面の色付け（最後の箱＝下の帯）が目次に付いて、カードの右端を白く隠していた */
       ix.style.cssText = "position:absolute;right:1px;z-index:5;display:flex;flex-direction:column;justify-content:center;align-items:center;padding:4px 0;touch-action:none;user-select:none;-webkit-user-select:none";
       var go = function(cy){
         var r = ix.getBoundingClientRect(), its = ix.children; if (!its.length) return;
@@ -62129,15 +62199,18 @@ body #st2 #zRow button:is(#zUndoBtn,#zRedoBtn):disabled{opacity:.6}
       ix.addEventListener("pointerdown", function(e){ if (e.pointerType === "mouse"){ go(e.clientY); setTimeout(function(){ bub1040(null); }, 600); } });
     }
     if (!V.mid.dataset.ix1040){ V.mid.dataset.ix1040 = "1"; var tq = 0; V.mid.addEventListener("scroll", function(){ if (tq) return; tq = requestAnimationFrame(function(){ tq = 0; here1040(); }); }, { passive: true }); }
-    var c = document.getElementById("e7c"), mr = V.mid.getBoundingClientRect(), br = bx.getBoundingClientRect(), topY = (c ? c.getBoundingClientRect().bottom : mr.top) - br.top + 6;
-    ix.style.top = Math.max(mr.top - br.top + 6, topY) + "px"; ix.style.bottom = (br.bottom - mr.bottom + 6) + "px";
-    ix.innerHTML = hs.map(function(h){ var nm = CATS[+h.dataset.c] || ""; return '<div data-c="' + h.dataset.c + '" style="flex:0 1 auto;font-size:10.5px;font-weight:800;color:#8A6A3A;line-height:1.25;padding:1px 4px;margin:0 2px;border-radius:6px">' + esc(SH790[nm] || nm.replace(/工事$/, "").slice(0, 2)) + "</div>"; }).join("");
+    /* CAD-1212：目次は、一覧の右端の空けてある帯（36px）の上から下までを使う。前は「検索の下」から始めていたので、開いた時は残りが低く、
+       はみ出した字が下の［見積書・細かい設定］に重なっていた。低い画面（横向き）は字を小さく詰め、それでも入らない時は間引く（iPhone の連絡先と同じ） */
+    var mr = V.mid.getBoundingClientRect(), br = bx.getBoundingClientRect(), H = mr.height - 12, one = H / hs.length, sm = one < 15.2, nth = Math.max(1, Math.ceil(10.5 * hs.length / Math.max(1, H)));
+    ix.style.top = (mr.top - br.top + 6) + "px"; ix.style.bottom = (br.bottom - mr.bottom + 6) + "px"; ix.style.overflow = "hidden"; ix.style.padding = sm ? "0" : "4px 0";
+    ix.innerHTML = hs.filter(function(h, i){ return i % nth === 0; }).map(function(h){ var nm = CATS[+h.dataset.c] || ""; return '<div data-c="' + h.dataset.c + '" style="flex:0 0 auto;font-size:' + (sm ? "9px;line-height:10px;padding:0 4px" : "10.5px;line-height:1.25;padding:1px 4px") + ';font-weight:800;color:#8A6A3A;margin:0 2px;border-radius:6px">' + esc(SH790[nm] || nm.replace(/工事$/, "").slice(0, 2)) + "</div>"; }).join("");
     here1040();
   }
+  window.addEventListener("resize", function(){ if (V && V.open && !F7.box && document.getElementById("e7idx")) idx790(true); });   /* CAD-1212：横向きにした時も、目次の高さを取り直す */
   /* ===== CAD-1040（翔伍 12/09「右の仮設、解体、基礎って書いてあるだけだから、今見てるところ色つけた方がわかりやすくないか？もっといい案」）=====
      ① 右の目次は、今見ている工事に色の札（スクロールに合わせて動く）
      ② 目次をなぞっている間は、iPhone の連絡先の大きい字と同じく、真ん中に工事の名前とその合計を大きく出す（離すと消える） */
-  function cur1040(c){ var ix = document.getElementById("e7idx"); if (!ix) return; [].forEach.call(ix.children, function(e2){ var on = e2.dataset.c === String(c); e2.style.background = on ? "#1F6FB5" : ""; e2.style.color = on ? "#fff" : ""; }); }
+  function cur1040(c){ var ix = document.getElementById("e7idx"); if (!ix) return; var K = [].map.call(ix.children, function(e2){ return +e2.dataset.c; }); if (K.indexOf(+c) < 0) c = K.filter(function(k){ return k < +c; }).pop(); [].forEach.call(ix.children, function(e2){ var on = e2.dataset.c === String(c); e2.style.background = on ? "#1F6FB5" : ""; e2.style.color = on ? "#fff" : ""; }); }
   function here1040(){
     if (!V || !V.mid) return; var hs = [].slice.call(V.mid.querySelectorAll(".e7h[data-c]")); if (!hs.length) return;
     var top = parseFloat(getComputedStyle(V.mid).getPropertyValue("--e7top")) || 120, y = V.mid.getBoundingClientRect().top + top + 14, c = hs[0].dataset.c;
@@ -62188,12 +62261,12 @@ body #st2 #zRow button:is(#zUndoBtn,#zRedoBtn):disabled{opacity:.6}
 
   function open(){ var v = frame(); v.box.style.display = "flex"; v.open = true; fil = "all"; q = ""; var c = document.getElementById("e7c"); if (c) c.innerHTML = ""; draw(); v.mid.scrollTop = 0; }
   function close(){ fillShut(); if (!V) return; keep(); V.box.style.display = "none"; V.open = false; }
-  window.EST721 = { v: 2, open: open, close: close, fill: function(k){ fillOpen(k); }, isOpen: function(){ return !!(V && V.open); },
+  window.EST721 = { v: 2, open: open, close: close, saiga: function(){ if (V && V.open && !F7.box){ var y = V.mid.scrollTop; draw(); V.mid.scrollTop = y; } },   /* CAD-1212：後から読んだカタログの値段で描き直す */ fill: function(k){ fillOpen(k); }, isOpen: function(){ return !!(V && V.open); },
     _groups: function(){ try { var R = rowsOf(calc()).rows, g = {}; R.forEach(function(x){ var n = CATS[x.cat]; g[n] = g[n] || [n, 0, 0]; g[n][1]++; g[n][2] += Math.round(x.c); }); return CATS.map(function(n){ return g[n]; }).filter(Boolean); } catch(e){ return null; } },
     _rows: function(){ try { return rowsOf(calc()).rows.map(function(x){ return [CATS[x.cat], x.name, Math.round(x.c), x.place]; }); } catch(e){ return null; } },
     _tick: tick, _cats: CATS,
     _rowsCost: function(){ try { return rowsOf(calc()).rows.filter(function(x){ return !x.off && !x.bt; }).map(function(x){ var f = x.r.fix || {}; return { k: x.key, cat: CATS[x.cat], name: x.name, place: x.place, qty: String(x.r.qty || ""), cost: +x.r.cost || 0, kind: f.kind || "", key: f.key || "", gy: x.gy }; }); } catch(e){ return null; } },   /* CAD-1139：工事台帳の予算に渡す（原価・行の鍵・工事の分け。外した行と別途は渡さない） */
-    _rowsFull: function(){ try { return rowsOf(calc()).rows.filter(function(x){ return !x.off; }).map(function(x){ return { cat: CATS[x.cat], name: x.name, place: x.place, qty: String(x.r.qty || ""), spec: String(x.r.spec || ""), q: x.r.q }; }); } catch(e){ return null; } } };   /* CAD-1036：職種ごとの拾い出し（金額なし）に渡す */
+    _rowsFull: function(){ try { return rowsOf(calc()).rows.filter(function(x){ return !x.off; }).map(function(x){ return { cat: CATS[x.cat], name: x.name, place: x.place, qty: String(x.r.qty || ""), spec: String(x.r.spec || ""), q: x.r.q, wcg: x.r.wcg || "" }; }); } catch(e){ return null; } } };   /* CAD-1036：職種ごとの拾い出し（金額なし）に渡す */
 })();
 </script>
 <script id="s463">
@@ -64026,7 +64099,7 @@ window.WHY724 = function(why){
   /* CAD-1080（翔伍 12/12「じゅうちゃんにたのんで」）：ほかのメーカーのホールダウンの寸法の表。じゅうちゃんが data 枝の data/catalog/kanamono/holddown.json に入れると、
      仕様の画面の「ほかのメーカー」に、メーカーと製品が自動で出る（選ぶと S.hdOff＝柱の半分＋face、S.hdMaker・S.hdProd・S.hdFace・S.hdEmbed に入る）。
      face（柱の面からアンカーM16の芯まで）が入っていない製品は出さない（数字を作らない）。届く前・読めない時は、今まで通り数字で入れる */
-  var HDM1080 = {items: null, asked: false}, HDM_URL1080 = "https://raw.githubusercontent.com/itutuboshijuuken-lgtm/mitsumori-cad/data/data/catalog/kanamono/holddown.json", HDM_KEY1080 = "hdm1080";
+  var HDM1080 = {items: null, asked: false}, HDM_URL1080 = (window.DATA1212 || "data/") + "catalog/kanamono/holddown.json", HDM_KEY1080 = "hdm1080";
   function hdmClean(d){ var a = (d && Array.isArray(d.items)) ? d.items : []; return a.filter(function(q){ return q && q.maker && q.name && isFinite(+q.face) && +q.face >= 5 && +q.face <= 150; }).map(function(q){ return {maker: String(q.maker).slice(0, 30), name: String(q.name).slice(0, 60), face: +q.face, embed: (isFinite(+q.embed) && +q.embed > 0) ? +q.embed : null, note: q.note ? String(q.note).slice(0, 120) : ""}; }); }
   function hdMakers(cb){ if (HDM1080.items === null){ try { HDM1080.items = hdmClean(JSON.parse(localStorage.getItem(HDM_KEY1080) || "null")); } catch(e){ HDM1080.items = []; } }
     if (!HDM1080.asked && typeof fetch === "function"){ HDM1080.asked = true;
@@ -65863,32 +65936,83 @@ body.k2z #modal .mbox button[aria-pressed="true"]{
    立体の壁・天井は、その商品の色（クロスは色を選ぶ）。見積はまだ今まで通り ---------- */
 (function(){
   "use strict";
-  var MKN = { lixil: "LIXIL", LIXIL: "LIXIL", daiken: "DAIKEN", sangetsu: "サンゲツ", lilycolor: "リリカラ", panasonic: "Panasonic", woodone: "ウッドワン", noda: "ノダ", nagoyamosaic: "名古屋モザイク", toli: "東リ" };
+  var MKN = window.MKJ1212 || {};   /* CAD-1212：名前の正本は 248 */
   var TX = { "クロス": "cloth", "羽目板": "wtPanel", "腰壁パネル": "wtPanel", "内装タイル": "wtStone", "エコカラット": "wtRelief", "天井材": "cloth" };   /* CAD-836：写真調の柄 */
   var idx = null, files = {};
-  function base(){ return window.CAT705_BASE || "https://raw.githubusercontent.com/itutuboshijuuken-lgtm/mitsumori-cad/data/data/catalog/"; }
+  function base(){ return window.CAT705_BASE || "data/catalog/"; }
   function get(u){ return fetch(u, { cache: "no-cache" }).then(function(r){ if (!r.ok) throw new Error(r.status); return r.json(); }); }
   function loadIdx(){ return idx ? Promise.resolve(idx) : get(base() + "index.json").then(function(j){ idx = Array.isArray(j) ? j : []; return idx; }); }
   function size(r){ if (r.size) return String(r.size); if (r.sizeW && r.sizeH) return r.sizeW + "×" + r.sizeH + (r.thickness ? "×" + r.thickness : "") + "mm"; if (r.sizeMeji) return String(r.sizeMeji); if (r.width) return "幅 " + r.width; return ""; }
+  /* CAD-1212：㎡あたりの定価の出し方（正本）。㎡の値段 → 1枚の値段×1㎡の枚数 → 1梱（ケース）の値段÷1梱の面積。
+     出せない物（幅10cmの帯・巾木・額縁・接着剤・1式のセット）は 0 ＝ 壁や天井の面には選ばせない。
+     前は「色さえあれば選べる」だったので、1,332品のうち138品が、選ぶと材料0円で見積に入っていた（12/24 の点検。綾羅木も4行が0円） */
+  function m2p1212(r){
+    var t = +r.teika || 0, u = String(r.unit || ""), a = parseFloat(r.atari), as = String(r.atari == null ? "" : r.atari) + String(r.atariUnit || "");
+    if (r.perUnit === "㎡" && +r.perPrice > 0) return +r.perPrice;
+    if (!(t > 0)) return 0;
+    if (/^㎡/.test(u)) return t;
+    if (a > 0 && /(枚|シート)\/㎡/.test(as) && /^(枚|シート)/.test(u)) return Math.round(t * a);
+    if (a > 0 && as.indexOf("/") < 0 && /^(梱|ケース|箱)/.test(u)) return Math.round(t / a);
+    return 0;
+  }
+  var OYA1212 = /寒冷紗|下地|接着剤/;   /* ㎡の値段はあるが、仕上げではない物 */
   function rows(group){
     return loadIdx().then(function(I){
       var E = I.filter(function(e){ return e.group === group; });
       return Promise.all(E.map(function(e){ return files[e.file] ? Promise.resolve(files[e.file]) : get(base() + e.file).then(function(d){ return (files[e.file] = d); }).catch(function(){ return null; }); })).then(function(D){
         var out = [];
-        D.forEach(function(d, i){ if (!d) return; var e = E[i], mk = MKN[e.maker] || e.maker, SN = {};
+        D.forEach(function(d, i){ if (!d) return; var e = E[i], mk = MKN[String(e.maker).toLowerCase()] || e.maker, SN = {};
           try { (Array.isArray(d.pick) ? d.pick : []).forEach(function(pk){ (pk && Array.isArray(pk.values) ? pk.values : []).forEach(function(v){ if (v && v.id && v.name) SN[v.id] = v.name; }); }); } catch(x){}   /* CAD-832：シリーズの英字の名前（deepbasalt）を日本語（ディープバサルト）に */
           (d.base || []).forEach(function(r){ if (!r || typeof r !== "object") return;
           var nm = r.name || [SN[r.series] || r.series, r.shape, r.rank ? "ランク" + r.rank : "", r.kind === "general" ? "一般壁紙" : ""].filter(Boolean).join(" ");
           var tx = TX[group] || "cloth"; if (group === "天井材" && /羽目|ウッド|木/.test(nm)) tx = "wtPanel"; if (group === "内装タイル" && /モザイク|25mm|角ネット|ネット張|小口/.test(nm + " " + (r.shape || ""))) tx = "wtMosaic";
           var part = /小端|役物|コーナー|見切|入隅|出隅|ジョイナー|笠木|部材|端部|廻り縁/.test(nm + " " + (r.shape || "")) && !(r.perUnit === "㎡" && r.perPrice > 0);   /* 角・端の部材は、壁の面には選ばせない */
           if (part) return;
-          out.push({ g: group, maker: mk, ser: e.seriesName || d.series || "", name: nm, hb: r.hinban || "", price: r.perUnit === "㎡" ? (r.perPrice || 0) : 0, unit: r.perUnit || r.unit || "", hex: /^#[0-9a-f]{6}$/i.test(r.colHex || "") ? r.colHex.toLowerCase() : "", size: size(r), col: r.color || "", tx: tx }); }); });
+          var m2 = m2p1212(r); if (!m2 || r.part || OYA1212.test(nm)) return;   /* CAD-1212：㎡の値段が出ない物・それだけでは貼らない部材（part）は、面には選ばせない */
+          out.push({ g: group, maker: mk, ser: e.seriesName || d.series || "", name: nm, hb: r.hinban || "", price: m2, unit: "㎡", hex: /^#[0-9a-f]{6}$/i.test(r.colHex || "") ? r.colHex.toLowerCase() : "", size: size(r), col: r.color || "", tx: tx }); }); });
         return out;
       });
     });
   }
+  /* CAD-1212：前に選んで現場に保存してある、㎡の値段が無い品（見積で0円になっていた物）の直し。
+     同じメーカー・同じ品番の値段がカタログにあればそれ。無ければ、クロスは「そのメーカーの普通のクロス」、ほかは「同じメーカーの同じ種類の真ん中の値段」を仮で入れる。
+     返す物：{p:㎡の定価, kari:仮か, msg:なぜその値段か}。カタログを読み終わる前は {wait:true}（読めたら見積を描き直す） */
+  var HOS1212 = {}, ASK1212 = {};
+  function drawEst1212(){ var m = document.getElementById("mat"); if (m && m.offsetParent && typeof drawEst === "function") drawEst(); if (window.EST721 && EST721.saiga) EST721.saiga(); }
+  function hosei1212(it){
+    if (!it || !it.g || !TX[it.g]) return { p: 0 };
+    var L = HOS1212[it.g], g = it.g;
+    if (!L){
+      if (!ASK1212[g]){ ASK1212[g] = "yomi";
+        rows(g).then(function(R){ if (!R.length) throw 0; HOS1212[g] = R; ASK1212[g] = "ok"; try { drawEst1212(); } catch(e){} })["catch"](function(){ if (HOS1212[g]) return; ASK1212[g] = "ng"; setTimeout(function(){ if (ASK1212[g] === "ng") ASK1212[g] = ""; }, 15000); }); }
+      return { p: 0, wait: ASK1212[g] === "yomi" };
+    }
+    var mkI = mkJ1212(it.maker), A = L.filter(function(t){ return t.maker === mkI; }), hb = String(it.hb || ""), h = hb && A.filter(function(t){ return t.hb === hb; })[0] || hb && A.filter(function(t){ return String(t.hb).split(/[・／,、]/).indexOf(hb) >= 0; })[0];
+    if (h) return { p: h.price };
+    var P = (A.length ? A : L).filter(function(t){ return it.g !== "クロス" || /一般/.test(t.name); }).map(function(t){ return t.price; }).sort(function(a, b){ return a - b; });
+    if (!P.length) return { p: 0 };
+    return it.g === "クロス" ? { p: P[0], kari: true, msg: (hb ? "品番 " + hb + " は" : "この品は") + "面に貼るクロスではない（帯など）ので、普通のクロスの値段で仮に入れています。選び直してください" }
+      : { p: P[P.length >> 1], kari: true, msg: "この品は㎡の値段がカタログに無いので、" + (A.length ? it.maker + "の" : "") + it.g + "の真ん中の値段で仮に入れています。選び直してください" };
+  }
   /* クロスは品番ごとの色が無いので、よく使う色から選ぶ */
   var PAL = [["ホワイト", "#f4f2ed"], ["オフホワイト", "#eee8db"], ["ベージュ", "#e4d9c6"], ["ライトグレー", "#d8d8d4"], ["グレー", "#a7a8a5"], ["チャコール", "#5b5a57"], ["ブルーグレー", "#9aa6ae"], ["グリーン", "#a7b49b"], ["ピンクベージュ", "#e6d1c5"], ["木目調（明るい）", "#cfae84"], ["木目調（濃い）", "#7a5a43"]];
+  /* CAD-1212：壁・天井の商品も、階ごとに持つ（FLOOR_KEYS）。前は家に1つで、1階のLDKの天井に選んだ品が、2階の同じ場所の部屋（洋室）の天井にも付き、リフォームの見積では2回数えていた。
+     前の保存は、その点が部屋になっている階へ分ける。両方の階で部屋になっている時は、カタログのアクセントがある階（無ければ1階） */
+  try { if (typeof FLOOR_KEYS !== "undefined" && FLOOR_KEYS.indexOf("wcat827") < 0) FLOOR_KEYS.push("wcat827"); } catch(e){}
+  function kaiwake1212(){
+    try {
+      if (S.wcKai1212) return; S.wcKai1212 = 1;
+      var L = Array.isArray(S.wcat827) ? S.wcat827 : []; if (!L.length || !Array.isArray(S.fl) || S.fl.length < 2) return;
+      if (S.fl.some(function(f, i){ return i !== S.fi && f && f.snap && Array.isArray(f.snap.wcat827) && f.snap.wcat827.length; })) return;   /* もう階ごとに分かれている */
+      var cat = function(X){ return (X || []).filter(function(q){ return q && q.k === "accent" && q.cat; }).length; };
+      var n2 = Math.min(2, S.fl.length), A = []; for (var i = 0; i < n2; i++) A[i] = cat(i === S.fi ? S.fx : S.fl[i] && S.fl[i].snap && S.fl[i].snap.fx);
+      var main = A[1] > A[0] ? 1 : 0, by = []; L.forEach(function(o){
+        var on = []; for (var i = 0; i < n2; i++) on[i] = !!withFloor416(i + 1, function(){ try { return roomAt(o.x, o.y); } catch(e){ return null; } });
+        var to = on[main] ? main : on[1 - main] ? 1 - main : main; (by[to] = by[to] || []).push(o); });
+      S.fl.forEach(function(f, i){ if (i === S.fi) S.wcat827 = by[i] || []; else if (f && f.snap) f.snap.wcat827 = by[i] || []; });
+    } catch(e){ console.warn("CAD-1212 階分け", e); }
+  }
+  kaiwake1212(); window.wcKaiwake1212 = kaiwake1212;   /* 今開いている現場。現場を替えた時は loadProject から */
   function list(){ if (!Array.isArray(S.wcat827)) S.wcat827 = []; return S.wcat827; }
   function recAt(cid){ var L = list(), hit = null; L.forEach(function(o){ try { var q = roomAt(o.x, o.y); if (q && q.cid === cid) hit = o; } catch(e){} }); return hit; }
   function set(r, part, item){ if (!r || !r.p) return; var o = recAt(r.cid); if (!o){ o = { x: r.p[0], y: r.p[1] }; list().push(o); } if (item) o[part] = item; else delete o[part]; if (!o.w && !o.c) S.wcat827 = list().filter(function(x){ return x !== o; }); }
@@ -65914,6 +66038,8 @@ body.k2z #modal .mbox button[aria-pressed="true"]{
       return { name: nm, hex: f ? shade832(t.hex, f) : t.hex };
     });
   }
+  /* CAD-1212：「WD3001〜WD3006」「LL-6001～6003」の様にまとめて書いてある品番は、間の番号でも見つかる様にほどく */
+  function hbs1212(hb){ var s = String(hb || ""), out = s; s.replace(/([A-Za-z]+-?)?(\d{2,})\s*[〜～~]\s*([A-Za-z]+-?)?(\d{2,})/g, function(m, p, a, q, b){ var w = a.length, x = +a, y = +(b.length < w ? a.slice(0, w - b.length) + b : b); if (y > x && y - x < 200) for (var i = x; i <= y; i++) out += "," + (p || "") + ("0000000" + i).slice(-w); return m; }); return out; }
   function wcPick828(r, part, st, again, onPick){
     if (onPick !== undefined || !st || (!st.g && !st._in)) pick828cb = onPick || null;   /* CAD-832：アクセントの面など、選んだ物を別の所へ渡す時（CAD-839：種類から始める時も・戻るで消えない） */
     st = st || {}; var mb = $("mbox"), lb = part === "w" ? "壁" : part === "c" ? "天井" : "この面", title = part === "a" ? "この面（アクセント）：" : part === "p" ? "一部分に貼る：" : esc(roomLbl(r)) + "の" + lb + "：";
@@ -65950,14 +66076,18 @@ body.k2z #modal .mbox button[aria-pressed="true"]{
         return;
       }
       var A = R.filter(function(t){ return t.maker === st.m && (t.price || t.hex); });   /* 入隅・出隅・見切などの部材（㎡の値段も色も無い行）は、ここでは出さない */
-      $("wc828L").outerHTML = A.map(function(t, i){ return B('data-i828="' + i + '"', esc(t.name), [t.price ? "定価 " + fmt(t.price) + "円/㎡" : "", t.size, t.hb, t.col].filter(Boolean).map(esc).join("・"), t.hex, t.tx || "cloth"); }).join("");
+      /* CAD-1212：品が多い見本帳（シンコール500・東リ536 など）は、見本帳を見ながら品番で絞れる */
+      $("wc828L").outerHTML = (A.length > 30 ? '<input type="search" id="wc828Q" placeholder="品番・名前で探す（例：' + esc(String(A[0].hb || A[0].name).split(/[・／〜～、,]/)[0].slice(0, 12)) + '）" autocomplete="off" style="width:100%;box-sizing:border-box;min-height:46px;font-size:16px;padding:8px 12px;border:1px solid #AB9479;border-radius:10px;margin:2px 0 4px"><p class="hint" id="wc828N" style="margin:0 0 2px">' + A.length + '品</p>' : "") + A.map(function(t, i){ return B('data-i828="' + i + '"', esc(t.name), [t.price ? "定価 " + fmt(t.price) + "円/㎡" : "", t.size, t.hb, t.col].filter(Boolean).map(esc).join("・"), t.hex, t.tx || "cloth"); }).join("");
+      var q1212 = document.getElementById("wc828Q"); if (q1212) q1212.oninput = function(){ var w = String(q1212.value || "").normalize("NFKC").replace(/[\s\-]/g, "").toUpperCase(), n = 0;
+        mb.querySelectorAll("[data-i828]").forEach(function(b){ var t = A[+b.dataset.i828], on = !w || (hbs1212(t.hb) + "|" + t.name + "|" + (t.col || "")).normalize("NFKC").replace(/[\s\-]/g, "").toUpperCase().indexOf(w) >= 0; b.style.display = on ? "flex" : "none"; if (on) n++; });
+        document.getElementById("wc828N").textContent = n ? n + "品" : "見つかりません。品番の数字だけでも探せます"; };
       mb.querySelectorAll("[data-i828]").forEach(function(b){ b.onclick = function(){ var t = A[+b.dataset.i828], vs = vars832(t);
         if (t.g === "クロス" || !t.hex) wcPick828(r, part, { g: st.g, m: st.m, it: t }, again);
         else if (vs.length > 1) wcPick828(r, part, { g: st.g, m: st.m, it: t, vs: vs }, again);   /* 色が何種類かある品は、色を選ぶ */
         else done(t); }; });
     }).catch(function(){ var L = document.getElementById("wc828L"); if (L) L.textContent = "カタログが読めませんでした（電波を確かめてください）"; });
   }
-  window.WCAT828 = { vars: vars832, rows: rows, PAL: PAL, recAt: recAt, set: set, mat: mat, TX: TX, row: wcRow828, pick: wcPick828 };
+  window.WCAT828 = { m2: m2p1212, hosei: hosei1212, hoseiMachi: function(){ return Object.keys(ASK1212).some(function(g){ return ASK1212[g] === "yomi"; }); }, vars: vars832, rows: rows, PAL: PAL, recAt: recAt, set: set, mat: mat, TX: TX, row: wcRow828, pick: wcPick828 };
   /* CAD-931：アクセントの「種類から探す」。種類＝柄（木目・石目タイル・柄）と、無地の色の系統。中身はカタログの実際の商品だけ */
   (function(){
     var GR = WG828.a;
@@ -66014,7 +66144,7 @@ body.k2z #modal .mbox button[aria-pressed="true"]{
   "use strict";
   var MK = { daiken: ["daiken", "大建工業"], eidai: ["eidai", "永大産業"], lixil: ["lixil", "LIXIL"], panasonic: ["panasonic", "Panasonic"], woodone: ["woodone", "ウッドワン"], woodtec: ["asahi", "朝日ウッドテック"], asahi: ["asahi", "朝日ウッドテック"], noda: ["noda", "ノダ"], toyotex: ["toyotex", "東洋テックス"], fukuvi: ["fukuvi", "フクビ化学工業"], sangetsu: ["sangetsu", "サンゲツ"], toli: ["toli", "東リ"], tajima: ["tajima", "タジマ"] };   /* CAD-1125：じゅうちゃんが足すメーカーの名前も先に */
   var KEY = "zou936b", Z = { ready: false, rows: [], at: 0 };
-  function base(){ return window.CAT705_BASE || "https://raw.githubusercontent.com/itutuboshijuuken-lgtm/mitsumori-cad/data/data/catalog/"; }
+  function base(){ return window.CAT705_BASE || "data/catalog/"; }
   function get(u){ return fetch(u, { cache: "no-cache" }).then(function(r){ if (!r.ok) throw new Error(r.status); return r.json(); }); }
   function flat(e, d){
     var m = MK[e.maker] || [String(e.maker || "").toLowerCase(), e.maker], out = [];
@@ -66033,7 +66163,7 @@ body.k2z #modal .mbox button[aria-pressed="true"]{
   function oldLS1197(k){ var c = null; try { var s = localStorage.getItem(k); if (s){ c = JSON.parse(s); localStorage.removeItem(k); } } catch(e){ try { localStorage.removeItem(k); } catch(x){} } return c; }
   (function(){ var use = function(c){ if (c && Array.isArray(c.rows) && c.rows.length && !Z.rows.length){ Z.rows = c.rows; Z.at = c.at || 0; Z.ready = true; } };
     var o = oldLS1197(KEY); if (o){ use(o); KV1197.set(KEY, o); } else KV1197.get(KEY).then(use); })();
-  function redraw(){ try { var m = document.getElementById("mat"); if (m && m.offsetParent && typeof drawEst === "function") drawEst(); } catch(e){} }
+  function redraw(){ try { var m = document.getElementById("mat"); if (m && m.offsetParent && typeof drawEst === "function") drawEst(); } catch(e){} try { if (window.EST721 && EST721.saiga) EST721.saiga(); } catch(e){} }
   function load(){
     return get(base() + "index.json").then(function(I){
       var E = (Array.isArray(I) ? I : []).filter(function(e){ return e && e.group === "造作材" && e.file; });
@@ -67783,9 +67913,9 @@ window.AREA816 = { get: function(){
     else if (g === "洗面化粧台") f = "basin-vanity";
     else if (g === "ユニットバス" || g === "風呂") f = "bath-unit";
     else if (g === "室内ドア") f = "door-single-walnut";
-    return f ? "<img src='https://raw.githubusercontent.com/itutuboshijuuken-lgtm/mitsumori-cad/data/data/catalog-img/perse/" + f + ".png' alt='' loading='lazy' style='flex:0 0 auto;width:56px;height:56px;object-fit:cover;border-radius:8px;background:#F4F1EA' onerror=\"this.remove()\">" : "";
+    return f ? "<img src='" + (window.DATA1212 || "data/") + "catalog-img/perse/" + f + ".png' alt='' loading='lazy' style='flex:0 0 auto;width:56px;height:56px;object-fit:cover;border-radius:8px;background:#F4F1EA' onerror=\"this.remove()\">" : "";
   }
-  function im903b(v){ return (v && typeof v.img === "string" && /^data\/[\w\-\/.]+\.(png|jpe?g|webp)$/i.test(v.img)) ? "<img src='https://raw.githubusercontent.com/itutuboshijuuken-lgtm/mitsumori-cad/data/" + v.img + "' alt='' loading='lazy' style='display:block;width:64px;height:64px;object-fit:contain;margin:0 auto 2px;border-radius:6px;background:#F4F1EA' onerror=\"this.remove()\">" : ""; }   /* CAD-903：選択肢の絵 */
+  function im903b(v){ return (v && typeof v.img === "string" && /^data\/[\w\-\/.]+\.(png|jpe?g|webp)$/i.test(v.img)) ? "<img src='" + (window.DATA1212 || "data/").replace(/data\/$/, "") + v.img + "' alt='' loading='lazy' style='display:block;width:64px;height:64px;object-fit:contain;margin:0 auto 2px;border-radius:6px;background:#F4F1EA' onerror=\"this.remove()\">" : ""; }   /* CAD-903：選択肢の絵 */
   /* CAD-1081（翔伍 12/12「これなにが違うのか全然わかりません」）：同じ絵と名前だけでは違いが分からないので、グレード（普及・中級・高級）と、
      ひとこと（tags.say：何が標準か）を名前の下に出す。値段は、見えた行から読む（前は30種類より多いと値段を出していなかった） */
   function item(e, sub){ var tg = e.tags || {}, sb = [mk(e), tg.grade || "", sub || ""].filter(Boolean).join("・");
@@ -69768,7 +69898,7 @@ window.AREA816 = { get: function(){
 <script id="upd855">
 /* CAD-855：新しい版へ自動で切り替える。公開のたびに、この番号と version.json の番号をそろえる */
 (function(){
-  var V = "CAD-1211", K = "cadUpd855";
+  var V = "CAD-1212", K = "cadUpd855";
   window.APP_VER = V;
   function num(v){ var m = String(v || "").match(/(\d+)/); return m ? +m[1] : 0; }
   function go(v){ try { if (typeof save === "function") save(); } catch(e){} try { sessionStorage.setItem(K, v); } catch(e){} var c = ""; try { c = new URLSearchParams(location.search).get("cat") || ""; } catch(e){} location.replace(location.pathname + "?v=" + encodeURIComponent(v) + (c ? "&cat=" + encodeURIComponent(c) : "") + location.hash); }
@@ -69928,7 +70058,7 @@ window.AREA816 = { get: function(){
   var IL902 = { herringbone: ["floor-herringbone.png", "ヘリンボーン", "flHerring", "", 1], chevron: ["floor-chevron.png", "シェブロン", "flHerring", "chevron"], wide: ["floor-wide.png", "幅広フローリング", "flComp", "wide"],
     dark: ["floor-dark.png", "ウォールナット", "flComp", "walnut"], white: ["floor-white.png", "ホワイトオーク", "flComp", "whiteoak"], tilebig: ["floor-tile-big.png", "大判タイル", "floorFin", "big"],
     terrazzo: ["floor-tile-terrazzo.png", "テラゾー", "floorFin", "terrazzo"], marble: ["floor-cf-marble.png", "大理石柄CF", "flCF", "marble"], ryukyu: ["floor-tatami-ryukyu.png", "琉球畳", "tatami", "ryukyu"], carpet: ["floor-carpet.png", "タイルカーペット", "flCarpet", ""] };
-  var IL902_BASE = "https://raw.githubusercontent.com/itutuboshijuuken-lgtm/mitsumori-cad/data/data/illust/";
+  var IL902_BASE = (window.DATA1212 || "data/") + "illust/";
   function ill902(keys){
     keys = keys || Object.keys(IL902);
     return "<div style='margin-top:12px;font-size:14px;font-weight:800'>絵で選ぶ</div>" +
@@ -72242,7 +72372,7 @@ var GRPS = ["屋根材", "屋根役物", "ルーフィング", "野地板", "屋
 var MKN = { nichiha: "ニチハ", ig: "アイジー工業", igkogyo: "アイジー工業", kmew: "ケイミュー", keimu: "ケイミュー", jfe: "JFE鋼板", nittetsu: "日鉄鋼板", nisshinsteel: "日鉄鋼板", sekino: "セキノ興産", gantan: "元旦ビューティ工業", inagaki: "稲垣商事", tanita: "タニタハウジングウェア", yodoko: "淀川製鋼所", tajima: "田島ルーフィング", nisshin: "日新工業", shizuoka: "静岡瀝青工業", shizureki: "静岡瀝青工業", dupont: "デュポン", nipponpaint: "日本ペイント", kansai: "関西ペイント", sk: "エスケー化研", skk: "エスケー化研", astec: "アステックペイント", mizutani: "水谷ペイント", rock: "ロックペイント", seimu: "セイム", tsuruya: "鶴弥", shinto: "新東", nafco: "ナフコ" };
 var CK = "rw974cat", CAT = { ready: false, rows: [], at: 0, busy: false, tried: false };
 try { var c0 = JSON.parse(localStorage.getItem(CK) || "null"); if (c0 && Array.isArray(c0.rows)){ CAT.rows = c0.rows; CAT.at = c0.at || 0; CAT.ready = c0.rows.length > 0; } } catch(e){}
-function base(){ return G.CAT705_BASE || "https://raw.githubusercontent.com/itutuboshijuuken-lgtm/mitsumori-cad/data/data/catalog/"; }
+function base(){ return G.CAT705_BASE || "data/catalog/"; }
 function get(u){ return fetch(u, { cache: "no-cache" }).then(function(r){ if (!r.ok) throw new Error(r.status); return r.json(); }); }
 function flat(e, d){
   var mk = String(e.maker || (d && d.maker) || "").toLowerCase(), maker = e.makerName || (d && d.makerName) || MKN[mk] || e.maker || mk, ser = (d && d.series) || e.seriesName || e.series || "";
@@ -73991,9 +74121,10 @@ window.UB976 = { geo: geo, svg: svg, band: band, boxes: boxes };
 (function(){
   "use strict";
   if (typeof TEIKA388 === "undefined") return;
-  var MK = { daiken: "大建工業", panasonic: "Panasonic", woodtec: "朝日ウッドテック", asahi: "朝日ウッドテック", ikuta: "イクタ", noda: "ノダ", woodone: "ウッドワン", lixil: "LIXIL", eidai: "永大産業", toyotex: "東洋テックス" };
+  var MK = { daiken: "大建工業", panasonic: "Panasonic", woodtec: "朝日ウッドテック", asahi: "朝日ウッドテック", ikuta: "イクタ", noda: "ノダ", woodone: "ウッドワン", lixil: "LIXIL", eidai: "永大産業", toyotex: "東洋テックス", sangetsu: "サンゲツ", toli: "東リ", tajima: "タジマ" };
+  var FK1212 = { "フローリング": "flComp", "フロアタイル": "floorFin", "クッションフロア": "flCF" };   /* CAD-1212：フロアタイル・クッションフロアも同じ仕組みで（前はサンゲツ・東リをアプリに書き込んだ分だけで、タジマなどを足しても出なかった） */
   var KEY = "fl991", rows = [];
-  function base(){ return window.CAT705_BASE || "https://raw.githubusercontent.com/itutuboshijuuken-lgtm/mitsumori-cad/data/data/catalog/"; }
+  function base(){ return window.CAT705_BASE || "data/catalog/"; }
   function get(u){ return fetch(u, { cache: "no-cache" }).then(function(r){ if (!r.ok) throw new Error(r.status); return r.json(); }); }
   function num(v){ v = +v; return isFinite(v) && v > 0 ? v : 0; }
   function flat(e, d){
@@ -74001,21 +74132,23 @@ window.UB976 = { geo: geo, svg: svg, band: band, boxes: boxes };
     ((d && d.pick) || []).forEach(function(p){ if (p && p.id === "kind") (p.values || []).forEach(function(v){ if (v && v.id) SN[v.id] = v.name || ""; }); });
     ((d && Array.isArray(d.base)) ? d.base : []).forEach(function(r){
       if (!r) return;
-      var hb = String(r.hinban || r.hb || "").trim(), ser = r.series || SN[r.kind] || "", nm = String(r.name || ((ser ? ser + " " : "") + (r.color || ""))).trim();
-      var a = num(r.atari) || (r.unit === "坪" ? 3.3 : 0);
+      var hb = String(r.hinban || r.hb || "").trim(), ser = r.series || SN[r.kind] || "", nm = String(r.name || ((ser ? ser + " " : "") + (r.color || ""))).trim(), fk = FK1212[e.group] || "flComp";
+      if (fk !== "flComp" && r.name && ser && nm.indexOf(ser) < 0) nm = ser + " " + nm;   /* タイルは「Aサイズ」だけでは分からないので、シリーズの名前を付ける */
+      var a = r.unit === "坪" ? 3.3 : num(r.atari);   /* CAD-1212：単位が「坪」の値段は1坪（3.3㎡）の値段。前は1ケースの面積（1.65㎡＝半坪）で割っていて、東洋テックスの12品が倍の値段だった */
       var pr = r.perUnit === "㎡" && num(r.perPrice) ? num(r.perPrice) : (num(r.teika) && a ? Math.round(num(r.teika) / a) : 0);
       if (!hb || !nm || !pr) return;
       var w = num(r.sizeW), l = num(r.sizeH);
       var col = r.color || (ser && nm.indexOf(ser) === 0 ? nm.slice(ser.length).replace(/^[\s　：:・]+/, "") : "");
-      out.push({ id: "c991-" + mk + "-" + hb.replace(/[^\w\-]/g, ""), maker: maker, name: nm + (w && l ? "（" + w + "×" + l + "）" : ""), price: pr, fk: "flComp", hb: hb, col: col || undefined, w: w || undefined, l: l || undefined,
+      out.push({ id: "c991-" + mk + "-" + hb.replace(/[^\w\-]/g, ""), maker: maker, name: nm + (w && l ? "（" + w + "×" + l + "）" : ""), price: pr, fk: fk, hb: hb, col: col || undefined, w: w || undefined, l: l || undefined,
         hex: /^#[0-9a-f]{6}$/i.test(r.colHex || "") ? r.colHex.toLowerCase() : undefined, src: (d && d.src ? d.src : maker + " 公式カタログ") + (r.page ? " p." + r.page : "") + "（じゅうちゃん収集・税抜定価）" });
     });
     return out;
   }
   /* 足す：同じメーカー・同じ品番がもうある時（CAD-793 に書き込んである3社など）は足さない */
   function add(R){
-    var have = {}, n = 0; TEIKA388.forEach(function(t){ have[t.id] = 1; if (t.hb) have[t.maker + "|" + t.hb] = 1; });
-    R.forEach(function(e){ if (have[e.id] || have[e.maker + "|" + e.hb]) return; have[e.id] = have[e.maker + "|" + e.hb] = 1; TEIKA388.push(e); n++; });
+    var have = {}, n = 0; TEIKA388.forEach(function(t){ have[t.id] = t; if (t.hb) have[t.maker + "|" + t.hb] = t; });
+    R.forEach(function(e){ var o = have[e.id] || have[e.maker + "|" + e.hb]; if (o){ if (o !== e && String(o.id).indexOf("c991-") === 0 && o.id === e.id) Object.assign(o, e); return; }   /* CAD-1212：端末の控え（前の値段）で先に並べた物は、読めたカタログの値段に替える */
+      have[e.id] = have[e.maker + "|" + e.hb] = e; TEIKA388.push(e); n++; });
     return n;
   }
   /* CAD-1197：カタログの控えは IndexedDB（大きい入れ物）に。localStorage（約5MB）に入れていたら造作材だけで いっぱい（約5M字）になり、
@@ -74029,7 +74162,7 @@ window.UB976 = { geo: geo, svg: svg, band: band, boxes: boxes };
     var o = oldLS1197(KEY); if (o){ use(o); KV1197.set(KEY, o); } else KV1197.get(KEY).then(use); })();
   function load(){
     get(base() + "index.json").then(function(I){
-      var E = (Array.isArray(I) ? I : []).filter(function(e){ return e && e.group === "フローリング" && e.file; });
+      var E = (Array.isArray(I) ? I : []).filter(function(e){ return e && FK1212[e.group] && e.file; });
       if (!E.length) return;
       return Promise.all(E.map(function(e){ return get(base() + e.file).then(function(d){ return flat(e, d); }, function(){ return null; }); })).then(function(D){
         var R = [], miss = {};
@@ -74992,6 +75125,7 @@ var TR = [
 ];
 function tradeOf(x){
   if (x.cat === "内装仕上げ"){ var n = x.name;
+    if (x.wcg) return x.wcg === "塗り壁" ? "sakan" : /羽目板|腰壁パネル|天井材/.test(x.wcg) ? "daiku" : "cross";   /* CAD-1212：カタログの壁・天井は種類で（羽目板・腰壁・天井材＝大工、クロス・タイル・エコカラット＝クロス・内装） */
     if (/フローリング|無垢|ヘリンボーン|框|巾木|幅木|見切|畳寄せ|床 下地|根太|合板/.test(n)) return "daiku";   /* CAD-1139：「幅木」の字でも大工へ（前は「巾木」の字だけで、幅木の行がクロス・内装に入っていた） */
     if (/漆喰|珪藻土|聚楽|繊維壁|左官|モルタル/.test(n)) return "sakan";
     if (/塗装|塗り/.test(n)) return "toso";
@@ -77249,12 +77383,12 @@ var TONE = { w: [["やわらかい白", "#efebe2"], ["真っ白", "#f8f8f6"], ["
              c: [["真っ白", "#f8f8f6"], ["やわらかい白", "#efebe2"]] };
 var FN = [["汚れ", "汚れが拭ける"], ["キズ", "キズに強い"], ["におい", "においを減らす"], ["カビ", "カビに強い"]];
 var LOOK = [["木目", "木目", "wtPanel"], ["石タイル", "石", "wtStone"], ["柄", "柄", "cloth"], ["濃い色", "濃い色", "cloth"]];
-var MKN = { lixil: "LIXIL", daiken: "DAIKEN", sangetsu: "サンゲツ", lilycolor: "リリカラ", panasonic: "Panasonic", woodone: "ウッドワン", noda: "ノダ", toli: "東リ", tokiwa: "トキワ", sincol: "シンコール", runon: "ルノン" };
+var MKN = window.MKJ1212 || {};   /* CAD-1212：名前の正本は 248 */
 var HX = /^#[0-9a-f]{6}$/i;
 
 /* ---------- データ（data 枝のクロス。tone・std・func・look・pop をそのまま読む） ---------- */
 var DB = null, CEIL = null, RR = [], CR = [];
-function base(){ return window.CAT705_BASE || "https://raw.githubusercontent.com/itutuboshijuuken-lgtm/mitsumori-cad/data/data/catalog/"; }
+function base(){ return window.CAT705_BASE || "data/catalog/"; }
 function getJ(u){ return fetch(u, { cache: "no-cache" }).then(function(r){ if (!r.ok) throw new Error(r.status); return r.json(); }); }
 function load(){
   if (DB) return DB;
@@ -78146,7 +78280,7 @@ function posts(ts){ var L = PST && PST[ts]; return L && L.length ? L : (POST0[ts
 function rngOf(r){ var a = +r.hMin, b = +r.hMax; if (a > 0 && b >= a) return [a, b]; var m = String(r.spec || "").match(/(\d+(?:\.\d+)?)\s*[〜~～]\s*(\d+(?:\.\d+)?)/); return m && +m[2] > +m[1] ? [+m[1], +m[2]] : null; }
 function loadPosts(){
   if (CATB) return; CATB = true;
-  var base = window.CAT705_BASE || "https://raw.githubusercontent.com/itutuboshijuuken-lgtm/mitsumori-cad/data/data/catalog/";
+  var base = window.CAT705_BASE || "data/catalog/";
   var get = function(u){ return fetch(u, {cache: "no-cache"}).then(function(r){ if (!r.ok) throw new Error(r.status); return r.json(); }); };
   get(base + "index.json").then(function(I){
     var E = (Array.isArray(I) ? I : []).filter(function(e){ return e && e.file && /置き床|鋼製束|プラ束|床束/.test(String(e.group || "")); });
@@ -80211,7 +80345,7 @@ window.FP1162 = { open: open, state: function(){ if (!ST) return null; var r = r
     /* 後から読むカタログ（造作材など）が読めたか。読めない時（電波なし）は見回りが時間で切る */
     /* CAD-1208：加工図（kakou.js・kaidan.js。開いて少し後で読む）も待つ。届く前に図面集を数えて「K-01 が消えた」と空振りした（12/23 朝の止める級）。まだなら読み直しを頼む */
     ready0: function(){ var z = q(function(){ return !window.ZOU935 || ZOU935.ready; }, true), kk = q(function(){ return !window.__kakou1016 || (!!window.KAKOU && !!window.KAIDAN); }, true);
-      if (!kk) q(function(){ window.__kakou1016(); return 1; }, 0); return z && kk; },
+      if (!kk) q(function(){ window.__kakou1016(); return 1; }, 0); return z && kk && !q(function(){ return WCAT828.hoseiMachi(); }, false); },
     mitsumori: mitsumori,
     chui: chui,
     kami: kami, kamiClose: kamiClose,

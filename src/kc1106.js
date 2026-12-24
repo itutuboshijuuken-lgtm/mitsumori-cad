@@ -26,12 +26,12 @@ var TONE = { w: [["やわらかい白", "#efebe2"], ["真っ白", "#f8f8f6"], ["
              c: [["真っ白", "#f8f8f6"], ["やわらかい白", "#efebe2"]] };
 var FN = [["汚れ", "汚れが拭ける"], ["キズ", "キズに強い"], ["におい", "においを減らす"], ["カビ", "カビに強い"]];
 var LOOK = [["木目", "木目", "wtPanel"], ["石タイル", "石", "wtStone"], ["柄", "柄", "cloth"], ["濃い色", "濃い色", "cloth"]];
-var MKN = { lixil: "LIXIL", daiken: "DAIKEN", sangetsu: "サンゲツ", lilycolor: "リリカラ", panasonic: "Panasonic", woodone: "ウッドワン", noda: "ノダ", toli: "東リ", tokiwa: "トキワ", sincol: "シンコール", runon: "ルノン" };
+var MKN = window.MKJ1212 || {};   /* CAD-1212：名前の正本は 248 */
 var HX = /^#[0-9a-f]{6}$/i;
 
 /* ---------- データ（data 枝のクロス。tone・std・func・look・pop をそのまま読む） ---------- */
 var DB = null, CEIL = null, RR = [], CR = [];
-function base(){ return window.CAT705_BASE || "https://raw.githubusercontent.com/itutuboshijuuken-lgtm/mitsumori-cad/data/data/catalog/"; }
+function base(){ return window.CAT705_BASE || "data/catalog/"; }
 function getJ(u){ return fetch(u, { cache: "no-cache" }).then(function(r){ if (!r.ok) throw new Error(r.status); return r.json(); }); }
 function load(){
   if (DB) return DB;

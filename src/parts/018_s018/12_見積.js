@@ -33,7 +33,7 @@ const stockTxt = m => Object.keys(m).sort((a, b) => b - a).map(k => `${k / 1000}
 function openArea(){ return S.sashes.reduce((a, s) => a + opW308(s) * s.h * s.n, 0) / 1e6; }   /* CAD-308：片引き（戸袋あり）は開口の半分だけ引く */
 const EQ_KEYS = new Set(["wKyuto","wKyutoKoji","wKanki","tatamiNew","tatamiOmote","kHon","kSetsubi","kHaiso","kGencho","kWork","kIH","kDuct","kPanel","kPanelM","kPanelH","paraVent","kasagi","ventIn","tQR","tSB","tIttai","tIttaiR","tTankless","tWork","tParts","tTear","tTearai","tRemodel","tAcc","tTesuri","rpFloor","rpCross","rpAmido","rpShoji","tConsent","uHon1216","uHon1616","uHon1620","uKumi","uSetsubi","uDenki","uDan","ubKaitai","uToKan1","uToKan2","uToKan3","uToOsoji","uToWipe","uToLight","uToBar","uLiKan","uLiKanP","uLiJet","uLiOsoji","uLiPack","uTaKata","uTaJet","uTaUru","uTaWash","uTaKan1","uTaKan2","uTaMirL","uTaMirW","uTaGrip","uTaFloor","uKan","kDish","kHood","eLockB","eLockS","eLockE","tWash","sHon","sHon600","sWork","sTear","tearaiHon","tearaiWork","ecoTank","ecoHP","ecoLeg","ecoRemo","ecoWork","ecoTear","ecoBase","eKae","eHik","eIsetsu","eLight","eTekkyo","ePanel","eEco","eAircon","eAirconTear","cloth","clothNew","cfShiki","flCF","floorFin","flSheet","flMuku","flHerring","flCarpet","tosou","tNoki","tFutai","tYane","tYojo","senjo","sYojo","sDown","sUp","siding","yakisugi","nuri","yakumono","caulk","caulkM","roofFin","roofYaku","nokiten","toi","tatedoi","toiKaitai","umS","umM","umL","umWork","bTop","bFrp","bTearF","bDrain","deckHard","deckJinko","deckHinoki","deckRail","deckStep","fenceHinoki","fenceAlu","kisoBase","kisoRise","domaCon","domaFin","namakon","kuuzumi","ashiba","precut","toriai","precutUnpan","gWood","gBoard","gPla","gGareki","gCon","gToki","gomiZan","bisou","hcFloor","hcKitchen","hcBath","hcToilet","hcSenmen","hcAircon","hcWindow","hAlu","hAluWork","pGenkan"]);
 ["jibanSurvey", "jibanKairyo", "kakuninShinsei", "kakuninShinsei1", "kashiHoken", "jousouSet", "jichinsai", "ltCeilFix", "hikomi", "denkiHik478", "chouki478", "tq3_478", "gaikoDoma", "gaikoFence", "gaikoMon", "gaikoCar", "v24First", "v24Third"].forEach(k => EQ_KEYS.add(k));
-function isEq(r){ const f = r.fix || {}; if (r.gyo1000) return true; return f.kind === "sash" || f.kind === "teika379" || EQ_KEYS.has(f.key); }   /* CAD-850：カタログ・定価から選んだ機器も「設備機器・外注」の利益率（前は大工・材料の利益率になっていた。翔伍OK 12/1） */
+function isEq(r){ const f = r.fix || {}; if (r.gyo1000) return true; return f.kind === "sash" || f.kind === "teika379" || f.kind === "wcat1212" || EQ_KEYS.has(f.key); }   /* CAD-850：カタログ・定価から選んだ機器も「設備機器・外注」の利益率（前は大工・材料の利益率になっていた。翔伍OK 12/1） */
 /* CAD-718（Fable）：1階と2階の外形が同じか。形（辺の向き・長さ・始点）だけでくらべる。
    前は JSON の文字どうしでくらべていたので、辺の控え（b0＝なぞった寸法の土台・auto の印。solve が後から書く）の有り無しだけで「ちがう」になり、
    階を足した直後（1階の保管にはまだ b0 が無い）は総2階の計算にならなかった。形は pts() と同じく po・d・v だけで決まる */
@@ -47,13 +47,16 @@ function sameOutline2F(a, b){
 // 「外周が同じを2階建て」の計算で、③階の図面の中身（窓・ドア・設備・間仕切りなど）も足して数える
 function mergeUpperFloor(b){
   if (!b) return; const cl = v => JSON.parse(JSON.stringify(v));
+  /* CAD-1212：2階の間仕切りに付けた物（スイッチ・コンセント・紙巻器・手すり・壁掛けテレビなど）も足す。前は壁の番号が1階の間仕切りとぶつかるので外壁の物だけを足していて、間仕切りの物は見積から抜けていた。
+     番号は、足した後の並び（1階の間仕切りの後ろ）に付け替える */
+  const n1212 = (S.parts2D || []).length, mp1212 = {}; { let k = 0; (b.parts2D || []).forEach((q, j) => { if (pState(q) !== "remove") mp1212[100 + j] = 100 + n1212 + k++; }); }
   S.sashes = (S.sashes || []).concat((b.sashes || []).map(s => Object.assign(cl(s), {fl: 2, host: null, drawn: false})));
   S.parts2D = (S.parts2D || []).concat(cl((b.parts2D || []).filter(q => pState(q) !== "remove")).map(q => Object.assign(q, {fl2: 1})));   /* CAD-1009：2階の間仕切りの印（壁のボードを階ごとに分けるため） */
   S.zones = (S.zones || []).concat(cl((b.zones || []).filter(z => z.k === "ub" || z.k === "toilet")));
   S.extras = (S.extras || []).concat(cl(b.extras || []));
   S.tenken = (S.tenken || []).concat(cl(b.tenken || []));
   S.lights = (S.lights || []).concat(cl(b.lights || []));
-  S.fx = (S.fx || []).concat(cl((b.fx || []).filter(f => f.w < 100)));
+  S.fx = (S.fx || []).concat(cl((b.fx || []).filter(f => f.w < 100 || mp1212[f.w]).map(f => f.w < 100 ? f : Object.assign({}, f, {w: mp1212[f.w]}))));
   S.tare = (S.tare || []).concat(cl(b.tare || []));
 }
 function calc(){

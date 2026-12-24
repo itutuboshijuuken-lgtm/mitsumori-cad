@@ -19,3 +19,6 @@
 - アプリの中身は src/ の部材を直す。index.html を直接直さない（README.md）。
 - 公開のたびに version.json と src/parts/515_upd855.js の番号をそろえる。
 - 見回りの口は src/mimawari.js（window.MIMAWARI）。アプリの関数名を変えた時は、ここも直す。
+- カタログ・絵の読み先は `window.CAT705_BASE`（catalog/）・`window.DATA1212`（data/）を使う。置き場（raw.githubusercontent.com）の住所を直に書かない（置き場を非公開にすると読めなくなる）。
+- メーカーの名前（記号 → 画面に出す名前）は `window.MKJ1212`（src/parts/248_s248.js）の1か所。翔伍は英語が読めないので、英字のまま出さない。
+- 2階建ての新築の見積（`__pure765` の間）は、2階を1階にまとめて数えている。部屋の広さ・部屋の名前を使う時は `withFloor416(1／2, …)` で階ごとに数える。

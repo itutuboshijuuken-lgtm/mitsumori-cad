@@ -64,7 +64,7 @@ function posts(ts){ var L = PST && PST[ts]; return L && L.length ? L : (POST0[ts
 function rngOf(r){ var a = +r.hMin, b = +r.hMax; if (a > 0 && b >= a) return [a, b]; var m = String(r.spec || "").match(/(\d+(?:\.\d+)?)\s*[〜~～]\s*(\d+(?:\.\d+)?)/); return m && +m[2] > +m[1] ? [+m[1], +m[2]] : null; }
 function loadPosts(){
   if (CATB) return; CATB = true;
-  var base = window.CAT705_BASE || "https://raw.githubusercontent.com/itutuboshijuuken-lgtm/mitsumori-cad/data/data/catalog/";
+  var base = window.CAT705_BASE || "data/catalog/";
   var get = function(u){ return fetch(u, {cache: "no-cache"}).then(function(r){ if (!r.ok) throw new Error(r.status); return r.json(); }); };
   get(base + "index.json").then(function(I){
     var E = (Array.isArray(I) ? I : []).filter(function(e){ return e && e.file && /置き床|鋼製束|プラ束|床束/.test(String(e.group || "")); });

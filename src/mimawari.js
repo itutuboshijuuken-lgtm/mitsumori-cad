@@ -173,7 +173,7 @@
     /* 後から読むカタログ（造作材など）が読めたか。読めない時（電波なし）は見回りが時間で切る */
     /* CAD-1208：加工図（kakou.js・kaidan.js。開いて少し後で読む）も待つ。届く前に図面集を数えて「K-01 が消えた」と空振りした（12/23 朝の止める級）。まだなら読み直しを頼む */
     ready0: function(){ var z = q(function(){ return !window.ZOU935 || ZOU935.ready; }, true), kk = q(function(){ return !window.__kakou1016 || (!!window.KAKOU && !!window.KAIDAN); }, true);
-      if (!kk) q(function(){ window.__kakou1016(); return 1; }, 0); return z && kk; },
+      if (!kk) q(function(){ window.__kakou1016(); return 1; }, 0); return z && kk && !q(function(){ return WCAT828.hoseiMachi(); }, false); },
     mitsumori: mitsumori,
     chui: chui,
     kami: kami, kamiClose: kamiClose,

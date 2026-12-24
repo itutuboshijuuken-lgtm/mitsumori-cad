@@ -324,7 +324,7 @@ function custApply(d, sh){
 const STORE_MAP1079 = { "gb95-36": ["石膏ボード", 9.5, 910, 1820], "gb125-36": ["石膏ボード", 12.5, 910, 1820], "gb95-38": ["石膏ボード", 9.5, 910, 2420], "gb125-38": ["石膏ボード", 12.5, 910, 2420],
   "kc5-36": ["ケイカル板", 5, 910, 1820], "kc6-36": ["ケイカル板", 6, 910, 1820], "kg9": ["構造用合板", 9, 910, 1820], "sh9": ["構造用合板", 9, 910, 1820], "kg12": ["構造用合板", 12, 910, 1820], "sh12": ["構造用合板", 12, 910, 1820], "kg24": ["構造用合板", 24, 910, 1820] };
 let store1079 = null, storeBusy1079 = false, storeErr1079 = "";
-function storeBase1079(){ let b = ""; try { b = window.CAT705 && CAT705.base ? CAT705.base() : ""; } catch(e){} return String(b || "https://raw.githubusercontent.com/itutuboshijuuken-lgtm/mitsumori-cad/data/data/catalog/").replace(/catalog\/?$/, "store/"); }
+function storeBase1079(){ let b = ""; try { b = window.CAT705 && CAT705.base ? CAT705.base() : ""; } catch(e){} return String(b || window.CAT705_BASE || "data/catalog/").replace(/catalog\/?$/, "store/"); }
 function storeSet1079(){ PR.store1079 = Object.assign({ min: 10, n: 25 }, PR.store1079 || {}); return PR.store1079; }
 function carry1079(){ const s = storeSet1079(), day = +(PR.work && PR.work.ninku) || 25000; return Math.round(day / 8 * (s.min * 2 / 60) / Math.max(1, s.n)); }
 function specOf1079(r){ if (r && r.app && r.app.cat) return [r.app.cat, +r.app.t || 0, +r.app.w || 0, +r.app.len || 0]; return STORE_MAP1079[r && r.id] || null; }
@@ -348,6 +348,16 @@ function storeRows1079(){
   });
   return out;
 }
+let storeQ1212 = "";
+function storeList1212(){   /* CAD-1212：店の値段の一覧（入れた言葉が全部入っている物。安い順） */
+  const L = $("st1212L"); if (!L) return;
+  const nz = t => String(t || "").normalize("NFKC").toLowerCase(), W = nz(storeQ1212).split(/\s+/).filter(Boolean);
+  if (!W.length){ L.innerHTML = `<p class="hint" style="margin:2px 0">名前を入れると、4つの店の値段が安い順に出ます（ビス・木材・ボード・障子紙・襖紙・網戸のネットなど）</p>`; return; }
+  const R = []; (store1079 || []).forEach(c => c.rows.forEach(r => { const p = +(r && r.price); if (!(p > 0)) return; const t = nz(r.name + " " + ((r.app && r.app.cat) || "") + " " + c.name); if (W.every(w => t.includes(w))) R.push({r: r, c: c, p: p}); }));
+  R.sort((a, b) => a.p - b.p);
+  L.innerHTML = R.length ? `<p class="hint" style="margin:2px 0">${R.length}品${R.length > 40 ? "（安い順に40品まで。言葉を足すと絞れます）" : ""}</p>` + R.slice(0, 40).map(x => `<div style="border-top:1px solid var(--line,#E3E8EE);padding:8px 0;display:flex;gap:10px;align-items:baseline"><div style="flex:1">${esc(x.r.name)}<br><span class="hint" style="font-size:12px">${esc(x.c.name)}・${esc(x.r.checked || x.c.checked || "")} 調べ${/^https:/.test(x.r.url || "") ? `・<a href="${esc(x.r.url)}" target="_blank" rel="noopener">店のページ ›</a>` : ""}</span></div><div style="text-align:right;white-space:nowrap"><b>${fmt(x.p)}円</b><br><span class="hint" style="font-size:12px">税込 ${fmt(x.r.priceTax || Math.round(x.p * 1.1))}円</span></div></div>`).join("")
+    : `<p class="hint" style="margin:2px 0">見つかりません。短い言葉で探してみてください</p>`;
+}
 function drawStore1079(){
   const pl = $("priceList"); if (!pl) return;
   const bx = document.createElement("div"); bx.id = "store1079";   /* 立米単価の箱（m3box873）とは別の印にする（CAD-1005 がその箱を探すため） */
@@ -366,8 +376,13 @@ function drawStore1079(){
         ${r.list.length > 1 ? `<div class="hint" style="font-size:12px">ほか：${r.list.slice(1).map(o => esc(o.chain) + " " + fmt(o.p)).join("・")}</div>` : ""}
         ${cheap ? `<button class="btn pri" data-sw1079="${r.i}" type="button" style="margin-top:4px">${esc(b.chain)}に切り替える</button>` : ""}</div>`; }).join("")
       : `<p class="hint">単価表の板に、くらべられる店の値段がまだありません。</p>`;
+    /* CAD-1212：集めた店の値段を全部見る（ビス・木材・障子紙・襖紙・網戸のネットなど。板とくらべる物だけでなく、現場で「いくらだっけ」を探せる様に） */
+    const nAll = store1079.reduce((a, c) => a + c.rows.length, 0);
+    h += `<div style="border-top:1px solid var(--line,#E3E8EE);margin-top:10px;padding-top:10px"><div style="font-weight:700">店の値段を探す（${nAll}品）</div>
+      <input type="search" id="st1212q" value="${esc(storeQ1212)}" placeholder="例：障子紙、網戸、ビス、合板" autocomplete="off" style="width:100%;box-sizing:border-box;min-height:46px;font-size:16px;padding:8px 12px;margin:6px 0;border:1px solid var(--line,#CBD3DC);border-radius:10px"><div id="st1212L"></div></div>`;
   }
   bx.innerHTML = h;
+  if ($("st1212q")){ $("st1212q").oninput = () => { storeQ1212 = $("st1212q").value; storeList1212(); }; storeList1212(); }
   const re = () => drawPrice();
   if ($("st1079go")) $("st1079go").onclick = () => { if (storeBusy1079) return; storeBusy1079 = true; storeErr1079 = ""; re(); loadStore1079().catch(() => { storeErr1079 = "店の値段を読めませんでした。電波のある所でもう一度押してください"; }).then(() => { storeBusy1079 = false; re(); }); };
   $("st1079min").onclick = () => openPad({ title: "店まで片道の時間", sub: "現場（または家）から店までの片道", unit: "分", value: s.min, done: v => { if (v != null && v > 0){ PR.store1079.min = Math.round(v); saveP(); } re(); } });

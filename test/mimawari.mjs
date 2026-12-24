@@ -22,6 +22,7 @@ import * as A5 from "./ami/05_kata.mjs";
 import * as A6 from "./ami/06_gamen.mjs";
 import * as A7 from "./ami/07_e.mjs";
 import * as A8 from "./ami/08_daiku.mjs";
+import * as A9 from "./ami/09_nedan.mjs";
 import { dataDir } from "./lib/kiso.mjs";
 
 const argv = process.argv.slice(2);
@@ -104,10 +105,12 @@ async function hitoie(it) {
     const L = await A3.atsume(h, { kuwashiku: AMI_ON.has("kami") });
     const R4 = AMI_ON.has("rittai") && !/^kara/.test(it.key) ? await A4.atsume(h) : null;
     const OF = DK ? await A8.oufuku(h).catch(() => null) : null;   /* 階を切り替えて戻す（家を変えるので、集め終わってから） */
+    const ND = /^kara/.test(it.key) ? null : await A9.atsume(h, it.key === "kakunin").catch(e => ({ ugokuErr: String(e.message).slice(0, 100) }));   /* 網2(c)：壁・天井・床の商品の値段（CAD-1212） */
     h.phase = "おわり";
     A1.ie(h, it, K, sotoOk);
     A2.kimari(a, it, K);
     A2b.mikata(a, mono, it, K);
+    A9.mikata(ND, a, it, K);
     if (DK) A8.mikata(DK, Object.assign({}, a, { kami: A3.listOf(L) }), it, K);   /* kami＝図面集の一覧（D20：紙の小屋伏図＝立体・見積） */
     if (OF) A8.oufukuMikata(OF, it, K, a);
     A3.mikata(L, it, K, { ci: CI, prev: PM.kasanari && PM.kasanari[it.key] });

@@ -716,7 +716,8 @@ function fxRows(work, sheet){
   if (sumLen("rod")) work("fxRod", "カーテンレール", sumLen("rod"), "m");
   if (cnt("alarm")) work("fxAlarm", "住宅用火災警報器", cnt("alarm"), "か所");
   if (cnt("hanger")) work("fxHanger", "室内物干し", cnt("hanger"), "か所");
-  const g = fxProj(), byP = {}; F.filter(f => f.k === "accent" && f.pat !== "cat").forEach(f => { const p = f.pat || "gray", w = fxWall(g, f.w); byP[p] = (byP[p] || 0) + accLen829(w, f) * w.H / 1e6; });   /* CAD-829：部屋の印がある物は、その部屋に面した長さだけ */
+  const byP = {}, acc1212 = () => { const g = fxProj(); (S.fx || []).filter(f => f.k === "accent" && f.pat !== "cat").forEach(f => { const p = f.pat || "gray", w = fxWall(g, f.w); byP[p] = (byP[p] || 0) + accLen829(w, f) * w.H / 1e6; }); };   /* CAD-829：部屋の印がある物は、その部屋に面した長さだけ */
+  if (window.__pure765 && __pure765.a && __pure765.b) [1, 2].forEach(n => withFloor416(n, acc1212)); else acc1212();   /* CAD-1212：2階を1階にまとめて数えている間は、階ごとの本当の部屋で（柄物 22.3㎡ が 6.4㎡ になっていた） */
   Object.keys(byP).forEach(p => work("fxAcc_" + p, `アクセントクロス（${ACC[p][0]}）差額`, byP[p], "㎡"));
   /* --- 後段1（旧 blk02内IIFE）：枕棚・中段棚の棚板・棚受け桟。本体と同じブロックの物を使うため直接取り込み --- */
   (S.tenken || []).filter(isShelf).forEach(o => {
