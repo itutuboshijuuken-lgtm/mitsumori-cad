@@ -74,6 +74,14 @@ function framePos(){
       const all = [a, ...got, b].sort((p, q) => p - q);
       for (let i = 0; i + 1 < all.length; i++){ const gap = all[i + 1] - all[i]; if (gap > 1820.5){ const n = Math.ceil(gap / 1820 - 1e-9); for (let k = 1; k < n; k++){ const t = all[i] + gap * k / n; if (!inOp(r, t)) got.push(t); } } }
       got.forEach(t => ts.add(t)); };
+    /* CAD-1217：斜めの外壁の窓・ドアの両脇の柱。描いた向き（壁の始まりの角）に頼らない決め方にする。
+       前は「壁の始まりから455ごと」で、同じ家でも描く向き・鏡で柱の位置が25mmほど変わり、窓の横の埋め材の数まで変わった（見回りの「向きを変えても同じ」の台本の家が見つけた）。
+       ① 開口の外側 455 以内に、通り芯が当たる所・角・取り合いがあれば、そこの柱が窓の柱を兼ねる（CAD-988 と同じ考え。梁の端が乗る柱を残す）
+       ② 無ければ、サッシのすぐ脇（サッシの端から 60＝柱の面 52.5＋すき間 7.5） */
+    const winPost1217 = (r, o, base) => {
+      const lo = Math.max(0, o[0] - 60), hi = Math.min(r.L, o[1] + 60), C = grid1211(r).map(g => g.t).concat(base).filter(t => t < 0.5 || t > r.L - 0.5 || !inOp(r, t));
+      const near = (edge, dir) => { let best = null; C.forEach(t => { const d = dir < 0 ? edge - t : t - edge; if (d >= -0.5 && d < M2 - 0.5 && (best === null || d < best[1])) best = [t, d]; }); return best ? best[0] : edge; };
+      return [near(lo, -1), near(hi, 1)]; };
     /* CAD-985（翔伍 12/08「なんで1820以上とばしてあるん？サッシ1820の内内でピッタリはいるやろ」・11/21「柱が窓に合わせて動く」）：
        窓の両脇の柱は、サッシ＋両側の柱の面とすき間（52.5＋7.5）が納まる、いちばん狭い柱の間（455の倍数）にする。
        455の割り付けでその間に納まる時はそのまま。窓が割り付けからずれていて広くなる時だけ、半端（227.5）の位置に立てて狭い方に納める（窓の真ん中に近い方）。
@@ -114,10 +122,11 @@ function framePos(){
       // CAD-199: 新設間仕切りのドア・建具なし開口・クローゼット開口の両脇は柱ではなく間柱にする（本人の決定）。基礎柱から105mm以内は従来通り柱が兼ねる
       r.ops.forEach((o, oi) => { const dc = r.opsD[oi] ? r.opsD[oi].cat : ""; const jambOp = r.kind === "p" && r.isNew && (dc === "室内ドア" || dc === "開口" || dc === "クローゼット"); const BY985 = (/窓|掃|FIX/.test(dc) && !/玄関|勝手口|ドア/.test(dc) && !(r.opsD[oi] && r.opsD[oi].g987) && !S.__no987) ? bay985(r, o) : null;
         /* CAD-987：柱を227.5にずらした窓を控える（筋交いが取れなくなった時に、どの窓か・455に戻すとどうなるかを出すため） */
+        const WP1217 = dg1211(r) ? winPost1217(r, o, base) : null;   /* CAD-1217：斜めの外壁 */
         if (BY985){ const gA987 = snapT454(r, o[0], -1), gB987 = snapT454(r, o[1], 1); if (gA987 !== null && gB987 !== null && (Math.abs(BY985[0] - gA987) > 1 || Math.abs(BY985[1] - gB987) > 1)) (Z.sh987 = Z.sh987 || []).push({si: r.opsD[oi] ? r.opsD[oi].si : -1, kind: r.kind, hx: Math.abs(r.ux) > 0.99, bay: [BY985[0], BY985[1]], grid: [gA987, gB987], pa: [r.ax + r.ux * BY985[0], r.ay + r.uy * BY985[0]], pb: [r.ax + r.ux * BY985[1], r.ay + r.uy * BY985[1]]}); } [o[0], o[1]].forEach((f, side) => { if (base.some(t => Math.abs(t - f) <= 105)) return; if (jambOp){ r.jambs.push(f); return; }
         /* CAD-454（Opus）：窓・ドアの脇の柱は、455の割り付け（外形の角から）の上に立てる。開口の外側の一番近い割り付けへ（サッシは柱の間に納め、すき間は窓まぐさ・窓台・間柱で受ける）。
            割り付けから外れた所に柱を立てると、455より狭い柱の間ができて筋交いが入らず、構造図としても不自然になる */
-        const gT = BY985 ? BY985[side] : snapT454(r, f, side ? 1 : -1);
+        const gT = WP1217 ? WP1217[side] : BY985 ? BY985[side] : snapT454(r, f, side ? 1 : -1);
         if (BY985 && gT !== null && base.some(t => side ? (t >= gT - 0.5 && t - gT < M2 - 0.5) : (t <= gT + 0.5 && gT - t < M2 - 0.5))) return;   /* CAD-988：窓の柱の外側455以内に取り合いの柱がある時は、その柱が窓の柱を兼ねる（455より狭い柱の間を作らない） */
         if (gT !== null && !base.some(t => Math.abs(t - gT) <= 105) && !inOp(r, gT)) ts.add(gT); else if (gT === null) ts.add(f);
         const win487 = /窓|掃|FIX/.test(dc) && !/玄関|勝手口|ドア/.test(dc);
@@ -1853,7 +1862,7 @@ if (cut198 > 0){ const fo198 = Math.min(clOld, cut198); clOld -= fo198; clNew = 
         if (KJ905 && KJ905.nB > 0) work("kisoJinB", "基礎 人通口の補強（地中梁）", KJ905.nB, "か所", `${KJ905.nB}か所 × ${fmt(workP("kisoJinB").p)}円（耐力壁・重さを受ける柱の通りを切る所。下を掘り下げて梁を続ける：主筋 上下各2-D13・あばら筋 D10@150）`);
         if (KJ905 && KJ905.nA > 0) work("kisoJinA", "基礎 人通口の補強（補強筋）", KJ905.nA, "か所", `${KJ905.nA}か所 × ${fmt(workP("kisoJinA").p)}円（横筋 2-D13・両わきの縦筋 D13・斜め D10）`); }
       { const KQ901 = (() => { try { return (S.kisoType !== "nuno" && window.KOZO && KOZO.kisoQty) ? KOZO.kisoQty(area) : null; } catch(e){ return null; } })();   /* CAD-901（Fable）：底盤の鉄筋・厚みが、標準（t150・D13@200）より多い分。ますが広いと鉄筋が増えるのに、金額が同じだった */
-        if (KQ901){ const wb901 = workP("kisoBarKg"), wc901 = workP("kisoConM3"), c901 = KQ901.dKg * wb901.p + KQ901.dM3 * wc901.p; if (c901 > 0) rows.push({name: "基礎 底盤の鉄筋・厚みの増し", spec: `底盤 ${KQ901.slab}（${KQ901.row}）。標準の t150・D13@200 より多い分：鉄筋 ${fmt(KQ901.dKg)}kg × ${fmt(wb901.p)}円${KQ901.dM3 ? ` ＋ コンクリート ${fmt(KQ901.dM3, 1)}㎥ × ${fmt(wc901.p)}円` : ""}`, qty: "", cost: c901, avg: wb901.avg || wc901.avg, fix: {kind: "work", key: "kisoBarKg"}}); } }
+        if (KQ901){ const wb901 = workP("kisoBarKg"), wc901 = workP("kisoConM3"), c901 = KQ901.dKg * wb901.p + KQ901.dM3 * wc901.p; if (c901 > 0) rows.push({name: "基礎 底盤の鉄筋・厚みの増し", spec: `底盤 ${String(KQ901.slab).replace(/(^|[^A-Za-z])t(\d+)/g, "$1厚$2")}（${KQ901.row}）。標準の 厚150・D13@200 より多い分：鉄筋 ${fmt(KQ901.dKg)}kg × ${fmt(wb901.p)}円${KQ901.dM3 ? ` ＋ コンクリート ${fmt(KQ901.dM3, 1)}㎥ × ${fmt(wc901.p)}円` : ""}`, qty: "", cost: c901, avg: wb901.avg || wc901.avg, fix: {kind: "work", key: "kisoBarKg"}}); } }
       { const mo410 = Math.max(1, Math.ceil(area * (two ? 2 : 1) / 3.3058 / 12));   /* CAD-410：仮設トイレの月数＝延床12坪で1か月の目安（新築・増築だけ） */
       work("kasetsuToilet", `仮設トイレ（${mo410}か月）`, mo410, "月"); work("kasetsuToiletSet", "仮設トイレ 設置・撤去", 1, "回"); }
     { const w3 = workP("kisoPump"); rows.push({name: "基礎 生コン・ポンプ最低料金", spec: `少量の割増 ${fmt(w3.p)}円`, qty: "1式", cost: w3.p, avg: w3.avg, fix: {kind: "work", key: "kisoPump"}}); }   /* CAD-248：生コン・ポンプの最低料金（新設） */

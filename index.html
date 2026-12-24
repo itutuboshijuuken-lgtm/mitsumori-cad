@@ -8762,6 +8762,14 @@ function framePos(){
       const all = [a, ...got, b].sort((p, q) => p - q);
       for (let i = 0; i + 1 < all.length; i++){ const gap = all[i + 1] - all[i]; if (gap > 1820.5){ const n = Math.ceil(gap / 1820 - 1e-9); for (let k = 1; k < n; k++){ const t = all[i] + gap * k / n; if (!inOp(r, t)) got.push(t); } } }
       got.forEach(t => ts.add(t)); };
+    /* CAD-1217：斜めの外壁の窓・ドアの両脇の柱。描いた向き（壁の始まりの角）に頼らない決め方にする。
+       前は「壁の始まりから455ごと」で、同じ家でも描く向き・鏡で柱の位置が25mmほど変わり、窓の横の埋め材の数まで変わった（見回りの「向きを変えても同じ」の台本の家が見つけた）。
+       ① 開口の外側 455 以内に、通り芯が当たる所・角・取り合いがあれば、そこの柱が窓の柱を兼ねる（CAD-988 と同じ考え。梁の端が乗る柱を残す）
+       ② 無ければ、サッシのすぐ脇（サッシの端から 60＝柱の面 52.5＋すき間 7.5） */
+    const winPost1217 = (r, o, base) => {
+      const lo = Math.max(0, o[0] - 60), hi = Math.min(r.L, o[1] + 60), C = grid1211(r).map(g => g.t).concat(base).filter(t => t < 0.5 || t > r.L - 0.5 || !inOp(r, t));
+      const near = (edge, dir) => { let best = null; C.forEach(t => { const d = dir < 0 ? edge - t : t - edge; if (d >= -0.5 && d < M2 - 0.5 && (best === null || d < best[1])) best = [t, d]; }); return best ? best[0] : edge; };
+      return [near(lo, -1), near(hi, 1)]; };
     /* CAD-985（翔伍 12/08「なんで1820以上とばしてあるん？サッシ1820の内内でピッタリはいるやろ」・11/21「柱が窓に合わせて動く」）：
        窓の両脇の柱は、サッシ＋両側の柱の面とすき間（52.5＋7.5）が納まる、いちばん狭い柱の間（455の倍数）にする。
        455の割り付けでその間に納まる時はそのまま。窓が割り付けからずれていて広くなる時だけ、半端（227.5）の位置に立てて狭い方に納める（窓の真ん中に近い方）。
@@ -8802,10 +8810,11 @@ function framePos(){
       // CAD-199: 新設間仕切りのドア・建具なし開口・クローゼット開口の両脇は柱ではなく間柱にする（本人の決定）。基礎柱から105mm以内は従来通り柱が兼ねる
       r.ops.forEach((o, oi) => { const dc = r.opsD[oi] ? r.opsD[oi].cat : ""; const jambOp = r.kind === "p" && r.isNew && (dc === "室内ドア" || dc === "開口" || dc === "クローゼット"); const BY985 = (/窓|掃|FIX/.test(dc) && !/玄関|勝手口|ドア/.test(dc) && !(r.opsD[oi] && r.opsD[oi].g987) && !S.__no987) ? bay985(r, o) : null;
         /* CAD-987：柱を227.5にずらした窓を控える（筋交いが取れなくなった時に、どの窓か・455に戻すとどうなるかを出すため） */
+        const WP1217 = dg1211(r) ? winPost1217(r, o, base) : null;   /* CAD-1217：斜めの外壁 */
         if (BY985){ const gA987 = snapT454(r, o[0], -1), gB987 = snapT454(r, o[1], 1); if (gA987 !== null && gB987 !== null && (Math.abs(BY985[0] - gA987) > 1 || Math.abs(BY985[1] - gB987) > 1)) (Z.sh987 = Z.sh987 || []).push({si: r.opsD[oi] ? r.opsD[oi].si : -1, kind: r.kind, hx: Math.abs(r.ux) > 0.99, bay: [BY985[0], BY985[1]], grid: [gA987, gB987], pa: [r.ax + r.ux * BY985[0], r.ay + r.uy * BY985[0]], pb: [r.ax + r.ux * BY985[1], r.ay + r.uy * BY985[1]]}); } [o[0], o[1]].forEach((f, side) => { if (base.some(t => Math.abs(t - f) <= 105)) return; if (jambOp){ r.jambs.push(f); return; }
         /* CAD-454（Opus）：窓・ドアの脇の柱は、455の割り付け（外形の角から）の上に立てる。開口の外側の一番近い割り付けへ（サッシは柱の間に納め、すき間は窓まぐさ・窓台・間柱で受ける）。
            割り付けから外れた所に柱を立てると、455より狭い柱の間ができて筋交いが入らず、構造図としても不自然になる */
-        const gT = BY985 ? BY985[side] : snapT454(r, f, side ? 1 : -1);
+        const gT = WP1217 ? WP1217[side] : BY985 ? BY985[side] : snapT454(r, f, side ? 1 : -1);
         if (BY985 && gT !== null && base.some(t => side ? (t >= gT - 0.5 && t - gT < M2 - 0.5) : (t <= gT + 0.5 && gT - t < M2 - 0.5))) return;   /* CAD-988：窓の柱の外側455以内に取り合いの柱がある時は、その柱が窓の柱を兼ねる（455より狭い柱の間を作らない） */
         if (gT !== null && !base.some(t => Math.abs(t - gT) <= 105) && !inOp(r, gT)) ts.add(gT); else if (gT === null) ts.add(f);
         const win487 = /窓|掃|FIX/.test(dc) && !/玄関|勝手口|ドア/.test(dc);
@@ -10541,7 +10550,7 @@ if (cut198 > 0){ const fo198 = Math.min(clOld, cut198); clOld -= fo198; clNew = 
         if (KJ905 && KJ905.nB > 0) work("kisoJinB", "基礎 人通口の補強（地中梁）", KJ905.nB, "か所", `${KJ905.nB}か所 × ${fmt(workP("kisoJinB").p)}円（耐力壁・重さを受ける柱の通りを切る所。下を掘り下げて梁を続ける：主筋 上下各2-D13・あばら筋 D10@150）`);
         if (KJ905 && KJ905.nA > 0) work("kisoJinA", "基礎 人通口の補強（補強筋）", KJ905.nA, "か所", `${KJ905.nA}か所 × ${fmt(workP("kisoJinA").p)}円（横筋 2-D13・両わきの縦筋 D13・斜め D10）`); }
       { const KQ901 = (() => { try { return (S.kisoType !== "nuno" && window.KOZO && KOZO.kisoQty) ? KOZO.kisoQty(area) : null; } catch(e){ return null; } })();   /* CAD-901（Fable）：底盤の鉄筋・厚みが、標準（t150・D13@200）より多い分。ますが広いと鉄筋が増えるのに、金額が同じだった */
-        if (KQ901){ const wb901 = workP("kisoBarKg"), wc901 = workP("kisoConM3"), c901 = KQ901.dKg * wb901.p + KQ901.dM3 * wc901.p; if (c901 > 0) rows.push({name: "基礎 底盤の鉄筋・厚みの増し", spec: `底盤 ${KQ901.slab}（${KQ901.row}）。標準の t150・D13@200 より多い分：鉄筋 ${fmt(KQ901.dKg)}kg × ${fmt(wb901.p)}円${KQ901.dM3 ? ` ＋ コンクリート ${fmt(KQ901.dM3, 1)}㎥ × ${fmt(wc901.p)}円` : ""}`, qty: "", cost: c901, avg: wb901.avg || wc901.avg, fix: {kind: "work", key: "kisoBarKg"}}); } }
+        if (KQ901){ const wb901 = workP("kisoBarKg"), wc901 = workP("kisoConM3"), c901 = KQ901.dKg * wb901.p + KQ901.dM3 * wc901.p; if (c901 > 0) rows.push({name: "基礎 底盤の鉄筋・厚みの増し", spec: `底盤 ${String(KQ901.slab).replace(/(^|[^A-Za-z])t(\d+)/g, "$1厚$2")}（${KQ901.row}）。標準の 厚150・D13@200 より多い分：鉄筋 ${fmt(KQ901.dKg)}kg × ${fmt(wb901.p)}円${KQ901.dM3 ? ` ＋ コンクリート ${fmt(KQ901.dM3, 1)}㎥ × ${fmt(wc901.p)}円` : ""}`, qty: "", cost: c901, avg: wb901.avg || wc901.avg, fix: {kind: "work", key: "kisoBarKg"}}); } }
       { const mo410 = Math.max(1, Math.ceil(area * (two ? 2 : 1) / 3.3058 / 12));   /* CAD-410：仮設トイレの月数＝延床12坪で1か月の目安（新築・増築だけ） */
       work("kasetsuToilet", `仮設トイレ（${mo410}か月）`, mo410, "月"); work("kasetsuToiletSet", "仮設トイレ 設置・撤去", 1, "回"); }
     { const w3 = workP("kisoPump"); rows.push({name: "基礎 生コン・ポンプ最低料金", spec: `少量の割増 ${fmt(w3.p)}円`, qty: "1式", cost: w3.p, avg: w3.avg, fix: {kind: "work", key: "kisoPump"}}); }   /* CAD-248：生コン・ポンプの最低料金（新設） */
@@ -35379,7 +35388,10 @@ var e0 = fromLo? rlo + r * rowP: rhi - r * rowP, e1 = fromLo? Math.min(rhi, e0 +
 if (r > 0){ var iv = clipLine413(pl.poly, run === "y"? "y": "x", e0); if (iv) g += line(fr, run === "y"? [iv[0], e0]: [e0, iv[0]], run === "y"? [iv[1], e0]: [e0, iv[1]], "fsNojiJ", "#111", 0.7);}
 var ivm = clipLine413(pl.poly, run === "y"? "y": "x", em); if (!ivm) continue;
 var st = ivm[0] + ((r % 2)? 910: 0);
-for (var a = st; a < ivm[1] - 1; a += 1820){ if (a > ivm[0] + 1){ var y0 = Math.min(e0, e1), y1 = Math.max(e0, e1); g += line(fr, run === "y"? [a, y0]: [y0, a], run === "y"? [a, y1]: [y1, a], "fsNojiJ", "#111", 0.7);} }
+for (var a = st; a < ivm[1] - 1; a += 1820){ if (a > ivm[0] + 1){ var y0 = Math.min(e0, e1), y1 = Math.max(e0, e1);
+/* CAD-1217：継ぎ目の線は、その面の形の中だけ（斜めに切れた面・寄棟の三角の面で、線が面の外へはみ出していた） */
+var ivc1217 = clipLine413(pl.poly, run === "y"? "x": "y", a); if (ivc1217){ y0 = Math.max(y0, ivc1217[0]); y1 = Math.min(y1, ivc1217[1]);} if (y1 - y0 < 1) continue;
+g += line(fr, run === "y"? [a, y0]: [y0, a], run === "y"? [a, y1]: [y1, a], "fsNojiJ", "#111", 0.7);} }
 sheets += Math.ceil((ivm[1] - ivm[0]) / 1820 * 2 - 1e-9) / 2;
 }
 });
@@ -35825,8 +35837,10 @@ if (fsKind === "kiso"){ try { var lr775 = KOZO.kisoLegend(); if (lr775) lgRows39
 if (fsKind === "yuka"){ try { var ly775 = KOZO.yukaLegend(); if (ly775) lgRows393 = ly775;} catch(e){} }
 var tblH393 = (fsKind === "taru" || fsKind === "noji")? 3 * 13.5 + 10: (fsKind === "kana" || fsKind === "kana2")? 12 * 13.5 + 10: (fsKind === "taiku" || fsKind === "taiku2")? 11 * 13.5 + 10: lgRows393.length? (lgRows393.length + 1) * 13.5 + 10: 0;
 var fr = {W: 360, mL: 94, mT: 94, s: 0, H: 0, P: null};
-fr.s = Math.min((fr.W - fr.mL - 42) / b.w, (470 - fr.mT - 38 - tblH393) / b.h);
-fr.H = Math.round(fr.mT + b.h * fr.s + 38 + tblH393);
+/* CAD-1217：垂木伏図・野地板割付図は、屋根が外壁の線より下へ出る分（軒の出・ケラバの出）だけ、凡例を下げる。前は、凡例が屋根の下の端に重なっていた */
+var ovB1217 = (fsKind === "taru" || fsKind === "noji")? Math.max(+S.noki || 0, +S.keraba || 0): 0;
+fr.s = Math.min((fr.W - fr.mL - 42) / b.w, (470 - fr.mT - 38 - tblH393) / (b.h + ovB1217));
+fr.H = Math.round(fr.mT + (b.h + ovB1217) * fr.s + 38 + tblH393);
 try { var kf915 = (fsKind === "kiso" && sheetMode410 && window.KOZO && KOZO.kisoFrame) ? KOZO.kisoFrame(b, tblH393, sheetArea410, !!(lgRows393 && lgRows393.wide906)) : null; if (kf915){ fr.W = kf915.W; fr.s = kf915.s; fr.H = kf915.H; fr.k915 = kf915; } } catch(e){}   /* CAD-915（Fable）：基礎伏図・基礎配筋図は、紙に入る家は 1/50（アンカーの寸法を1本ずつ書く）。凡例は図の右 */
 fr.P = function(q){ return [fr.mL + (q[0] - b.x0) * fr.s, fr.mT + (q[1] - b.y0) * fr.s];};
 var R = roof();
@@ -35880,7 +35894,7 @@ legend = "小屋伏図：桁・小屋梁・母屋・棟木・小屋束" + (hasIn
 + (S.roof === "yose"? "寄棟の母屋は内側の矩形に、隅木は四隅から棟の端へ描いています。": "") + jikaNote1209() + geyaNote;
 }
 if (fsKind === "yuka" || fsKind === "koya") g += chooserSvg410(fr); else chooser410 = null;
-g += fsKind === "taru"? fsLegendSvg393([{sw: "line", nm: "垂木 @" + fmt(+S.taruP || 455), sz: "45×60・" + fsTaruCnt413 + "本"}, {sw: "band", nm: "棟・隅木", sz: "太線"}], fr.mT + b.h * fr.s + 12): fsKind === "noji"? fsLegendSvg393([{sw: "line", nm: "合板の継ぎ目", sz: "3×6・約" + fsNojiCnt413 + "枚"}, {sw: "band", nm: "棟・隅木", sz: "太線"}], fr.mT + b.h * fr.s + 12): (fsKind === "kana" || fsKind === "kana2")? fsKanaTbl411(fr.mT + b.h * fr.s + 12, fsKind === "kana2"? 2: 1): (fsKind === "taiku" || fsKind === "taiku2")? fsTaikuTbl409(fr.mT + b.h * fr.s + 12, fsKind === "taiku2"? 2: 1): (fr.k915 ? "<g class=\"fsLegendAt915\" transform=\"translate(" + fr.k915.lx + " 0)\">" + fsLegendSvg393(lgRows393, fr.k915.ly) + "</g>" : fsLegendSvg393(lgRows393, fr.mT + b.h * fr.s + 12));
+g += fsKind === "taru"? fsLegendSvg393([{sw: "line", nm: "垂木 @" + fmt(+S.taruP || 455), sz: "45×60・" + fsTaruCnt413 + "本"}, {sw: "band", nm: "棟・隅木", sz: "太線"}], fr.mT + (b.h + ovB1217) * fr.s + 12): fsKind === "noji"? fsLegendSvg393([{sw: "line", nm: "合板の継ぎ目", sz: "3×6・約" + fsNojiCnt413 + "枚"}, {sw: "band", nm: "棟・隅木", sz: "太線"}], fr.mT + (b.h + ovB1217) * fr.s + 12): (fsKind === "kana" || fsKind === "kana2")? fsKanaTbl411(fr.mT + b.h * fr.s + 12, fsKind === "kana2"? 2: 1): (fsKind === "taiku" || fsKind === "taiku2")? fsTaikuTbl409(fr.mT + b.h * fr.s + 12, fsKind === "taiku2"? 2: 1): (fr.k915 ? "<g class=\"fsLegendAt915\" transform=\"translate(" + fr.k915.lx + " 0)\">" + fsLegendSvg393(lgRows393, fr.k915.ly) + "</g>" : fsLegendSvg393(lgRows393, fr.mT + b.h * fr.s + 12));
 svg.setAttribute("viewBox", "0 0 " + fr.W + " " + fr.H);
 svg.innerHTML = g;
 sheetFinish409(svg);
@@ -63414,7 +63428,7 @@ window.WHY724 = function(why){
     var K = build(), rows = []; if (!K || !K.ok) return rows; var hs = {}; K.joists.forEach(function(q){ hs[q.h] = 1; }); var jl = Object.keys(hs).map(Number).sort(function(a, b){ return a - b; });
     rows.push({sw: "band", nm: "胴差", sz: "105×150（基本）"}); rows.push({sw: "band", nm: "梁", sz: "105×105（基本）"});
     rows.push({sw: "line", nm: "小梁 @910", sz: jl.length ? "105×" + (jl.length > 1 ? jl[0] + "〜" + jl[jl.length - 1] : jl[0]) : "—"});
-    if (K.ko && K.ko.length) rows.push({sw: "line", nm: "小つなぎ @910（天は梁とそろえる）", sz: String(S.koSec) === "90" ? "90×90" : String(S.koSec) === "45x60" ? "45×60" : "105×105"});   /* CAD-992 */
+    if (K.ko && K.ko.length) rows.push({sw: "line", nm: "小つなぎ @910", sz: String(S.koSec) === "90" ? "90×90" : String(S.koSec) === "45x60" ? "45×60" : "105×105"});   /* CAD-992 */
     rows.push({sw: "sq", nm: "1階の柱", sz: "105×105"}); rows.push({sw: "sqO", nm: "2階の柱（梁の上）", sz: "105×105"});
     if (K.joint.length) rows.push({sw: "hd", nm: "梁受け金物", sz: K.joint.length + "か所"});
     rows.push({sw: "", nm: "梁の材料", sz: K.mat.nm.replace("（", " ").replace("）", "")});
@@ -63423,7 +63437,8 @@ window.WHY724 = function(why){
   function notes(){ var K = build(); if (!K || !K.ok) return [];
     return ((K.light && K.light.length) ? ["梁を受ける1階の柱は、土台＋基礎の上の壁の柱だけ（施行令42条）。ほかの間仕切りの柱は支えに数えていない。"] : []).concat(["梁は壁の位置から組み、乗る重さ（屋根・2階の壁・床）を足して1本ずつ大きさを計算。",
       "見るのは曲げ・せん断・たわみ（変形増大係数2を掛けてスパンの1/300以下。法は1/250）。",
-      "字の無い胴差は105×150・梁は105×105。材料：" + K.matK.nm + (K.mat.nm !== K.matK.nm ? "（胴差）・" + K.mat.nm + "（梁）" : "") + "。基準強度は平12建告1452号。"]); }
+      "字の無い胴差は105×150・梁は105×105。材料：" + K.matK.nm + (K.mat.nm !== K.matK.nm ? "（胴差）・" + K.mat.nm + "（梁）" : "") + "。基準強度は平12建告1452号。"],
+      (K.ko && K.ko.length) ? ["小つなぎ（小梁と直交・910ごと）の天は、梁の天とそろえる。"] : []); }   /* CAD-1217：凡例の名前の列に入り切らず、断面の字に重なっていた（見回りの「字の重なり」の借金 S-14）。説明は注記へ */
   /* 柱の配置（framePos）へ：1階に足す柱。渡された壁の並びが「1階」（1階の壁を全部含む）の時だけ返す */
   function extraFor(runs){
     try { if (RAWING || typeof S === "undefined" || S.mode !== "zo") return []; var K = PROV || (INB ? null : build()); if (!K || !K.ok || !K.add1.length || !K._r1) return [];
@@ -63624,9 +63639,11 @@ window.WHY724 = function(why){
   var NNC = null;
   function naname(){
     try { if (typeof S === "undefined" || S.mode !== "zo") return null; var key = sig(); if (NNC && NNC.key === key) return NNC.val;
-      var w = 0, e = 0, multi = Array.isArray(S.fl) && S.fl.length > 1;
-      [1, 2].forEach(function(fl){ if (fl === 2 && !multi) return; var R = raw(fl); R.runs.forEach(function(r){ if (Math.abs(r.ay - r.by) >= 1 && Math.abs(r.ax - r.bx) >= 1){ if (r.kind === "e") e++; else w++; } }); var P = R.poly; for (var i = 0; i < P.length; i++){ var a = P[i], b = P[(i + 1) % P.length]; if (Math.abs(a[0] - b[0]) > 1 && Math.abs(a[1] - b[1]) > 1 && !R.runs.some(function(r){ return r.kind === "e" && Math.abs(r.ax - a[0]) < 1 && Math.abs(r.ay - a[1]) < 1 && Math.abs(r.bx - b[0]) < 1 && Math.abs(r.by - b[1]) < 1; })) e++; } });
-      var v = (w || e) ? {walls: w, edges: e} : null; NNC = {key: key, val: v}; return v; } catch(e2){ return null; }
+      var w = 0, e = 0, most = false, multi = Array.isArray(S.fl) && S.fl.length > 1;
+      [1, 2].forEach(function(fl){ if (fl === 2 && !multi) return; var R = raw(fl);
+        /* CAD-1217：外周の長さの半分より多くが斜め（家ごと斜めに描いた家など）。通り芯（910の縦横）を家の向きに合わせられないので、計算はあてにならない */
+        (function(){ var P0 = R.poly, la = 0, ld = 0; for (var i0 = 0; i0 < P0.length; i0++){ var a0 = P0[i0], b0 = P0[(i0 + 1) % P0.length], L0 = Math.hypot(b0[0] - a0[0], b0[1] - a0[1]); if (Math.abs(a0[0] - b0[0]) > 1 && Math.abs(a0[1] - b0[1]) > 1) ld += L0; else la += L0; } if (ld > la) most = true; })(); R.runs.forEach(function(r){ if (Math.abs(r.ay - r.by) >= 1 && Math.abs(r.ax - r.bx) >= 1){ if (r.kind === "e") e++; else w++; } }); var P = R.poly; for (var i = 0; i < P.length; i++){ var a = P[i], b = P[(i + 1) % P.length]; if (Math.abs(a[0] - b[0]) > 1 && Math.abs(a[1] - b[1]) > 1 && !R.runs.some(function(r){ return r.kind === "e" && Math.abs(r.ax - a[0]) < 1 && Math.abs(r.ay - a[1]) < 1 && Math.abs(r.bx - b[0]) < 1 && Math.abs(r.by - b[1]) < 1; })) e++; } });
+      var v = (w || e) ? {walls: w, edges: e, most: most} : null; NNC = {key: key, val: v}; return v; } catch(e2){ return null; }
   }
   /* CAD-1211（翔伍 12/24「斜めの家の構造計算」「ぜんぶやって」）：斜めの外壁は、段ごとに計算へ入れていく（NN1211：1＝斜めの壁に合わせて計算済み）。
      注意の字は、できた所・まだの所を書く。斜めの間仕切りがある家は、まだ前の決まりのまま（前の字）。全部できたら、仕口・金物を確かめる注意だけを残す */
@@ -63635,6 +63652,8 @@ window.WHY724 = function(why){
     var v = naname(); if (!v) return null;
     if (v.walls) return {old: true, chk: "斜めの間仕切りがある家は、構造の計算（基礎・土台・大引・梁・柱の位置と本数）が、まだあてになりません：斜めの所は、四角い家の決まりで数えています。構造は設計士に確かめてください",
       zu: "※斜めの間仕切りがある家：構造の位置と本数は、まだあてにならない（四角い家の決まりで計算）。設計士の確認が要る。", name: "斜めの間仕切りの構造", spec: "斜めの間仕切りがある家は、基礎・土台・大引・梁・柱の位置と本数を、四角い家の決まりで数えています", note: "⚠ 構造の計算は、まだあてになりません。設計士の確認が必要です"};
+    if (v.most) return {old: true, chk: "外壁の半分より多くが斜めの家（家ごと斜めに描いた家など）は、構造の計算（基礎・土台・大引・梁・柱の位置と本数）が、あてになりません：通り芯（910の縦横）を、家の向きに合わせられないためです。長い壁を縦・横に合わせて描き直すと、計算できます",
+      zu: "※外壁の多くが斜めの家：構造の位置と本数は、あてにならない（通り芯を家の向きに合わせられない）。設計士の確認が要る。", name: "斜めの家の構造", spec: "外壁の半分より多くが斜めの家は、基礎・土台・大引・梁・柱の位置と本数を、家の向きに合わない通り芯で数えています", note: "⚠ 構造の計算は、あてになりません。長い壁を縦・横に合わせて描き直してください"};
     var ok = [], ng = []; [["kiso", "基礎・土台・大引"], ["yuka2", "2階の床の梁"], ["koya", "小屋組"], ["taiku", "耐力壁"]].forEach(function(q){ (NN1211[q[0]] ? ok : ng).push(q[1]); });
     if (ng.length) return {chk: "斜めの外壁がある家：" + ok.join("・") + "は、斜めの壁に合わせて計算しています。" + ng.join("・") + "は、まだ斜めの壁に合わせていません（四角い家の決まりで数えています）。構造は設計士に確かめてください",
       zu: "※斜めの外壁がある家：" + ng.join("・") + "の位置と本数は、まだあてにならない（四角い家の決まりで計算）。設計士の確認が要る。", name: "斜めの外壁の構造", spec: ok.join("・") + "は斜めの壁に合わせて数えています。" + ng.join("・") + "は、まだ四角い家の決まりです", note: "⚠ " + ng.join("・") + "の計算は、まだあてになりません。設計士の確認が必要です"};
@@ -70091,7 +70110,7 @@ window.AREA816 = { get: function(){
 <script id="upd855">
 /* CAD-855：新しい版へ自動で切り替える。公開のたびに、この番号と version.json の番号をそろえる */
 (function(){
-  var V = "CAD-1216", K = "cadUpd855";
+  var V = "CAD-1217", K = "cadUpd855";
   window.APP_VER = V;
   function num(v){ var m = String(v || "").match(/(\d+)/); return m ? +m[1] : 0; }
   function go(v){ try { if (typeof save === "function") save(); } catch(e){} try { sessionStorage.setItem(K, v); } catch(e){} var c = ""; try { c = new URLSearchParams(location.search).get("cat") || ""; } catch(e){} location.replace(location.pathname + "?v=" + encodeURIComponent(v) + (c ? "&cat=" + encodeURIComponent(c) : "") + location.hash); }

@@ -50,38 +50,70 @@
     try { K = KOZO.build(); two = !!(K && K.ok && K.two); } catch(e){}
     try { if (two){ w1 = K.w1; w2 = K.w2; p1 = K.p1; p2 = K.p2; } else { var r1 = KOZO._raw(1); w1 = KOZO._walls(r1, 1, []); p1 = r1.posts; } } catch(e){ w1 = w1 || []; }
     try { kk = KOZO.koya(); if (kk && !kk.ok) kk = null; } catch(e){}
-    var add = function(nm, sec, ax, c, list, endJ, tsugi, big){
-      list.forEach(function(p){ var L = p.b - p.a, allow = (p.ja ? 150 : 0) + (p.jb ? 150 : 0);
-        R.push({ ban: ban(G, ax, c, p.a) + "〜" + ban(G, ax, c, p.b), nm: nm, sec: sec, L: Math.round(L), st: stock(L, allow, big), A: p.ja ? tsugi : endJ, B: p.jb ? tsugi : endJ, warn: p.noSup }); });
+    /* CAD-1217（翔伍 12/24「斜めの家の構造計算」⑤）：斜めの外壁の土台・胴差・桁。
+       位置の正本は KOZO.kiso の dodaiD（継ぎ目 js＝基礎伏図と同じ）・KOZO.build の linesD（pcs＝2階床伏図と同じ）・いちばん上の階の斜めの外壁（継ぎ目＝TSUGI987.keta＝小屋伏図と同じ）。
+       番付は両端の点（通り芯から外れる端は（ ）に寸法）。斜めの材の端は「斜」＋となりの材とのなす角（内側の角度）。
+       縦横の材が斜めの材に当たる端は、仕口の略字に「斜」を付ける（角度に合わせて刻む）。材の長さには、斜めに切る分を足す */
+    var DG = [[], [], []], Qk = null, topFl = 1, FT = null, polyOf = function(fl){ try { return fl416(fl).p; } catch(e){ try { return pts(); } catch(e2){ return []; } } }, poly1 = polyOf(1), polyT = poly1;
+    var isDg = function(a, b){ return Math.abs(a[0] - b[0]) > 1 && Math.abs(a[1] - b[1]) > 1; };
+    try { if (poly1.some(function(q, i){ return isDg(q, poly1[(i + 1) % poly1.length]); }) || (two && polyOf(2).some(function(q, i, pp){ return isDg(q, pp[(i + 1) % pp.length]); }))){
+      try { Qk = KOZO.kiso(); if (Qk && Qk.ok) (Qk.dodaiD || []).forEach(function(d){ DG[0].push({ A: d.A, B: d.B, L: d.L, ux: d.ux, uy: d.uy, d: d }); }); } catch(e){}
+      if (two) (K.linesD || []).forEach(function(l){ DG[1].push({ A: l.A, B: l.B, L: l.L, ux: l.ux, uy: l.uy, l: l }); });
+      topFl = two ? 2 : 1; polyT = polyOf(topFl);
+      try { FT = (typeof withFloor416 === "function") ? withFloor416(topFl, function(){ return framePos(); }) : framePos();
+        (FT.runs || []).forEach(function(r, ri){ if (r.kind !== "e" || !isDg([r.ax, r.ay], [r.bx, r.by])) return; DG[2].push({ A: [r.ax, r.ay], B: [r.bx, r.by], L: r.L, ux: r.ux, uy: r.uy, r: r, ri: ri }); }); } catch(e){}
+    } } catch(e){}
+    /* 外形の角 p の内側の角度（度）。角でなければ null */
+    var angAt = function(poly, p){ var n = poly.length, ar = 0, i; for (i = 0; i < n; i++){ var p0 = poly[i], p1 = poly[(i + 1) % n]; ar += p0[0] * p1[1] - p1[0] * p0[1]; }
+      for (i = 0; i < n; i++){ var q = poly[i]; if (Math.hypot(q[0] - p[0], q[1] - p[1]) > 3) continue; var a = poly[(i + n - 1) % n], b = poly[(i + 1) % n], u = [a[0] - q[0], a[1] - q[1]], w = [b[0] - q[0], b[1] - q[1]];
+        var c = (u[0] * w[0] + u[1] * w[1]) / ((Math.hypot(u[0], u[1]) || 1) * (Math.hypot(w[0], w[1]) || 1)), deg = Math.acos(Math.max(-1, Math.min(1, c))) * 180 / Math.PI, cr = (q[0] - a[0]) * (b[1] - q[1]) - (q[1] - a[1]) * (b[0] - q[0]);
+        return Math.round(cr * ar < 0 ? 360 - deg : deg); } return null; };
+    var endDg = function(poly, p){ var a = angAt(poly, p); return a == null ? "斜" : "斜" + a + "°"; };
+    /* 縦横の材の端 p（材の向き ax）が、その高さの斜めの材に当たるか。角なら 斜＋角度、途中なら 略字＋斜。sk＝斜めに切る分 */
+    var hitDg = function(lv, poly, p, ax, endJ){ var best = null; DG[lv].forEach(function(s){ var t = (p[0] - s.A[0]) * s.ux + (p[1] - s.A[1]) * s.uy, d = Math.abs((p[0] - s.A[0]) * s.uy - (p[1] - s.A[1]) * s.ux); if (t < -60 || t > s.L + 60 || d > 60) return;
+        var cs = Math.abs(ax === "x" ? s.ux : s.uy), sn = Math.sqrt(Math.max(1e-6, 1 - cs * cs)), sk = Math.min(300, Math.round(52.5 * cs / sn)), cn = t < 60 ? s.A : t > s.L - 60 ? s.B : null;
+        best = { lb: cn ? endDg(poly, cn) : (AB[endJ] || endJ) + "斜", sk: sk }; }); return best; };
+    var add = function(nm, sec, ax, c, list, endJ, tsugi, big, lv, poly){
+      list.forEach(function(p){ var L = p.b - p.a, allow = (p.ja ? 150 : 0) + (p.jb ? 150 : 0), hA = null, hB = null;
+        if (lv != null && DG[lv].length){ if (!p.ja) hA = hitDg(lv, poly, ax === "x" ? [p.a, c] : [c, p.a], ax, endJ); if (!p.jb) hB = hitDg(lv, poly, ax === "x" ? [p.b, c] : [c, p.b], ax, endJ); allow += (hA ? hA.sk : 0) + (hB ? hB.sk : 0); }
+        R.push({ ban: ban(G, ax, c, p.a) + "〜" + ban(G, ax, c, p.b), nm: nm, sec: sec, L: Math.round(L), st: stock(L, allow, big), A: p.ja ? tsugi : hA ? hA.lb : endJ, B: p.jb ? tsugi : hB ? hB.lb : endJ, warn: p.noSup, dg: !!(hA || hB) }); });
     };
+    /* 斜めの材そのもの：cuts＝切る位置（始まりの角からの長さ） */
+    var addDg = function(nm, sec, s, cuts, tsugi, poly){ var at = function(t){ return [s.A[0] + s.ux * t, s.A[1] + s.uy * t]; }, c = [0].concat((cuts || []).filter(function(t){ return t > 1 && t < s.L - 1; }).sort(function(x, y){ return x - y; }), [s.L]);
+      for (var j = 0; j + 1 < c.length; j++){ var a = c[j], b = c[j + 1], ja = j > 0, jb = j + 2 < c.length, pa = at(a), pb = at(b), L = b - a;
+        R.push({ ban: nm2(G, pa[0], pa[1]) + "〜" + nm2(G, pb[0], pb[1]), nm: nm, sec: sec, L: Math.round(L), st: stock(L, (ja ? 150 : 105) + (jb ? 150 : 105)), A: ja ? tsugi : endDg(poly, s.A), B: jb ? tsugi : endDg(poly, s.B), dg: true }); } };
     /* 土台：1階の壁の下ぜんぶ（腰壁・垂れ壁・開放以外） */
-    (w1 || []).forEach(function(w){ if (w.low) return; add("土台", "105×105", w.ax, w.c, cut(w.a, w.b, postsOn(p1, w.ax, w.c), true), J0.dodaiSumi, J0.dodaiTsugi); });
+    (w1 || []).forEach(function(w){ if (w.low) return; add("土台", "105×105", w.ax, w.c, cut(w.a, w.b, postsOn(p1, w.ax, w.c), true), J0.dodaiSumi, J0.dodaiTsugi, false, 0, poly1); });
+    DG[0].forEach(function(s){ addDg("土台", "105×105", s, s.d.js, J0.dodaiTsugi, poly1); });
     /* 2階建て：胴差・2階床梁（受けの上で継ぐ） */
     if (two) (K.lines || []).forEach(function(l){ (l.iv || []).forEach(function(v){
       var sp = (l.spans || []).filter(function(s){ return s.b > v[0] + 1 && s.a < v[1] - 1; }), dosa = sp.some(function(s){ return s.role === "dosa"; }), h = 0, sup = [];
       sp.forEach(function(s){ h = Math.max(h, +s.h || 0); sup.push(s.a, s.b); });
-      add(dosa ? "胴差" : "2階床梁", "105×" + (h || 180), l.ax, l.c, cut(v[0], v[1], sup, false), dosa ? J0.ketaSumi : J0.harikake, J0.ketaTsugi);
+      add(dosa ? "胴差" : "2階床梁", "105×" + (h || 180), l.ax, l.c, cut(v[0], v[1], sup, false), dosa ? J0.ketaSumi : J0.harikake, J0.ketaTsugi, false, 1, poly1);
     }); });
+    DG[1].forEach(function(s){ var hs = 0, cuts = []; (s.l.pcs || []).forEach(function(pc){ hs = Math.max(hs, +pc.h || 0); if (pc.a > 1) cuts.push(pc.a); }); addDg("胴差", "105×" + (hs || 150), s, cuts, J0.ketaTsugi, poly1); });
     /* 桁：いちばん上の階の外壁の上 */
-    (two ? (w2 || []) : (w1 || [])).forEach(function(w){ if (!w.ext) return; add("桁", "105×" + ((typeof S !== "undefined" && +S.keta) || 150), w.ax, w.c, cut(w.a, w.b, postsOn(two ? p2 : p1, w.ax, w.c), false), J0.ketaSumi, J0.ketaTsugi); });
+    (two ? (w2 || []) : (w1 || [])).forEach(function(w){ if (!w.ext) return; add("桁", "105×" + ((typeof S !== "undefined" && +S.keta) || 150), w.ax, w.c, cut(w.a, w.b, postsOn(two ? p2 : p1, w.ax, w.c), false), J0.ketaSumi, J0.ketaTsugi, false, 2, polyT); });
+    if (DG[2].length){ var KJ = {}; try { KJ = (window.TSUGI987 && FT) ? TSUGI987.keta(FT) : {}; } catch(e){ KJ = {}; }
+      DG[2].forEach(function(s){ addDg("桁", "105×" + ((typeof S !== "undefined" && +S.keta) || 150), s, KJ[s.ri] || [], J0.ketaTsugi, polyT); }); }
     /* 内部の桁（小屋梁の受け）と小屋梁 */
     if (kk){
       var ib = kk.bax, hU = {}; (kk.uke || []).forEach(function(g){ hU[g.c] = Math.max(hU[g.c] || 0, g.h); });
-      (kk.lines || []).forEach(function(l){ (l.cov || []).forEach(function(v){ add("内部の桁", "105×" + (hU[l.c] || (+S.hari || 180)), ib, l.c, cut(v[0], v[1], postsOn(two ? p2 : p1, ib, l.c), false), J0.harikake, J0.ketaTsugi); }); });
+      (kk.lines || []).forEach(function(l){ (l.cov || []).forEach(function(v){ add("内部の桁", "105×" + (hU[l.c] || (+S.hari || 180)), ib, l.c, cut(v[0], v[1], postsOn(two ? p2 : p1, ib, l.c), false), J0.harikake, J0.ketaTsugi, false, 2, polyT); }); });
       var bx = ib === "x" ? "y" : "x";
-      (kk.beams || []).forEach(function(B){ (B.spans || []).forEach(function(s){ add("小屋梁", "105×" + (s.h || 180), bx, B.c, [{ a: s.a, b: s.b, ja: false, jb: false }], J0.koyaNose, J0.koyaNose, true); }); });
+      (kk.beams || []).forEach(function(B){ (B.spans || []).forEach(function(s){ add("小屋梁", "105×" + (s.h || 180), bx, B.c, [{ a: s.a, b: s.b, ja: false, jb: false }], J0.koyaNose, J0.koyaNose, true, 2, polyT); }); });
     }
     /* 柱 */
     var cols = [];
     [[1, p1], [2, two ? p2 : null]].forEach(function(q){ if (!q[1] || !q[1].length) return; var bs = q[1].map(function(p){ return nm2(G, p.x, p.y); });
       cols.push({ fl: q[0], n: q[1].length, list: bs }); });
-    return { R: R, cols: cols, J: J0, two: two };
+    return { R: R, cols: cols, J: J0, two: two, dg: R.some(function(r){ return r.dg; }) };
   }
   /* 図面集の1枚（drw415 から呼ぶ）：h = {ln, tx, table} */
   function sheet(h){
     var D = rows(), R = D.R, W = 386, Hmax = 228, g = "", X0 = 3, i;
     var colsW = [44, 28, 26, 22, 18, 24, 24], cw = colsW.reduce(function(a, b){ return a + b; }, 0);
-    var halves = R.length > 34 ? 2 : 1, per = Math.ceil(R.length / halves), rh = Math.max(4.6, Math.min(7.5, (Hmax - 46) / (per + 1))), f = Math.min(5.6, rh * 0.68);
+    var halves = R.length > 34 ? 2 : 1, per = Math.ceil(R.length / halves), rh = Math.max(4.6, Math.min(7.5, (Hmax - 46 - (D.dg ? 7 : 0)) / (per + 1))), f = Math.min(5.6, rh * 0.68);   /* CAD-1217：斜めの家は、下に「斜」の説明の1行ぶんを空ける */
     g += h.tx(X0, 8.5, "刻みの一覧（手刻み）　部材 " + R.length + "本", 12, "start", ";font-weight:700");
     var leg = J.filter(function(j){ return ["obikiTsugi", "obikiKake", "moyaTsugi"].indexOf(j[0]) < 0; }).map(function(j){ return j[1] + "：" + D.J[j[0]]; });
     g += h.tx(X0, 15.5, leg.slice(0, 4).join("　"), 5.6, "start");
@@ -99,10 +131,13 @@
     D.cols.forEach(function(cl){ var t = cl.fl + "階 管柱 " + cl.n + "本（上下 " + D.J.hashira + "）：" + cl.list.join("・"); g += h.tx(X0, yB, t.length > 150 ? t.slice(0, 150) + "…" : t, 5.4, "start"); yB += 7; });
     var used = {}; R.forEach(function(r){ used[r.A] = 1; used[r.B] = 1; }); used[D.J.hashira] = 1;
     g += h.tx(X0, yB, "略字：" + Object.keys(used).filter(function(k){ return AB[k]; }).map(function(k){ return AB[k] + "＝" + k; }).join("　") + (R.some(function(r){ return r.warn; }) ? "　赤字＝継ぎ目の下に柱・受けが無い（柱を足すか継ぐ位置を変える）" : ""), 5.4, "start");
+    if (D.dg){ yB += 7; g += h.tx(X0, yB, "斜＝斜めの材に当たる端（角度に合わせて刻む）。「斜153°」の数字は、となりの材とのなす角（内側の角度）。斜めに切る分は、材の長さに足してある。", 5.4, "start"); }
     return { g: g, W: W, H: Math.round(Math.min(Hmax, yB + 4)), info: { title: "刻みの一覧（手刻み）", fit: true } };
   }
   function notes(){ return ["継手・仕口は場所ごとの初期の形。この図の下の［継手・仕口を選ぶ］で選び直せる。", "長さは通り芯の寸法（芯々・mm）。材は継ぎ目1か所150を見込んだ定尺（3m・4m。途中で継げない小屋梁は6m）。継ぎ目は支えの上（土台は柱の芯から350先）。",
-    "番付：横の通りは い・ろ・は、縦の通りは 1・2・3（通り芯から" + P() + "ごと）。（ ）は通り芯からの寸法（下・右へ＋）。", "大引・母屋・棟木の行は次の版。"].concat(osame1210()); }
+    "番付：横の通りは い・ろ・は、縦の通りは 1・2・3（通り芯から" + P() + "ごと）。（ ）は通り芯からの寸法（下・右へ＋）。", "大引・母屋・棟木の行は次の版。"].concat(dgNote1217(), osame1210()); }
+  /* CAD-1217：斜めの外壁がある家の注記 */
+  function dgNote1217(){ try { return rows().dg ? ["斜めの外壁の土台・胴差・桁は、両端の点の番付で書く。端の「斜」は、角度の付く仕口（となりの材とのなす角を書く。形は現場で決める）。"] : []; } catch(e){ return []; } }
   /* CAD-1210：束が立たない母屋の納め方（KOYA985 の osame）で、小屋梁の刻みが変わる所を注記に足す（小屋梁の天を下げる／母屋を掛ける蟻の女木） */
   function osame1210(){ var o = []; try { var K = window.KOYA985 ? KOYA985.calc() : null; if (!K || !K.ok) return o;
       if (K.sage > 0) o.push("小屋梁・飛び梁の天は、桁の天より " + K.sage + "mm 下げる（母屋を梁の上にじかに乗せる納まり。桁に乗る所の刻みは、下げた高さで）。");

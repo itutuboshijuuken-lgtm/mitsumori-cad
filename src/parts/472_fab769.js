@@ -527,7 +527,7 @@
     var K = build(), rows = []; if (!K || !K.ok) return rows; var hs = {}; K.joists.forEach(function(q){ hs[q.h] = 1; }); var jl = Object.keys(hs).map(Number).sort(function(a, b){ return a - b; });
     rows.push({sw: "band", nm: "胴差", sz: "105×150（基本）"}); rows.push({sw: "band", nm: "梁", sz: "105×105（基本）"});
     rows.push({sw: "line", nm: "小梁 @910", sz: jl.length ? "105×" + (jl.length > 1 ? jl[0] + "〜" + jl[jl.length - 1] : jl[0]) : "—"});
-    if (K.ko && K.ko.length) rows.push({sw: "line", nm: "小つなぎ @910（天は梁とそろえる）", sz: String(S.koSec) === "90" ? "90×90" : String(S.koSec) === "45x60" ? "45×60" : "105×105"});   /* CAD-992 */
+    if (K.ko && K.ko.length) rows.push({sw: "line", nm: "小つなぎ @910", sz: String(S.koSec) === "90" ? "90×90" : String(S.koSec) === "45x60" ? "45×60" : "105×105"});   /* CAD-992 */
     rows.push({sw: "sq", nm: "1階の柱", sz: "105×105"}); rows.push({sw: "sqO", nm: "2階の柱（梁の上）", sz: "105×105"});
     if (K.joint.length) rows.push({sw: "hd", nm: "梁受け金物", sz: K.joint.length + "か所"});
     rows.push({sw: "", nm: "梁の材料", sz: K.mat.nm.replace("（", " ").replace("）", "")});
@@ -536,7 +536,8 @@
   function notes(){ var K = build(); if (!K || !K.ok) return [];
     return ((K.light && K.light.length) ? ["梁を受ける1階の柱は、土台＋基礎の上の壁の柱だけ（施行令42条）。ほかの間仕切りの柱は支えに数えていない。"] : []).concat(["梁は壁の位置から組み、乗る重さ（屋根・2階の壁・床）を足して1本ずつ大きさを計算。",
       "見るのは曲げ・せん断・たわみ（変形増大係数2を掛けてスパンの1/300以下。法は1/250）。",
-      "字の無い胴差は105×150・梁は105×105。材料：" + K.matK.nm + (K.mat.nm !== K.matK.nm ? "（胴差）・" + K.mat.nm + "（梁）" : "") + "。基準強度は平12建告1452号。"]); }
+      "字の無い胴差は105×150・梁は105×105。材料：" + K.matK.nm + (K.mat.nm !== K.matK.nm ? "（胴差）・" + K.mat.nm + "（梁）" : "") + "。基準強度は平12建告1452号。"],
+      (K.ko && K.ko.length) ? ["小つなぎ（小梁と直交・910ごと）の天は、梁の天とそろえる。"] : []); }   /* CAD-1217：凡例の名前の列に入り切らず、断面の字に重なっていた（見回りの「字の重なり」の借金 S-14）。説明は注記へ */
   /* 柱の配置（framePos）へ：1階に足す柱。渡された壁の並びが「1階」（1階の壁を全部含む）の時だけ返す */
   function extraFor(runs){
     try { if (RAWING || typeof S === "undefined" || S.mode !== "zo") return []; var K = PROV || (INB ? null : build()); if (!K || !K.ok || !K.add1.length || !K._r1) return [];
@@ -737,9 +738,11 @@
   var NNC = null;
   function naname(){
     try { if (typeof S === "undefined" || S.mode !== "zo") return null; var key = sig(); if (NNC && NNC.key === key) return NNC.val;
-      var w = 0, e = 0, multi = Array.isArray(S.fl) && S.fl.length > 1;
-      [1, 2].forEach(function(fl){ if (fl === 2 && !multi) return; var R = raw(fl); R.runs.forEach(function(r){ if (Math.abs(r.ay - r.by) >= 1 && Math.abs(r.ax - r.bx) >= 1){ if (r.kind === "e") e++; else w++; } }); var P = R.poly; for (var i = 0; i < P.length; i++){ var a = P[i], b = P[(i + 1) % P.length]; if (Math.abs(a[0] - b[0]) > 1 && Math.abs(a[1] - b[1]) > 1 && !R.runs.some(function(r){ return r.kind === "e" && Math.abs(r.ax - a[0]) < 1 && Math.abs(r.ay - a[1]) < 1 && Math.abs(r.bx - b[0]) < 1 && Math.abs(r.by - b[1]) < 1; })) e++; } });
-      var v = (w || e) ? {walls: w, edges: e} : null; NNC = {key: key, val: v}; return v; } catch(e2){ return null; }
+      var w = 0, e = 0, most = false, multi = Array.isArray(S.fl) && S.fl.length > 1;
+      [1, 2].forEach(function(fl){ if (fl === 2 && !multi) return; var R = raw(fl);
+        /* CAD-1217：外周の長さの半分より多くが斜め（家ごと斜めに描いた家など）。通り芯（910の縦横）を家の向きに合わせられないので、計算はあてにならない */
+        (function(){ var P0 = R.poly, la = 0, ld = 0; for (var i0 = 0; i0 < P0.length; i0++){ var a0 = P0[i0], b0 = P0[(i0 + 1) % P0.length], L0 = Math.hypot(b0[0] - a0[0], b0[1] - a0[1]); if (Math.abs(a0[0] - b0[0]) > 1 && Math.abs(a0[1] - b0[1]) > 1) ld += L0; else la += L0; } if (ld > la) most = true; })(); R.runs.forEach(function(r){ if (Math.abs(r.ay - r.by) >= 1 && Math.abs(r.ax - r.bx) >= 1){ if (r.kind === "e") e++; else w++; } }); var P = R.poly; for (var i = 0; i < P.length; i++){ var a = P[i], b = P[(i + 1) % P.length]; if (Math.abs(a[0] - b[0]) > 1 && Math.abs(a[1] - b[1]) > 1 && !R.runs.some(function(r){ return r.kind === "e" && Math.abs(r.ax - a[0]) < 1 && Math.abs(r.ay - a[1]) < 1 && Math.abs(r.bx - b[0]) < 1 && Math.abs(r.by - b[1]) < 1; })) e++; } });
+      var v = (w || e) ? {walls: w, edges: e, most: most} : null; NNC = {key: key, val: v}; return v; } catch(e2){ return null; }
   }
   /* CAD-1211（翔伍 12/24「斜めの家の構造計算」「ぜんぶやって」）：斜めの外壁は、段ごとに計算へ入れていく（NN1211：1＝斜めの壁に合わせて計算済み）。
      注意の字は、できた所・まだの所を書く。斜めの間仕切りがある家は、まだ前の決まりのまま（前の字）。全部できたら、仕口・金物を確かめる注意だけを残す */
@@ -748,6 +751,8 @@
     var v = naname(); if (!v) return null;
     if (v.walls) return {old: true, chk: "斜めの間仕切りがある家は、構造の計算（基礎・土台・大引・梁・柱の位置と本数）が、まだあてになりません：斜めの所は、四角い家の決まりで数えています。構造は設計士に確かめてください",
       zu: "※斜めの間仕切りがある家：構造の位置と本数は、まだあてにならない（四角い家の決まりで計算）。設計士の確認が要る。", name: "斜めの間仕切りの構造", spec: "斜めの間仕切りがある家は、基礎・土台・大引・梁・柱の位置と本数を、四角い家の決まりで数えています", note: "⚠ 構造の計算は、まだあてになりません。設計士の確認が必要です"};
+    if (v.most) return {old: true, chk: "外壁の半分より多くが斜めの家（家ごと斜めに描いた家など）は、構造の計算（基礎・土台・大引・梁・柱の位置と本数）が、あてになりません：通り芯（910の縦横）を、家の向きに合わせられないためです。長い壁を縦・横に合わせて描き直すと、計算できます",
+      zu: "※外壁の多くが斜めの家：構造の位置と本数は、あてにならない（通り芯を家の向きに合わせられない）。設計士の確認が要る。", name: "斜めの家の構造", spec: "外壁の半分より多くが斜めの家は、基礎・土台・大引・梁・柱の位置と本数を、家の向きに合わない通り芯で数えています", note: "⚠ 構造の計算は、あてになりません。長い壁を縦・横に合わせて描き直してください"};
     var ok = [], ng = []; [["kiso", "基礎・土台・大引"], ["yuka2", "2階の床の梁"], ["koya", "小屋組"], ["taiku", "耐力壁"]].forEach(function(q){ (NN1211[q[0]] ? ok : ng).push(q[1]); });
     if (ng.length) return {chk: "斜めの外壁がある家：" + ok.join("・") + "は、斜めの壁に合わせて計算しています。" + ng.join("・") + "は、まだ斜めの壁に合わせていません（四角い家の決まりで数えています）。構造は設計士に確かめてください",
       zu: "※斜めの外壁がある家：" + ng.join("・") + "の位置と本数は、まだあてにならない（四角い家の決まりで計算）。設計士の確認が要る。", name: "斜めの外壁の構造", spec: ok.join("・") + "は斜めの壁に合わせて数えています。" + ng.join("・") + "は、まだ四角い家の決まりです", note: "⚠ " + ng.join("・") + "の計算は、まだあてになりません。設計士の確認が必要です"};

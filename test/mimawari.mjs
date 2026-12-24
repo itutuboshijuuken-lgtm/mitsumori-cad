@@ -141,7 +141,8 @@ if (!only && !has("--kata-nashi")) {
   if (ALL) { A5.KIMATTA.forEach(it => jobs.push(() => A5.hitotsu(browser, S.base, map, K, allKak, it, A5.MUKI, { undo: true, daiku: true }))); A5.KIMATTA.forEach(it => jobs.push(() => A5.tochu(browser, S.base, map, K, allKak, it))); }
   else { jobs.push(() => A5.hitotsu(browser, S.base, map, K, allKak, A5.KIMATTA[0], [A5.MUKI[2]], { undo: true }));
     jobs.push(() => A5.hitotsu(browser, S.base, map, K, allKak, A5.KIMATTA[1], [A5.MUKI[2]], { daiku: true }));
-    jobs.push(() => A5.hitotsu(browser, S.base, map, K, allKak, A5.KIMATTA[2], [], { daiku: true })); }   /* CAD-1208：箱の新築にも大工の決まりの網（向きの試しは無し＝開くのは1回） */   /* CAD-1198：新築も、鏡に映して同じ見積かを毎回見る（L字の新築） */
+    jobs.push(() => A5.hitotsu(browser, S.base, map, K, allKak, A5.KIMATTA[2], [], { daiku: true }));
+    jobs.push(() => A5.hitotsu(browser, S.base, map, K, allKak, A5.KIMATTA[3], [A5.MUKI[2]], { daiku: true })); }   /* CAD-1217：斜めの外壁の新築も、鏡に映して同じ見積か・大工の決まり */   /* CAD-1208：箱の新築にも大工の決まりの網（向きの試しは無し＝開くのは1回） */   /* CAD-1198：新築も、鏡に映して同じ見積かを毎回見る（L字の新築） */
   jobs.push(() => A10.hitotsu(browser, S.base, K));   /* 網2(d)：図面の写真から作る（CAD-1215） */
   A5.nokoshita().forEach(it => jobs.push(() => A5.hitotsu(browser, S.base, map, K, allKak, it, it.muki.length ? it.muki : [A5.MUKI[2]], {})));
   const q2 = jobs.slice(); await Promise.all([0, 1].map(async () => { while (q2.length) await q2.shift()(); }));

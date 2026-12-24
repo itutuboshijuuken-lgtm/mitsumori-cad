@@ -253,7 +253,10 @@ var e0 = fromLo? rlo + r * rowP: rhi - r * rowP, e1 = fromLo? Math.min(rhi, e0 +
 if (r > 0){ var iv = clipLine413(pl.poly, run === "y"? "y": "x", e0); if (iv) g += line(fr, run === "y"? [iv[0], e0]: [e0, iv[0]], run === "y"? [iv[1], e0]: [e0, iv[1]], "fsNojiJ", "#111", 0.7);}
 var ivm = clipLine413(pl.poly, run === "y"? "y": "x", em); if (!ivm) continue;
 var st = ivm[0] + ((r % 2)? 910: 0);
-for (var a = st; a < ivm[1] - 1; a += 1820){ if (a > ivm[0] + 1){ var y0 = Math.min(e0, e1), y1 = Math.max(e0, e1); g += line(fr, run === "y"? [a, y0]: [y0, a], run === "y"? [a, y1]: [y1, a], "fsNojiJ", "#111", 0.7);} }
+for (var a = st; a < ivm[1] - 1; a += 1820){ if (a > ivm[0] + 1){ var y0 = Math.min(e0, e1), y1 = Math.max(e0, e1);
+/* CAD-1217：継ぎ目の線は、その面の形の中だけ（斜めに切れた面・寄棟の三角の面で、線が面の外へはみ出していた） */
+var ivc1217 = clipLine413(pl.poly, run === "y"? "x": "y", a); if (ivc1217){ y0 = Math.max(y0, ivc1217[0]); y1 = Math.min(y1, ivc1217[1]);} if (y1 - y0 < 1) continue;
+g += line(fr, run === "y"? [a, y0]: [y0, a], run === "y"? [a, y1]: [y1, a], "fsNojiJ", "#111", 0.7);} }
 sheets += Math.ceil((ivm[1] - ivm[0]) / 1820 * 2 - 1e-9) / 2;
 }
 });
@@ -699,8 +702,10 @@ if (fsKind === "kiso"){ try { var lr775 = KOZO.kisoLegend(); if (lr775) lgRows39
 if (fsKind === "yuka"){ try { var ly775 = KOZO.yukaLegend(); if (ly775) lgRows393 = ly775;} catch(e){} }
 var tblH393 = (fsKind === "taru" || fsKind === "noji")? 3 * 13.5 + 10: (fsKind === "kana" || fsKind === "kana2")? 12 * 13.5 + 10: (fsKind === "taiku" || fsKind === "taiku2")? 11 * 13.5 + 10: lgRows393.length? (lgRows393.length + 1) * 13.5 + 10: 0;
 var fr = {W: 360, mL: 94, mT: 94, s: 0, H: 0, P: null};
-fr.s = Math.min((fr.W - fr.mL - 42) / b.w, (470 - fr.mT - 38 - tblH393) / b.h);
-fr.H = Math.round(fr.mT + b.h * fr.s + 38 + tblH393);
+/* CAD-1217：垂木伏図・野地板割付図は、屋根が外壁の線より下へ出る分（軒の出・ケラバの出）だけ、凡例を下げる。前は、凡例が屋根の下の端に重なっていた */
+var ovB1217 = (fsKind === "taru" || fsKind === "noji")? Math.max(+S.noki || 0, +S.keraba || 0): 0;
+fr.s = Math.min((fr.W - fr.mL - 42) / b.w, (470 - fr.mT - 38 - tblH393) / (b.h + ovB1217));
+fr.H = Math.round(fr.mT + (b.h + ovB1217) * fr.s + 38 + tblH393);
 try { var kf915 = (fsKind === "kiso" && sheetMode410 && window.KOZO && KOZO.kisoFrame) ? KOZO.kisoFrame(b, tblH393, sheetArea410, !!(lgRows393 && lgRows393.wide906)) : null; if (kf915){ fr.W = kf915.W; fr.s = kf915.s; fr.H = kf915.H; fr.k915 = kf915; } } catch(e){}   /* CAD-915（Fable）：基礎伏図・基礎配筋図は、紙に入る家は 1/50（アンカーの寸法を1本ずつ書く）。凡例は図の右 */
 fr.P = function(q){ return [fr.mL + (q[0] - b.x0) * fr.s, fr.mT + (q[1] - b.y0) * fr.s];};
 var R = roof();
@@ -754,7 +759,7 @@ legend = "小屋伏図：桁・小屋梁・母屋・棟木・小屋束" + (hasIn
 + (S.roof === "yose"? "寄棟の母屋は内側の矩形に、隅木は四隅から棟の端へ描いています。": "") + jikaNote1209() + geyaNote;
 }
 if (fsKind === "yuka" || fsKind === "koya") g += chooserSvg410(fr); else chooser410 = null;
-g += fsKind === "taru"? fsLegendSvg393([{sw: "line", nm: "垂木 @" + fmt(+S.taruP || 455), sz: "45×60・" + fsTaruCnt413 + "本"}, {sw: "band", nm: "棟・隅木", sz: "太線"}], fr.mT + b.h * fr.s + 12): fsKind === "noji"? fsLegendSvg393([{sw: "line", nm: "合板の継ぎ目", sz: "3×6・約" + fsNojiCnt413 + "枚"}, {sw: "band", nm: "棟・隅木", sz: "太線"}], fr.mT + b.h * fr.s + 12): (fsKind === "kana" || fsKind === "kana2")? fsKanaTbl411(fr.mT + b.h * fr.s + 12, fsKind === "kana2"? 2: 1): (fsKind === "taiku" || fsKind === "taiku2")? fsTaikuTbl409(fr.mT + b.h * fr.s + 12, fsKind === "taiku2"? 2: 1): (fr.k915 ? "<g class=\"fsLegendAt915\" transform=\"translate(" + fr.k915.lx + " 0)\">" + fsLegendSvg393(lgRows393, fr.k915.ly) + "</g>" : fsLegendSvg393(lgRows393, fr.mT + b.h * fr.s + 12));
+g += fsKind === "taru"? fsLegendSvg393([{sw: "line", nm: "垂木 @" + fmt(+S.taruP || 455), sz: "45×60・" + fsTaruCnt413 + "本"}, {sw: "band", nm: "棟・隅木", sz: "太線"}], fr.mT + (b.h + ovB1217) * fr.s + 12): fsKind === "noji"? fsLegendSvg393([{sw: "line", nm: "合板の継ぎ目", sz: "3×6・約" + fsNojiCnt413 + "枚"}, {sw: "band", nm: "棟・隅木", sz: "太線"}], fr.mT + (b.h + ovB1217) * fr.s + 12): (fsKind === "kana" || fsKind === "kana2")? fsKanaTbl411(fr.mT + b.h * fr.s + 12, fsKind === "kana2"? 2: 1): (fsKind === "taiku" || fsKind === "taiku2")? fsTaikuTbl409(fr.mT + b.h * fr.s + 12, fsKind === "taiku2"? 2: 1): (fr.k915 ? "<g class=\"fsLegendAt915\" transform=\"translate(" + fr.k915.lx + " 0)\">" + fsLegendSvg393(lgRows393, fr.k915.ly) + "</g>" : fsLegendSvg393(lgRows393, fr.mT + b.h * fr.s + 12));
 svg.setAttribute("viewBox", "0 0 " + fr.W + " " + fr.H);
 svg.innerHTML = g;
 sheetFinish409(svg);
