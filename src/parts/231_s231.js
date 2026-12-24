@@ -56,9 +56,22 @@ try { return intLines406().kiso.map(function(l){ return {axis: l.axis, c: l.c};}
 function rp(R, b, d, w){ return R.spanY? [b.x0 + d, b.y0 + w]: [b.x0 + w, b.y0 + d];}
 /* CAD-1208：小屋伏図の束・母屋・小屋梁の絵に、家の上の場所（mm）の札 data-mm を付ける。見回り（網6 D20）が「紙＝立体・見積」を確かめる時に読む。見た目は変わらない */
 /* CAD-1209（翔伍 12/24「B：束なしで母屋を梁に直接乗せる」）：束を立てない所（母屋が梁・桁に当たる／束にならない短さ）の印＝黒い小さな点。札 data-mm は見回り用 */
-function jikaNote1209(){ try { var K = window.KOYA985 ? KOYA985.calc() : null; if (!K || !K.ok || !K.jika || !K.jika.length) return ""; var kk = Math.max.apply(null, K.jika.map(function(q){ return q.kaki || 0; }));
-  return "黒い点の所（軒に近い母屋 " + K.jika.length + "通り）は束なし：母屋を小屋梁・桁に直接乗せます" + (kk >= 1 ? "（母屋の下を欠く。いちばん深い所 " + fmt(Math.round(kk)) + "mm）" : "（飼い木で調整）") + "。"; } catch(e){ return ""; } }
-function jika1209(fr, t){ var c = fr.P([t.x, t.y]); return "<circle class=\"fsJika1209\" data-mm=\"" + Math.round(t.x) + "," + Math.round(t.y) + "\" cx=\"" + r2(c[0]) + "\" cy=\"" + r2(c[1]) + "\" r=\"" + r2(Math.max(1.5, 34 * fr.s)) + "\" fill=\"#111\"/>"; }
+function jikaNote1209(){ try { var K = window.KOYA985 ? KOYA985.calc() : null; if (!K || !K.ok) return ""; var J = K.jika || [], HP = K.kakeP || [], o = "";
+  /* CAD-1210：納め方（KOYA985 の osame）ごとの字。黒い点＝欠いて乗せる・飼い木、黒い三角＝梁・桁に掛ける（大入れ蟻掛け） */
+  if (K.sage > 0) o += "小屋梁・飛び梁の天は、桁の天より " + fmt(K.sage) + "mm 下げます（母屋を梁の上にじかに乗せる納まり）。";
+  var dots = (K.tsuka || []).filter(function(t){ return t.jika && !t.kake; }), nd = J.filter(function(q){ return !q.kake; }).length, kk = J.length ? Math.max.apply(null, J.map(function(q){ return q.kaki || 0; })) : 0;
+  if (dots.length) o += "黒い点の所" + (nd ? "（母屋 " + nd + "通り）" : "") + "は束なし：母屋を小屋梁・桁に直接乗せます" + (kk >= 1 ? "（母屋の下を欠く。いちばん深い所 " + fmt(Math.round(kk)) + "mm）" : "（飼い木で調整）") + "。";
+  if (HP.length){ var nh = J.filter(function(q){ return q.kake; }).length; o += "黒い三角の所" + (nh ? "（母屋 " + nh + "通り）" : "") + "は束なし：母屋を欠かずに、小屋梁・桁の間に掛けます（大入れ蟻掛け。母屋は梁ごとに切り、壁の芯で止める）。"; }
+  return o; } catch(e){ return ""; } }
+function jika1209(fr, t){ if (t.kake) return kake1210(fr, t); var c = fr.P([t.x, t.y]); return "<circle class=\"fsJika1209\" data-mm=\"" + Math.round(t.x) + "," + Math.round(t.y) + "\" cx=\"" + r2(c[0]) + "\" cy=\"" + r2(c[1]) + "\" r=\"" + r2(Math.max(1.5, 34 * fr.s)) + "\" fill=\"#111\"/>"; }
+/* CAD-1210：母屋を梁・桁に掛ける所（大入れ蟻掛け）の印＝黒い三角（伏図の蟻の印）。母屋の向きに、梁の面へ先を向ける。母屋が続いている側だけ。札 data-mm は見回り用 */
+function kake1210(fr, t){ var K = null; try { K = KOYA985.calc(); } catch(e){ K = null; } var u = null, ea = 0, eb = 0;
+  if (K && K.ok) (K.mem || []).forEach(function(m){ if (u || m.top) return; var dx = m.b[0] - m.a[0], dy = m.b[1] - m.a[1], L = Math.hypot(dx, dy); if (L < 1) return; var s0 = ((t.x - m.a[0]) * dx + (t.y - m.a[1]) * dy) / L, d0 = Math.abs((t.x - m.a[0]) * dy - (t.y - m.a[1]) * dx) / L; if (d0 > 30 || s0 < -30 || s0 > L + 30) return; u = [dx / L, dy / L]; ea = s0; eb = L - s0; });
+  if (!u) u = [1, 0], ea = eb = 1e9;
+  var d = "", tri = function(sg){ var A = fr.P([t.x + u[0] * sg * 60, t.y + u[1] * sg * 60]), B = fr.P([t.x + u[0] * sg * 250, t.y + u[1] * sg * 250]), nx = -(B[1] - A[1]), ny = B[0] - A[0], nl = Math.hypot(nx, ny) || 1, w = Math.max(1.8, 78 * fr.s);
+    d += "M" + r2(A[0]) + " " + r2(A[1]) + "L" + r2(B[0] + nx / nl * w) + " " + r2(B[1] + ny / nl * w) + "L" + r2(B[0] - nx / nl * w) + " " + r2(B[1] - ny / nl * w) + "Z"; };
+  if (ea > 100) tri(-1); if (eb > 100) tri(1); if (!d) tri(1);
+  return "<path class=\"fsKake1210\" data-mm=\"" + Math.round(t.x) + "," + Math.round(t.y) + "\" d=\"" + d + "\" fill=\"#111\"/>"; }
 function mm1208(svg, v){ return String(svg).replace(/^<(rect|polygon) /, "<$1 data-mm=\"" + v.map(function(x){ return Math.round(x); }).join(",") + "\" "); }
 
 function band(fr, a, c, wMm, cls){
@@ -398,14 +411,15 @@ try { if (intGirderH().prop.length) rows.push({sw: "sqO", nm: "柱か壁（提�
 return rows;
 }
 rows.push({sw: "band", nm: "桁", sz: "105×" + fmt(S.keta)});
-rows.push({sw: "band", nm: "小屋梁", sz: "105×" + (function(){ try { return (window.KOZO && KOZO.koyaSz && KOZO.koyaSz()) || fmt(S.hari);} catch(e){ return fmt(S.hari);} })()});   /* CAD-897 */
+rows.push({sw: "band", nm: "小屋梁", sz: "105×" + (function(){ try { return (window.KOZO && KOZO.koyaSz && KOZO.koyaSz()) || fmt(S.hari);} catch(e){ return fmt(S.hari);} })() + (function(){ try { var Ks = window.KOYA985 ? KOYA985.calc() : null; return Ks && Ks.ok && Ks.sage > 0 ? "・天−" + fmt(Ks.sage) : ""; } catch(e){ return ""; } })()});   /* CAD-897・CAD-1210：小屋梁を下げた量 */
 try { var T985 = window.KOYA985 ? KOYA985.calc() : null; if (T985 && T985.ok && T985.tobi.length){ var th985 = {}; T985.tobi.forEach(function(t){ th985[t.h] = 1; }); rows.push({sw: "band", nm: "飛び梁", sz: "105×" + Object.keys(th985).join("・")}); } } catch(e){}   /* CAD-985 */
 var mq = fmt(+S.moya || 105);
 rows.push({sw: "bandCL", nm: "母屋", sz: mq + "×" + mq});
-rows.push({sw: "bandCL", nm: "棟木", sz: mq + "×" + mq});
+if (S.roof !== "kata") rows.push({sw: "bandCL", nm: "棟木", sz: mq + "×" + mq});   /* CAD-1210：片流れに棟木は無い（高い側の壁の上は母屋。CAD-396）ので、凡例から外す。凡例が1行増えるごとに図が約1割小さくなり、確認の家は「掛ける」の行を足すと 1:100 → 1:150 に落ちた */
 rows.push({sw: "sq", nm: "小屋束", sz: fmt(+S.tsuka || 105) + "×" + fmt(+S.tsuka || 105)});
-try { var J1209 = window.KOYA985 ? KOYA985.calc() : null; if (J1209 && J1209.ok && J1209.jika && J1209.jika.length){ var kk1209 = Math.max.apply(null, J1209.jika.map(function(q){ return q.kaki || 0; }));
-    rows.push({sw: "dot", nm: "母屋を梁に直接乗せる（束なし）", sz: kk1209 >= 1 ? "欠き込み 最大" + fmt(Math.round(kk1209)) : "飼い木"}); } } catch(e){}   /* CAD-1209（翔伍 12/24：B） */
+try { var J1209 = window.KOYA985 ? KOYA985.calc() : null; if (J1209 && J1209.ok){ var dt1210 = (J1209.tsuka || []).filter(function(t){ return t.jika && !t.kake; }), hp1210 = J1209.kakeP || [];
+    if (dt1210.length){ var kk1209 = Math.max.apply(null, dt1210.map(function(t){ return t.kaki || 0; })); rows.push({sw: "dot", nm: "母屋を梁に乗せる", sz: "束なし・" + (kk1209 >= 1 ? "欠き 最大" + fmt(Math.round(kk1209)) : "飼い木")}); }   /* CAD-1210：字が凡例の欄からはみ出して、となりの欄の字に重なっていたので短く */   /* CAD-1209（翔伍 12/24：B） */
+    if (hp1210.length) rows.push({sw: "ari", nm: "母屋を梁に掛ける", sz: "束なし・蟻掛け"}); } } catch(e){}   /* CAD-1210 */
 if (window.TSUGI987){ rows.push({sw: "band", nm: "火打梁", sz: "90×90"}); rows.push({sw: "dashF", nm: "振れ止め（貫）", sz: "15×90"}); rows.push({sw: "dashS", nm: "桁行筋交い（貫）", sz: "15×90"}); rows.push({sw: "tsugi", nm: "継ぎ目", sz: "柱・束の上"}); }   /* CAD-987 */
 if (S.roof === "yose") rows.push({sw: "line", nm: "隅木", sz: "105×150"});
 if (hasInt) rows.push({sw: "band", nm: "内部の桁", sz: "105×" + (intGirderH().hs || fmt(intGirderH().h))});
@@ -441,6 +455,8 @@ g += "<rect x=\"" + r2(cx - 3.6) + "\" y=\"" + r2(cy - 3.6) + "\" width=\"7.2\" 
 g += "<line x1=\"" + (cx - 11) + "\" y1=\"" + r2(cy) + "\" x2=\"" + (cx + 11) + "\" y2=\"" + r2(cy) + "\" stroke=\"#111\" stroke-width=\"0.7\" stroke-dasharray=\"" + (rw.sw === "dashF" ? "3 1.6" : "1.2 1.2") + "\"/>";
 } else if (rw.sw === "tsugi"){   /* CAD-987：継ぎ目の印 */
 g += "<rect x=\"" + (cx - 11) + "\" y=\"" + r2(cy - 2.6) + "\" width=\"22\" height=\"5.2\" fill=\"#fff\" stroke=\"#111\" stroke-width=\"0.9\"/><path d=\"M" + r2(cx - 2.6) + " " + r2(cy + 3.6) + "l2.4 -7.2m1.8 0l-2.4 7.2\" stroke=\"#111\" stroke-width=\"0.8\" fill=\"none\"/>";
+} else if (rw.sw === "ari"){   /* CAD-1210：母屋を梁に掛ける所（大入れ蟻掛け）＝黒い三角が梁の面へ向く */
+g += "<line x1=\"" + cx + "\" y1=\"" + r2(cy - 4) + "\" x2=\"" + cx + "\" y2=\"" + r2(cy + 4) + "\" stroke=\"#111\" stroke-width=\"0.9\"/><path d=\"M" + r2(cx - 1.4) + " " + r2(cy) + "l-5.6 -2.6v5.2zM" + r2(cx + 1.4) + " " + r2(cy) + "l5.6 -2.6v5.2z\" fill=\"#111\"/>";
 } else if (rw.sw === "dot"){   /* CAD-775：アンカーボルト */
 g += "<circle cx=\"" + cx + "\" cy=\"" + r2(cy) + "\" r=\"1.7\" fill=\"#111\"/>";
 } else if (rw.sw === "dash"){   /* CAD-775：人通口（点線） */
@@ -646,7 +662,7 @@ moyaLbl1208(cand1208, K985 ? null : (function(){ var o = []; R.ms.forEach(functi
 try { if (window.TSUGI987){
   TSUGI987.hiuchi(pts()).forEach(function(h){ g += band(fr, h.a, h.b, 90, "fsHiuchi987"); });
   var KJ987 = TSUGI987.keta(F); (F.runs || []).forEach(function(r, ri){ (KJ987[ri] || []).forEach(function(t){ var t2 = t + (t + 130 < r.L ? 130 : -130); g += TSUGI987.mark(fr, [r.ax + r.ux * t2, r.ay + r.uy * t2], [r.ux, r.uy], 105); }); });   /* 柱の上の継ぎ目：印は柱の□の横（重ならない様に） */
-  if (K985){ var MJ987 = TSUGI987.moya(K985); K985.mem.forEach(function(m, i){ var dx = m.b[0] - m.a[0], dy = m.b[1] - m.a[1], L = Math.hypot(dx, dy); if (L < 1) return; (MJ987[i] || []).forEach(function(s){ var s2 = s + 120; g += TSUGI987.mark(fr, [m.a[0] + dx / L * s2, m.a[1] + dy / L * s2], [dx / L, dy / L], moyaW); }); });
+  if (K985){ var MJ987 = TSUGI987.moya(K985); K985.mem.forEach(function(m, i){ var dx = m.b[0] - m.a[0], dy = m.b[1] - m.a[1], L = Math.hypot(dx, dy); if (L < 1) return; (MJ987[i] && MJ987[i].kake ? [] : (MJ987[i] || [])).forEach(function(s){ var s2 = s + 120; g += TSUGI987.mark(fr, [m.a[0] + dx / L * s2, m.a[1] + dy / L * s2], [dx / L, dy / L], moyaW); }); });
     if (fsKind !== "moya"){ var BR987 = KOYA985.brace(K985, function(t){ return KOYA985.lenOf(R, t); }), OF987 = tsukaW / 2 + 40, off987 = function(a, b, o){ var dx = b[0] - a[0], dy = b[1] - a[1], L = Math.hypot(dx, dy) || 1, nx = -dy / L * o, ny = dx / L * o; return [[a[0] + nx, a[1] + ny], [b[0] + nx, b[1] + ny]]; };
       var lf987 = null, ls987 = null;
       BR987.fure.forEach(function(f){ var q = off987(f.a, f.b, OF987); g += line(fr, q[0], q[1], "fsFure987", "#111", 0.7, "3 1.6"); if (!lf987 || f.L > lf987.L) lf987 = {a: q[0], b: q[1], L: f.L}; });

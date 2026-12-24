@@ -210,7 +210,10 @@
       return { t: "間仕切り", sub: "柱壁伏図・見積と同じです（ボードは家じゅうの壁で同じ）", quick: KTO980.ma().quick, rows: rw }; },
     kiso: function(){ if (S.mode !== "zo") return { t: "基礎", sub: "リフォームは今ある基礎のままです", rows: [] };
       return { t: "基礎", sub: "基礎伏図・基礎断面・見積と同じです", rows: [{ n: "基礎の形", k: "kisoType", d: "beta", o: [["beta", "ベタ基礎"], ["nuno", "布基礎"]] }, { n: "高さ（GLから土台の下まで）", k: "kiso", d: 400, o: [[300, "300"], [400, "400"], [450, "450"], [500, "500"], [600, "600"]] }] }; },
-    koya: function(){ return { t: "小屋組", sub: "小屋伏図・見積と同じです（小屋梁・飛び梁・束の並びは自動）", rows: [{ n: "母屋・棟木", k: "moya", d: 105, o: [[90, "90角"], [105, "105角"]] }, { n: "小屋束", k: "tsuka", d: 105, o: [[90, "90角"], [105, "105角"]] }] }; },
+    koya: function(){ var rw = [{ n: "母屋・棟木", k: "moya", d: 105, o: [[90, "90角"], [105, "105角"]] }, { n: "小屋束", k: "tsuka", d: 105, o: [[90, "90角"], [105, "105角"]] }];
+      /* CAD-1210（翔伍 12/24「選択できるようにして」）：束が立たない母屋の納め方。屋根がゆるくて束の立たない母屋がある家だけ出す（③屋根の詳細設定と同じ名前・同じ記録 S.moyaOsame） */
+      try { var K1210 = window.KOYA985 ? KOYA985.calc() : null; if (K1210 && K1210.ok && K1210.need) rw.push({ n: "束が立たない母屋（屋根がゆるい時）", k: "moyaOsame", d: "kake", o: KOYA985.OSAME.map(function(q){ return [q[0], q[1] + (q[0] === "kake" ? "（標準）" : "")]; }) }); } catch(e){}
+      return { t: "小屋組", sub: "小屋伏図・見積と同じです（小屋梁・飛び梁・束の並びは自動）", rows: rw }; },
     /* CAD-1186：新築・増築の1階の天井は S.gbC1（基本＝強化石膏ボード 12.5） */
     ten: function(){ return { t: "天井", sub: "見積の天井と同じです", rows: [{ n: "ボード", k: kC1186(), d: dC1186(), o: GBC.map(function(v){ return [v, v.replace("石膏ボード ", "PB ")]; }) }, { n: "断熱", k: "danC", d: true, b: 1, o: [[1, "入れる"], [0, "入れない"]] }] }; },
     suji: function(){ var rw = [{ n: "耐力壁", k: "tr", d: "suji", o: [["suji", "筋交い"], ["menzai", "面材（構造用合板）"]] }];

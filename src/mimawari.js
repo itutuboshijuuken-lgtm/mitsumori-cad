@@ -39,7 +39,7 @@
       var o = {no: m ? m[1] : t, name: m ? m[2] : "", ok: !/この図面は、まだ描けません/.test(sh.textContent), sen: svg ? svg.querySelectorAll("line,path,polyline,polygon,rect,circle,ellipse").length : 0, ji: svg ? svg.querySelectorAll("text").length : 0};
       /* CAD-1208：小屋伏図・母屋伏図の束・母屋・小屋梁の「家の上の場所」（絵に付けた札 data-mm）。網6 D20 が立体・見積の骨組みと比べる */
       var mm = svg ? svg.querySelectorAll("[data-mm]") : [];
-      if (mm.length){ o.zu = {tsuka: [], moya: [], hari: [], jika: []}; Array.prototype.forEach.call(mm, function(e){ var v = String(e.getAttribute("data-mm")).split(",").map(Number), c = String(e.getAttribute("class") || ""); if (/fsTsuka/.test(c)) o.zu.tsuka.push(v); else if (/fsJika1209/.test(c)) o.zu.jika.push(v); else if (/fsMoyaSeg|fsMuneSeg/.test(c)) o.zu.moya.push(v.concat([/fsMune/.test(c) ? 1 : 0])); else if (/fsHariSeg/.test(c)) o.zu.hari.push(v); }); }
+      if (mm.length){ o.zu = {tsuka: [], moya: [], hari: [], jika: [], kake: []}; Array.prototype.forEach.call(mm, function(e){ var v = String(e.getAttribute("data-mm")).split(",").map(Number), c = String(e.getAttribute("class") || ""); if (/fsTsuka/.test(c)) o.zu.tsuka.push(v); else if (/fsJika1209/.test(c)) o.zu.jika.push(v); else if (/fsKake1210/.test(c)) o.zu.kake.push(v); else if (/fsMoyaSeg|fsMuneSeg/.test(c)) o.zu.moya.push(v.concat([/fsMune/.test(c) ? 1 : 0])); else if (/fsHariSeg/.test(c)) o.zu.hari.push(v); }); }
       L.push(o);
     });
     if (!opt.keep) kamiClose();
@@ -130,8 +130,8 @@
     o.koya = q(function(){ var Y = KOZO.koya(); if (!Y) return null; return cp({ok: !!Y.ok, two: !!Y.two, axis: Y.axis, bax: Y.bax, lines: Y.lines, gaps: Y.gaps, beams: Y.beams, uke: Y.uke, maxL: Y.maxL, maxH: Y.maxH, q: Y.q, baseH: Y.baseH, mat: Y.mat, warn: Y.warn}); }, null);
     o.koya985 = q(function(){ var C = KOYA985.calc(); if (!C) return null; var R = q(function(){ return roof(); }, null);
       return cp({ok: !!C.ok, why: C.why || "", src: C.src, bc: C.bc, beams: C.beams, tobi: C.tobi, tori: C.tori, mem: C.mem, moyaP: C.moyaP,
-        tsuka: (C.tsuka || []).map(function(t){ return {x: t.x, y: t.y, zs: t.zs, k: t.k, top: !!t.top, on: t.on || "", L: R ? q(function(){ return KOYA985.lenOf(R, t); }, null) : null, Lr: typeof t.L === "number" ? t.L : null, jika: !!t.jika, kaki: t.kaki || 0, kai: t.kai || 0}; }),
-        grid: !!C.grid, MS: C.MS || null, tmin: C.tmin || null, jika: C.jika || [],   /* CAD-1209：母屋を通り芯に合わせたか・束を立てない通り（束なしで梁に乗せる） */
+        tsuka: (C.tsuka || []).map(function(t){ return {x: t.x, y: t.y, zs: t.zs, k: t.k, top: !!t.top, on: t.on || "", L: R ? q(function(){ return KOYA985.lenOf(R, t); }, null) : null, Lr: typeof t.L === "number" ? t.L : null, L0: typeof t.L0 === "number" ? t.L0 : null, jika: !!t.jika, kaki: t.kaki || 0, kai: t.kai || 0, kake: !!t.kake, kx: t.kx || 0}; }),
+        grid: !!C.grid, MS: C.MS || null, tmin: C.tmin || null, jika: C.jika || [], osame: C.osame || "", lim: C.lim || null, sage: C.sage || 0, need: !!C.need,   /* CAD-1210：束が立たない母屋の納め方（kake・sage・kaki）・小屋梁を下げた量 */   /* CAD-1209：母屋を通り芯に合わせたか・束を立てない通り（束なしで梁に乗せる） */
         mj: C.ok ? q(function(){ return TSUGI987.moya(C); }, null) : null}); }, null);
     o.yane = q(function(){ var r = ROOF973.res(); if (!r || !r.ok) return null; return cp({P: r.P0 || r.P, href: r.href, top: r.top, lines: r.lines, faces: (r.faces || []).map(function(f){ return {n: f.n, s: f.s, c: f.c, poly: f.poly}; })}); }, null);
     o.nchi = q(function(){ var N = nValue406(); return cp({cols: N.cols, cnt: N.cnt, over: N.over, anchors: N.anchors, unplaced: N.unplaced}); }, null);

@@ -295,7 +295,7 @@ var CSS = "#roof973{position:fixed;left:0;right:0;bottom:0;z-index:2147482993;di
   + "#roof973 .rw{display:flex;gap:4px;align-items:center;margin:4px 0}#roof973 .rw>b{flex:0 0 5.4em;white-space:nowrap;font-size:12px;color:#555;font-weight:600}"
   + "#roof973 .rw button{flex:1 1 0;min-width:0;min-height:38px;margin:0;padding:2px 3px;border:1px solid #c7c7cc;border-radius:7px;background:#fff;color:#1d1d1f;font:600 13px/1.15 system-ui,sans-serif}"
   + "#roof973 .rw button small{display:block;font-size:10px;font-weight:500;color:#777}"
-  + "#roof973 .rw button[aria-pressed=true]{background:#1d1d1f;color:#fff;border-color:#1d1d1f}#roof973 .rw button[aria-pressed=true] small{color:#ddd}"
+  + "#roof973 .rw button[aria-pressed=true]{background:#1d1d1f;color:#fff;border-color:#1d1d1f}#roof973 .rw button[aria-pressed=true] small{color:#ddd}#roof973 .rw.mo1210{flex-wrap:wrap}#roof973 .rw.mo1210>b{flex:0 0 100%;white-space:normal}"
   + "#roof973 .sm{font-size:12px;color:#333;margin:2px 0 4px;display:flex;flex-wrap:wrap;gap:2px 10px}#roof973 .sm b{font-weight:700}"
   + "#roof973 .wn{font-size:12px;color:#b42318;margin:2px 0}#roof973 .ft{display:flex;gap:6px;margin-top:4px}#roof973 .ft button{flex:1;min-height:40px;margin:0;border:1px solid #c7c7cc;border-radius:8px;background:#fff;font:600 13px system-ui;color:#1d1d1f}"
   + "#roof973 .ft button.go{background:#1d1d1f;color:#fff;border-color:#1d1d1f}";
@@ -306,6 +306,8 @@ function draw(){
   if (!BOX) return; var pv = BOX.querySelector(".pv"), W = pv.clientWidth, H = pv.clientHeight; if (!(W > 0 && H > 0)) return;
   if (BOX._tab === "w" && G.RW974){ var rw = res(); panel(rw); W = pv.clientWidth; H = pv.clientHeight; try { G.RW974.draw(pv, W, H, rw, BOX); } catch(e){ try { console.warn("[CAD-974]", e); } catch(x){} } return; }   /* 下の段を先に作ってから、残った高さで断面を描く */   /* CAD-974：② 工事の選び方は上の段に断面 */
   var r = res(), x = st(), P = x ? x.P : [];
+  /* CAD-1210：下の段（選ぶ所）を先に作ってから、残った高さで絵を描く。前は絵を先に描いていて、その日はじめて開いた時（下の段がまだ空）に、絵の下（軒の辺）が下の段に隠れて切れていた */
+  panel(r); W = pv.clientWidth; H = pv.clientHeight; if (!(W > 0 && H > 0)) return;
   var allP = (r.ok ? r.eave : P).concat(P); if (!allP.length){ pv.querySelector("svg").innerHTML = ""; return; }
   var x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity; allP.forEach(function(q){ x0 = Math.min(x0, q[0]); y0 = Math.min(y0, q[1]); x1 = Math.max(x1, q[0]); y1 = Math.max(y1, q[1]); });
   var M = 46, s0 = Math.min((W - 2 * M) / Math.max(1, x1 - x0), (H - 2 * M - 14) / Math.max(1, y1 - y0));
@@ -340,7 +342,6 @@ function draw(){
   });
   pv.querySelector("svg").innerHTML = h;
   pv.querySelector(".tip").textContent = MSG || (r.ok ? "辺の札をタップで［軒］⇄［ケラバ］。2本指で拡大" : r.msg);
-  panel(r);
 }
 function seg(k, list, cur, extra){ return list.map(function(v){ return '<button type="button" data-' + k + '="' + v[0] + '" aria-pressed="' + (String(cur) === String(v[0])) + '">' + v[1] + (v[2] ? "<small>" + v[2] + "</small>" : "") + "</button>"; }).join("") + (extra || ""); }
 function panel(r){
@@ -351,6 +352,9 @@ function panel(r){
   h += '<div class="rw"><b>形のもと</b>' + seg("tp", [["yose", "寄棟"], ["kiri", "切妻", "もう1回で棟の向き"], ["kata", "片流れ", "もう1回で向き"]], sh) + "</div>";
   if (SEL >= 0 && x && x.r.e[SEL]) h += '<div class="rw"><b>選んだ辺</b>' + seg("et", [["n", "軒"], ["k", "ケラバ"], ["w", "壁際", "家・壁に付く"]], x.r.e[SEL].t) + "</div>";
   var KS = [2, 3, 4, 5, 6]; h += '<div class="rw"><b>勾配</b>' + seg("k", KS.map(function(v){ return [v, v + "寸"]; }), p.k) + '<button type="button" data-kx="1" aria-pressed="' + (KS.indexOf(p.k) < 0) + '">' + (KS.indexOf(p.k) < 0 ? p.k + "寸" : "他") + "</button></div>";
+  /* CAD-1210（翔伍 12/24「選択できるようにして。おすすめを標準にして」）：束が立たない母屋の納め方。屋根がゆるくて束の立たない母屋がある家の時だけ、勾配のすぐ下に出す。
+     何も選ばなければ標準（梁の間に掛ける）。前の屋根の画面の［詳しい設定］・立体の小屋組の板と同じ名前・同じ記録（S.moyaOsame） */
+  try { var I1210 = typeof osameInfo1210 === "function" ? osameInfo1210() : null; if (I1210) h += '<div class="rw mo1210"><b>' + esc(OSAME_T1210) + "</b>" + seg("mo", G.KOYA985.OSAME.map(function(q){ return q[0] === "kake" ? [q[0], q[1], "標準（おすすめ）"] : [q[0], q[1]]; }), I1210.now) + '</div><div class="sm" style="color:#777">' + esc(I1210.setsu) + "</div>"; } catch(e){}
   var NS = [300, 450, 600, 750]; h += '<div class="rw"><b>軒の出</b>' + seg("nk", NS.map(function(v){ return [v, v]; }), p.noki) + '<button type="button" data-nx="noki" aria-pressed="' + (NS.indexOf(p.noki) < 0) + '">' + (NS.indexOf(p.noki) < 0 ? p.noki : "他") + "</button></div>";
   var KR = [150, 300, 450]; h += '<div class="rw"><b>ケラバの出</b>' + seg("kr", KR.map(function(v){ return [v, v]; }), p.keraba) + '<button type="button" data-nx="keraba" aria-pressed="' + (KR.indexOf(p.keraba) < 0) + '">' + (KR.indexOf(p.keraba) < 0 ? p.keraba : "他") + "</button></div>";
   if (r.ok){ var T = r.tot, m = function(v){ return (Math.round(v / 100) / 10).toFixed(1) + "m"; };
@@ -369,6 +373,7 @@ function act(e){
   if (BOX._tab === "w" && G.RW974 && G.RW974.act(b, d)) return;
   if (d.back){ close(); return; }
   if (d.old){ close(); try { (G.roof805old || G.roof805)(); } catch(x2){} return; }
+  if (d.mo){ s.moyaOsame = d.mo; done(); return; }   /* CAD-1210：束が立たない母屋の納め方 */
   if (d.v3){ x.r.on = true; try { save(); } catch(e2){} SHOW3D = true; close(); open3d(); return; }
   if (d.tp){ var tp = d.tp, o = {};
     if (tp === "kiri"){ var bb = bbox2(x.P), lng = bb.w >= bb.h ? "x" : "y", cyc = x.P.length > 4 ? ["arm", "x", "y"] : [lng, lng === "x" ? "y" : "x"];

@@ -1682,11 +1682,16 @@ if (cut198 > 0){ const fo198 = Math.min(clOld, cut198); clOld -= fo198; clNew = 
   if (window.__capCut368){ const kn368 = []; Object.keys(tsuka).forEach(k => { for (let i = 0; i < tsuka[k]; i++) kn368.push(+k); }); if (kn368.length) window.__capCut368.push({key: "tsuka", name: "小屋束", sp: S.sp.tsuka || "スギ", a: S.tsuka, b: S.tsuka, needs: kn368, spec: ""}); }   /* CAD-368：小屋束は1本ごとの正寸（tsuka の集計）で取る */
   lum("tsuka", "小屋束", S.tsuka, S.tsuka, cutTsuka(tsNeeds), `${fmt(S.tsuka)}角・${tsNeeds.length}本を3m材から・長さ ${Object.keys(tsuka).map(k => fmt(+k)).join("/")}`, true);
   { let mp987 = null; try { const KC987 = (!PT && window.KOYA985 && window.TSUGI987) ? KOYA985.calc() : null; if (KC987 && KC987.ok && KC987.mem.length){ const J987 = TSUGI987.moya(KC987); mp987 = []; mp987.nj = 0;
-      KC987.mem.forEach((m, i) => { const L = Math.hypot(m.b[0] - m.a[0], m.b[1] - m.a[1]), js = J987[i] || []; mp987.nj += js.length; TSUGI987.pcs(0, L, js, "moya", !!S.precut).forEach(v => mp987.push(v)); }); } } catch(e){ mp987 = null; }
+      KC987.mem.forEach((m, i) => { const L = Math.hypot(m.b[0] - m.a[0], m.b[1] - m.a[1]), js = J987[i] || [];
+        if (js.kake){ TSUGI987.pcs(0, L, js, "moyaK", true).forEach(v => mp987.push(v)); return; }   /* CAD-1210：梁の間に掛ける母屋は、梁ごとに切った長さ（継手ではないので、重なりの見込み・継手の数に入れない） */
+        mp987.nj += js.length; TSUGI987.pcs(0, L, js, "moya", !!S.precut).forEach(v => mp987.push(v)); }); } } catch(e){ mp987 = null; }
     /* CAD-987：母屋・棟木は束の真上で継ぐ（となりの母屋と継ぎ目をそろえない）。小屋伏図・立体と同じ並び（KOYA985）と継ぎ目から */
     /* CAD-1209（翔伍 12/24「B：束なしで母屋を梁に直接乗せる」）：束の立たない母屋の通りを、見積の字に出す（欠き込みのいちばん深い所） */
+    /* CAD-1210（翔伍 12/24「選択できるようにして」）：納め方（KOYA985 の osame）ごとの字。掛ける通り・小屋梁を下げた量も出す */
     let jk1209 = ""; try { const KCj = (!PT && window.KOYA985) ? KOYA985.calc() : null, J = KCj && KCj.ok ? (KCj.jika || []) : [];
-      if (J.length){ const kk = Math.max(...J.map(q => q.kaki || 0)); jk1209 = `・軒に近い${J.length}通りは束なし（母屋を小屋梁に直接乗せる` + (kk >= 1 ? `：母屋の下の欠き込み 最大${fmt(Math.round(kk))}mm` : "") + "）"; } } catch(e){ jk1209 = ""; }
+      if (KCj && KCj.ok && KCj.sage > 0){ const nw = (KCj.kakeP || []).length; jk1209 = `・小屋梁の天を桁の天より${fmt(KCj.sage)}mm下げて、母屋を梁の上にじかに乗せる` + (J.length ? `（束なし${J.length}通り）` : "") + (nw ? `・壁の所${nw}か所は母屋を桁に掛ける（大入れ蟻掛け）` : ""); }
+      else if (J.length){ const kk = Math.max(...J.map(q => q.kaki || 0)), nk = J.filter(q => q.kake).length;
+        jk1209 = `・軒に近い${J.length}通りは束なし（母屋を小屋梁に直接乗せる` + (kk >= 1 ? `：母屋の下の欠き込み 最大${fmt(Math.round(kk))}mm` : "") + (nk ? `。深く当たる${nk}通りは、欠かずに梁の間に掛ける＝大入れ蟻掛け` : "") + "）"; } } catch(e){ jk1209 = ""; }
     lum("moya", "母屋・棟木", S.moya, S.moya, mp987 && mp987.length ? mp987 : moyaNeeds, `${fmt(S.moya)}角` + (mp987 && mp987.nj ? `・継手${mp987.nj}か所（束の真上・となりの母屋とずらす）` : "") + jk1209, true); }
   /* CAD-987（翔伍 12/08）：小屋束の振れ止めと桁行筋交い（束から束へ）は、どちらも 15×90 の貫。寄棟にも入れる（前は切妻・片流れに雲筋交い 90×30 だけ）。立体・小屋伏図と同じ KOYA985.brace */
   if (!PT){ try { const KC987 = window.KOYA985 ? KOYA985.calc() : null; if (KC987 && KC987.ok){ const BR = KOYA985.brace(KC987, t => KOYA985.lenOf(R, t));

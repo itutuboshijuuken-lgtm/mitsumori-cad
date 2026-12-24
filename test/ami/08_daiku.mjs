@@ -191,11 +191,32 @@ function koya(k, add, a) {
   const jk = C.jika || [];
   if (jk.length) {
     const rows = ((a && a.M1 && !a.M1.err && a.M1.rows) || []).filter(r => !r.chui), mo = rows.find(r => /^母屋/.test(r.name)), chui = ((a && a.C) || []).map(x => x.t).join("\n") + "\n" + (k.checks || []).map(x => x.t).join("\n");
-    const nai = []; if (a && a.M1 && !a.M1.err && !(mo && /束なし/.test(mo.spec))) nai.push("見積の母屋の行"); if (!/束を立てる高さがありません/.test(chui)) nai.push("見積の前のチェック");
+    const nai = []; if (a && a.M1 && !a.M1.err && !(mo && /束なし/.test(mo.spec))) nai.push("見積の母屋の行"); if (!/束を立てる高さがありません|小屋梁の天を桁の天より/.test(chui)) nai.push("見積の前のチェック");
     if (nai.length) add(AMI, "shiraseru", "D15", `束を立てない母屋の通り（母屋を梁に直接乗せる）が ${jk.length} 通りあるのに、${nai.join("・")}に出ていない`, "D15");
     const deep = jk.filter(q => q.kaki > Math.floor(MS / 3) + 0.5);
     if (deep.length && !/欠き込みが深すぎ/.test(chui)) add(AMI, "shiraseru", "D15k", `母屋の欠き込みが母屋のせいの 1/3 を超える（最大 ${f0(Math.max(...deep.map(q => q.kaki)))}mm）のに、注意が出ていない`, "D15k");
   }
+  /* D15m 束が立たない母屋の納め方（CAD-1210。翔伍 12/24「選択できるようにして。おすすめを標準にして」）：選んだ納め方（osame）の決まりどおりか
+     kake（標準）：深く当たる所（母屋のせいの 1/3 を超える）は、欠かずに梁の間に掛ける＝深い欠き込みが残らない。掛ける母屋は壁の芯で止める
+     sage：小屋梁・飛び梁の上の束は「桁の天からの長さ＋下げた量」、壁の上の束はそのまま。下げる量＝梁の上で当たる分のいちばん深い所（5mm 単位に切り上げ）
+     kaki：掛ける所は無い。どの納め方でも、掛ける所は見積の母屋の行と注意に出す */
+  { const os = C.osame || "", lim = C.lim || Math.floor(MS / 3), TS = (C.tsuka || []).filter(t => typeof t.Lr === "number" && typeof t.L0 === "number"), sg = +C.sage || 0, bad = [];
+    if (os && TS.length) {
+      if (os !== "sage" && sg) bad.push(`納め方が「${os}」なのに小屋梁を ${f0(sg)} 下げている`);
+      const zl = TS.filter(t => Math.abs(t.Lr - (t.L0 + (t.on === "wall" ? 0 : sg))) > 0.25);   /* 0.25：口が小数1けたに丸めて渡すので */ if (zl.length) bad.push(`束の長さが「桁の天からの長さ＋下げた量」と合わない ${zl.length}か所（${where([zl[0].x, zl[0].y])}）`);
+      if (os === "sage") { const mx = Math.max(0, ...TS.filter(t => t.on !== "wall").map(t => -t.L0)); if (sg < mx - 0.1 || sg - mx >= 5 + 0.1 || (mx <= 0.4 && sg)) bad.push(`小屋梁を下げる量 ${f0(sg)} が、当たる分のいちばん深い所 ${f0(mx)} と合わない`); }
+      const hung = TS.filter(t => t.kake), deepK = TS.filter(t => t.kaki > lim + 0.5);
+      if (os === "kaki" && hung.length) bad.push(`納め方が「欠いて乗せる」なのに、掛ける所が ${hung.length}か所`);
+      if (os !== "kaki" && deepK.length) bad.push(`納め方が「${os}」なのに、深い欠き込み（${f0(Math.max(...deepK.map(t => t.kaki)))}）が ${deepK.length}か所残っている`);
+      const hz = hung.filter(t => !(t.jika && t.kx > lim + 0.4 && Math.abs(t.kx + t.Lr) < 0.25 && !t.top)); if (hz.length) bad.push(`掛ける所の深さが決まりと合わない ${hz.length}か所`);
+      /* 掛ける母屋は、外形の外（ケラバの出）へ出ない：端が外形の中か、壁の線の上（寄棟の回る母屋は、隅で止まるので中） */
+      const PY = (Y && Y.P) || [], inP = p => { let c = false; for (let i = 0, j = PY.length - 1; i < PY.length; j = i++) { const a = PY[i], b = PY[j]; if ((a[1] > p[1]) !== (b[1] > p[1]) && p[0] < (b[0] - a[0]) * (p[1] - a[1]) / (b[1] - a[1]) + a[0]) c = !c; } return c; }, naka = p => edgeD(PY, p) <= 2 || inP(p);
+      (C.mem || []).forEach(m => { if (!m.kabe || m.top) return; if (PY.length >= 3 && !(naka(m.a) && naka(m.b))) bad.push(`掛ける母屋が、外形の外（ケラバの出）まで出ている：${lineNm(m.a, m.b)}`); });
+      (C.mem || []).forEach(m => { if (!m.kake) return; const on = TS.filter(t => segD([t.x, t.y], m.a, m.b) < 30); if (on.some(t => !t.kake)) bad.push(`梁の間に掛ける母屋に、掛けない支えが混じっている：${lineNm(m.a, m.b)}`); });
+      if (bad.length) add(AMI, "shiraseru", "D15m", `束が立たない母屋の納め方が、決まりと合わない：${bad.slice(0, 3).join("／")}`, "D15m");
+      if (hung.length) { const rows = ((a && a.M1 && !a.M1.err && a.M1.rows) || []).filter(r => !r.chui), mo = rows.find(r => /^母屋/.test(r.name)), chui = ((a && a.C) || []).map(x => x.t).join("\n") + "\n" + (k.checks || []).map(x => x.t).join("\n");
+        const nai = []; if (a && a.M1 && !a.M1.err && !(mo && /掛ける/.test(mo.spec))) nai.push("見積の母屋の行"); if (!/掛け/.test(chui)) nai.push("見積の前のチェック");
+        if (nai.length) add(AMI, "shiraseru", "D15c", `母屋を梁・桁に掛ける所が ${hung.length}か所あるのに、${nai.join("・")}に出ていない`, "D15c"); } } }
   /* D22 見積の予備・矩計図が使う母屋の表（roof().ms）と、立体・見積の母屋（KOYA985）で、束の長さ（＝軒からの上がり − 母屋のせい）の並びが同じか（寄棟の入母屋は除く） */
   const msL = ((k.roof && k.roof.ms) || []).filter(m => !m.top).map(m => m.L), kL = (C.mem || []).filter(m => !m.top && typeof m.zs === "number" && k.yane && typeof k.yane.href === "number").map(m => m.zs - k.yane.href - MS);
   if (msL.length && kL.length && !(k.roof && k.roof.iri) && ((k.yane && k.yane.P) || []).length === 4) {   /* 四角の家だけ（L字などは、roof の表が外形を囲む四角で作ってある） */ const nai = msL.filter(v => !kL.some(w => Math.abs(w - v) <= 1.5)), ama = kL.filter(v => !msL.some(w => Math.abs(w - v) <= 1.5) && !((k.roof.ms || []).some(m => m.top && Math.abs(m.L - v) <= 1.5)));
@@ -387,7 +408,11 @@ function kamiZu(k, add, a) {
   L.forEach(sh => { const z = sh.zu; if (!z) return; const nm = `${sh.no} ${sh.name}`;
     if (z.tsuka.length || want.length) { const soto = z.tsuka.filter(p => !want.some(w => Math.hypot(w[0] - p[0], w[1] - p[1]) <= 30)), nai = want.filter(w => !z.tsuka.some(p => Math.hypot(w[0] - p[0], w[1] - p[1]) <= 30));
       if (soto.length || nai.length) add(AMI, "shiraseru", "D20t|" + sh.no, `${nm}の小屋束が、立体・見積の束とちがう：紙だけにある ${soto.length}本${soto.length ? "（" + where(soto[0]) + "）" : ""}・紙に無い ${nai.length}本${nai.length ? "（" + where(nai[0]) + "）" : ""}`, "D20t"); }
-    const wantJ = (C.tsuka || []).filter(t => t.jika).map(t => [t.x, t.y]), zj = z.jika || [];
+    const wantJ = (C.tsuka || []).filter(t => t.jika && !t.kake).map(t => [t.x, t.y]), zj = z.jika || [];
+    /* D20k 母屋を梁・桁に掛ける所（大入れ蟻掛け）の黒い三角＝KOYA985 の掛ける所（CAD-1210） */
+    { const wantK = (C.tsuka || []).filter(t => t.kake).map(t => [t.x, t.y]), zk = z.kake || [];
+      if (zk.length || (wantK.length && z.tsuka.length)) { const soto = zk.filter(p => !wantK.some(w => Math.hypot(w[0] - p[0], w[1] - p[1]) <= 30)), nai = wantK.filter(w => !zk.some(p => Math.hypot(w[0] - p[0], w[1] - p[1]) <= 30));
+        if (soto.length || nai.length) add(AMI, "shiraseru", "D20k|" + sh.no, `${nm}の「母屋を梁に掛ける所」の印が、立体・見積とちがう：紙だけ ${soto.length}か所・紙に無い ${nai.length}か所${nai.length ? "（" + where(nai[0]) + "）" : ""}`, "D20k"); } }
     if (zj.length || (wantJ.length && z.tsuka.length)) { const soto = zj.filter(p => !wantJ.some(w => Math.hypot(w[0] - p[0], w[1] - p[1]) <= 30)), nai = wantJ.filter(w => !zj.some(p => Math.hypot(w[0] - p[0], w[1] - p[1]) <= 30));
       if (soto.length || nai.length) add(AMI, "shiraseru", "D20j|" + sh.no, `${nm}の「母屋を梁に直接乗せる所」の印が、立体・見積とちがう：紙だけ ${soto.length}か所・紙に無い ${nai.length}か所${nai.length ? "（" + where(nai[0]) + "）" : ""}`, "D20j"); }
     if (z.moya.length) { const zs = z.moya.map(v => [[v[0], v[1]], [v[2], v[3]]]), bad = zs.filter(s => !onLine(s, memL)), nai = memL.filter(l => Math.hypot(l[1][0] - l[0][0], l[1][1] - l[0][1]) > 700 && !zs.some(s => onLine(s, [l])));

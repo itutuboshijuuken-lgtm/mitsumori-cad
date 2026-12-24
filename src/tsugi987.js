@@ -115,6 +115,11 @@
     var run = function(list){ var o = [], st = stagger(1000), nb = 0, np = 0, ns = 0;
       list.forEach(function(e){
         var m = e.m, i = e.i, L = e.L, ux = e.ux, uy = e.uy, ax = e.ax; o[i] = [];
+        /* CAD-1210：梁の間に掛ける母屋（大入れ蟻掛け。KOYA985 の m.kake）は、継がない。支え（小屋梁・飛び梁・内部の桁）ごとに切る＝切る所を継ぎ目の代わりに返す（印 kake。重なりの見込みは足さない） */
+        if (m.kake){ var ck = [];
+          KC.tsuka.forEach(function(t){ var s = (t.x - m.a[0]) * ux + (t.y - m.a[1]) * uy, d = Math.abs((t.x - m.a[0]) * uy - (t.y - m.a[1]) * ux); if (d < 30 && s > 30 && s < L - 30) ck.push(Math.round(s)); });
+          ck.sort(function(p, q){ return p - q; }); ck = ck.filter(function(v, j){ return !j || v - ck[j - 1] > 30; }); ck.kake = true; o[i] = ck;
+          pcs(0, L, ck, "moyaK", false).forEach(function(v){ np++; ns += stock1198(v); }); return; }
         if (!(L > SEG.moya)){ np++; ns += stock1198(L); return; }
         var cands = [];
         KC.tsuka.forEach(function(t){ var s = (t.x - m.a[0]) * ux + (t.y - m.a[1]) * uy, d = Math.abs((t.x - m.a[0]) * uy - (t.y - m.a[1]) * ux); if (d < 30 && s > 1 && s < L - 1) cands.push(s); });

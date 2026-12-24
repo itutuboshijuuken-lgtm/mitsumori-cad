@@ -102,7 +102,11 @@
     return { g: g, W: W, H: Math.round(Math.min(Hmax, yB + 4)), info: { title: "刻みの一覧（手刻み）", fit: true } };
   }
   function notes(){ return ["継手・仕口は場所ごとの初期の形。この図の下の［継手・仕口を選ぶ］で選び直せる。", "長さは通り芯の寸法（芯々・mm）。材は継ぎ目1か所150を見込んだ定尺（3m・4m。途中で継げない小屋梁は6m）。継ぎ目は支えの上（土台は柱の芯から350先）。",
-    "番付：横の通りは い・ろ・は、縦の通りは 1・2・3（通り芯から" + P() + "ごと）。（ ）は通り芯からの寸法（下・右へ＋）。", "大引・母屋・棟木の行は次の版。"]; }
+    "番付：横の通りは い・ろ・は、縦の通りは 1・2・3（通り芯から" + P() + "ごと）。（ ）は通り芯からの寸法（下・右へ＋）。", "大引・母屋・棟木の行は次の版。"].concat(osame1210()); }
+  /* CAD-1210：束が立たない母屋の納め方（KOYA985 の osame）で、小屋梁の刻みが変わる所を注記に足す（小屋梁の天を下げる／母屋を掛ける蟻の女木） */
+  function osame1210(){ var o = []; try { var K = window.KOYA985 ? KOYA985.calc() : null; if (!K || !K.ok) return o;
+      if (K.sage > 0) o.push("小屋梁・飛び梁の天は、桁の天より " + K.sage + "mm 下げる（母屋を梁の上にじかに乗せる納まり。桁に乗る所の刻みは、下げた高さで）。");
+      var np = (K.kakeP || []).length; if (np) o.push("母屋を掛ける所 " + np + "か所：小屋梁・桁の側面に、大入れ蟻掛けの女木を刻む（場所は小屋伏図の黒い三角）。"); } catch(e){} return o; }
   /* 選ぶ画面（図面集の中に重ねる） */
   function pick(box, redo){
     var ov = document.createElement("div"); ov.style.cssText = "position:fixed;inset:0;z-index:2147483647;background:rgba(0,0,0,.35);display:flex;align-items:flex-end;justify-content:center";

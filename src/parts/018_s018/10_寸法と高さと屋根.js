@@ -341,9 +341,37 @@ const SETS = [
   ["moyaP", "母屋の間隔", "水平で"],
   ["taruP", "垂木の間隔", ""]
 ];
+/* CAD-1210（翔伍 12/24「選択できるようにして。手間が増えるからおすすめを標準にして」）：束が立たない母屋の納め方を選ぶ所。
+   屋根がゆるくて束の立たない母屋がある家（KOYA985 の need）の時だけ出す。標準＝梁の間に掛ける（何も選ばなければこれ）。立体の小屋組の板（KTO980.koya）と同じ名前・同じ記録 S.moyaOsame */
+function osameE1210(v){
+  const W = 250, H = 100, yK = 46, tb = x => yK - (x - 30) * 0.07, yB = v === "sage" ? yK + 16 : yK, f1 = n => Math.round(n * 10) / 10;
+  let g = `<svg viewBox="0 0 ${W} ${H}" style="width:100%;max-width:340px;display:block;margin:8px auto 0" aria-hidden="true">`;
+  g += `<polygon points="0,${f1(tb(0) - 7)} ${W},${f1(tb(W) - 7)} ${W},${f1(tb(W))} 0,${f1(tb(0))}" fill="#cdb79a" stroke="#7a5a2a" stroke-width="0.8"/>`;
+  g += `<rect x="43" y="${yB}" width="${W - 47}" height="26" fill="#e6c995" stroke="#333" stroke-width="0.9"/><rect x="17" y="${yK}" width="26" height="36" fill="#d9b98a" stroke="#333" stroke-width="0.9"/>`;
+  [95, 185].forEach(x => { const t = tb(x), b = t + 20;
+    g += `<rect x="${x - 10}" y="${f1(t)}" width="20" height="20" fill="#f4e3c0" stroke="#333" stroke-width="0.9"/>`;
+    if (v !== "sage" && b > yB + 0.5) g += `<rect x="${x - 10}" y="${yB}" width="20" height="${f1(b - yB)}" fill="${v === "kaki" ? "#b00020" : "#222"}" opacity="0.85"/>`;
+    if (v === "sage" && yB - b > 1.5) g += `<rect x="${x - 5}" y="${f1(b)}" width="10" height="${f1(yB - b)}" fill="#fff" stroke="#333" stroke-width="0.8"/>`; });
+  if (v === "sage") g += `<line x1="43" y1="${yK}" x2="${W}" y2="${yK}" stroke="#b00020" stroke-width="0.8" stroke-dasharray="4 3"/><text x="${W - 4}" y="${yK + 11}" text-anchor="end" font-size="9" fill="#b00020">桁の天</text>`;
+  g += `<text x="140" y="${yB + 17}" text-anchor="middle" font-size="9.5" fill="#333">${v === "sage" ? "小屋梁（天を下げる）" : "小屋梁"}</text><text x="30" y="${yK + 22}" text-anchor="middle" font-size="9.5" fill="#333">桁</text><text x="95" y="${f1(tb(95) - 11)}" text-anchor="middle" font-size="9" fill="#333">母屋</text><text x="222" y="${f1(tb(222) - 11)}" text-anchor="middle" font-size="9" fill="#7a5a2a">垂木</text>`;
+  g += `<text x="${W / 2}" y="${H - 3}" text-anchor="middle" font-size="9.5" fill="${v === "kaki" ? "#b00020" : "#333"}">${v === "sage" ? "母屋は、下げた梁の上にじかに乗る（欠かない）" : v === "kaki" ? "赤い所＝母屋の下を欠く深さ" : "黒い所＝梁の間に掛ける深さ（母屋は欠かない）"}</text>`;
+  return g + "</svg>"; }
+/* 選ぶ所に出す物（③屋根の詳細設定・新しい屋根の画面 RF805 の両方が使う）：need＝出すか、now＝今の納め方、list＝選ぶ物、pic＝絵、setsu＝ひとこと */
+const OSAME_T1210 = "束が立たない母屋の納め方（屋根がゆるい時）";
+function osameInfo1210(){
+  let K = null; try { K = window.KOYA985 ? KOYA985.calc() : null; } catch(e){ K = null; } if (!K || !K.ok || !K.need || S.mode !== "zo") return null;
+  const now = KOYA985.osame(), f = v => fmt(Math.round(v));
+  const setsu = now === "sage" ? `小屋梁の天を下げて、母屋を梁の上にじかに乗せます${K.sage > 0 ? `（この家は ${f(K.sage)}mm 下げる）` : ""}。梁が天井に当たる時は、注意が出ます。`
+    : now === "kaki" ? "当たる分だけ、母屋の下を欠いて梁に乗せます。深い所（母屋の1/3より深い）は注意が出ます。"
+    : "深く当たる母屋は欠かずに、小屋梁の間に掛けます（大入れ蟻掛け）。浅い所は欠いて乗せます。屋根も梁も、高さは変わりません。";
+  return {now, setsu, pic: osameE1210(now), list: KOYA985.OSAME.map(([v, n]) => [v, n + (v === "kake" ? "（標準）" : "")])}; }
+function osameHtml1210(){
+  const I = osameInfo1210(); if (!I) return "";
+  return `<div class="sub2">${OSAME_T1210}</div><div class="chips">${I.list.map(([v, n]) => `<button data-mo="${v}" aria-pressed="${I.now === v}" type="button">${n}</button>`).join("")}</div>${I.pic}<p class="hint" style="margin:4px 2px 0">${I.setsu}</p>`; }
 function drawSets(){
-  $("setList").innerHTML = SETS.map(([k, n, s]) => `<button class="set" data-set="${k}" type="button"><span>${n}${s ? `<small>${s.replace(/〇〇/g, fmt(S[k]))}</small>` : ""}</span><b>${fmt(S[k])}</b></button>`).join("") + `<div class="sub2">母屋・棟木の角（すぐ選ぶ）</div><div class="chips">${[90, 105].map(v => `<button data-mq="moya" data-v="${v}" aria-pressed="${S.moya === v}" type="button">${v}角${v === 105 ? "（標準）" : ""}</button>`).join("")}</div><div class="sub2">小屋束の角（すぐ選ぶ）</div><div class="chips">${[90, 105].map(v => `<button data-mq="tsuka" data-v="${v}" aria-pressed="${S.tsuka === v}" type="button">${v}角${v === 105 ? "（標準）" : ""}</button>`).join("")}</div>`;
+  $("setList").innerHTML = SETS.map(([k, n, s]) => `<button class="set" data-set="${k}" type="button"><span>${n}${s ? `<small>${s.replace(/〇〇/g, fmt(S[k]))}</small>` : ""}</span><b>${fmt(S[k])}</b></button>`).join("") + `<div class="sub2">母屋・棟木の角（すぐ選ぶ）</div><div class="chips">${[90, 105].map(v => `<button data-mq="moya" data-v="${v}" aria-pressed="${S.moya === v}" type="button">${v}角${v === 105 ? "（標準）" : ""}</button>`).join("")}</div><div class="sub2">小屋束の角（すぐ選ぶ）</div><div class="chips">${[90, 105].map(v => `<button data-mq="tsuka" data-v="${v}" aria-pressed="${S.tsuka === v}" type="button">${v}角${v === 105 ? "（標準）" : ""}</button>`).join("")}</div>` + osameHtml1210();
   $("setList").querySelectorAll("[data-mq]").forEach(b => b.onclick = () => { S[b.dataset.mq] = +b.dataset.v; save(); drawSets(); });
+  $("setList").querySelectorAll("[data-mo]").forEach(b => b.onclick = () => { S.moyaOsame = b.dataset.mo; save(); drawSec(); });   /* CAD-1210：drawSec が断面・この一覧を描き直す */
   $("setList").querySelectorAll("[data-set]").forEach(b => b.addEventListener("click", () => {
     const [k, n] = SETS.find(x => x[0] === b.dataset.set);
     openPad({title: n, value: S[k], done: v => { if (v !== null && v >= 0){ S[k] = v; save(); drawSec(); } }});
@@ -526,8 +554,10 @@ function drawSec(){
   /* CAD-360：束の間隔が狭い所（片流れの高側の端など）で数字同士が重なる時は、
      重なる時だけ侵入の小さい軸方向へ半分ずつ離す。重ならない時は従来と完全に
      同じ位置・同じ文字列。数字そのもの・出す束の範囲は変えない。 */
+  /* CAD-1210：30 より短い束は立てない（CAD-1209 の決まり。前はここだけ「9」などと出ていた）。納め方「小屋梁を下げる」の時は、下げた梁の上の束の長さ（壁の上＝いちばん高い側はそのまま） */
+  let sg1210 = 0; try { const K1210 = (window.KOYA985 && S.mode === "zo") ? KOYA985.calc() : null; sg1210 = (K1210 && K1210.ok && +K1210.sage) || 0; } catch(e){ sg1210 = 0; }
   const sLabs = shown.map(m => {
-    const fs2 = m.L > 300 ? 13 : 11, lab = m.L > 0 ? fmt(m.L) : "束なし";
+    const Le1210 = m.top ? m.L : m.L + sg1210, fs2 = m.L > 300 ? 13 : 11, lab = Le1210 >= 30 ? fmt(Le1210) : "束なし";
     let len = 0; for (const ch of lab) len += ch >= "0" && ch <= "9" ? fs2 * 0.58 : ch === "," ? fs2 * 0.3 : fs2;
     return { tx: X(m.x), ty: Y(Hk + Math.max(m.L, 0) / 2), fs: fs2, lab, w: fs2 + 6, h: len + 6 };
   });

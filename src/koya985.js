@@ -47,7 +47,7 @@
     if (!RR || !RR.ok || !RR.faces || !RR.faces.length) return {ok: false, why: "屋根の形がありません"};
     try { KY = (window.KOZO && KOZO.koya) ? KOZO.koya() : null; } catch(e){ KY = null; }
     var moyaP = +S.moyaP || 910, mk1198 = {fx: 1, fy: 1}; try { if (window.MUKI1198) mk1198 = MUKI1198.ie(); } catch(e){}
-    var key = [moyaP, +S.hari || 180, +S.hariP || 1820, mk1198.fx, mk1198.fy, +S.moya || 105].join(",");
+    var key = [moyaP, +S.hari || 180, +S.hariP || 1820, mk1198.fx, mk1198.fy, +S.moya || 105, osame1210()].join(",");
     if (CACHE && CACHE.RR === RR && CACHE.KY === KY && CACHE.key === key) return CACHE.val;
     var val; try { val = calc1(RR, KY, moyaP); } catch(e){ val = {ok: false, why: String(e && e.message || e)}; }
     CACHE = {RR: RR, KY: KY, key: key, val: val}; return val;
@@ -139,7 +139,7 @@
        ・長さが 0 以下＝母屋が梁に当たる → 当たる分（kaki）だけ母屋の下を欠いて、梁・桁に直接乗せる
        ・0〜TMIN＝束にならない短さ → 飼い木（kai）で調整して直接乗せる */
     var MS = +S.moya || 105;
-    tsuka.forEach(function(t){ t.L = t.zs - RR.href - MS; t.jika = t.L < TMIN; t.kaki = t.jika && t.L < 0 ? -t.L : 0; t.kai = t.jika && t.L > 0 ? t.L : 0; });
+    tsuka.forEach(function(t){ t.L0 = t.zs - RR.href - MS; });   /* 桁の天から数えた長さ（納め方を入れる前）。納め方は、束の下が何か（小屋梁・飛び梁・壁）が決まってから＝下の飛び梁の後 */
     /* 飛び梁：下に何も無い束を、小屋梁と直交の向きに、両側の支え（外まわりの桁・小屋梁）から支えまで */
     var tobi = [], seen = {};
     tsuka.forEach(function(t){ if (t.on) return;
@@ -153,12 +153,41 @@
       if (seen[kk]) return; seen[kk] = 1; var Lg = hi2 - lo2, h = Lg > 2730 ? Math.max(base, (KY && KY.maxH) || base) : base;
       tobi.push({a: bc === "x" ? [lo2, c] : [c, lo2], b: bc === "x" ? [hi2, c] : [c, hi2], c: c, lo: lo2, hi: hi2, L: Lg, h: h});
     });
-    /* 束なしで梁に乗せる母屋の通り（見積の字・小屋伏図の注記・注意に使う）：通りごとに、欠き込みのいちばん深い所 */
+    /* CAD-1210：飛び梁の上を通る母屋が、飛び梁に当たる所（桁の天からの長さが 0 以下）も「乗せる所」に数える。
+       束の点は「母屋×小屋梁」と決まった所だけなので、ゆるい寄棟で、母屋が別の束のための飛び梁（の端）をまたぐ所が抜けていた（立体では母屋が飛び梁に食い込むのに、欠く・掛けるの数に入らない＝網 H5k）。
+       当たらない所（すき間がある）は今まで通り数えない（飛び梁は、決まった束だけを受ける） */
+    tobi.forEach(function(B){ mem.forEach(function(m){ if (m.top) return; var L0 = m.zs - RR.href - MS; if (L0 > 0.5) return;
+      var ux = m.b[0] - m.a[0], uy = m.b[1] - m.a[1], ex = B.b[0] - B.a[0], ey = B.b[1] - B.a[1], den = ux * ey - uy * ex; if (Math.abs(den) < 1e-6) return;
+      var t = ((B.a[0] - m.a[0]) * ey - (B.a[1] - m.a[1]) * ex) / den, q = ((B.a[0] - m.a[0]) * uy - (B.a[1] - m.a[1]) * ux) / den; if (t < -0.001 || t > 1.001 || q < -0.01 || q > 1.01) return;
+      var px = m.a[0] + ux * t, py = m.a[1] + uy * t; if (tsuka.some(function(w){ return Math.hypot(w.x - px, w.y - py) < 30; })) return;
+      tsuka.push({x: px, y: py, zs: m.zs, k: m.k, top: false, f: m.f, on: "tobi", L0: L0, ate: true}); }); });
+    /* CAD-1210（翔伍 12/24「選択できるようにして。手間が増えるからおすすめを標準にして」）：束が立たない母屋の納め方を選べる（S.moyaOsame。③屋根の詳細設定・立体の小屋組の板）。
+       kake（標準・おすすめ）：当たる分が母屋のせいの 1/3（LIM）までは、母屋の下を欠いて梁に乗せる。それより深く当たる所は、欠かずに、母屋を小屋梁・桁の間に掛ける（大入れ蟻掛け。t.kake）。
+                              屋根も梁も高さは変わらない。母屋は梁ごとに切る（m.kake）。掛ける母屋は壁の芯で止める（ケラバの出へは通せない。m.kabe）
+       sage：小屋梁・飛び梁の天を、桁の天より sage だけ下げて、母屋を梁の上にじかに乗せる（欠かない）。下げる量＝梁の上で当たる分のいちばん深い所（5mm 単位に切り上げ）。
+             壁（外まわりの桁・内部の桁）は下げられないので、壁の所で当たる分は kake と同じ決まり
+       kaki（CAD-1209 の形）：当たる分だけ母屋の下を欠いて乗せる（深くても）。深い所は注意が出る
+       束の長さ t.L＝その束の下の材の天から。t.L0＝桁の天から（壁の上の束・矩計図・見積の予備 roof().ms と同じ） */
+    var OS = osame1210(), LIM = Math.floor(MS / 3), sage = 0;
+    if (OS === "sage"){ var mx = 0; tsuka.forEach(function(t){ if (t.on !== "wall" && -t.L0 > mx) mx = -t.L0; }); sage = mx > 0.5 ? Math.ceil(mx / 5 - 1e-9) * 5 : 0; }
+    tsuka.forEach(function(t){ t.L = t.L0 + (t.on === "wall" ? 0 : sage); t.jika = t.L < TMIN; var X = t.L < 0 ? -t.L : 0;
+      t.kake = OS !== "kaki" && !t.top && X > LIM + 0.5; t.kx = t.kake ? X : 0; t.kaki = (t.jika && X > 0 && !t.kake) ? X : 0; t.kai = t.jika && t.L > 0 ? t.L : 0; });
+    mem.forEach(function(m){ m.kake = false; m.kabe = false; if (m.top) return;
+      var on = tsuka.filter(function(t){ return segD([t.x, t.y], m.a, m.b) < 30; }), hung = on.filter(function(t){ return t.kake; }); if (!hung.length) return;
+      m.kake = hung.length === on.length; m.kabe = true;
+      var dx = m.b[0] - m.a[0], dy = m.b[1] - m.a[1], L = Math.hypot(dx, dy), iv = L > 1 ? inside(P, m.a, m.b) : []; if (!iv.length) return;
+      var a0 = m.a, s0 = iv[0][0], s1 = iv[iv.length - 1][1]; m.a = [a0[0] + dx / L * s0, a0[1] + dy / L * s0]; m.b = [a0[0] + dx / L * s1, a0[1] + dy / L * s1]; });
+    /* 束なしで梁に乗せる母屋の通り（見積の字・小屋伏図の注記・注意に使う）：通りごとに、欠き込みのいちばん深い所（kaki）・飼い木（kai）・掛ける時の当たる深さ（kx） */
     var jikaL = [];
     mem.forEach(function(m){ var on = tsuka.filter(function(t){ return segD([t.x, t.y], m.a, m.b) < 30; }); if (!on.length || on.some(function(t){ return !t.jika; })) return;
-      jikaL.push({a: m.a, b: m.b, d: m.d, k: m.k, top: !!m.top, n: on.length, kaki: Math.max.apply(null, on.map(function(t){ return t.kaki; })), kai: Math.max.apply(null, on.map(function(t){ return t.kai; }))}); });
-    return {ok: true, src: src, bc: bc, bb: bb, beams: beams, tobi: tobi, tori: tori, mem: mem, tsuka: tsuka, moyaP: moyaP, muki: MK, grid: oneAx, MS: MS, tmin: TMIN, jika: jikaL};
+      jikaL.push({a: m.a, b: m.b, d: m.d, k: m.k, top: !!m.top, n: on.length, kake: !!m.kake, kx: Math.max.apply(null, on.map(function(t){ return t.kx || 0; })), kaki: Math.max.apply(null, on.map(function(t){ return t.kaki; })), kai: Math.max.apply(null, on.map(function(t){ return t.kai; }))}); });
+    var need = tsuka.some(function(t){ return !t.top && t.L0 < TMIN; });   /* 束が立たない母屋がある家（納め方を選ぶ所を出す） */
+    return {ok: true, src: src, bc: bc, bb: bb, beams: beams, tobi: tobi, tori: tori, mem: mem, tsuka: tsuka, moyaP: moyaP, muki: MK, grid: oneAx, MS: MS, tmin: TMIN, jika: jikaL,
+      osame: OS, lim: LIM, sage: sage, need: need, kakeP: tsuka.filter(function(t){ return t.kake; })};
   }
+  /* 束が立たない母屋の納め方（標準＝kake） */
+  function osame1210(){ var v = ""; try { v = S.moyaOsame; } catch(e){} return v === "sage" || v === "kaki" ? v : "kake"; }
+  var OSAME1210 = [["kake", "梁の間に掛ける"], ["sage", "小屋梁を下げる"], ["kaki", "欠いて乗せる"]];
   /* 見積・小屋伏図の束の長さ：今までの見積（roof() の ms）と同じ長さを、束ごとに（母屋の段 k・棟） */
   function lenOf(R, t){
     if (t && typeof t.L === "number" && isFinite(t.L)) return t.L >= TMIN ? t.L : 0;   /* CAD-1209：束ごとに持っている長さ。束を立てない所（短い・梁に当たる）は 0 */
@@ -189,5 +218,5 @@
     return out;
   }
   window.koyaPos985 = pos;
-  window.KOYA985 = {calc: calc, pos: pos, lenOf: lenOf, brace: brace, TMIN: TMIN, v: 1209};
+  window.KOYA985 = {calc: calc, pos: pos, lenOf: lenOf, brace: brace, TMIN: TMIN, osame: osame1210, OSAME: OSAME1210, v: 1210};
 })();

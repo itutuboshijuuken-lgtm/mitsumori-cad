@@ -457,15 +457,17 @@
          ・小屋梁・飛び梁の天＝軒の桁の天（前は 桁の天＋60。束が見積より 30〜60 短かった）
          ・垂木の下＝軒の桁の芯の上で桁の天（DZ：屋根の高さの基準 href とのずれ。前は平屋で −10、2階建で ＋30 と、家で違っていた）
          → 束の長さ＝軒からの上がり − 母屋のせい（KOYA985 の t.L と同じ）。母屋が梁に当たる所は、当たる分だけ母屋が梁に重なって見える（＝母屋の下を欠いて乗せる所） */
-      var RT = 30, TH = 60, ZBT = zb + KH, DZ = (zb + KH + RT + TH) - RR.href, beams = [], P0 = P[0] || [0, 0], MS = num(S.moya, 105), TSZ = num(S.tsuka, 105);   /* 母屋・棟木・束の太さ＝見積と同じ（S.moya・S.tsuka） */
+      var RT = 30, TH = 60, ZBT = zb + KH, ZBK = ZBT, DZ = (zb + KH + RT + TH) - RR.href, beams = [], P0 = P[0] || [0, 0], MS = num(S.moya, 105), TSZ = num(S.tsuka, 105);   /* 母屋・棟木・束の太さ＝見積と同じ（S.moya・S.tsuka） */
       var zAt = function(f, x, y){ return RR.href + DZ + ((-f.n[0]) * x + (-f.n[1]) * y - f.c) * f.s; };
       /* CAD-985：小屋梁・飛び梁・小屋束は KOYA985（小屋伏図・見積と同じ並び）。梁は910の格子に1,820以内、束は母屋と梁の交わる所すべて */
       var KC = null; try { KC = window.KOYA985 ? KOYA985.calc() : null; } catch(e){ KC = null; } if (KC && !KC.ok) KC = null;
       var KY = null; if (!KC){ try { KY = (window.KOZO && KOZO.koya) ? KOZO.koya() : null; } catch(e){ KY = null; } }
       if (KC){ info.src.koya = "KOYA985-" + KC.src;
-        KC.beams.forEach(function(b){ beam(G.koya, b.a, b.b, 105, ZBT - b.h, ZBT, COL.hari); beams.push([b.a, b.b]); cnt("koyabari"); });
-        KC.tobi.forEach(function(b){ beam(G.koya, b.a, b.b, 105, ZBT - b.h, ZBT, [COL.hari, "tobi"]); cnt("tobibari"); });
-        KC.tsuka.forEach(function(t){ var top = t.zs + DZ - RT - TH - MS, bot = ZBT; if (t.jika || top - bot < 20) return;   /* CAD-1209：束を立てない所（短い・梁に当たる）は描かない */
+        /* CAD-1210：納め方「小屋梁を下げる」（KOYA985 の sage）：小屋梁・飛び梁の天を桁の天より sage 下げる。束の足は、その束の下の材の天（壁の上の束は桁の天のまま） */
+        ZBK = ZBT - (+KC.sage || 0);
+        KC.beams.forEach(function(b){ beam(G.koya, b.a, b.b, 105, ZBK - b.h, ZBK, COL.hari); beams.push([b.a, b.b]); cnt("koyabari"); });
+        KC.tobi.forEach(function(b){ beam(G.koya, b.a, b.b, 105, ZBK - b.h, ZBK, [COL.hari, "tobi"]); cnt("tobibari"); });
+        KC.tsuka.forEach(function(t){ var top = t.zs + DZ - RT - TH - MS, bot = t.on === "wall" ? ZBT : ZBK; if (t.jika || top - bot < 20) return;   /* CAD-1209：束を立てない所（短い・梁に当たる）は描かない */
           box(G.koya, t.x - TSZ / 2, t.x + TSZ / 2, t.y - TSZ / 2, t.y + TSZ / 2, bot, top, COL.tsuka2); cnt("koyazuka"); });
       } else if (KY && KY.ok && KY.beams && KY.beams.length){ info.src.koya = "KOZO";
         KY.beams.forEach(function(B){ (B.spans || []).forEach(function(q){ var a = pt(KY.axis, B.c, q.a), b = pt(KY.axis, B.c, q.b), h = q.h || 180; beam(G.koya, a, b, 105, ZBT - h, ZBT, COL.hari); beams.push([a, b]); cnt("koyabari"); }); });
@@ -483,10 +485,10 @@
         KC.mem.forEach(function(m, i){ var dx = m.b[0] - m.a[0], dy = m.b[1] - m.a[1], L = Math.hypot(dx, dy); if (L < 30) return; var ux = dx / L, uy = dy / L, zt = m.zs + DZ - RT - TH;
           TSUGI987.split(0, L, MJ[i], 6).forEach(function(v){ beam(G.koya, [m.a[0] + ux * v[0], m.a[1] + uy * v[0]], [m.a[0] + ux * v[1], m.a[1] + uy * v[1]], MS, zt - MS, zt, COL.moya); }); cnt(m.top ? "munagi" : "moya"); });
         /* CAD-987：小屋束の振れ止め（梁間の向きに水平）と桁行筋交い（束から束へ斜め）。どちらも貫 15×90（見積・小屋伏図と同じ KOYA985.brace） */
-        var tTop = function(t){ return t.zs + DZ - RT - TH - MS; }, tBot = function(t){ return ZBT; }, NK = COL.nuki || 0xe8cf9f, OFF = TSZ / 2 + 7.5;
+        var tTop = function(t){ return t.zs + DZ - RT - TH - MS; }, tBot = function(t){ return t.on === "wall" ? ZBT : ZBK; }, NK = COL.nuki || 0xe8cf9f, OFF = TSZ / 2 + 7.5;
         var R987 = null; try { R987 = roof(); } catch(e){ R987 = null; }
         var BR = KOYA985.brace(KC, function(t){ return R987 ? KOYA985.lenOf(R987, t) : tTop(t) - tBot(t); });   /* 入れる所の決め方は見積と同じ（束の長さ＝見積の束の長さ） */
-        BR.fure.forEach(function(f){ beam(G.koya, f.a, f.b, 15, ZBT + 150, ZBT + 240, NK, OFF); cnt("fure"); });
+        BR.fure.forEach(function(f){ beam(G.koya, f.a, f.b, 15, ZBK + 150, ZBK + 240, NK, OFF); cnt("fure"); });
         BR.suji.forEach(function(q){ var dx = q.tb.x - q.ta.x, dy = q.tb.y - q.ta.y, g = Math.hypot(dx, dy); if (g < 1) return; diag(G.koya, [q.ta.x, q.ta.y], dx / g, dy / g, 0, tTop(q.ta) - 100, g, tBot(q.tb) + 100, 90, 15, OFF, NK); cnt("kgsuji"); });
       }
       /* CAD-987：火打梁 90×90（見積と同じ：外まわりの角ごとに1本）。桁の天にそろえる。入隅は家の中の側（壁の延長と次の壁の間） */

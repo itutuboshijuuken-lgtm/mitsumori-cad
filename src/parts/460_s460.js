@@ -286,7 +286,11 @@
         + '<button type="button" class="r805wide" data-gadd="1">＋ 下屋を足す</button>';
     }
     try { h += '<details class="r805det"' + (RF805._det ? " open" : "") + "><summary>詳しい設定（部材の寸法・間隔など）</summary>" + SETS.map(function(x){ return '<button type="button" class="r805set" data-set="' + x[0] + '"><span>' + x[1] + (x[2] ? "<small>" + String(x[2]).replace(/〇〇/g, fmt(S[x[0]])) + "</small>" : "") + "</span><b>" + fmt(S[x[0]]) + "</b></button>"; }).join("")
-      + '<div class="r805sub">母屋・棟木の角</div>' + rSeg805("moya", [[90, "90角"], [105, "105角（標準）"]], S.moya) + '<div class="r805sub">小屋束の角</div>' + rSeg805("tsuka", [[90, "90角"], [105, "105角（標準）"]], S.tsuka) + "</details>"; } catch(e){}
+      + '<div class="r805sub">母屋・棟木の角</div>' + rSeg805("moya", [[90, "90角"], [105, "105角（標準）"]], S.moya) + '<div class="r805sub">小屋束の角</div>' + rSeg805("tsuka", [[90, "90角"], [105, "105角（標準）"]], S.tsuka)
+      /* CAD-1210（翔伍 12/24「選択できるようにして。おすすめを標準にして」）：束が立たない母屋の納め方。屋根がゆるくて束の立たない母屋がある家だけ出す（古い③屋根・立体の小屋組の板と同じ名前・同じ記録 S.moyaOsame） */
+      + (function(){ var I = null; try { I = typeof osameInfo1210 === "function" ? osameInfo1210() : null; } catch(e2){ I = null; } if (!I) return "";
+          return '<div class="r805sub">' + OSAME_T1210 + "</div>" + rSeg805("moyaOsame", I.list, I.now) + I.pic + '<p class="r805hint">' + I.setsu + "</p>"; })()
+      + "</details>"; } catch(e){}
     body.innerHTML = h; body.scrollTop = sc;
     var dt = body.querySelector(".r805det"); if (dt) dt.addEventListener("toggle", function(){ RF805._det = dt.open; });
   }
@@ -297,7 +301,7 @@
     if (d.shape){ var v = d.shape; rSet805(function(){ if (v === "iri"){ S.roof = "yose"; S.iri446 = true; S.riku412 = false; } else if (v === "riku"){ S.roof = "kata"; S.riku412 = true; S.iri446 = false; S.parapet = true; S.k = 0.5; S.roofW = "light"; } else { S.roof = v; S.riku412 = false; S.iri446 = false; } }); return; }
     if (d.ck){ var k = d.ck; if (d.cv === "other"){ openPad({ title: d.ct, unit: d.cu, value: S[k], done: function(n){ if (n !== null && n !== undefined && n !== "") rSet805(function(){ S[k] = +n; }); } }); } else rSet805(function(){ S[k] = +d.cv; }); return; }
     if (d.sk){ var sk = d.sk, sv = d.sv; rSet805(function(){
-      if (sk === "parapet") S.parapet = sv === "1"; else if (sk === "high" || sk === "ridge") S[sk] = sv;
+      if (sk === "parapet") S.parapet = sv === "1"; else if (sk === "high" || sk === "ridge" || sk === "moyaOsame") S[sk] = sv;
       else if (sk === "mwn") S.muneWin = Object.assign({ w: 1690 }, S.muneWin || {}, { n: +sv }); else if (sk === "mww") S.muneWin = Object.assign({ n: 1 }, S.muneWin || {}, { w: +sv });
       else S[sk] = +sv; }); return; }
     if (d.gdel){ rSet805(function(){ S.geya.splice(+d.gdel, 1); }); return; }
