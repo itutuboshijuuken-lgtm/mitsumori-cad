@@ -148,7 +148,7 @@ var rows = [hdr];
 rows.push(["横の壁(X)", f1(WS.need.x), f1(WS.have.x), f2(WS.have.x / Math.max(1, WS.need.x)), WS.have.x >= WS.need.x - 0.5? "OK": "不足"]);
 rows.push(["縦の壁(Y)", f1(WS.need.y), f1(WS.have.y), f2(WS.have.y / Math.max(1, WS.need.y)), WS.have.y >= WS.need.y - 0.5? "OK": "不足"]);
 ["x", "y"].forEach(function(d){ var Q = WS.q[d]; if (!Q) return; var nm = d === "x"? ["上の1/4", "下の1/4"]: ["左の1/4", "右の1/4"];
-rows.push([nm[0], f1(Q.sideReq), f1(Q.h0), f2(Q.r0), ""]); rows.push([nm[1], f1(Q.sideReq), f1(Q.h1), f2(Q.r1), (Q.r0 > 1 && Q.r1 > 1)? "両側とも1超 OK": "壁率比 " + f2(Q.ratio) + (Q.ok? " OK": " NG")]);}); /* CAD-765：両側とも1を超える時は壁率比は問わない（告示1352号） */
+rows.push([nm[0], f1(Q.req0 != null? Q.req0: Q.sideReq), f1(Q.h0), f2(Q.r0), ""]); rows.push([nm[1], f1(Q.req1 != null? Q.req1: Q.sideReq), f1(Q.h1), f2(Q.r1), (Q.r0 > 1 && Q.r1 > 1)? "両側とも1超 OK": "壁率比 " + f2(Q.ratio) + (Q.ok? " OK": " NG")]);}); /* CAD-765：両側とも1を超える時は壁率比は問わない（告示1352号） */
 rows.push(["筋交い", "", WS.n + "本", "", WS.unplaced? WS.unplaced + "本分 置けない": ""]);
 rows.push(["係数", rq.coef + "cm/㎡", "", "", "余裕1.2倍"]);
 g += "<rect x=\"" + x0 + "\" y=\"" + r2(y0) + "\" width=\"" + wT + "\" height=\"" + r2(rh * rows.length) + "\" fill=\"#fff\" stroke=\"#111\" stroke-width=\"0.8\"/>";

@@ -743,7 +743,7 @@
   }
   /* CAD-1211（翔伍 12/24「斜めの家の構造計算」「ぜんぶやって」）：斜めの外壁は、段ごとに計算へ入れていく（NN1211：1＝斜めの壁に合わせて計算済み）。
      注意の字は、できた所・まだの所を書く。斜めの間仕切りがある家は、まだ前の決まりのまま（前の字）。全部できたら、仕口・金物を確かめる注意だけを残す */
-  var NN1211 = {kiso: 1, yuka2: 1, koya: 1, taiku: 0};
+  var NN1211 = {kiso: 1, yuka2: 1, koya: 1, taiku: 1};
   function nanameTxt(){
     var v = naname(); if (!v) return null;
     if (v.walls) return {old: true, chk: "斜めの間仕切りがある家は、構造の計算（基礎・土台・大引・梁・柱の位置と本数）が、まだあてになりません：斜めの所は、四角い家の決まりで数えています。構造は設計士に確かめてください",
@@ -1454,12 +1454,13 @@
           var kata = sg.kind === "kata" || sg.kind === "menzaiKata", head = kata ? (sg.head || sg.a) : null, foot = sg.kind === "tasuki" || (kata && head !== k);
           var t0 = hz ? c.x : c.y, lc = hz ? c.y : c.x, lo = sgn > 0 ? t0 : t0 - 300, hi = sgn > 0 ? t0 + 300 : t0, op = null;
           OPS.forEach(function(o){ if (o.ax === (hz ? "x" : "y") && Math.abs(o.c - lc) <= 2 && o.low && o.b > lo + 1 && o.a < hi - 1) op = o; });
+          var dg1216 = Math.abs(ux) > 0.02 && Math.abs(uy) > 0.02; if (dg1216 && !op && !sg.solid) op = {ent: false};   /* CAD-1216：斜めの壁は、開口のある区間の側には付けない（開口の高さは見ていない＝安全側） */
           /* 筋交いの入る面（図面の三角と同じ決まり：外まわりは外側、間仕切りは A→B の左）。部屋側＝その反対 */
           var nx = -(sg.B.y - sg.A.y) / L, ny = (sg.B.x - sg.A.x) / L, mx = (sg.A.x + sg.B.x) / 2, my = (sg.A.y + sg.B.y) / 2;
           if (sg.ext && inP(mx + nx * 300, my + ny * 300)){ nx = -nx; ny = -ny; }
-          cand.push({ux: ux, uy: uy, hz: hz, sgn: sgn, L: L, foot: !!foot, top: !!(kata && head === k), bear: sg.kind !== "none", kind: sg.kind, ext: !!sg.ext, solid: !!sg.solid, op: op ? (op.ent ? "ent" : "low") : null, inx: -nx, iny: -ny});
+          cand.push({ux: ux, uy: uy, hz: hz, sgn: sgn, L: L, foot: !!foot, top: !!(kata && head === k), bear: sg.kind !== "none", kind: sg.kind, ext: !!sg.ext, solid: !!sg.solid, op: op ? (op.ent ? "ent" : "low") : null, inx: -nx, iny: -ny, dg: dg1216});
         });
-        var nameOf = function(q){ var nm = T ? T.next(q.hz, q.hz ? c.x : c.y, q.sgn) : ""; return nm ? "「" + nm + "」通り側" : (q.hz ? (q.sgn > 0 ? "図の右側" : "図の左側") : (q.sgn > 0 ? "図の下側" : "図の上側")); };
+        var nameOf = function(q){ if (q.dg) return "斜めの壁の側"; var nm = T ? T.next(q.hz, q.hz ? c.x : c.y, q.sgn) : ""; return nm ? "「" + nm + "」通り側" : (q.hz ? (q.sgn > 0 ? "図の右側" : "図の左側") : (q.sgn > 0 ? "図の下側" : "図の上側")); };
         var rank = function(q){ return (q.solid ? 8 : 0) + (q.bear ? 4 : 0) + (q.ext ? 2 : 0) + Math.min(1, q.L / 10000); }, byRank = function(a, b){ return rank(b) - rank(a); };
         var free = cand.filter(function(q){ return !q.foot && !q.op; }).sort(byRank), ft = cand.filter(function(q){ return q.foot && !q.op; }).sort(byRank), pick = null, inn = null, why = "", warn = null;
         if (free.length){ pick = free[0]; why = cand.some(function(q){ return q.foot; }) ? "筋交いの下の端が無い側" : cand.some(function(q){ return q.op; }) ? "開口の無い側" : ""; }

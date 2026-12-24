@@ -105,7 +105,7 @@
         kaidan: (S.tenken || []).filter(function(t){ return t && t.k === "stair"; }).map(function(t){ var c = q(function(){ return stairCount750(t); }, null); return {x: t.x, y: t.y, dir: t.dir, w: t.w, d: t.d, kh: t.kh || 0, st: t.st || "", n: c ? c.n : null, riser: c ? c.riser : null}; }),
         mono: (S.tenken || []).filter(function(t){ return t && t.k !== "stair"; }).map(function(t){ return {k: t.k, x: t.x, y: t.y}; }),
         akari: (S.lights || []).map(function(l){ return {k: l.k, x: l.x, y: l.y}; }),
-        taiheki: q(function(){ var W = wallSegs406core(f); return {segs: (W.segs || []).map(function(g){ return {a: [g.A.x, g.A.y], b: [g.B.x, g.B.y], L: g.L, kind: g.kind || "none", ext: !!g.ext, user: !!g.user}; }), need: W.need, have: W.have, q: W.q, rq: W.rq}; }, null)
+        taiheki: q(function(){ var W = wallSegs406core(f); return {segs: (W.segs || []).map(function(g){ return {a: [g.A.x, g.A.y], b: [g.B.x, g.B.y], L: g.L, kind: g.kind || "none", ext: !!g.ext, user: !!g.user, dirX: !!g.dirX, solid: !!g.solid, bai: WALLF406[g.kind] || 0}; }), need: W.need, have: W.have, q: W.q, rq: W.rq}; }, null)
       });
     });
     o.roof = q(function(){ var R = roof(); return cp({two: !!R.two, spanY: !!R.spanY, W: R.W, D: R.D, Lc: R.Lc, Lc2: R.Lc2, Hd: R.Hd, Hk: R.Hk, high: R.high, ms: R.ms, kerA: R.kerA, kerB: R.kerB, nokiA: R.nokiA, nokiB: R.nokiB, t: R.t}); }, null);

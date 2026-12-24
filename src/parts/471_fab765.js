@@ -17,7 +17,8 @@
           var Q = WS.q[d]; if (!Q || Q.ok) return;
           var weak = Q.r0 <= Q.r1 ? 0 : 1, hw = weak ? Q.h1 : Q.h0, hs = weak ? Q.h0 : Q.h1, rw = weak ? Q.r1 : Q.r0;
           /* 合格まであと何cm：①弱い側の充足率が1を超える ②弱い側÷強い側が0.5以上 の、少なくて済む方 */
-          var def = Math.max(0, Math.min(Q.sideReq - hw, 0.5 * hs - hw)) + 0.5;
+          var rqW = Q.req0 != null ? (weak ? Q.req1 : Q.req0) : Q.sideReq;   /* CAD-1216：斜めの外壁がある階は、帯ごとの必要量 */
+          var def = Math.max(0, Math.min(rqW - hw, 0.5 * hs - hw)) + 0.5;
           var f = S.tr === "menzai" ? WALLF406.menzaiKata : (S.suji === "tasuki" ? 4.0 : 2.0), n = Math.max(1, Math.ceil(def * 10 / f / 910 - 1e-9));
           var nm = d === "x" ? ["上", "下"] : ["左", "右"];
           var b = null; try { b = withFloor416(fl, function(){ return bbox(); }); } catch(e){}

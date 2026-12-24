@@ -80,7 +80,7 @@ export function mikata(d, a, it, K, opt) {
   const add = (ami, kyu, id, t, grp) => out.push({ ami, kyu, id, t, grp });
   try { doors(k, add); } catch (e) { add(AMI, "kiroku", "Dx|doors", "ドアの向きの網が動かない：" + String(e.message).slice(0, 80)); }
   if (k.zo) {
-    for (const [nm, fn] of [["takasa", takasa], ["koya", koya], ["hashira", hashira], ["yuka", yuka], ["yukaNaname", yukaNaname], ["kiso", kiso], ["nagasa", nagasa], ["mitsu", mitsu], ["kamiZu", kamiZu]]) {
+    for (const [nm, fn] of [["takasa", takasa], ["koya", koya], ["hashira", hashira], ["yuka", yuka], ["yukaNaname", yukaNaname], ["kiso", kiso], ["nagasa", nagasa], ["mitsu", mitsu], ["kamiZu", kamiZu], ["taiheki", taiheki]]) {
       try { fn(k, add, a); } catch (e) { add(AMI, "kiroku", "Dx|" + nm, `網の目（${nm}）が動かない：` + String(e.message).slice(0, 100)); }
     }
     if (d.hn && !d.hn.err) { try { tsunagari(k, d.hn, add); } catch (e) { add(AMI2, "kiroku", "Hx", "骨組みのつながりの網が動かない：" + String(e.message).slice(0, 100)); } }
@@ -91,6 +91,29 @@ export function mikata(d, a, it, K, opt) {
   out.forEach(o => { const g = G.get(o.id) || { o, n: 0, rei: [] }; g.n++; if (g.rei.length < 2) g.rei.push(o.t); G.set(o.id, g); });
   for (const [id, g] of G) K.add(g.o.ami, opt && opt.kiroku ? "kiroku" : g.o.kyu, id + "|" + f, g.n > 1 ? `${g.rei[0]}　ほか ${g.n - 1}か所（例：${g.rei[1]}）` : g.rei[0], ie, g.o.grp || "");
   return out;
+}
+
+/* ===== D23・D24　耐力壁の壁量（CAD-1216。斜めの家の④） =====
+   D23：壁量（ある）は、耐力壁図の区間から数え直した量と同じ。縦横の壁は 長さ×倍率 をその向きに。斜めの壁は 長さ×倍率×cos²θ を横(X)、×sin²θ を縦(Y)に
+        （前は、斜めの壁を近い方の向きに丸ごと数えていた）
+   D24：四分割法の「端から1/4」の必要量は、その帯の中の床面積×係数（外形に斜めの辺がある階。四角い階は 幅×1/4×係数 と同じ値になる） */
+function taiheki(k, add) {
+  const bandA = (P, dirX, lo, hi) => { const ax = dirX ? 1 : 0, cut = (poly, sgn, c) => { const o = []; for (let i = 0; i < poly.length; i++) { const a = poly[i], b = poly[(i + 1) % poly.length], da = sgn * (a[ax] - c), db = sgn * (b[ax] - c); if (da >= 0) o.push(a); if ((da > 0 && db < 0) || (da < 0 && db > 0)) { const t = da / (da - db); o.push([a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t]); } } return o; };
+    const q = cut(cut(P, 1, lo), -1, hi); let s = 0; for (let i = 0; i < q.length; i++) { const a = q[i], b = q[(i + 1) % q.length]; s += a[0] * b[1] - b[0] * a[1]; } return Math.abs(s) / 2; };
+  (k.fl || []).forEach(F => { const T = F && F.taiheki; if (!T || !(T.segs || []).length || !T.have) return;
+    const kai = (k.fl || []).length > 1 ? F.f + "階の" : "", sum = { x: 0, y: 0 };
+    T.segs.forEach(g => { if (!(g.bai > 0)) return; const dx = g.b[0] - g.a[0], dy = g.b[1] - g.a[1], L = Math.hypot(dx, dy); if (!(L > 1)) return;
+      const dg = Math.abs(dx) > 1 && Math.abs(dy) > 1, fx = dg ? (dx / L) ** 2 : (Math.abs(dx) >= Math.abs(dy) ? 1 : 0), fy = dg ? (dy / L) ** 2 : 1 - fx;
+      sum.x += L / 10 * g.bai * fx; sum.y += L / 10 * g.bai * fy; });
+    [["x", "横の壁（X）"], ["y", "縦の壁（Y）"]].forEach(([d, nm]) => { const tol = Math.max(3, sum[d] * 0.004);
+      if (Math.abs(sum[d] - T.have[d]) > tol) add(AMI, "shiraseru", "D23", `${kai}${nm}の壁量が、耐力壁図の区間から数えた量とちがう：計算 ${f0(T.have[d])}cm／区間から ${f0(sum[d])}cm（斜めの壁は 長さ×cos²θ）`, "D23"); });
+    const P = F.soto || [], coef = T.rq && T.rq.coef, dgO = P.some((a, i) => { const b = P[(i + 1) % P.length]; return Math.abs(a[0] - b[0]) > 1 && Math.abs(a[1] - b[1]) > 1; });
+    if (!(coef > 0) || P.length < 3) return;
+    [["x", true, ["上", "下"]], ["y", false, ["左", "右"]]].forEach(([d, dirX, nm]) => { const Q = T.q && T.q[d]; if (!Q || !(Q.q4 > 0)) return;
+      [[Q.lo, Q.lo + Q.q4], [Q.hi - Q.q4, Q.hi]].forEach((iv, si) => { const want = bandA(P, dirX, iv[0], iv[1]) / 1e6 * coef, got = dgO ? (si ? Q.req1 : Q.req0) : Q.sideReq;
+        if (got == null) { add(AMI, "shiraseru", "D24", `${kai}四分割法：斜めの外壁がある階なのに、「${nm[si]}の1/4」の必要量が帯ごとに出ていない`, "D24"); return; }
+        if (dgO && Math.abs(got - want) > Math.max(2, want * 0.01)) add(AMI, "shiraseru", "D24", `${kai}四分割法の「${nm[si]}の1/4」の必要量が、帯の中の床面積からの量とちがう：計算 ${f0(got)}cm／床面積から ${f0(want)}cm`, "D24"); }); });
+  });
 }
 
 /* ===== D18　階の高さ（1FL〜2FL）が、使っている所どうしで同じか（Opus 12/23 の1） ===== */

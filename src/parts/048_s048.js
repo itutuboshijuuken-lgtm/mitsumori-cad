@@ -143,6 +143,17 @@ function wallSegs406(fl){
   if (fl === 2){ const o2 = !roof().two ? wallSegs406core(fl) : withFloor416(fl, () => wallSegs406core(fl)); try { if (o2.segs.length){ const o1 = withFloor416(1, () => wallSegs406core(1)); braceHeads453(o2, o1); } } catch(e){} return o2; }
   return withFloor416(fl, () => wallSegs406core(fl));
 }
+/* CAD-1216（翔伍 12/24「斜めの家の構造計算」④耐力壁）：斜めの壁の壁量と、斜めの外壁がある家の四分割法。
+   ・斜めの区間（縦でも横でもない壁）は、長さ×cos²θ を X方向、長さ×sin²θ を Y方向の壁量に数える（θ＝X方向と壁のなす角。斜め壁の有効な長さ）。
+     前は、近い方の向きに長さを丸ごと数えていた（27°の壁なら X に 100%・Y に 0%）。X は多すぎ、Y は数えていなかった
+   ・四分割法の「端から1/4」の必要壁量は、その帯の中の本当の床面積×係数（外形に斜めの辺がある階だけ。前は 幅×1/4 の四角で、斜めに欠けた側を多く見ていた）
+   ・N値（柱頭・柱脚の金物）は、壁の倍率そのまま（斜めでも、その壁の面の中では倍率どおりに効くとみる＝安全側）
+   四角い家（斜めの壁が無い家）は、数が1つも変わらない */
+function bandArea1216(P, dirX, lo, hi){   /* 外形 P を、dirX なら y が lo〜hi、ちがえば x が lo〜hi の帯で切った広さ（mm²） */
+  const ax = dirX ? 1 : 0, cut = (poly, sgn, c) => { const o = []; for (let i = 0; i < poly.length; i++){ const a = poly[i], b = poly[(i + 1) % poly.length], da = sgn * (a[ax] - c), db = sgn * (b[ax] - c);
+    if (da >= 0) o.push(a); if ((da > 0 && db < 0) || (da < 0 && db > 0)){ const t = da / (da - db); o.push([a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t]); } } return o; };
+  const q = cut(cut(P, 1, lo), -1, hi); let s = 0; for (let i = 0; i < q.length; i++){ const a = q[i], b = q[(i + 1) % q.length]; s += a[0] * b[1] - b[0] * a[1]; } return Math.abs(s) / 2;
+}
 function wallSegs406core(fl){
   const out = {segs: [], posts: [], need: {x: 0, y: 0}, have: {x: 0, y: 0}, n: 0, nx: 0, ny: 0, unplaced: 0, q: {x: null, y: null}, rq: null, fl: fl === 2 ? 2 : 1};
   try {
@@ -165,13 +176,14 @@ function wallSegs406core(fl){
         .filter(Boolean).sort((a, c) => a.t - c.t).forEach(q => { if (!u.length || q.t - u[u.length - 1].t > 1) u.push(q); });
       if (!u.length || u[0].t > 1) u.unshift({t: 0, k: K({x: r.ax, y: r.ay})});
       if (u[u.length - 1].t < r.L - 1) u.push({t: r.L, k: K({x: r.bx, y: r.by})});
-      const dirX = Math.abs(r.ux) >= Math.abs(r.uy);
+      const dirX = Math.abs(r.ux) >= Math.abs(r.uy), dg = Math.abs(r.ax - r.bx) > 1 && Math.abs(r.ay - r.by) > 1;   /* CAD-1216：dg＝斜めの壁 */
       for (let k = 0; k + 1 < u.length; k++){
         const t0 = u[k].t, t1 = u[k + 1].t, L = t1 - t0;
         const solid = L >= 600 && !(r.ops || []).some(o => o[0] < t1 - 1 && o[1] > t0 + 1);
         const A = {x: r.ax + r.ux * t0, y: r.ay + r.uy * t0}, B = {x: r.ax + r.ux * t1, y: r.ay + r.uy * t1};
         const sg = {id: rid + ":" + Math.round(t0) + "-" + Math.round(t1), ri, ext: r.kind === "e", dirX, a: u[k].k, b: u[k + 1].k, A, B, L, solid, kind: "none", user: false, end: k === 0 || k + 2 === u.length,
           c: dirX ? (A.y + B.y) / 2 : (A.x + B.x) / 2};
+        if (dg){ sg.dg = true; sg.fx = r.ux * r.ux; sg.fy = r.uy * r.uy; }   /* CAD-1216：斜めの区間が X・Y に効く割合（cos²θ・sin²θ） */
         if (S.tr === "menzai" && sg.ext && solid) sg.kind = "menzai";
         sg.bok = solid && L >= 890;   /* CAD-454：筋交いは柱の間 910 以上の所だけ（455の所には入れない）。面材は 600 以上で可 */
         if (solid && ov[sg.id] && WALLF406[ov[sg.id]] !== undefined && (sg.bok || ov[sg.id] === "menzai" || ov[sg.id] === "none")){ sg.kind = ov[sg.id]; sg.user = true; }
@@ -180,53 +192,66 @@ function wallSegs406core(fl){
     });
     const F406 = sg => WALLF406[sg.kind] || 0, cm = sg => sg.L / 10 * F406(sg);
     const need = {x: rq.rx * 1.2, y: rq.ry * 1.2}; out.need = need;
+    const P1216 = pts(), dgO1216 = P1216.some((a, i) => { const c = P1216[(i + 1) % P1216.length]; return Math.abs(a[0] - c[0]) > 1 && Math.abs(a[1] - c[1]) > 1; });   /* 外形に斜めの辺がある階 */
     const quarter = (dirX) => { const lo = dirX ? b.y0 : b.x0, hi = dirX ? b.y1 : b.x1, q4 = (hi - lo) / 4, wid = dirX ? b.w : b.h;
-      const sideReq = wid * q4 / 1e6 * rq.coef; return {lo, hi, q4, sideReq}; };
+      const sideReq = wid * q4 / 1e6 * rq.coef; if (!dgO1216) return {lo, hi, q4, sideReq};
+      const rA = bandArea1216(P1216, dirX, lo, lo + q4) / 1e6 * rq.coef, rB = bandArea1216(P1216, dirX, hi - q4, hi) / 1e6 * rq.coef;   /* CAD-1216：帯の中の本当の床面積から */
+      return {lo, hi, q4, sideReq: Math.max(rA, rB), req: [rA, rB]}; };
     const sideOf = (sg, Q) => sg.c <= Q.lo + Q.q4 + 1 ? 0 : sg.c >= Q.hi - Q.q4 - 1 ? 1 : -1;
-    const tas = S.suji === "tasuki", autoKind = tas ? "tasuki" : "kata";
+    const tas = S.suji === "tasuki", autoKind = tas ? "tasuki" : "kata", fins1216 = [];
     ["x", "y"].forEach(d => {
-      const dirX = d === "x", Q = quarter(dirX), mine = out.segs.filter(sg => sg.dirX === dirX);
-      const have = () => mine.reduce((a, sg) => a + cm(sg), 0);
-      const sideHave = si => mine.filter(sg => sideOf(sg, Q) === si).reduce((a, sg) => a + cm(sg), 0);
-      const free = () => mine.filter(sg => sg.bok && !sg.user && (sg.kind === "none" || (sg.kind === "menzai" && false)));
+      const dirX = d === "x", Q = quarter(dirX), mine = out.segs.filter(sg => sg.dg ? (dirX ? sg.fx : sg.fy) > 0.03 : sg.dirX === dirX);
+      /* CAD-1216：斜めの区間は、この向きに効く分だけ数える。帯の内か外かは、区間の真ん中で決める。帯ごとの必要量（斜めの外壁がある階は帯で別） */
+      const cmd = sg => sg.dg ? cm(sg) * (dirX ? sg.fx : sg.fy) : cm(sg), cOf = sg => sg.dg ? (dirX ? (sg.A.y + sg.B.y) / 2 : (sg.A.x + sg.B.x) / 2) : sg.c;
+      const sideOf = (sg, Q) => cOf(sg) <= Q.lo + Q.q4 + 1 ? 0 : cOf(sg) >= Q.hi - Q.q4 - 1 ? 1 : -1, rqS = si => Q.req ? Q.req[si] : Q.sideReq;
+      const cand1216 = mine.filter(sg => !sg.dg || (dirX ? sg.fx : sg.fy) >= 0.25);   /* 筋交いを足す候補：斜めの壁は、この向きに 1/4 以上効く物だけ（効きの悪い向きのために、斜めの壁へ何本も入れない。たすきにする方が早い） */
+      const have = () => mine.reduce((a, sg) => a + cmd(sg), 0);
+      const sideHave = si => mine.filter(sg => sideOf(sg, Q) === si).reduce((a, sg) => a + cmd(sg), 0);
+      const free = () => cand1216.filter(sg => sg.bok && !sg.user && (sg.kind === "none" || (sg.kind === "menzai" && false)));
       /* CAD-459：同じ通りでは2本1組（Λ・V）で置き、3本以上続けない。実物の柱壁伏図の置き方（角の2本・離れた所に2本）に近づける */
       const isB = sg => sg.kind !== "none" && sg.kind !== "menzai";
       const nbs = sg => mine.filter(o => o !== sg && o.ri === sg.ri && (o.a === sg.b || o.b === sg.a));
       const pairScore = sg => { const nb = nbs(sg).filter(isB); if (nb.length === 1 && nbs(nb[0]).filter(isB).length === 0) return 2; if (nb.length === 0) return 1; return 0; };
-      const rank = arr => arr.sort((a, c) => (c.ext - a.ext) || (c.end - a.end) || (pairScore(c) - pairScore(a)) || (c.L - a.L));
+      const rank = arr => arr.sort((a, c) => ((a.dg ? 1 : 0) - (c.dg ? 1 : 0)) || (c.ext - a.ext) || (c.end - a.end) || (pairScore(c) - pairScore(a)) || (c.L - a.L));   /* CAD-1216：筋交いは縦横の壁から先に（斜めの壁は後） */
       const put = sg => { sg.kind = autoKind; sg.auto = true; };
       // 1) 両端の1/4の帯：充足率1を超えるまで
       /* CAD-765（Fable）：帯に空いた壁が無い時の手を足す。①片筋交い→たすき（今まで通り）②面材の上に筋交いを重ねる（倍率4.5）。
          今までは②を帯では使わず、面材しか無い帯（窓の多い面）で充足率が1に届かないまま図面になっていた（四分割法の不合格）。
          充足率は「1を超える」が決まりなので、ちょうど1の時ももう1か所置く。 */
-      [0, 1].forEach(si => { let guard = 0; while (Q.sideReq > 0 && sideHave(si) <= Q.sideReq + 1e-6 && guard++ < 60){ const c2 = rank(free().filter(sg => sideOf(sg, Q) === si)); if (!c2.length){ const t2 = !tas && rank(mine.filter(sg => sg.bok && !sg.user && sg.kind === "kata" && sideOf(sg, Q) === si)); if (t2 && t2.length){ t2[0].kind = "tasuki"; t2[0].auto = true; continue; } const m765 = rank(mine.filter(sg => sg.bok && !sg.user && sg.kind === "menzai" && sideOf(sg, Q) === si)); if (m765.length){ m765[0].kind = "menzaiKata"; m765[0].auto = true; continue; } break; } put(c2[0]); } });
+      [0, 1].forEach(si => { let guard = 0; while (rqS(si) > 0 && sideHave(si) <= rqS(si) + 1e-6 && guard++ < 60){ const c2 = rank(free().filter(sg => sideOf(sg, Q) === si)); if (!c2.length){ const t2 = !tas && rank(cand1216.filter(sg => sg.bok && !sg.user && sg.kind === "kata" && sideOf(sg, Q) === si)); if (t2 && t2.length){ t2[0].kind = "tasuki"; t2[0].auto = true; continue; } const m765 = rank(cand1216.filter(sg => sg.bok && !sg.user && sg.kind === "menzai" && sideOf(sg, Q) === si)); if (m765.length){ m765[0].kind = "menzaiKata"; m765[0].auto = true; continue; } break; } put(c2[0]); } });
       // 2) 全体の必要量まで：充足率の低い側の帯→真ん中の順、角に近い所から
       let guard = 0;
       while (have() < need[d] && guard++ < 200){
-        const r0 = sideHave(0) / Math.max(1, Q.sideReq), r1 = sideHave(1) / Math.max(1, Q.sideReq), pref = r0 <= r1 ? 0 : 1;
+        const r0 = sideHave(0) / Math.max(1, rqS(0)), r1 = sideHave(1) / Math.max(1, rqS(1)), pref = r0 <= r1 ? 0 : 1;
         let c2 = rank(free().filter(sg => sideOf(sg, Q) === pref)); if (!c2.length) c2 = rank(free());
         if (!c2.length){
           /* CAD-458：空いている壁が無い時は、片筋交いをたすき（倍率4.0）にする。足りない側の帯から（実物の柱壁伏図も、たすきで帯のバランスを取っている） */
-          const t2 = !tas && rank(mine.filter(sg => sg.bok && !sg.user && sg.kind === "kata" && sideOf(sg, Q) === pref).concat(mine.filter(sg => sg.bok && !sg.user && sg.kind === "kata" && sideOf(sg, Q) !== pref)));
+          const t2 = !tas && rank(cand1216.filter(sg => sg.bok && !sg.user && sg.kind === "kata" && sideOf(sg, Q) === pref).concat(cand1216.filter(sg => sg.bok && !sg.user && sg.kind === "kata" && sideOf(sg, Q) !== pref)));
           if (t2 && t2.length){ t2[0].kind = "tasuki"; t2[0].auto = true; continue; }
           // 面材の上に筋交いを重ねる（倍率4.5）
-          const m2 = rank(mine.filter(sg => sg.bok && !sg.user && sg.kind === "menzai"));
+          const m2 = rank(cand1216.filter(sg => sg.bok && !sg.user && sg.kind === "menzai"));
           if (!m2.length) break; m2[0].kind = "menzaiKata"; m2[0].auto = true; continue;
         }
         put(c2[0]);
       }
+      const fin1216 = () => {
       out.have[d] = have();
       const def = Math.max(0, need[d] - out.have[d]); out.unplaced += Math.ceil(def / 182 - 1e-9);
-      const h0 = sideHave(0), h1 = sideHave(1), r0 = h0 / Math.max(1e-9, Q.sideReq), r1 = h1 / Math.max(1e-9, Q.sideReq);
+      const h0 = sideHave(0), h1 = sideHave(1), r0 = h0 / Math.max(1e-9, rqS(0)), r1 = h1 / Math.max(1e-9, rqS(1));
       out.q[d] = {sideReq: Q.sideReq, h0, h1, r0, r1, ratio: Math.min(r0, r1) / Math.max(r0, r1, 1e-9), ok: (r0 > 1 && r1 > 1) || Math.min(r0, r1) / Math.max(r0, r1, 1e-9) >= 0.5, q4: Q.q4, lo: Q.lo, hi: Q.hi};
+      if (Q.req){ out.q[d].req0 = Q.req[0]; out.q[d].req1 = Q.req[1]; }   /* CAD-1216：帯ごとの必要量（斜めの外壁がある階） */
+      }; fin1216(); fins1216.push(fin1216);
     });
+    /* CAD-1216：斜めの壁に置いた筋交いは X・Y の両方に効く。Y の番で斜めの壁に足した分が、先に数えた X の量に入っていなかった → 斜めの耐力壁がある時は、置き終わってから数え直す */
+    if (out.segs.some(sg => sg.dg && sg.kind !== "none")){ out.unplaced = 0; fins1216.forEach(f => f()); }
     out.segs.forEach(sg => {
       const nb = sg.kind === "kata" || sg.kind === "menzaiKata" ? 1 : sg.kind === "tasuki" ? 2 : 0;
       out.n += nb; if (sg.dirX) out.nx += nb; else out.ny += nb;
     });
     braceHeads453(out, null);
-    out.mx = out.segs.filter(sg => sg.dirX && (sg.kind === "menzai" || sg.kind === "menzaiKata")).reduce((a, sg) => a + sg.L / 10, 0);
-    out.my = out.segs.filter(sg => !sg.dirX && (sg.kind === "menzai" || sg.kind === "menzaiKata")).reduce((a, sg) => a + sg.L / 10, 0);
+    out.mx = out.segs.filter(sg => (sg.dg || sg.dirX) && (sg.kind === "menzai" || sg.kind === "menzaiKata")).reduce((a, sg) => a + sg.L / 10 * (sg.dg ? sg.fx : 1), 0);
+    out.my = out.segs.filter(sg => (sg.dg || !sg.dirX) && (sg.kind === "menzai" || sg.kind === "menzaiKata")).reduce((a, sg) => a + sg.L / 10 * (sg.dg ? sg.fy : 1), 0);
+    if (out.segs.some(sg => sg.dg && sg.kind !== "none")) out.dg1216 = true;   /* 斜めの耐力壁がある（図面の注記用） */
   } catch(e){ out.err = String(e); }
   return out;
 }
@@ -797,13 +822,15 @@ function drw415(kind){
     g += table415(r2, [26, 30, 80, 120, 90], xL, yL, 13); yL += r2.length * 13 + 18;
     g += lab(xL, yL, "耐力壁存在壁量算定表"); yL += 5;
     const KN = {kata: ["W3", "片筋かい", 2.0], tasuki: ["W4", "たすき", 4.0], menzai: ["M", "面材", WALLF406.menzai], menzaiKata: ["M+W3", "面材＋筋かい", WALLF406.menzaiKata]};
-    const r3 = [["階", "方向", "記号", "倍率", "長さ（m）", "箇所", "壁量（m）", "合計（m）"]];
+    const r3 = [["階", "方向", "記号", "倍率", "長さ（m）", "箇所", "壁量（m）", "合計（m）"]]; let dg1216 = false;
     fls.forEach(fl => { ["x", "y"].forEach(d => { const grp = {};
-      D[fl].WS.segs.filter(sg => sg.dirX === (d === "x") && KN[sg.kind]).forEach(sg => { const k = sg.kind + "|" + Math.round(sg.L); grp[k] = grp[k] || {kind: sg.kind, L: Math.round(sg.L), n: 0}; grp[k].n++; });
+      /* CAD-1216：斜めの壁は、その向きに効く長さ（長さ×cos²θ）で、両方の向きの表に出す（記号に「斜」） */
+      D[fl].WS.segs.filter(sg => KN[sg.kind] && (sg.dg ? (d === "x" ? sg.fx : sg.fy) > 0.03 : sg.dirX === (d === "x"))).forEach(sg => { const Le = sg.dg ? sg.L * (d === "x" ? sg.fx : sg.fy) : Math.round(sg.L), k = sg.kind + "|" + Math.round(Le) + (sg.dg ? "|斜" : ""); grp[k] = grp[k] || {kind: sg.kind, L: Le, n: 0, dg: !!sg.dg}; grp[k].n++; if (sg.dg) dg1216 = true; });
       const arr = Object.values(grp).sort((a, c) => (KN[a.kind][2] - KN[c.kind][2]) || (a.L - c.L)); let tot = 0; arr.forEach(e => tot += KN[e.kind][2] * e.L / 1000 * e.n);
       if (!arr.length) r3.push([d === "x" ? fl : "", d.toUpperCase(), "—", "", "", "", "", "0.000"]);
-      arr.forEach((e, i) => r3.push([d === "x" && !i ? fl : "", i ? "" : d.toUpperCase(), KN[e.kind][0], f2(KN[e.kind][2]), f3(e.L / 1000), e.n, f3(KN[e.kind][2] * e.L / 1000 * e.n), i ? "" : f3(tot)])); }); });
+      arr.forEach((e, i) => r3.push([d === "x" && !i ? fl : "", i ? "" : d.toUpperCase(), KN[e.kind][0] + (e.dg ? " 斜" : ""), f2(KN[e.kind][2]), f3(e.L / 1000), e.n, f3(KN[e.kind][2] * e.L / 1000 * e.n), i ? "" : f3(tot)])); }); });
     g += table415(r3, [24, 28, 46, 40, 60, 34, 66, 66], xL, yL, 13); yL += r3.length * 13 + 10;
+    if (dg1216){ g += tx415(xL, yL, "記号に「斜」の付く行＝斜めの壁。長さは、実の長さ×cos²θ（その向きに効く分。θ＝その向きと壁のなす角）。", 7, "start"); yL += 12; }
     // 右の列
     g += lab(xR, yR, "壁量判定表（2025年改正の基準）　単位 m"); yR += 5;
     const r4 = [["階", "方向", "存在壁量", "必要（地震）", "必要（風）", "判定", "壁余裕度"]];
@@ -814,7 +841,7 @@ function drw415(kind){
     g += lab(xR, yR, "四分割法（側端部の壁量充足率・壁率比）"); yR += 5;
     const r5 = [["階", "方向", "側端部", "必要（m）", "存在（m）", "充足率", "壁率比", "判定"]];
     fls.forEach(fl => { const WS = D[fl].WS; ["x", "y"].forEach(d => { const Q = WS.q[d]; if (!Q) return; const nm = d === "x" ? ["上", "下"] : ["左", "右"];
-      [0, 1].forEach(si => r5.push([d === "x" && !si ? fl : "", si ? "" : d.toUpperCase(), nm[si], f3(Q.sideReq / 100), f3((si ? Q.h1 : Q.h0) / 100), f2(si ? Q.r1 : Q.r0), si ? "" : f2(Q.ratio), si ? "" : (Q.ok ? "OK" : "NG")])); }); });
+      [0, 1].forEach(si => r5.push([d === "x" && !si ? fl : "", si ? "" : d.toUpperCase(), nm[si], f3((Q.req0 != null ? (si ? Q.req1 : Q.req0) : Q.sideReq) / 100), f3((si ? Q.h1 : Q.h0) / 100), f2(si ? Q.r1 : Q.r0), si ? "" : f2(Q.ratio), si ? "" : (Q.ok ? "OK" : "NG")])); }); });
     g += table415(r5, [22, 26, 34, 48, 48, 40, 40, 34], xR, yR, 13); yR += r5.length * 13 + 8;
     g += tx415(xR, yR, "判定：両側の充足率がともに1を超えれば合格（壁率比は問わない）。それ以外は壁率比0.5以上で合格（平12建告1352号）。", 7, "start"); yR += 16;   /* CAD-765 */
     g += lab(xR, yR, "接合部凡例（告示1460号）"); yR += 5;
@@ -947,6 +974,8 @@ function dzOpen411(){
   try { if (window.EL1109 && EL1109.plan) EL1109.plan(); } catch(e){}   /* CAD-1110：回路は先に1回組む（階を入れ替えて描く図面も同じ番号になる） */
   const R = roof(), two = !!R.two, HBx = window.HB || HB;
   const stN = ["構造部材の位置・本数・金物は、見積即答CADの計算（壁量計算・四分割法・N値計算・スパンの目安）による。", "構造計算・設計者の確認により変わることがある。単位はmm。寸法は通り芯（柱の芯）。"];
+  /* CAD-1216：斜めの耐力壁がある家は、耐力壁図・壁量計算表に数え方を書く */
+  const dgN1216 = (() => { try { return [1, 2].some(fl => (fl === 1 || two) && wallSegs406(fl).dg1216) ? ["斜めの壁の壁量は、長さ×cos²θ を横の壁(X)に、長さ×sin²θ を縦の壁(Y)に数える（θ＝横の向きと壁のなす角）。四分割法の必要壁量は、端から1/4の中の床面積から。"] : []; } catch(e){ return []; } })();
   try { const nn897 = (window.KOZO && KOZO.nanameNote) ? KOZO.nanameNote() : ""; if (nn897) stN.push(nn897); } catch(e){}   /* CAD-897：斜めの家は、構造の図面に「あてにならない」と書く */
   /* CAD-1071（Fable 12/11 の報告「2階建ての図面集に、平面図が今見ている階しか出ない」）：階ごとに間取りがある家は、階で変わる図面を「1階〜」「2階〜」の2枚にする（別の階は withFloor416 で一時的に入れ替えて描く） */
   const fl2_1071 = (() => { try { return Array.isArray(S.fl) && S.fl.length >= 2 && S.fl.some((f, i) => i !== (S.fi || 0) && f && f.snap && f.snap.edges && f.snap.edges.length); } catch(e){ return false; } })();
@@ -965,12 +994,12 @@ function dzOpen411(){
     ["S-08", "母屋伏図", () => HBx.__fsRender410("moya"), stN],
     ["S-09", "垂木伏図", () => HBx.__fsRender410("taru"), ["垂木 45×60、間隔は仕様の設定による。軒の出・ケラバを含む屋根の形。", "点線は外壁の線。単位はmm。"]],
     ["S-10", "野地板割付図", () => HBx.__fsRender410("noji"), ["構造用合板12mm（910×1820）を軒先から張る。段ごとに910ずらす。", "線は合板の継ぎ目。枚数の見積は見積の行（ロス5%込み）による。"]],
-    ["S-04", two ? "1階耐力壁図" : "耐力壁図", () => HBx.__fsRender410("taiku"), stN.concat(["赤い点線は四分割法の1/4の線。必要壁量は2025年改正の基準（余裕1.2倍）。", "▶筋交い：尖った方が下、広い方が上、置いた側が入る面（外周は外壁側）。たすきは⋈。灰色・太線は面材。"])],
-    two && ["S-05", "2階耐力壁図", () => HBx.__fsRender410("taiku2"), stN],
+    ["S-04", two ? "1階耐力壁図" : "耐力壁図", () => HBx.__fsRender410("taiku"), stN.concat(["赤い点線は四分割法の1/4の線。必要壁量は2025年改正の基準（余裕1.2倍）。", "▶筋交い：尖った方が下、広い方が上、置いた側が入る面（外周は外壁側）。たすきは⋈。灰色・太線は面材。"], dgN1216)],
+    two && ["S-05", "2階耐力壁図", () => HBx.__fsRender410("taiku2"), stN.concat(dgN1216)],
     ["S-06", two ? "1階金物図" : "金物図", () => HBx.__fsRender410("kana"), stN.concat(["柱頭・柱脚の金物は告示1460号（N値計算）。記号の無い柱は (い) かすがい。"])],
     two && ["S-07", "2階金物図", () => HBx.__fsRender410("kana2"), stN],
     ["S-12", "柱壁伏図", () => drw415("hashira"), ["□の記号は柱頭・柱脚の接合部（告示1460号・N値計算）。記号の仕様は S-13 壁量計算表の接合部凡例。", "筋交い：尖った方が柱脚、広い方が柱頭。外周の壁は外壁側に置く。たすきは⋈。"]],
-    ["S-13", "壁量計算表", () => drw415("hekiryo"), ["必要壁量は2025年改正の基準（令46条・告示）。見付面積は床から1.35mより上。", "存在壁量・四分割法・接合部は柱壁伏図と同じ配置による。構造計算・設計者の確認で変わることがある。"]],
+    ["S-13", "壁量計算表", () => drw415("hekiryo"), ["必要壁量は2025年改正の基準（令46条・告示）。見付面積は床から1.35mより上。", "存在壁量・四分割法・接合部は柱壁伏図と同じ配置による。構造計算・設計者の確認で変わることがある。"].concat(dgN1216)],
     (() => { try { return !!window.KAKOU; } catch(e){ return false; } })() && ["K-01", "刻みの一覧（手刻み）", () => drw415("kakou"), (() => { try { return KAKOU.notes(); } catch(e){ return []; } })()],   /* CAD-1016：手刻みの加工図（別ファイル kakou.js） */
     ...(() => { try { return window.KAIDAN ? KAIDAN.list().map(q => [q.no, q.name, () => drw415(q.kind), q.notes]) : []; } catch(e){ return []; } })(),   /* CAD-1199：階段の加工図（別ファイル kaidan.js）。回り階段がある時だけ */
     ["A-04", "立面図", () => drw415("elev"), ["外形と屋根の形・窓とドアの位置は見積と同じ。窓の上端は床から2,000の目安。", "L字など凹凸のある家は外形の四角で描いている。単位はmm。"]],
