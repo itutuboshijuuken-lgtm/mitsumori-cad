@@ -570,10 +570,12 @@ function wakuLen206(s){
   return (s.w + (/掃き出し/.test(s.cat) ? 0 : s.w) + 2 * (s.h + 40)) * (s.n || 1);
 }
 function wakuMatRow206(){
+  let k13 = null; try { k13 = window.KS1213 ? KS1213.madoRow() : null; } catch(e){ try { console.warn("CAD-1213", e); } catch(x){} }   /* CAD-1213：カタログの窓枠を選んだ時は、その商品の定価×掛率 */
+  if (k13 && !k13.wait) return k13;
   let tot = 0; (S.sashes || []).forEach(s => { tot += wakuLen206(s); });
   if (!(tot > 0)) return null;
   const cnt = Math.ceil(tot / 3900), p = workP("pMadowaku3900");
-  return {name: "窓枠材（定尺3.9m）", spec: `全窓 合計${fmt(tot / 1000, 1)}m ÷ 定尺3.9m（縦枠は枠厚分 +40mmで計算）・${fmt(p.p)}円/本`, qty: `${cnt}本`, cost: p.p * cnt, avg: p.avg, fix: {kind: "work", key: "pMadowaku3900"}};
+  return {name: "窓枠材（定尺3.9m）", spec: `全窓 合計${fmt(tot / 1000, 1)}m ÷ 定尺3.9m（縦枠は枠厚分 +40mmで計算）・${fmt(p.p)}円/本${k13 ? "　※選んだ窓枠のカタログを読んでいます" : ""}`, qty: `${cnt}本`, cost: p.p * cnt, avg: p.avg, fix: {kind: "work", key: "pMadowaku3900"}, zk: "madowaku"};
 }
 function wakuRows(s, two){
   const st = sState(s); if (!ipOK(s) || !(st === "new" || st === "waku")) return [];

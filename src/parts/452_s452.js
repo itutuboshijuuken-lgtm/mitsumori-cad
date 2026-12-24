@@ -270,6 +270,7 @@
       if (o.k === "rail") mk("縦横", railDir);
     } else {
       if (o.k === "stair") mk("回す", turnStair);
+      if (o.k === "stair" && window.KS1213) mk("種類・色", function(){ KS1213.open("kaidan", function(){ try { drawPlan(); } catch(e){} }); });   /* CAD-1213：立体の帯と同じ */
       if (o.k === "stair" && window.__st395 && __st395.open) mk("形", function(){ try { __st395.open(o, null, false); } catch(e){ warn("階段の形", e); } });   /* CAD-749：直・下回り・上回り・上下回り・かね折れ、段数と廻りの向き（今までの階段の形の画面） */
       else if (o.k !== "pillar" && o.k !== "dansa" && o.k !== "rail") mk("回す", function(){ try { pushUndo(); o.dir = ({ n: "e", e: "s", s: "w", w: "n" })[o.dir] || "e"; if (typeof moveTenken === "function") moveTenken(o, 0, 0); save(); if (typeof drawPlan === "function") drawPlan(); say("向きを替えました（押すたびに90°）"); } catch(e){} });   /* CAD-723：キッチンなども回せる（立体と同じ） */
       if (o.k !== "pillar" && o.k !== "dansa") mk("幅", function(){ tkSize("w"); });
@@ -603,6 +604,9 @@
         if (hit) msg = "芯へ動かすと、隣のドア・窓に重なります";
         else { var p0 = so.pos; pushUndo(); so.pos = np; save(); try { var cl = KAKU2.clashOf && so.nid && KAKU2.clashOf(so.nid); if (cl){ so.pos = p0; save(); msg = KAKU2.clashMsg ? KAKU2.clashMsg(cl) : "芯には動かせません"; } } catch(e){} try { drawPlan(); } catch(e){} } }
       if (msg){ try { toast(msg); } catch(e){} } else { try { toast("部屋の芯へ動かしました（戻すで戻せます）"); } catch(e){} var j = idx(); if (j >= 0) openSash(j); } });
+    if (window.KS1213 && KS1213.isMado(sa)){   /* CAD-1213：窓枠（立体の帯と同じ呼び方） */
+      mk("窓枠：" + (sa.waku1135 === "cloth" ? "クロス巻き" : "あり"), function(){ var so = sashObj; if (!so) return; var c = so.waku1135 === "cloth"; quick737(function(){ if (c) delete so.waku1135; else so.waku1135 = "cloth"; }, c ? "この窓は窓枠ありにしました" : "この窓はクロス巻き（3方クロス・下はカウンター）にしました"); var j = idx(); if (j >= 0) openSash(j); });
+      if (sa.waku1135 !== "cloth") mk("窓枠の種類", function(){ KS1213.open("madowaku", function(){ try { drawPlan(); } catch(e){} }); }); }
     if (window.CAT705 && window.CAT705.groupOf(sa)) mk("カタログ", function(){ var j = idx(); if (j >= 0) window.CAT705.open(j); });   /* CAD-705 */
     var ty = (typeof typeOf === "function") ? typeOf(sa) : "";
     var fl723 = function(bit, msg){ return function(){ var so = sashObj; if (!so){ say("建具をもう一度タップしてください"); return; } quick737(function(){ so.flip = (so.flip || 0) ^ bit; }, msg); }; };

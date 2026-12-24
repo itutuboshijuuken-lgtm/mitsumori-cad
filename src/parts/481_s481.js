@@ -29,7 +29,7 @@
       var E = I.filter(function(e){ return e.group === group; });
       return Promise.all(E.map(function(e){ return files[e.file] ? Promise.resolve(files[e.file]) : get(base() + e.file).then(function(d){ return (files[e.file] = d); }).catch(function(){ return null; }); })).then(function(D){
         var out = [];
-        D.forEach(function(d, i){ if (!d) return; var e = E[i], mk = MKN[String(e.maker).toLowerCase()] || e.maker, SN = {};
+        D.forEach(function(d, i){ if (!d){ var mm = MKN[String(E[i].maker).toLowerCase()] || E[i].maker; (out.miss = out.miss || {})[mkJ1212(mm)] = 1; return; } var e = E[i],   /* CAD-1213：読めなかったメーカー（電波が弱い時など）を覚えておく */ mk = MKN[String(e.maker).toLowerCase()] || e.maker, SN = {};
           try { (Array.isArray(d.pick) ? d.pick : []).forEach(function(pk){ (pk && Array.isArray(pk.values) ? pk.values : []).forEach(function(v){ if (v && v.id && v.name) SN[v.id] = v.name; }); }); } catch(x){}   /* CAD-832：シリーズの英字の名前（deepbasalt）を日本語（ディープバサルト）に */
           (d.base || []).forEach(function(r){ if (!r || typeof r !== "object") return;
           var nm = r.name || [SN[r.series] || r.series, r.shape, r.rank ? "ランク" + r.rank : "", r.kind === "general" ? "一般壁紙" : ""].filter(Boolean).join(" ");
@@ -49,11 +49,11 @@
   function drawEst1212(){ var m = document.getElementById("mat"); if (m && m.offsetParent && typeof drawEst === "function") drawEst(); if (window.EST721 && EST721.saiga) EST721.saiga(); }
   function hosei1212(it){
     if (!it || !it.g || !TX[it.g]) return { p: 0 };
-    var L = HOS1212[it.g], g = it.g;
-    if (!L){
+    var L = HOS1212[it.g], g = it.g, mis = L && L.miss && L.miss[mkJ1212(it.maker)];   /* CAD-1213：そのメーカーのファイルだけ読めていない時は、よその品の真ん中の値段で「仮」にせず、読み直す */
+    if (!L || mis){
       if (!ASK1212[g]){ ASK1212[g] = "yomi";
-        rows(g).then(function(R){ if (!R.length) throw 0; HOS1212[g] = R; ASK1212[g] = "ok"; try { drawEst1212(); } catch(e){} })["catch"](function(){ if (HOS1212[g]) return; ASK1212[g] = "ng"; setTimeout(function(){ if (ASK1212[g] === "ng") ASK1212[g] = ""; }, 15000); }); }
-      return { p: 0, wait: ASK1212[g] === "yomi" };
+        rows(g).then(function(R){ if (!R.length) throw 0; HOS1212[g] = R; ASK1212[g] = R.miss ? "ng" : "ok"; if (R.miss) setTimeout(function(){ if (ASK1212[g] === "ng"){ ASK1212[g] = ""; try { drawEst1212(); } catch(e){} } }, 15000); try { drawEst1212(); } catch(e){} })["catch"](function(){ if (HOS1212[g]) return; ASK1212[g] = "ng"; setTimeout(function(){ if (ASK1212[g] === "ng") ASK1212[g] = ""; }, 15000); }); }
+      return { p: 0, wait: ASK1212[g] === "yomi" || !!mis };
     }
     var mkI = mkJ1212(it.maker), A = L.filter(function(t){ return t.maker === mkI; }), hb = String(it.hb || ""), h = hb && A.filter(function(t){ return t.hb === hb; })[0] || hb && A.filter(function(t){ return String(t.hb).split(/[・／,、]/).indexOf(hb) >= 0; })[0];
     if (h) return { p: h.price };

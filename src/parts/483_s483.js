@@ -5,14 +5,15 @@
 (function(){
   "use strict";
   var MK = { daiken: ["daiken", "大建工業"], eidai: ["eidai", "永大産業"], lixil: ["lixil", "LIXIL"], panasonic: ["panasonic", "Panasonic"], woodone: ["woodone", "ウッドワン"], woodtec: ["asahi", "朝日ウッドテック"], asahi: ["asahi", "朝日ウッドテック"], noda: ["noda", "ノダ"], toyotex: ["toyotex", "東洋テックス"], fukuvi: ["fukuvi", "フクビ化学工業"], sangetsu: ["sangetsu", "サンゲツ"], toli: ["toli", "東リ"], tajima: ["tajima", "タジマ"] };   /* CAD-1125：じゅうちゃんが足すメーカーの名前も先に */
-  var KEY = "zou936b", Z = { ready: false, rows: [], at: 0 };
+  var KEY = "zou936c", Z = { ready: false, rows: [], at: 0 };
   function base(){ return window.CAT705_BASE || "data/catalog/"; }
   function get(u){ return fetch(u, { cache: "no-cache" }).then(function(r){ if (!r.ok) throw new Error(r.status); return r.json(); }); }
+  var KP1213 = /^(madowaku|dan|kekomi|sasara|kaidanKamachi)$/;   /* CAD-1213：窓枠と階段は、形（しゃくり付き・箱型・オープン型…）が（ ）の中に書いてあるので、大きさの（ ）だけ取る */
   function flat(e, d){
     var m = MK[e.maker] || [String(e.maker || "").toLowerCase(), e.maker], out = [];
     (d && Array.isArray(d.base) ? d.base : []).forEach(function(r){
       if (!r || !r.kind || !(+r.price > 0) || !(+r.L > 0)) return;
-      var hb = String(r.hb || ""), nm0 = String(r.name || ""), q = +r.caseQty > 1 ? +r.caseQty : +((nm0.match(/(\d+)本入/) || [])[1] || 1);   /* CAD-948：じゅうちゃんの caseQty（梱・ケースの入数）を先に（永大 FMU は名前に入数が無い） */ out.push({ k: r.kind, mk: m[0], maker: m[1], n: nm0.split(hb).join("").replace(/（[^）]*）/g, "").replace(/・?\d+本入り?梱?/, "").replace(/\s+/g, " ").replace(/\s*・\s*/g, "・").trim(), hb: hb, price: +r.price, q: q > 1 ? q : 1, L: +r.L, H: +r.H || 0, D: +r.D || 0, col: String(r.col || "") });   /* q＝1梱の本数（値段は梱の値段） */   /* n＝品番と大きさを抜いた名前（端末の控えを軽く） */
+      var hb = String(r.hb || ""), nm0 = String(r.name || ""), q = +r.caseQty > 1 ? +r.caseQty : +((nm0.match(/(\d+)本入/) || [])[1] || 1);   /* CAD-948：じゅうちゃんの caseQty（梱・ケースの入数）を先に（永大 FMU は名前に入数が無い） */ out.push({ k: r.kind, mk: m[0], maker: m[1], n: nm0.split(hb).join("").replace(KP1213.test(r.kind) ? /（[\d,.×xX\s]+）/g : /（[^）]*）/g, "").replace(/・?\d+本入り?梱?/, "").replace(/\s+/g, " ").replace(/\s*・\s*/g, "・").trim(), hb: hb, price: +r.price, q: q > 1 ? q : 1, L: +r.L, H: +r.H || 0, D: +r.D || 0, col: String(r.col || "") });   /* q＝1梱の本数（値段は梱の値段） */   /* n＝品番と大きさを抜いた名前（端末の控えを軽く） */
     });
     return out;
   }
@@ -24,7 +25,7 @@
   })();
   function oldLS1197(k){ var c = null; try { var s = localStorage.getItem(k); if (s){ c = JSON.parse(s); localStorage.removeItem(k); } } catch(e){ try { localStorage.removeItem(k); } catch(x){} } return c; }
   (function(){ var use = function(c){ if (c && Array.isArray(c.rows) && c.rows.length && !Z.rows.length){ Z.rows = c.rows; Z.at = c.at || 0; Z.ready = true; } };
-    var o = oldLS1197(KEY); if (o){ use(o); KV1197.set(KEY, o); } else KV1197.get(KEY).then(use); })();
+    var o = oldLS1197(KEY); if (o){ use(o); KV1197.set(KEY, o); } else KV1197.get(KEY).then(use); KV1197.set("zou936b", null); })();   /* CAD-1213：名前の取り方が変わったので控えの名前も替え、前の控えは空ける */
   function redraw(){ try { var m = document.getElementById("mat"); if (m && m.offsetParent && typeof drawEst === "function") drawEst(); } catch(e){} try { if (window.EST721 && EST721.saiga) EST721.saiga(); } catch(e){} }
   function load(){
     return get(base() + "index.json").then(function(I){
@@ -76,7 +77,7 @@
     return out(f, f.sc > 0 ? (kind === "genkanHaba" && LAST[mk] && words(LAST[mk]).some(function(w){ return words(f.col).indexOf(w) >= 0; }) && !(fe && words((fe.col || "") + " " + (fe.name || "")).length) ? "・色は框に合わせて「" + f.col + "」" : "・色は玄関の床に合わせて「" + f.col + "」") : (fe ? "・床の色に合う色が造作材のデータに無いので「" : "・床をまだ選んでいないので「") + f.col + "」で計算（仕様の［造作材］で選び直せます）");
   }
   /* CAD-936（翔伍 12/07「要ります」）：上り框・玄関巾木・巾木・見切りを、カタログの実際の商品から選び直す。メーカー → 形 → 色の順に小分け。いつでも「床に合わせて自動」に戻せる */
-  var KN = { kamachi: "上り框", genkanHaba: "玄関巾木", habaki: "巾木", mikiri: "見切り", mawaribuchi: "回り縁", doumikiri: "胴見切り" };   /* CAD-1151：胴見切り（階段の吹き抜け） */   /* CAD-1127：回り縁も選べる */
+  var KN = { kamachi: "上り框", genkanHaba: "玄関巾木", habaki: "巾木", mikiri: "見切り", mawaribuchi: "回り縁", doumikiri: "胴見切り", madowaku: "窓枠", kaidan: "階段" };   /* CAD-1151：胴見切り（階段の吹き抜け） */   /* CAD-1127：回り縁も選べる */
   /* CAD-1087：お客さんにも分かるように、何の材か（読み方・どこ・何のため）と、形の名前の意味を1行で */
   var KX1087 = { kamachi: "上り框（あがりかまち）：玄関の段差の角に付ける横の材。一番よく踏まれる所です。", genkanHaba: "玄関巾木（げんかんはばき）：玄関の段差の立ち上がり（框の下の面）に張る板。靴が当たっても傷まないようにします。", habaki: "巾木（はばき）：壁の一番下、床との境目に付ける細い板。掃除機や足が当たっても、壁が傷まないようにします。", mikiri: "見切り：床の材料が変わる所や、床の端に付ける細い材。継ぎ目をきれいにして、めくれを防ぎます。" };
   KX1087.mawaribuchi = "回り縁（まわりぶち）：天井と壁の角に回す細い材。天井の端のすき間を隠します。";
@@ -98,10 +99,12 @@
   function e936(t){ return String(t == null ? "" : t).replace(/[&<>"]/g, function(c){ return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]; }); }
   function yen(v){ return Math.round(v).toLocaleString("ja-JP"); }
   function S936(){ return typeof S !== "undefined" && S ? S : null; }
-  function open(kind, done, opt){   /* CAD-1125：opt.set(v)＝ドア1か所だけに付ける（家じゅうの設定は変えない）。opt.auto＝「自動」のボタンの字（false＝出さない） */
+  function open(kind, done, opt){
+    if ((kind === "madowaku" || kind === "kaidan") && window.KS1213){ KS1213.open(kind, done); return; }   /* CAD-1213：窓枠・階段（src/ks1213.js） */
+    /* CAD-1125：opt.set(v)＝ドア1か所だけに付ける（家じゅうの設定は変えない）。opt.auto＝「自動」のボタンの字（false＝出さない） */
     var mb = document.getElementById("mbox"), md = document.getElementById("modal"); if (!mb || !md) return;
     var BT = 'style="display:block;width:100%;text-align:left;min-height:48px;padding:6px 12px;margin-top:6px;font-size:15px;white-space:normal"';
-    function btn(a, t, sub){ return '<button type="button" ' + a + ' ' + BT + '><b>' + e936(t) + '</b>' + (sub ? '<br><span style="font-size:12.5px;line-height:1.45;color:#4A5563">' + e936(sub).replace(/\n/g, "<br>") + '</span>' : '') + '</button>'; }
+    function btn(a, t, sub, sw){ return '<button type="button" ' + a + ' ' + BT + '>' + (sw ? '<span style="float:left;width:44px;height:44px;margin:2px 10px 2px 0;border-radius:6px;border:1px solid rgba(0,0,0,.18);background:' + sw + '"></span>' : '') + '<b>' + e936(t) + '</b>' + (sub ? '<br><span style="font-size:12.5px;line-height:1.45;color:#4A5563">' + e936(sub).replace(/\n/g, "<br>") + '</span>' : '') + '</button>'; }
     function finish(v){ md.hidden = true; var s = S936(); if (!s) return; try { pushUndo(); } catch(e){}
       if (opt && opt.set){ opt.set(v); try { save(); } catch(e){} try { toast(KN[kind] + (v ? "を「" + v.label + "」にしました" : "は家じゅうの物と同じにしました")); } catch(e){} if (done) done(); return; } s.zou936 = s.zou936 || {}; if (v) s.zou936[kind] = v; else delete s.zou936[kind]; if (kind === "mikiri") delete s.tkMikiri388;
       try { save(); } catch(e){} try { toast(KN[kind] + (v ? "を「" + v.label + "」にしました" : "は床に合わせて自動にしました")); } catch(e){} if (done) done(); }
@@ -131,7 +134,7 @@
     }
     function color(m, g, back){
       if (g.F.length === 1){ pickF(g.F[0]); return; }
-      show(KN[kind] + "：色", "<p class='hint' style='margin:0 0 4px'>" + e936(m.maker + " " + (g.n || "") + (g.H ? "（" + g.H + "×" + g.D + "）" : "")) + "</p>" + g.F.map(function(f, i){ return btn('data-z936c="' + i + '"', f.col || "（色の名前なし）", lens(f) + "\n品番 " + f.rows.map(function(r){ return r.hb; }).join("・")); }).join(""), back);
+      show(KN[kind] + "：色", "<p class='hint' style='margin:0 0 4px'>" + e936(m.maker + " " + (g.n || "") + (g.H ? "（" + g.H + "×" + g.D + "）" : "")) + "</p>" + g.F.map(function(f, i){ return btn('data-z936c="' + i + '"', f.col || "（色の名前なし）", lens(f) + "\n品番 " + f.rows.map(function(r){ return r.hb; }).join("・"), window.KS1213 ? KS1213.hex(f.col, 1) : ""); }).join(""), back);   /* CAD-1213：色の四角（名前からの目安）を左に */
       mb.querySelectorAll("[data-z936c]").forEach(function(b){ b.onclick = function(){ pickF(g.F[+b.dataset.z936c]); }; });
     }
     function pickF(f){ finish({ key: f.key, label: f.maker + " " + out(f, "").label, H: +f.H || 0, D: +f.D || 0, col: f.col || "" }); }   /* CAD-1122：立体の巾木の高さ・厚み・色にも使う */
@@ -140,9 +143,9 @@
   /* 仕様の床の画面に出す4行（今の物と［選ぶ］） */
   function specHtml(){
     var s = S936() || {};
-    return '<div class="z936box"><div class="sub2" style="margin-top:10px">造作材（上り框・玄関巾木・巾木・見切り）</div>' + ["kamachi", "genkanHaba", "habaki", "mikiri"].map(function(k){
+    return '<div class="z936box"><div class="sub2" style="margin-top:10px">造作材（上り框・玄関巾木・巾木・見切り・窓枠・階段）</div>' + ["kamachi", "genkanHaba", "habaki", "mikiri", "madowaku", "kaidan"].map(function(k){
       var c = s.zou936 && s.zou936[k], lg = k === "mikiri" && !c && s.tkMikiri388 && typeof tkEntry388A === "function" && tkEntry388A(s.tkMikiri388);
-      return '<div style="display:flex;align-items:center;gap:8px;margin-top:6px"><div style="flex:0 0 64px;font-size:13px;font-weight:700">' + KN[k] + '</div><div style="flex:1;font-size:13px;line-height:1.35">' + e936(c ? c.label : lg ? lg.maker + " " + lg.name : "自動（床に合わせる）") + '</div><button type="button" data-z936="' + k + '" style="flex:0 0 auto;min-height:40px;padding:4px 14px">選ぶ</button></div>';
+      return '<div style="display:flex;align-items:center;gap:8px;margin-top:6px"><div style="flex:0 0 64px;font-size:13px;font-weight:700">' + KN[k] + '</div><div style="flex:1;font-size:13px;line-height:1.35">' + e936(c ? c.label : lg ? lg.maker + " " + lg.name : k === "madowaku" ? "単価表の値段のまま" : k === "kaidan" ? "おまかせ（ノダ カナエル）" : "自動（床に合わせる）") + '</div><button type="button" data-z936="' + k + '" style="flex:0 0 auto;min-height:40px;padding:4px 14px">選ぶ</button></div>';
     }).join("") + '</div>';
   }
   function wire(el, done){ el.querySelectorAll("[data-z936]").forEach(function(b){ b.onclick = function(){ open(b.dataset.z936, done); }; }); }

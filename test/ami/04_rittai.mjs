@@ -58,6 +58,17 @@ async function sokutei() {
       });
     });
   } else o.err = "外に出られない";
+  /* R6 窓枠（CAD-1213）：選んだ窓枠の色が窓に出る／クロス巻きにすると窓枠の材が消える（窓の記録の項目が、立体の部品へ渡る途中で落ちていないか） */
+  try {
+    const W = window.KS1213 ? (S.sashes || []).filter(s => KS1213.isMado(s)) : [];
+    if (W.length) {
+      const z0 = S.zou936, c0 = W.map(s => s.waku1135), iro = () => { let n = 0; RITTAI.ptGet().scene.traverse(x => { (Array.isArray(x.material) ? x.material : [x.material]).forEach(m => { if (m && /^wframe:hx/.test(m.name || "")) n++; }); }); return n; };
+      try { S.zou936 = Object.assign({}, z0, { madowaku: null }); W.forEach(s => { delete s.waku1135; }); RITTAI.sync(); const n0 = iro();
+        S.zou936.madowaku = { mk: "x", f: "窓枠（ノンケーシング）", D: 90, col: "ウォールナット" }; RITTAI.sync(); const n1 = iro(); W.forEach(s => { s.waku1135 = "cloth"; }); RITTAI.sync(); const n2 = iro();
+        o.waku = { iro: n1 > n0, cloth: n2 === n0 }; }
+      finally { if (z0 === undefined) delete S.zou936; else S.zou936 = z0; W.forEach((s, i) => { if (c0[i] === undefined) delete s.waku1135; else s.waku1135 = c0[i]; }); RITTAI.sync(); }
+    }
+  } catch (e) { o.wakuErr = String(e && e.message || e).slice(0, 120); }
   try { RITTAI.close ? RITTAI.close() : null; } catch (e) {}
   return o;
 }
@@ -70,6 +81,9 @@ export function mikata(R, it, K, opt = {}) {
   const ie = it.name, f = it.key;
   if (R.err && !R.heya) { K.add(AMI, "shiraseru", "r3err|" + f + "|" + R.err.replace(/\d+/g, "#").slice(0, 60), "立体が見られない：" + R.err, ie); return; }
   if (R.err) K.add(AMI, "kiroku", "r3err|" + f + "|" + R.err.slice(0, 40), "立体：" + R.err, ie);
+  if (R.waku && !R.waku.iro) K.add(AMI, "shiraseru", "R6a|" + f, "カタログで選んだ窓枠の色が、立体の窓に出ない", ie);
+  if (R.waku && !R.waku.cloth) K.add(AMI, "shiraseru", "R6b|" + f, "窓をクロス巻きにしても、立体では窓枠が付いたまま", ie);
+  if (R.wakuErr) K.add(AMI, "kiroku", "R6err|" + f, "窓枠の試しが動かなかった：" + R.wakuErr, ie);
   const old = KJ.yomu(f, "rittai");
   const now = { more: yose(R.more), nuke: yose(R.nuke), niju: [...new Set(R.niju)] };
   const O = { more: [], nuke: [], niju: [], ryo: {} };

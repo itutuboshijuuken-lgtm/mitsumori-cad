@@ -302,6 +302,8 @@
       return res;
     }
     function unit(key, kind, d){ while (used[key]){ M.warn.push("同じ名前の部品：" + key); key += "~"; } used[key] = 1; M.units.push({ key: key, kind: kind, d: d, sig: kind + JSON.stringify(d) }); }
+    function mat1213(k, r){ try { return window.KS1213 ? (r ? KS1213.matR() : KS1213.mat(k)) : ""; } catch(e){ return ""; } }   /* CAD-1213：カタログで選んだ階段・窓枠の色（選んでいない時は ""＝今までの色） */
+    function sm1213(d){ var a = mat1213("kaidan"); if (a) d.sm = [a, mat1213("kaidan", 1)]; return d; }
     function roomCh(id){ var r = id ? roomBy[id] : null; return (r && r.ch) || rd.ch; }
     arr(rd.rooms).forEach(function(r){ roomBy[r.id] = r; });
     arr(rd.walls).forEach(function(w){ if (w.id) wallBy[w.id] = w; });
@@ -427,7 +429,7 @@
         if (!gone && ops.concat(xop).some(function(o){ return !o.gone && o.s0 < s1 - 1 && o.s1 > s0 + 1 && o.z0 < z1 - 1 && o.z1 > z0 + 1; })){ M.note.push("開口が重なっている（後の1つは抜かない）：" + (t.id || t.i)); return; }
         if (!gone && !t.ub) M.n.ops++;
         var id = t.id || ("sashes#" + t.i), cat = String(t.kind || ""), name = String(t.name || ""), raw = (t.raw && typeof t.raw === "object") ? t.raw : {}, ty = tyOf(cat, name), fl = t.flip || 0, ext = w.t === "e" ? 1 : 0, mid = (s0 + s1) / 2;
-        var o = { id: id, cat: cat, s0: s0, s1: s1, z0: z0, z1: z1, flip: fl, gone: gone, ty: ty, c0: s0, c1: s1, w0: s0, w1: s1, n: t.ub ? t.ub : ((fl & 1) ? -nIn : nIn), pk: 0, walk: 0 , cw: raw.waku1135 === "cloth" ? 1 : 0 };   /* CAD-1136：クロス巻きの窓は額縁なし */   /* c0・c1＝壁を抜く範囲／w0・w1＝歩いて通れる範囲 */
+        var o = { id: id, cat: cat, s0: s0, s1: s1, z0: z0, z1: z1, flip: fl, gone: gone, ty: ty, c0: s0, c1: s1, w0: s0, w1: s1, n: t.ub ? t.ub : ((fl & 1) ? -nIn : nIn), pk: 0, walk: 0 , cw: raw.waku1135 === "cloth" ? 1 : 0 }; if (ty === "win" && !o.cw){ var cm13 = mat1213("madowaku"); if (cm13){ o.cm = cm13; if (KS1213.ring()) o.cs = 1; } }   /* CAD-1213：カタログで選んだ窓枠の色 */   /* CAD-1136：クロス巻きの窓は額縁なし */   /* c0・c1＝壁を抜く範囲／w0・w1＝歩いて通れる範囲 */
         var v0 = z0, v1 = z1;   /* 立体での下端・上端（CAD-687：床の高さに合わせる）。図面が読む z0・z1 は今までどおり */
         var cc = (ty !== "win" && !t.ub) ? dcolKey(raw.cat705) : null, shp = (ty !== "win" && ty !== "gap" && !t.ub && raw.cat705 && typeof raw.cat705 === "object" && typeof raw.cat705.shape === "string" && DSHAPE[raw.cat705.shape]) ? raw.cat705.shape : null;
         if (cc) o.col = cc;
@@ -511,7 +513,7 @@
         var bg25 = { g: null, t: 0, th: 0 }; if (t.kind === "kitchen"){ var gs25 = []; [-fw / 3, 0, fw / 3].forEach(function(s){ var sg25 = rw.fb ? 1 : -1; for (var g = 0; g <= 400; g += 5){ var tt = sg25 * (fd / 2 + g), px = t.x + fux * s - fuy * tt, py = t.y + fuy * s + fux * tt, hc = null; for (var ci = 0; ci < M.col.length && !hc; ci++){ var c = M.col[ci]; if (segD(px, py, c[0], c[1], c[2], c[3]) - c[4] < 0) hc = c; } if (hc){ gs25.push(Math.max(0, g - 5)); bg25.t = Math.max(bg25.t, hc[5] || 9999); bg25.th = Math.max(bg25.th, hc[4] * 2); break; } } }); if (gs25.length >= 2) bg25.g = Math.min.apply(null, gs25); }   /* CAD-1025（翔伍「治ってない」）：キッチンの奥から後ろの壁・腰壁までの離れ（400まで）と、その壁の上端・厚み。腰壁が少し離れて立っていても見つける */
         var bwt = 0; if (t.kind === "kitchen") [-fw / 3, 0, fw / 3].forEach(function(s){ var tt = (rw.fb ? 1 : -1) * (fd / 2 + 70), px = t.x + fux * s - fuy * tt, py = t.y + fuy * s + fux * tt; if (colD(M, px, py) < 40){ bwn++; M.col.forEach(function(c){ if (segD(px, py, c[0], c[1], c[2], c[3]) - c[4] < 40) bwt = Math.max(bwt, c[5] || 9999); }); } });   /* CAD-1024：後ろの壁の上端（腰壁なら低い） */   /* 奥のすぐ後ろが壁か（壁付けのキッチン） */
         d = { id: id, list: "tenken", k: t.kind, state: t.state, x: t.x, y: t.y, hx: hx, hy: hy, ch: roomCh(t.room), dir: dr2, w: fw, dd: fd, fb: rw.fb ? 1 : 0, hp: (t.kind === "makura" && (rw.hp1118 === "shita" || rw.hp1118 === "kabe")) ? rw.hp1118 : "", lr: rw.lr ? 1 : 0, gs: String(rw.gs || ""), bw: bwn >= 2 ? 1 : 0, bwt: bwt, bg: bg25.g, bwt2: bg25.t, bth: bg25.th, kf: (rw.kf === "island" || rw.kf === "peni") ? rw.kf : "", kc: t.kind === "kitchen" ? kcol1038(rw.cat705) : "", se: (t.kind === "makura" || t.kind === "chudan") && typeof window.shelfEnds1044 === "function" ? window.shelfEnds1044(rw, true) : null };   /* CAD-1044：棚の壁の無い端の納め */   /* CAD-1038：カタログで選んだキッチンの扉の色 */
-        if (t.kind === "stair" && STG[id]){ d.st = STG[id]; M.blocks.push([d.st.bb[0] - 120, d.st.bb[1] - 120, d.st.bb[2] + 120, d.st.bb[3] + 120, "t:" + id]); }   /* 段の形（Fable 695）。階段は通り抜けない */
+        if (t.kind === "stair" && STG[id]){ d.st = STG[id]; sm1213(d); M.blocks.push([d.st.bb[0] - 120, d.st.bb[1] - 120, d.st.bb[2] + 120, d.st.bb[3] + 120, "t:" + id]); }   /* 段の形（Fable 695）。階段は通り抜けない */
         if (d.st && d.st.hole){ var hr0 = []; try { hr0 = handRuns(M, d.st); } catch(e){ hr0 = []; } if (hr0.length) d.hr = hr0; }   /* 手すり（Fable 697） */
         var tdz = lvOf(M, t.x, t.y); if (tdz) d.dz = tdz;   /* 土間や小上がりの上の器具は、その床の高さに置く */
         var tz = TKH[t.kind] || [0, 500]; if (t.state !== "remove" && tz[0] >= 0 && tz[0] < EYE && (tz[1] < 0 || tz[1] > 300)) M.blocks.push([t.x - hx - 120, t.y - hy - 120, t.x + hx + 120, t.y + hy + 120]);
@@ -548,7 +550,7 @@
       var g = q.g, bb = g.bb, gr = []; try { gr = guardRuns(M, g); } catch(e){ gr = []; }
       (M.ti || (M.ti = Object.create(null)))[q.id] = { list: "below", i: null, k: "stair" };
       M.blocks.push([bb[0] - 120, bb[1] - 120, bb[2] + 120, bb[3] + 120, "t:" + q.id]);
-      M.n.things++; unit("t:" + q.id, "thing", { id: q.id, sid: q.sid, list: "below", k: "stair", state: "new", x: (bb[0] + bb[2]) / 2, y: (bb[1] + bb[3]) / 2, hx: (bb[2] - bb[0]) / 2, hy: (bb[3] - bb[1]) / 2, ch: rd.ch, st: g, dn: 1, gr: gr });
+      M.n.things++; unit("t:" + q.id, "thing", sm1213({ id: q.id, sid: q.sid, list: "below", k: "stair", state: "new", x: (bb[0] + bb[2]) / 2, y: (bb[1] + bb[3]) / 2, hx: (bb[2] - bb[0]) / 2, hy: (bb[3] - bb[1]) / 2, ch: rd.ch, st: g, dn: 1, gr: gr }));
     });
     /* CAD-1077（翔伍 12/11「いつも扉のセンターで変わる様に。見切を扉が走る真下に持っていくのが1番キレイな収まり」）：
        歩いて通れるドアの開口（壁の厚みの所）の床は、扉の真下の線で両側の床に分ける。開き戸・引違い・折れ戸＝壁の芯、

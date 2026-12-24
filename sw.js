@@ -32,6 +32,8 @@ self.addEventListener("fetch", function(e){
     var fromCache = function(){ return caches.match(key, {ignoreSearch: nav}).then(function(r){ return r || caches.match(q, {ignoreSearch: true}); }); };
     var t = setTimeout(function(){ fromCache().then(function(r){ if (r && !fin){ fin = true; done(r); } }); }, 4000);
     fetch(q).then(function(r){
+      /* CAD-1213：読めなかった（404 など。配り直しの間・ページが一時的に無い時）は、しまってある物があればそちらを出す */
+      if (r && !r.ok && r.type !== "opaque"){ clearTimeout(t); fromCache().then(function(h){ if (!fin){ fin = true; done(h || r); } }, function(){ if (!fin){ fin = true; done(r); } }); return; }
       if (r && (r.ok || r.type === "opaque")){ var cp = r.clone(); caches.open(C).then(function(c){ c.put(key, cp); }); }
       clearTimeout(t); if (!fin){ fin = true; done(r); }
     }).catch(function(){

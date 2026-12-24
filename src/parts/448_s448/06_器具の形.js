@@ -31,18 +31,18 @@
       var put = function(ac, y0, y1){ if (y1 - y0 < .5) return; ac.quad(mat, [V(a, y0), V(b, y0), V(b, y1), V(a, y1)], nrm, cl ? [[0, y0 * K], [L * K, y0 * K], [L * K, y1 * K], [0, y1 * K]] : [[y0 * K, 0], [y0 * K, L * K], [y1 * K, L * K], [y1 * K, 0]], tag); };
       if (UP && za < ZC && zb > ZC){ put(acc, za, ZC); put(UP, ZC, zb); nUP++; } else put(AC((za + zb) / 2), za, zb);
     };
-    d.__up976 = null;
+    d.__up976 = null; var SMT = d.sm ? d.sm[0] : "stairT", SMR = d.sm ? d.sm[1] : "stairR", SMK = d.sm ? d.sm[0] : "stairK";   /* CAD-1213：カタログで選んだ階段の色 */
     for (i = 0; i < n; i++){
       var q = st.tr[i], ex = q[0], pg = q.slice(1), m = pg.length, z0 = Math.min(i * R, top), z1 = Math.min((i + 1) * R, top), j, gx = 0, gy = 0;
       if (z1 - z0 < .5) break;   /* 天井より上の段は作らない */
       pg.forEach(function(p){ gx += p[0] / m; gy += p[1] / m; });
       var o0 = pg[0], el = Math.hypot(pg[1][0] - o0[0], pg[1][1] - o0[1]) || 1, rx = (pg[1][0] - o0[0]) / el, ry = (pg[1][1] - o0[1]) / el;
       var uv = function(p){ return [(-(p[0] - o0[0]) * ry + (p[1] - o0[1]) * rx) * K, ((p[0] - o0[0]) * rx + (p[1] - o0[1]) * ry) * K]; };
-      for (j = 1; j + 1 < m; j++) AC(z1).tri("stairT", V(pg[0], z1), V(pg[j], z1), V(pg[j + 1], z1), [0, 1, 0], uv(pg[0]), uv(pg[j]), uv(pg[j + 1]), tag);
+      for (j = 1; j + 1 < m; j++) AC(z1).tri(SMT, V(pg[0], z1), V(pg[j], z1), V(pg[j + 1], z1), [0, 1, 0], uv(pg[0]), uv(pg[j]), uv(pg[j + 1]), tag);
       for (j = 0; j < m; j++){
         var a = pg[j], b = pg[(j + 1) % m], L = Math.hypot(b[0] - a[0], b[1] - a[1]); if (L < 1) continue;
         var nx = (b[1] - a[1]) / L, ny = -(b[0] - a[0]) / L; if (((a[0] + b[0]) / 2 - gx) * nx + ((a[1] + b[1]) / 2 - gy) * ny < 0){ nx = -nx; ny = -ny; }   /* 外向き */
-        if (j === 0){ if (z1 - z0 > .5) VQ("stairR", a, b, z0, z1, [nx, 0, ny], L, 0); }   /* 入口の辺＝蹴込み */
+        if (j === 0){ if (z1 - z0 > .5) VQ(SMR, a, b, z0, z1, [nx, 0, ny], L, 0); }   /* 入口の辺＝蹴込み */
         else if (j === ex && i < n - 1 && z1 < top - .5) continue;                                                                                                                     /* 出口の辺：次の段の蹴込みが作る */
         else VQ("cloth", a, b, 0, z1, [nx, 0, ny], L, 1);                                          /* 外まわり：床から段の上まで */
       }
@@ -53,8 +53,8 @@
         var cgx = 0, cgy = 0; lp.forEach(function(p){ cgx += p[0] / lp.length; cgy += p[1] / lp.length; });
         var tx = (E1[0] - E0[0]) / Le, ty = (E1[1] - E0[1]) / Le, inx = -ty, iny = tx; if ((cgx - E0[0]) * inx + (cgy - E0[1]) * iny < 0){ inx = -inx; iny = -iny; }   /* inx, iny＝出口の辺から、段の中への向き */
         var fr2 = { a: [E0[0], E0[1]], ux: tx, uy: ty }, sgn = (-ty * inx + tx * iny) > 0 ? 1 : -1, a2 = [E0[0] + inx * 62, E0[1] + iny * 62], b2 = [E1[0] + inx * 62, E1[1] + iny * 62];
-        VQ("stairR", a2, b2, n * R, H - 34, [inx, 0, iny], Le, 0);
-        fbox(d.dn ? acc : AC(H), fr2, 0, Le, sgn > 0 ? -30 : -80, sgn > 0 ? 80 : 30, d.dn ? -37 : H - 34, d.dn ? 2 : H + 2, "stairK", tag);   /* 上の階から見る時は、框の上の面を床の2mm上に（床のふちを框がおおう） */
+        VQ(SMR, a2, b2, n * R, H - 34, [inx, 0, iny], Le, 0);
+        fbox(d.dn ? acc : AC(H), fr2, 0, Le, sgn > 0 ? -30 : -80, sgn > 0 ? 80 : 30, d.dn ? -37 : H - 34, d.dn ? 2 : H + 2, SMK, tag);   /* 上の階から見る時は、框の上の面を床の2mm上に（床のふちを框がおおう） */
       }
     }
     if (st.ub && st.ub.door && !d.dn) try { ubDoor976(acc, st.ub.door, R, tag); } catch(e){}   /* CAD-976：階段下の物入の扉 */

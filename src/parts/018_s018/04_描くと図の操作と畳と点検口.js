@@ -789,8 +789,11 @@ function wcErabi1212(f){
   WCAT828.pick(f.r || { label: "" }, wc || (f.part === "アクセント" ? "a" : "p"), null, null, it => {
     if (!it && !wc) return;
     pushUndo(); let n = 0;
-    if (wc) S.wcat827 = (S.wcat827 || []).filter(o => { if (o[wc] && nmOf(o[wc]) === key){ n++; if (it) o[wc] = it; else delete o[wc]; } return o.w || o.c; });
-    else (S.fx || []).forEach(x => { if (x.cat && nmOf(x.cat) === key){ x.cat = it; n++; } });
+    /* CAD-1213：開いていない階の物も替える（前は今の階だけで、見積に出ている別の階の商品を選び直しても何も変わらなかった） */
+    [S].concat((S.fl || []).map((g, i) => i !== (S.fi || 0) && g ? g.snap : null).filter(Boolean)).forEach(q => {
+      if (wc){ if (Array.isArray(q.wcat827)) q.wcat827 = q.wcat827.filter(o => { if (o[wc] && nmOf(o[wc]) === key){ n++; if (it) o[wc] = it; else delete o[wc]; } return o.w || o.c; }); }
+      else (q.fx || []).forEach(x => { if (x.cat && nmOf(x.cat) === key){ x.cat = it; n++; } });
+    });
     save(); try { drawPlan(); } catch(e){} try { RITTAI.sync(); } catch(e){}
     toast(it ? `${n}か所を「${it.maker} ${it.name || it.hb || ""}${it.colName ? "・" + it.colName : ""}」にしました` : "商品を外しました（標準の仕上げに戻ります）");
     drawEst();

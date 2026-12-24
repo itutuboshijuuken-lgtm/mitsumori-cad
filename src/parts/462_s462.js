@@ -132,6 +132,7 @@
       + '<div style="margin-top:10px;font-size:14px">今の仮（原価）：<b style="font-size:21px">' + fm(r.cost) + '</b>円</div>' + (x.c > (+r.cost || 0) + 1 ? '<div style="font-size:12px;color:#6B5B45;margin-top:2px">見積の一覧では利益込みで ' + fm(x.c) + '円</div>' : "") + '</div>'   /* CAD-1008：原価と一覧の金額が違って見えるので、両方出す */
       + '<div style="display:flex;flex-direction:column;gap:8px;margin-top:12px">'
       + (own ? '<button type="button" style="' + BT + '" data-fa="own">' + (f.kind === "wcat1212" ? "商品を選び直す" : "自分の単価を入れる") + '</button>' : "")
+      + (zk1213(x) ? '<button type="button" style="' + BT + '" data-fa="zk">カタログの商品から選ぶ</button>' : "")
       + '<button type="button" style="' + BT + '" data-fa="gyo">業者さんの金額<small style="display:block;font-size:12px;font-weight:600;color:#6B5B45">この現場だけ・一式</small></button>'
       + '<button type="button" style="' + BT + '" data-fa="bt">別途にする<small style="display:block;font-size:12px;font-weight:600;color:#6B5B45">合計から外して、見積書に「別途工事」</small></button>'
       + '<button type="button" style="' + BT + ';background:transparent;border-style:dashed;color:#6B5B45" data-fa="later">あとで</button></div>';
@@ -151,6 +152,7 @@
     if (a === "x"){ fillShut(); draw(); return; }
     if (a === "again"){ F7.skip = {}; F7.cur = ""; fillDraw(); return; }
     if (!x) return;
+    if (a === "zk"){ ZOU935.open(zk1213(x), again); return; }   /* CAD-1213 */
     if (a === "later"){ F7.skip[k] = 1; F7.cur = ""; fillDraw(); return; }
     if (a === "bt"){ var o = S.betsu1000 = (S.betsu1000 && typeof S.betsu1000 === "object") ? S.betsu1000 : {}; o[k] = 1; try { save(); } catch(e){} try { toast("「" + x.name + "」を別途にしました"); } catch(e){} F7.cur = ""; fillDraw(); return; }
     if (a === "gyo"){
@@ -165,16 +167,21 @@
       waitClosed(again);
     }
   }
+  /* CAD-1213：カタログの商品から選べる行（窓枠・階段・上り框・玄関巾木・巾木・見切り・回り縁）。それ以外は "" */
+  function zk1213(x){ if (!x || x.gone || !window.ZOU935) return ""; var r = x.r || {}, n = String(r.name || ""); if (r.zk) return r.zk;
+    var k = /取付手間|加工|撤去/.test(n) ? "" : /^上り框/.test(n) ? "kamachi" : /^玄関巾木/.test(n) ? "genkanHaba" : /^(幅木|巾木)/.test(n) ? "habaki" : /^見切り材/.test(n) ? "mikiri" : /^回り縁/.test(n) ? "mawaribuchi" : ""; return k && ZOU935.has(k) ? k : ""; }
   /* 見積の行の中のボタン（この行を埋める・別途） */
   function rowAct(e){
     var t = e.target && e.target.closest && e.target.closest("[data-e7act]"); if (!t) return;
     e.stopPropagation(); e.preventDefault();
     var k = t.getAttribute("data-k"), a = t.dataset.e7act, y = V.mid.scrollTop;
     if (a === "fill"){ fillOpen(k); return; }
+    if (a === "zk"){ ZOU935.open(k, function(){ back7(y); }); return; }   /* CAD-1213 */
     if (a === "bt1" || a === "bt0"){ var o = S.betsu1000 = (S.betsu1000 && typeof S.betsu1000 === "object") ? S.betsu1000 : {}; if (a === "bt1") o[k] = 1; else delete o[k]; }
     if (a === "gy0" && S.gyo1000) delete S.gyo1000[k];
-    try { save(); } catch(x){} draw(); V.mid.scrollTop = y;
+    try { save(); } catch(x){} back7(y);
   }
+  function back7(y){ draw(); V.mid.scrollTop = y; try { V.mid.dispatchEvent(new Event("scroll")); } catch(x){} }   /* CAD-1213：描き直した後も、右の見出しの青い印を今の所に合わせる（一番上の「仮設」に戻っていた） */
   function frame(){
     if (V) return V;
     css();
@@ -356,6 +363,7 @@
       if (V.K) a.push("契約の時：" + (Object.prototype.hasOwnProperty.call(V.K.rows, x.key) ? fm(V.K.rows[x.key]) + "円" : "なかった行（追加）"));   /* CAD-956 */
       if (x.t) a.push("最後に増えた・変わった時：" + esc(when(x.t)));
       if (r.note) a.push(esc(r.note));
+      var z13 = zk1213(x); if (z13) a.push('<span style="display:flex;margin-top:6px"><button type="button" class="e7chip" data-e7act="zk" data-k="' + z13 + '">カタログの商品から選ぶ</button></span>');   /* CAD-1213 */
       if (x.k790){   /* CAD-1002：この行を埋める／別途 */
         var kk = esc(x.k790), B7 = function(act, t){ return '<button type="button" class="e7chip" data-e7act="' + act + '" data-k="' + kk + '">' + t + "</button>"; };
         a.push('<span style="display:flex;flex-wrap:wrap;gap:6px;margin-top:6px">' + (x.kari ? B7("fill", "この行を埋める") : "") + (x.bt ? B7("bt0", "別途をやめる") : x.off ? "" : B7("bt1", "別途にする")) + (x.gy ? B7("gy0", "業者さんの金額をやめる") : "") + "</span>");
@@ -509,7 +517,7 @@
 
   function open(){ var v = frame(); v.box.style.display = "flex"; v.open = true; fil = "all"; q = ""; var c = document.getElementById("e7c"); if (c) c.innerHTML = ""; draw(); v.mid.scrollTop = 0; }
   function close(){ fillShut(); if (!V) return; keep(); V.box.style.display = "none"; V.open = false; }
-  window.EST721 = { v: 2, open: open, close: close, saiga: function(){ if (V && V.open && !F7.box){ var y = V.mid.scrollTop; draw(); V.mid.scrollTop = y; } },   /* CAD-1212：後から読んだカタログの値段で描き直す */ fill: function(k){ fillOpen(k); }, isOpen: function(){ return !!(V && V.open); },
+  window.EST721 = { v: 2, open: open, close: close, saiga: function(){ if (V && V.open && !F7.box){ back7(V.mid.scrollTop); } },   /* CAD-1212：後から読んだカタログの値段で描き直す */ fill: function(k){ fillOpen(k); }, isOpen: function(){ return !!(V && V.open); },
     _groups: function(){ try { var R = rowsOf(calc()).rows, g = {}; R.forEach(function(x){ var n = CATS[x.cat]; g[n] = g[n] || [n, 0, 0]; g[n][1]++; g[n][2] += Math.round(x.c); }); return CATS.map(function(n){ return g[n]; }).filter(Boolean); } catch(e){ return null; } },
     _rows: function(){ try { return rowsOf(calc()).rows.map(function(x){ return [CATS[x.cat], x.name, Math.round(x.c), x.place]; }); } catch(e){ return null; } },
     _tick: tick, _cats: CATS,

@@ -163,8 +163,11 @@
   function winFit(acc, fr, d, o, tag){
     var h = d.th / 2, s0 = o.s0, s1 = o.s1, z0 = o.z0, z1 = o.z1, w = s1 - s0, f = 32, st = 38, mid = (s0 + s1) / 2;
     var exP = d.sp.some(function(g){ return g.m === "ext"; }), exM = d.sm.some(function(g){ return g.m === "ext"; }), FM = [exP ? "aluO" : "aluI", exM ? "aluO" : "aluI", "aluI", "aluI", "aluI", "aluI"], inS = exP ? -1 : 1;
-    fbox(acc, fr, s0, s0 + f, -h - 6, h + 6, z0, z1, FM, tag); fbox(acc, fr, s1 - f, s1, -h - 6, h + 6, z0, z1, FM, tag);
-    fbox(acc, fr, s0 + f, s1 - f, -h - 6, h + 6, z1 - f, z1, FM, tag); fbox(acc, fr, s0 + f, s1 - f, -h - 6, h + 6, z0, z0 + f, FM, tag);
+    /* CAD-1213（翔伍 12/24）：外壁の窓は、アルミの枠を外側だけにする。室内側の奥行き約90（窓のアングル〜壁の面）は、窓枠（木の枠）かクロス巻き。
+       前は壁の厚みぜんぶがアルミで、窓枠の材を選んでも、いちばん見える内側の面に出なかった。障子も外側へ寄せる（実物と同じ、部屋から見て奥） */
+    var one = exP !== exM, dz = one ? Math.max(h - 82, -h + 45) : h + 6, tA = one && exP ? -dz : -h - 6, tB = one && exM ? dz : h + 6, sh = one ? -inS * Math.max(0, Math.min(35, h - 26)) : 0;
+    fbox(acc, fr, s0, s0 + f, tA, tB, z0, z1, FM, tag); fbox(acc, fr, s1 - f, s1, tA, tB, z0, z1, FM, tag);
+    fbox(acc, fr, s0 + f, s1 - f, tA, tB, z1 - f, z1, FM, tag); fbox(acc, fr, s0 + f, s1 - f, tA, tB, z0, z0 + f, FM, tag);
     var a = s0 + f, b = s1 - f, za = z0 + f, zb = z1 - f;
     function pane(p0, p1, tc, sw){   /* 障子1枚：框4辺（下框は少し高い）とガラス。sw＝框の見付け */
       if (!(p1 - p0 > sw * 2 + 40) || !(zb - za > sw * 2 + 60)) return;
@@ -172,17 +175,23 @@
       fbox(acc, fr, p0 + sw, p1 - sw, tc - 13, tc + 13, zb - sw, zb, FM, tag); fbox(acc, fr, p0 + sw, p1 - sw, tc - 13, tc + 13, za, za + sw + 14, FM, tag);
       fbox(acc, fr, p0 + sw, p1 - sw, tc - 1, tc + 1, za + sw + 14, zb - sw, ["glass", null, null, null, null, null], tag);
     }
-    if (o.cat === "FIX" || !(w >= 1200)) pane(a, b, 0, o.cat === "FIX" ? 16 : st);
+    if (o.cat === "FIX" || !(w >= 1200)) pane(a, b, sh, o.cat === "FIX" ? 16 : st);
     else {   /* 引違い：室内側の1枚と外側の1枚が、真ん中で重なる。室内側にクレセント */
-      pane(a, mid + st / 2, inS * 15, st); pane(mid - st / 2, b, -inS * 15, st);
-      var zc = Math.min(zb - 200, Math.max(za + 200, z0 + (z1 - z0) * .5)); fbox(acc, fr, mid - 9, mid + 9, inS > 0 ? 28 : -44, inS > 0 ? 44 : -28, zc - 34, zc + 34, "steel", tag);
+      pane(a, mid + st / 2, inS * 15 + sh, st); pane(mid - st / 2, b, -inS * 15 + sh, st);
+      var zc = Math.min(zb - 200, Math.max(za + 200, z0 + (z1 - z0) * .5)); fbox(acc, fr, mid - 9, mid + 9, (inS > 0 ? 28 : -44) + sh, (inS > 0 ? 44 : -28) + sh, zc - 34, zc + 34, "steel", tag);
     }
     [[1, exP], [-1, exM]].forEach(function(q){   /* 額縁：室内側だけ */
       if (q[1]) return;
-      var sd = q[0], cw = 26, t0 = sd > 0 ? h : -h - 12, t1 = sd > 0 ? h + 12 : -h, zl = z0 > 60 ? z0 - cw : z0;
-      if (o.cw){ if (z0 > 60) fbox(acc, fr, s0 - 30, s1 + 30, sd > 0 ? h : -h - 24, sd > 0 ? h + 24 : -h, z0 - cw, z0, "casing", tag); return; }   /* CAD-1137：クロス巻きは3方の額縁なし・下はカウンター（膳板） */
-      fbox(acc, fr, s0 - cw, s0, t0, t1, zl, z1 + cw, "casing", tag); fbox(acc, fr, s1, s1 + cw, t0, t1, zl, z1 + cw, "casing", tag); fbox(acc, fr, s0, s1, t0, t1, z1, z1 + cw, "casing", tag);
-      if (z0 > 60) fbox(acc, fr, s0, s1, sd > 0 ? h : -h - 24, sd > 0 ? h + 24 : -h, z0 - cw, z0, "casing", tag);   /* 膳板 */
+      var sd = q[0], CM = o.cm || "casing", cw = 26, t0 = sd > 0 ? h : -h - 12, t1 = sd > 0 ? h + 12 : -h, zl = z0 > 60 ? z0 - cw : z0;
+      if (one){   /* 窓枠（木の枠）：奥行き dz〜壁の面＋ちり10。クロス巻きは、壁の面までクロス */
+        var RM = o.cw ? "cloth" : CM, e1 = o.cw ? 0 : 10, g2 = f + 2, u0 = sd > 0 ? dz : -h - e1, u1 = sd > 0 ? h + e1 : -dz;
+        fbox(acc, fr, s0, s0 + g2, u0, u1, z0, z1, RM, tag); fbox(acc, fr, s1 - g2, s1, u0, u1, z0, z1, RM, tag); fbox(acc, fr, s0 + g2, s1 - g2, u0, u1, z1 - g2, z1, RM, tag);
+        if (z0 > 60 && !o.cw) fbox(acc, fr, s0 + g2, s1 - g2, u0, u1, z0, z0 + g2, RM, tag);
+        if (o.cw && z0 > 60){ fbox(acc, fr, s0 + g2, s1 - g2, u0, u1, z0, z0 + g2 - cw, "cloth", tag); fbox(acc, fr, s0 + g2, s1 - g2, u0, u1, z0 + g2 - cw, z0 + g2, "casing", tag); fbox(acc, fr, s0 - 30, s1 + 30, sd > 0 ? h : -h - 24, sd > 0 ? h + 24 : -h, z0 + g2 - cw, z0 + g2, "casing", tag); }   /* CAD-1137：クロス巻きは3方。下はカウンター（膳板） */
+      }
+      if (o.cw || (one && o.cm && !o.cs)) return;   /* 額縁（ケーシング）の付かない形（ノンケーシング）を選んだ時は、まわりの額縁は無し */
+      fbox(acc, fr, s0 - cw, s0, t0, t1, zl, z1 + cw, CM, tag); fbox(acc, fr, s1, s1 + cw, t0, t1, zl, z1 + cw, CM, tag); fbox(acc, fr, s0, s1, t0, t1, z1, z1 + cw, CM, tag);
+      if (z0 > 60) fbox(acc, fr, s0, s1, sd > 0 ? h : -h - 24, sd > 0 ? h + 24 : -h, z0 - cw, z0, CM, tag);   /* 膳板 */
     });
   }
   function fitting(acc, fr, d, o){
@@ -298,7 +307,7 @@
       fbox(acc, fr, s0, s1, -h, h, z0, z1, [null, null, endL ? "cloth" : null, endR ? "cloth" : null, top || null, bot ? "cap" : null], { k: "edge", wall: d.id });
     }
     /* 開口の左右の端で壁を縦に区切り、区切りごとに「開口でない高さ」だけ壁を立てる（上下に並ぶ窓もそのまま抜ける） */
-    var carve = d.ops.concat(d.xop || []).filter(function(o){ return !o.gone; }).map(function(o){ return { id: o.id, cat: o.cat, ty: o.ty, s0: o.c0, s1: o.c1, z0: fin(o.v0) ? o.v0 : o.z0, z1: fin(o.v1) ? o.v1 : o.z1, rp: o.rp, rm: o.rm, n: o.n, col: o.col, ext: o.ext, pk: o.pk, pb: o.pb, p0: o.p0, p1: o.p1 }; }), sA = -d.e0, sB = d.len + d.e1, xs = [sA, sB], capT = d.form === "koshi", capB = d.z0 > 1;
+    var carve = d.ops.concat(d.xop || []).filter(function(o){ return !o.gone; }).map(function(o){ return { id: o.id, cat: o.cat, ty: o.ty, s0: o.c0, s1: o.c1, z0: fin(o.v0) ? o.v0 : o.z0, z1: fin(o.v1) ? o.v1 : o.z1, rp: o.rp, rm: o.rm, n: o.n, col: o.col, ext: o.ext, pk: o.pk, pb: o.pb, p0: o.p0, p1: o.p1, cw: o.cw, cm: o.cm, cs: o.cs }; }), sA = -d.e0, sB = d.len + d.e1, xs = [sA, sB], capT = d.form === "koshi", capB = d.z0 > 1;   /* CAD-1213：cw（クロス巻き）がここで落ちていて、立体では額縁が付いたままだった。cm＝選んだ窓枠の色 */
     var hv = carve.filter(function(o){ return o.pb && o.p1 - o.p0 > 1 && (o.n === 1 || o.n === -1); }).map(function(o){ return { id: o.id, half: 1, s0: o.p0, s1: o.p1, z0: o.z0, z1: o.z1, n: o.n }; }), all = carve.concat(hv);   /* hv＝標準の片引き戸の戸袋（Fable 698） */
     function halfW(s0, s1, z0, z1, o){   /* 戸袋の薄い壁：走る面（n）の反対側の半分。外の面＝今までどおりの壁の面。奥の面（戸が走る側から見える面）＝走る側の部屋の仕上げで、触ると「走る面の壁」 */
       if (!(s1 - s0 > .5) || !(z1 - z0 > .5)) return;
