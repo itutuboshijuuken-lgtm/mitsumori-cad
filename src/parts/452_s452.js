@@ -559,7 +559,7 @@
   function setSize(w, h, list){
     var sa = sashObj; if (!sa || (S.sashes || []).indexOf(sa) < 0 || !(w > 0) || !(h > 0)) return { ok: false };
     var L = (list && list.length ? list : [sa]).filter(function(o){ return (S.sashes || []).indexOf(o) >= 0; });
-    try { pushUndo(); L.forEach(function(o){ o.w = Math.round(w); o.h = Math.round(h); if (o.cat705) delete o.cat705; }); save(); if (typeof drawPlan === "function") drawPlan(); } catch(e){ warn("大きさ", e); return { ok: false }; }
+    try { pushUndo(); L.forEach(function(o){ o.w = Math.round(w); o.h = Math.round(h); if (o.cat705) delete o.cat705; try { sashYobi1215(o); } catch(e){} }); save(); if (typeof drawPlan === "function") drawPlan(); } catch(e){ warn("大きさ", e); return { ok: false }; }
     say((L.length > 1 ? L.length + "か所を" : "") + Math.round(w) + "×" + Math.round(h) + "にしました（戻すで戻せます）");
     return { ok: true, n: L.length };
   }

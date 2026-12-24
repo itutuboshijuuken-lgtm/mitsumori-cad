@@ -618,6 +618,7 @@ function winAcc694(work){
   });
 }
 function sashRow(s, two){
+  sashYobi1215(s);   /* CAD-1215：窓の呼び名を、今の大きさに合わせる */
   const st = sState(s); if (st === "keep" || st === "waku") return null;
   if (s.cat === "開口") return null;
   const where = `${s.w}×${s.h}・${two ? (s.fl || 1) + "階・" : ""}${wallLabel(s.wall).split(" ")[0]}`;

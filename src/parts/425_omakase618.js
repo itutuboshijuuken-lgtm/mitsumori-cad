@@ -345,8 +345,8 @@
      var wRoom = rooms.find(function(rm){ return rm.role === "wc"; });
      if (wRoom && !tenkenInRoom("wc", wRoom.cid)){
        var bb3 = wRoom.bb, ptW, dirW;
-       if (bb3.w <= bb3.h){ ptW = [(bb3.x0 + bb3.x1) / 2, bb3.y0 + 380]; dirW = "s"; }
-       else { ptW = [bb3.x0 + 380, (bb3.y0 + bb3.y1) / 2]; dirW = "e"; }
+       if (bb3.w <= bb3.h){ ptW = [(bb3.x0 + bb3.x1) / 2, bb3.y0 + 380]; dirW = "n"; }   /* CAD-1215：dir は背（タンク）の側。前は「s」で、タンクが部屋の真ん中・便器が壁の方を向いていた */
+       else { ptW = [bb3.x0 + 380, (bb3.y0 + bb3.y1) / 2]; dirW = "w"; }
        if (driveTenken("wc", ptW[0], ptW[1], dirW)) done("wc", "便器", 1);
      }
    }
@@ -354,8 +354,8 @@
      var bRoom = rooms.find(function(rm){ return rm.role === "bath"; });
      if (bRoom && !tenkenInRoom("bath", bRoom.cid)){
        var bb4 = bRoom.bb, ptB, dirB;
-       if (bb4.w >= bb4.h){ ptB = [(bb4.x0 + bb4.x1) / 2, bb4.y0 + 420]; dirB = "s"; }
-       else { ptB = [bb4.x0 + 420, (bb4.y0 + bb4.y1) / 2]; dirB = "e"; }
+       if (bb4.w >= bb4.h){ ptB = [(bb4.x0 + bb4.x1) / 2, bb4.y0 + 420]; dirB = "n"; }
+       else { ptB = [bb4.x0 + 420, (bb4.y0 + bb4.y1) / 2]; dirB = "w"; }
        if (driveTenken("bath", ptB[0], ptB[1], dirB)) done("bath", "浴槽", 1);
      }
    }

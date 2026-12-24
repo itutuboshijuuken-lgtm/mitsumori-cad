@@ -23,6 +23,7 @@ import * as A6 from "./ami/06_gamen.mjs";
 import * as A7 from "./ami/07_e.mjs";
 import * as A8 from "./ami/08_daiku.mjs";
 import * as A9 from "./ami/09_nedan.mjs";
+import * as A10 from "./ami/10_yomitori.mjs";
 import { dataDir } from "./lib/kiso.mjs";
 
 const argv = process.argv.slice(2);
@@ -141,6 +142,7 @@ if (!only && !has("--kata-nashi")) {
   else { jobs.push(() => A5.hitotsu(browser, S.base, map, K, allKak, A5.KIMATTA[0], [A5.MUKI[2]], { undo: true }));
     jobs.push(() => A5.hitotsu(browser, S.base, map, K, allKak, A5.KIMATTA[1], [A5.MUKI[2]], { daiku: true }));
     jobs.push(() => A5.hitotsu(browser, S.base, map, K, allKak, A5.KIMATTA[2], [], { daiku: true })); }   /* CAD-1208：箱の新築にも大工の決まりの網（向きの試しは無し＝開くのは1回） */   /* CAD-1198：新築も、鏡に映して同じ見積かを毎回見る（L字の新築） */
+  jobs.push(() => A10.hitotsu(browser, S.base, K));   /* 網2(d)：図面の写真から作る（CAD-1215） */
   A5.nokoshita().forEach(it => jobs.push(() => A5.hitotsu(browser, S.base, map, K, allKak, it, it.muki.length ? it.muki : [A5.MUKI[2]], {})));
   const q2 = jobs.slice(); await Promise.all([0, 1].map(async () => { while (q2.length) await q2.shift()(); }));
   if (ALL) { const seed0 = Math.floor(Date.now() / 86400000) * 1000, made = Date.now() + (+(val("--kuji-fun") || 8)) * 60000;

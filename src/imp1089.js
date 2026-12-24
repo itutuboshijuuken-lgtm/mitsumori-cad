@@ -190,7 +190,31 @@
     if (two() && S.fi !== fi && S.fl[fi]){ quiet(function(){ flSwitch(fi); }); lastFi = fi; setTimeout(run, 450); } else setTimeout(run, 60);
   }
   /* 読み込んだ後の流れ：1階の上り口 → 上の階の下り口 → 1階に戻る → 入口の無い部屋の札 */
+  /* CAD-1215（12/24）：図面に描いてある設備（AIが equipment に書いた物）を置く。壁に付く物は今までの置き方（addTenken）で壁の面にそろう。便器は一番近い壁に背を向ける。浴室はその部屋をユニットバスに */
+  var EQ14 = { toilet: "wc", kitchen: "kitchen", washbasin: "senmen", handwash: "tearai", washer: "senpan", shoebox: "geta" }, EN14 = { wc: "便器", kitchen: "キッチン", senmen: "洗面化粧台", tearai: "手洗い器", senpan: "防水パン", geta: "下駄箱", ub: "ユニットバス" };
+  function eqOne(q){
+    var I = window.__imp1089 || {}, t = String(q && q.type || "").toLowerCase(), x = +q.x + (I.dx || 0), y = +q.y + (I.dy || 0); if (!isFinite(x) || !isFinite(y)) return "";
+    if (!inside([x, y], pts())) return "";
+    var R = roomsCalc(), r = rmAt(R, x, y), b = r ? rmBox(R, r) : null;
+    if (/^(bath|ub|unitbath)$/.test(t)){ if (!b || (S.zones || []).some(function(z){ return z.k === "ub"; })) return ""; placeAssign("ub", { x0: b.x0, y0: b.y0, x1: b.x1, y1: b.y1 }); try { syncZoneExtras(); } catch(e){} return "ub"; }
+    var k = EQ14[t]; if (!k) return ""; var n0 = (S.tenken || []).length, a0 = HB.__putAt, p0 = HB.__put, dir = "";
+    if (k === "wc" && b){ var D = [[y - b.y0, "n"], [b.y1 - y, "s"], [x - b.x0, "w"], [b.x1 - x, "e"]].sort(function(u, v){ return u[0] - v[0]; })[0]; dir = D[1];   /* dir＝背（タンク）の側 */
+      if (dir === "n") y = b.y0 + 415; else if (dir === "s") y = b.y1 - 415; else if (dir === "w") x = b.x0 + 415; else x = b.x1 - 415; }
+    try { HB.__putAt = [Math.round(x), Math.round(y)]; HB.__put = null; addTenken(k); } catch(e){} finally { HB.__putAt = a0; HB.__put = p0; }
+    if ((S.tenken || []).length <= n0) return "";
+    var o = S.tenken[S.tenken.length - 1]; if (dir) o.dir = dir;
+    if (+q.w >= 300 && +q.w <= 4500 && /^(kitchen|senmen|geta|tearai)$/.test(k)) o.w = Math.round(+q.w / 5) * 5;
+    try { moveTenken(o, 0, 0); } catch(e){} return k;
+  }
+  function eqAll(){
+    var I = window.__imp1089, E = I && I.eq, C = {}, f0 = S.fi || 0, n = two() ? S.fl.length : 1, fi; if (!E) return ""; delete I.eq;
+    for (fi = 0; fi < n; fi++){ if (!(E[fi] || []).length) continue; if (two() && (S.fi || 0) !== fi) quiet(function(){ flSwitch(fi); });
+      quiet(function(){ E[fi].forEach(function(q){ var k = ""; try { k = eqOne(q); } catch(e){ k = ""; } if (k) C[k] = (C[k] || 0) + 1; }); try { sel = null; } catch(e){} save(); drawPlan(); }); }
+    if (two() && (S.fi || 0) !== f0) quiet(function(){ flSwitch(f0); });
+    return Object.keys(C).map(function(k){ return EN14[k] + (C[k] > 1 ? C[k] + "つ" : ""); }).join("・");
+  }
   function startFlow(){
+    var eq14 = ""; try { eq14 = eqAll(); } catch(e){} if (eq14) say("図面の設備を置きました：" + eq14 + "（違う物は、触って直せます）");
     endQ(); closeCard(); LIST = {}; ACTIVE = true; FLOW = true; PID = pid();
     var n = two() ? S.fl.length : 1;
     var last = function(){ setTimeout(function(){ try { LIST[S.fi || 0] = scanCur(S.fi || 0); } catch(e){} lastFi = S.fi || 0; FLOW = false; showCard(true); }, 450); };

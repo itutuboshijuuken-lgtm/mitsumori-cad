@@ -165,6 +165,7 @@ function loadProject(id){
      印 HB.__czReady187（blk84 の末尾で立てる）が有る時だけ呼ぶ --- */
   if (HB.__czReady187) cleanZones187();
   if (window.wcKaiwake1212) wcKaiwake1212();   /* CAD-1212：壁・天井の商品を階ごとに分ける（前の保存） */
+  try { [S].concat((S.fl || []).map(g => g && g.snap)).forEach(q => { if (q) (q.sashes || []).forEach(sashYobi1215); }); } catch(e){}   /* CAD-1215：前に大きさだけ変えて、呼び名が古いままの窓を直す */
 }
 loadProject(PJ.cur);
 /* ---------- CAD-142：保存の失敗を見える形に ----------
