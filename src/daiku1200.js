@@ -101,7 +101,7 @@
     groups.forEach(function(g){
       h += '<div class="dk-grp">' + esc(g.nm) + "<small>" + esc(g.sec) + "・" + g.list.length + "本</small></div>";
       h += '<table class="dk-t"><tr><th>番付</th><th style="text-align:right">長さ</th><th style="text-align:right">材</th><th>両端の継手・仕口</th></tr>'
-        + g.list.map(function(r){ var ends = r.A === r.B ? esc(r.A) + "（両端）" : esc(r.A) + "／" + esc(r.B); return '<tr' + (r.warn ? ' class="warn"' : "") + "><td>" + esc(r.ban) + '</td><td class="n">' + fi(r.L) + '</td><td class="n">' + (r.st / 1000) + "m</td><td>" + ends + (r.warn ? "<br>継ぎ目の下に柱・受けが無い" : "") + "</td></tr>"; }).join("") + "</table>";
+        + g.list.map(function(r){ var ends = r.A === r.B ? esc(r.A) + "（両端）" : esc(r.A) + "／" + esc(r.B); return '<tr' + (r.warn || r.over6 ? ' class="warn"' : "") + "><td>" + esc(r.ban) + '</td><td class="n">' + fi(r.L) + '</td><td class="n">' + esc(r.stT || ((r.st / 1000) + "m")) + "</td><td>" + ends + (r.warn ? "<br>継ぎ目の下に柱・受けが無い" : "") + (r.over6 ? "<br>6m材でも届かない（その下に柱か壁を足す）" : "") + "</td></tr>"; }).join("") + "</table>";
     });
     (D.cols || []).forEach(function(cl){ h += '<div class="dk-grp">' + cl.fl + "階 管柱<small>" + cl.n + "本・上下 " + esc(D.J.hashira) + "</small></div>" + '<div class="dk-note" style="font-size:14px;color:#18202A">' + esc(cl.list.join("・")) + "</div>"; });
     h += '<div class="dk-note">番付：横の通りは い・ろ・は、縦の通りは 1・2・3。（ ）は通り芯からの寸法。赤＝継ぎ目の下に柱・受けが無い（柱を足すか継ぐ位置を変える）。</div>';

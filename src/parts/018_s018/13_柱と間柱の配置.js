@@ -428,6 +428,13 @@ function calc00(){
   const ap = (p, x) => ({cost: p ? p.p * x : null, miss: !p, avg: p && p.avg, conv: p && p.conv});
   const POOL = {};   // 余り材（樹種・断面ごと）
   window.__J406 = 0;   /* CAD-406：4mを超えて継ぐ横架材（桁・胴差・梁）の継手の数 */
+  /* CAD-1220：途中で継げない長い1スパン（needs＝継ぎしろ込みの長さ）を見積へ。6m 以内は1本物（6m材）。6m を超える物は、1本では掛けられない事を字に書く（数は 4m材を継ぐ数のまま。注意が出ている）
+     小屋梁・2階の小屋梁の受け・2階の床梁で同じ */
+  const long1220 = (key, name, h, needs, spec) => { if (!needs.length) return; const ok = needs.filter(n => n <= 6000), ng = needs.filter(n => n > 6000);
+    window.__long897 = 1; try {
+      if (ok.length) lum(key, name, 105, h, ok, spec + "・途中で継げないので1本物（4mを超える材。運ぶ手配が要る）", true);
+      if (ng.length) lum(key, name, 105, h, ng, spec + "・6mを超えるので1本では掛けられません（途中に柱か壁が要ります。数は4m材を継ぐ数）", true);
+    } finally { window.__long897 = 0; } };
   const jtA = (arr, add) => S.precut ? arr.slice() : arr.map(n => n + add);   // CAD-121: 継ぎの見込み（1か所150mm）は材木単価の方法だけ。プレカットは長さ通り
   function lum(key, name, a, b, needs, spec, inPrecut){
     if (!needs.length) return;
@@ -1569,7 +1576,7 @@ if (cut198 > 0){ const fo198 = Math.min(clOld, cut198); clOld -= fo198; clNew = 
     if (!(two && KZ769)) lum("keta", two ? "内部の桁（2階床梁の受け・柱の上）" : "内部の桁（柱の上）", 105, G402.h, jtA(lens406, 300), `105×${fmt(G402.h)}・${IL406.rows}列${IL406.sup.some(l => l.wall) ? "・間仕切りの上" : ""}${G402.h > (+S.hari || 180) ? "（柱の間が長いので梁せいを大きく）" : ""}`, true);
     const zR = zoInt(W, D, yose, two); const UR1003 = (() => { try { return (two && window.KOZO && KOZO.koyaUkeRows) ? KOZO.koyaUkeRows() : null; } catch(e){ return null; } })();   /* CAD-1004：2階の受けの桁は、乗る小屋梁の重さから1本ずつ計算した大きさで */
     if (UR1003) UR1003.forEach(u => { if (u.lens.length) lum("keta", "内部の桁（2階 小屋梁の受け）", 105, u.h, jtA(u.lens, 300), u.spec, true);
-      if (u.long.length){ window.__long897 = 1; try { lum("keta", "内部の桁（2階 小屋梁の受け）", 105, u.h, jtA(u.long, 300), u.spec + "・途中で継げないので1本物（4mを超える材。運ぶ手配が要る）", true); } finally { window.__long897 = 0; } } });
+      long1220("keta", "内部の桁（2階 小屋梁の受け）", u.h, jtA(u.long, 300), u.spec); });
     else if (two && zR.rowsR > 0) lum("keta", "内部の桁（2階 小屋梁の受け）", 105, Math.max(+S.hari || 180, G402.h), jtA(lens406.slice(0, Math.min(lens406.length, zR.rowsR * Math.max(1, Math.round(lens406.length / IL406.rows)))), 300), `105×${fmt(Math.max(+S.hari || 180, G402.h))}・2階の柱の上`, true);
     if (ipn > 0 && !(S.tr === "suji" || S.tr === "menzai")) work("kanamono", "内部の柱の金物", ipn * nF, "本"); } }   /* CAD-408：金物は N値計算の行（nValue406）にまとめる
   /* CAD-222: 入隅のボード受け（36×45 スギ）。本人の確定仕様（2026-11-08/09）。
@@ -1591,7 +1598,8 @@ if (cut198 > 0){ const fo198 = Math.min(clOld, cut198); clOld -= fo198; clNew = 
   { const NV = nValue406(); if (NV.n > 0){ NTYPES406.forEach(t => { const c = NV.cnt[t[3]]; if (c) work(t[3], `柱頭・柱脚の金物 (${t[1]}) ${t[2]}・N値≦${t[0]}`, c, "個"); }); if (NV.anchors) work("hdAnchor", "ホールダウン用アンカーボルト M16（1階の柱脚）", NV.anchors, "本"); } }   /* CAD-408 */
   if (S.tr === "suji"){ lum("suji", "筋交い", 45, 105, bl409.length ? bl409 : Array(sujiN).fill(sujiL), `45×105・${S.suji === "tasuki" ? "たすき" : "片"}・長さ${blTxt409}（耐力壁図の位置）`, false); work("sujiKana", "筋交い金物（上下）", sujiN, "本"); }
   if (two && KZ769){
-    KZ769.rows.forEach(g => lum(g.key, g.name, g.a || 105, g.h, S.precut ? g.lens : g.lensJ, g.spec, g.name !== "2階床 小つなぎ"));   /* CAD-992：小つなぎは太さ g.a（1階の小つなぎと同じくプレカットに入れない） */
+    KZ769.rows.forEach(g => { lum(g.key, g.name, g.a || 105, g.h, S.precut ? g.lens : g.lensJ, g.spec, g.name !== "2階床 小つなぎ");   /* CAD-992：小つなぎは太さ g.a（1階の小つなぎと同じくプレカットに入れない） */
+      long1220(g.key, g.name, g.h, (S.precut ? g.longP : g.long) || [], g.spec); });   /* CAD-1220：4m材に入らない1スパン（下に柱も壁も無い。途中で継げない）は、1本物で */
     if (!S.precut) window.__J406 += KZ769.joints;   /* 継ぎ目の数（柱の上で継ぐ所）。短冊金物・継手加工の数に使う */
     if (KZ769.kana > 0) work("hariUke769", "梁受け金物（梁が梁に掛かる力が大きい所）", KZ769.kana, "個");
     if ((KZ769.hab1001 || 0) + (KZ769.habK1001 || 0) > 0) work("kanaNi", "2階床の羽子板ボルト（2階の壁が乗る床梁 " + (KZ769.hab1001 / 2) + "本・階段の穴に面した小つなぎ " + (KZ769.habK1001 / 2) + "本の両端）", KZ769.hab1001 + KZ769.habK1001, "個");   /* CAD-1001：単価は柱頭柱脚の羽子板ボルトと同じ（kanaNi） */
@@ -1656,7 +1664,7 @@ if (cut198 > 0){ const fo198 = Math.min(clOld, cut198); clOld -= fo198; clNew = 
   } catch(e){ window.__err490 = String(e); } }
   { const KY897 = (() => { try { return (window.KOZO && KOZO.koyaRows) ? KOZO.koyaRows() : null; } catch(e){ return null; } })();   /* CAD-897（Fable）：小屋梁は、屋根を受ける通りの間を1スパンとして、屋根の重さと材料から計算した大きさで */
     if (KY897) KY897.forEach(r => { if (r.lens.length) lum("hari", "小屋梁", 105, r.h, jtA(r.lens, 300), r.spec, true);
-      if (r.long && r.long.length){ window.__long897 = 1; try { lum("hari", "小屋梁", 105, r.h, jtA(r.long, 300), r.spec + "・途中で継げないので1本物（4mを超える材。運ぶ手配が要る）", true); } finally { window.__long897 = 0; } } });
+      long1220("hari", "小屋梁", r.h, jtA(r.long || [], 300), r.spec); });
     else lum("hari", "小屋梁", 105, S.hari, jtA(Array(beams).fill(W), 300), `105×${fmt(S.hari)}・スパン${fmt(W)}`, true);
     /* CAD-985：飛び梁（下に小屋梁の無い小屋束を受ける。寄棟の隅など）。小屋伏図・立体と同じ KOYA985 */
     if (K985 && K985.tobi.length){ const byH = {}; K985.tobi.forEach(t => (byH[t.h] = byH[t.h] || []).push(Math.round(t.L))); Object.keys(byH).forEach(h => lum("hari", "飛び梁", 105, +h, jtA(byH[h], 300), `105×${fmt(+h)}・${byH[h].length}本・小屋梁と直交（桁から小屋梁まで）・下に梁の無い小屋束を受ける`, true)); } }

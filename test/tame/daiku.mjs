@@ -15,7 +15,9 @@ const IE = { kakunin: ieRecord(ieList().find(x => x.key === "kakunin")), "dh-hak
   /* CAD-1210：束が立たない母屋の納め方（標準＝梁の間に掛ける）。ほかの2つ（小屋梁を下げる・欠いて乗せる）は、確認の家の記録に納め方だけ足して開く */
   "kakunin-sage": Object.assign(ieRecord(ieList().find(x => x.key === "kakunin")), { moyaOsame: "sage" }), "kakunin-kaki": Object.assign(ieRecord(ieList().find(x => x.key === "kakunin")), { moyaOsame: "kaki" }),
   /* CAD-1217：斜めの外壁の家（基準の家 naname-2f）。斜めの土台・胴差・壁量の網の目を試す */
-  naname: ieRecord(ieList().find(x => x.key === "naname-2f")) };
+  naname: ieRecord(ieList().find(x => x.key === "naname-2f")),
+  /* CAD-1220：広間のある2階建て（基準の家 hiroma-2f）。下に柱も壁も無い 4,550 の床梁・小屋梁（1本物＝6m材）の網の目を試す */
+  hiroma: ieRecord(ieList().find(x => x.key === "hiroma-2f")) };
 const SRC = {};
 try {
   for (const key of Object.keys(IE)) {
@@ -106,6 +108,19 @@ const T = [
   ["D13n 斜めの土台のアンカーを全部消す", "naname", "D13n", d => { const Q = d.k.kiso, dd = Q.dodaiD[0]; Q.anchorsD = Q.anchorsD.filter(a => a.di !== dd.di); }],
   ["D7 斜めの外壁の立ち上がりを消す", "naname", "D7", d => { const Q = d.k.kiso; if (!(Q.perimD || []).length) throw new Error("斜めの立ち上がりなし"); Q.perimD = []; }],
   ["D16 斜めの胴差を 4.5m の1本に", "naname", "D16", d => { const l = (d.k.build.linesD || [])[0]; if (!l) throw new Error("斜めの胴差なし"); l.pcs[0].b = l.pcs[0].a + 4550; l.pcs[0].len = 4550; }],
+  /* ---- 4m材に入らない1スパンの梁（1本物＝6m材）と、刻みの一覧（CAD-1220） ---- */
+  ["D16 4m材に入らない床梁なのに、「1本物（6m材）」の注意を消す", "hiroma", "D16", d => { const B = d.k.build, n = B.warn.length; B.warn = B.warn.filter(w => !/1本物（6m材）/.test(w.t)); if (B.warn.length === n) throw new Error("注意なし"); }],
+  ["D16 床梁の1スパンを 6.4m に（「届きません」の注意が無い）", "hiroma", "D16", d => { let hit = null; d.k.build.lines.forEach(l => l.pcs.forEach(p => { if (!hit && p.len > 4000) hit = [l, p]; })); if (!hit) throw new Error("長い床梁なし"); const [l, p] = hit, sp = l.spans.find(g => g.a >= p.a - 1 && g.b <= p.b + 1); p.b = p.a + 6370; p.len = 6370; if (sp) sp.b = p.b; }],
+  ["D16 小屋梁の1スパンを 6.4m に（「届きません」の注意が無い）", "hiroma", "D16|小屋梁6", d => { const s = d.k.koya.beams[0].spans[0]; s.L = 6370; s.b = s.a + 6370; }],
+  ["D25 刻みの一覧の床梁を1本消す", "hiroma", "D25", d => { const Z = d.k.kizami, i = Z.rows.findIndex(r => r.nm === "2階床梁"); if (i < 0) throw new Error("床梁の行なし"); Z.rows.splice(i, 1); }],
+  ["D25 刻みの一覧の胴差を、4mごとに切り直す（前の切り方）", "kakunin", "D25", d => { const r = d.k.kizami.rows.find(r => r.nm === "胴差" && r.L > 2000); if (!r) throw new Error("胴差の行なし"); r.L -= 910; d.k.kizami.rows.push(Object.assign({}, r, { L: 910 })); }],
+  ["D25s 刻みの一覧の床梁のせいを変える", "hiroma", "D25s", d => { const r = d.k.kizami.rows.find(r => r.nm === "2階床梁"); if (!r) throw new Error("床梁の行なし"); r.sec = "105×480"; }],
+  ["D25r 刻みの一覧の梁を、赤字（支えの無い所で継ぐ）に", "hiroma", "D25r", d => { const r = d.k.kizami.rows.find(r => r.nm === "2階床梁"); if (!r) throw new Error("床梁の行なし"); r.warn = 1; }],
+  ["D25z 長い床梁の材の欄を 4m に", "hiroma", "D25z", d => { const r = d.k.kizami.rows.find(r => /^(胴差|2階床梁)$/.test(r.nm) && r.stT === "6m"); if (!r) throw new Error("6m の行なし"); r.stT = "4m"; r.st = 4000; }],
+  ["D16m 見積の床梁の「1本物」の行を消す", "hiroma", "D16m", d => { const n = d.a.M1.rows.length; d.a.M1.rows = d.a.M1.rows.filter(r => !(/^(胴差|2階床梁)/.test(r.name) && /1本物/.test(r.spec))); if (d.a.M1.rows.length === n) throw new Error("1本物の行なし"); }],
+  ["D16m 見積の床梁に「4m以下の材を継ぐ」", "kakunin", "D16m", d => { const r = d.a.M1.rows.find(r => /^2階床梁/.test(r.name)); if (!r) throw new Error("床梁の行なし"); r.spec += "（4m以下の材を継ぐ）"; }],
+  ["H1c 納まるはずの細い梁を、天井より下へ（注意が出ている家）", "hiroma", "H1c", d => { const m = d.h.fl[0].mem.find(m => m.t === "beam" && m.g === "ten" && /^(keta|hari)$/.test(m.p) && m.z1 - m.z0 <= 150); if (!m) throw new Error("細い梁なし"); m.z0 -= 400; m.z1 -= 400; }],
+  ["H1c 2階の床の梁を、天井より下へ", "kakunin", "H1c", d => { const m = d.h.fl[0].mem.find(m => m.t === "beam" && m.g === "ten" && /^(keta|hari)$/.test(m.p)); if (!m) throw new Error("梁なし"); m.z0 -= 400; m.z1 -= 400; }],
   ["H7y 2階の床の梁を 105 に細く", "kakunin", "H7y", d => { let n = 0; d.h.fl.forEach(F => F.mem.forEach(m => { if (m.t === "beam" && m.p === "hari" && (m.g === "ten" || m.g === "yuka") && m.z1 - m.z0 > 200) { m.z0 = m.z1 - 105; n++; } })); if (!n) throw new Error("太い床梁なし"); }],
 ];
 let ok = 0; const ng = [];

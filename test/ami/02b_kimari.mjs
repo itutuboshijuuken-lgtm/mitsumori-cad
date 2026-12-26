@@ -12,10 +12,11 @@ export function mikata(a, mono, it, K) {
   const M = a.M1, ie = it.name, f = it.key;
   if (!M || M.err) return;
   const R = M.rows.filter(r => !r.chui);
-  /* E6 4mを超える木材（例外：通し柱の6m・途中で継げない小屋梁の6m） */
+  /* E6 4mを超える木材（例外：通し柱の6m・途中で継げない小屋梁の6m・CAD-1220 から 途中で継げない2階の床梁・胴差の6m＝行の字に「途中で継げないので1本物」がある時だけ） */
   R.filter(r => /木材/.test(r.koji)).forEach(r => {
     const L = [...r.spec.matchAll(/(\d+(?:\.\d+)?)m×(\d+)/g)].map(m => +m[1]).filter(x => x > 4);
-    if (L.length && !/通し柱|小屋梁/.test(r.name)) K.add(AMI, "shiraseru", "E6|" + f + "|" + r.name, `4mを超える木材（${L.join("・")}m）：${r.name}（翔伍の決まり：運ぶのは4mまで。例外は通し柱と途中で継げない小屋梁の6m）`, ie);
+    const ippon = /^(2階床梁|胴差)/.test(r.name) && /途中で継げないので1本物/.test(r.spec);
+    if (L.length && !/通し柱|小屋梁/.test(r.name) && !ippon) K.add(AMI, "shiraseru", "E6|" + f + "|" + r.name, `4mを超える木材（${L.join("・")}m）：${r.name}（翔伍の決まり：運ぶのは4mまで。例外は通し柱と、途中で継げない小屋梁・2階の床梁の6m）`, ie);
   });
   /* E9 カタログの品の値段＝定価×掛率 */
   R.forEach(r => {

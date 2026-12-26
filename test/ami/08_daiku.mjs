@@ -83,7 +83,7 @@ export function mikata(d, a, it, K, opt) {
   const add = (ami, kyu, id, t, grp) => out.push({ ami, kyu, id, t, grp });
   try { doors(k, add); } catch (e) { add(AMI, "kiroku", "Dx|doors", "ドアの向きの網が動かない：" + String(e.message).slice(0, 80)); }
   if (k.zo) {
-    for (const [nm, fn] of [["takasa", takasa], ["koya", koya], ["hashira", hashira], ["yuka", yuka], ["yukaNaname", yukaNaname], ["kiso", kiso], ["nagasa", nagasa], ["mitsu", mitsu], ["kamiZu", kamiZu], ["taiheki", taiheki]]) {
+    for (const [nm, fn] of [["takasa", takasa], ["koya", koya], ["hashira", hashira], ["yuka", yuka], ["yukaNaname", yukaNaname], ["kiso", kiso], ["nagasa", nagasa], ["kizami", kizami], ["mitsu", mitsu], ["kamiZu", kamiZu], ["taiheki", taiheki]]) {
       try { fn(k, add, a); } catch (e) { add(AMI, "kiroku", "Dx|" + nm, `網の目（${nm}）が動かない：` + String(e.message).slice(0, 100)); }
     }
     if (d.hn && !d.hn.err) { try { tsunagari(k, d.hn, add); } catch (e) { add(AMI2, "kiroku", "Hx", "骨組みのつながりの網が動かない：" + String(e.message).slice(0, 100)); } }
@@ -368,13 +368,55 @@ function kiso(k, add, a) {
   }
 }
 
-/* ===== D16　4mを超える材（運べるのは4mまで。例外：途中で継げない小屋梁の1本物・通し柱） ===== */
+/* ===== D25・D16m　刻みの一覧・見積の2階の梁は、2階床伏図の材（KOZO.build の pcs）と同じ（CAD-1220） =====
+   前は、刻みの一覧だけ 別に「通りを4mごと」に切っていて、下に柱も受けも無い所で継ぐ行（赤字）や、床伏図と違う長さ・せいの行が出ていた。
+   見積は、4m材に入らない1スパンを「4m以下の材を継ぐ」にしていた（支えの無い所で継ぐ事になる）。
+   D25：本数と長さ　D25s：せい（縦横の材）　D25r：赤字（継ぎ目の下に支えが無い）の行が無い　D25z：4m材に入らない1スパンは「6m」、6m も超えたら「6m超」
+   D16m：4m材に入らない1スパンがある時だけ、見積に「1本物」の行がある。ほかの行に「4m以下の材を継ぐ」が出ない */
+function kizami(k, add, a) {
+  const B = k.build; if (!B || !B.ok || !B.two) return;
+  const nmOf = p => p.role === "dosa" ? "胴差" : "2階床梁", lenOf = p => Math.round(p.len != null ? p.len : p.b - p.a), needOf = p => Math.round((p.len != null ? p.len : p.b - p.a) + (p.j ? 150 : 0) + (p.sk || 0));
+  const oneOf = (L, p) => (L.spans || []).filter(g => g.a >= p.a - 1 && g.b <= p.b + 1).length <= 1;
+  const P = [], PD = [];
+  (B.lines || []).forEach(L => (L.pcs || []).forEach(p => P.push({ nm: nmOf(p), sec: "105×" + p.h, L: lenOf(p), need: needOf(p), one: oneOf(L, p), s: lineNm(...ax2(L.ax, L.c, p.a, p.b)) })));
+  dLines(B).forEach(L => L.pcs.forEach(p => PD.push({ nm: "胴差", sec: "", L: lenOf(p), need: needOf(p), one: oneOf(L, p), s: lineNm(L.at(p.a), L.at(p.b)) })));
+  const anyLong = P.concat(PD).some(p => p.one && p.need > 4000) || (B.joists || []).some(j => Math.round(j.len + (j.sk || 0)) > 4000);
+  const Z = k.kizami;
+  if (Z && Z.rows) {
+    const rows = Z.rows.filter(r => /^(胴差|2階床梁)$/.test(r.nm)), used = new Set(), lone = [], sec = [], zai = [];
+    P.concat(PD).forEach(p => { const i = rows.findIndex((r, j) => !used.has(j) && r.nm === p.nm && Math.abs(r.L - p.L) <= 1.5 && (!p.sec || r.sec === p.sec)), i2 = i >= 0 ? i : rows.findIndex((r, j) => !used.has(j) && r.nm === p.nm && Math.abs(r.L - p.L) <= 1.5);
+      if (i2 < 0) { lone.push(`${p.nm} ${f0(p.L)}（${p.s}）`); return; } used.add(i2); const r = rows[i2];
+      if (p.sec && r.sec !== p.sec) sec.push(`${p.nm} ${f0(p.L)}（${p.s}）：床伏図 ${p.sec}・一覧 ${r.sec}`);
+      if (p.one && p.need > 4000) { const want = p.need > 6000 ? "6m超" : "6m"; if (r.stT !== want) zai.push(`${p.nm} ${f0(p.L)}（${p.s}）：材の欄が「${r.stT}」（「${want}」のはず）`); } });
+    const amari = rows.filter((r, j) => !used.has(j)).map(r => `${r.ban} ${r.nm} ${f0(r.L)}`);
+    if (lone.length || amari.length) add(AMI, "shiraseru", "D25", `刻みの一覧の2階の梁が、2階床伏図の材と合わない：床伏図だけ ${lone.length}本（${lone.slice(0, 2).join("・") || "なし"}）／一覧だけ ${amari.length}本（${amari.slice(0, 2).join("・") || "なし"}）`, "D25");
+    if (sec.length) add(AMI, "shiraseru", "D25s", `刻みの一覧の2階の梁のせいが、2階床伏図の材と合わない：${sec[0]}（${sec.length}本）`, "D25s");
+    if (zai.length) add(AMI, "shiraseru", "D25z", `刻みの一覧：4m材に入らない1スパンの${zai[0]}（${zai.length}本）`, "D25z");
+    const red = rows.filter(r => r.warn); if (red.length) add(AMI, "shiraseru", "D25r", `刻みの一覧に、下に柱も受けも無い所で継ぐ2階の梁がある：${red[0].ban} ${red[0].nm} ${f0(red[0].L)}（${red.length}行）`, "D25r");
+  }
+  const M = a && a.M1;
+  if (M && !M.err) { const R = M.rows.filter(r => !r.chui && /^(胴差|2階床梁)/.test(r.name)), has1 = R.some(r => /途中で継げないので1本物|6mを超えるので1本では掛けられません/.test(r.spec)), tsugu = R.find(r => /4m以下の材を継ぐ/.test(r.spec));
+    if (R.length) {
+      if (anyLong && !has1) add(AMI, "shiraseru", "D16m", "4m材に入らない2階の床梁（下に柱も壁も無い1スパン）があるのに、見積に「1本物」の行が無い（支えの無い所で継ぐ見積になっている）", "D16m");
+      if (!anyLong && has1) add(AMI, "shiraseru", "D16m", "見積に2階の床梁の「1本物」の行があるのに、4m材に入らない材が無い", "D16m");
+      if (tsugu) add(AMI, "shiraseru", "D16m", `見積の「${tsugu.name}」に「4m以下の材を継ぐ」が出ている（2階の梁は、支えの上で切った材を1本ずつ数えるはず）`, "D16m"); } }
+}
+
+/* ===== D16　4mを超える材（運べるのは4mまで。例外：途中で継げない小屋梁・2階の床梁の1本物・通し柱） ===== */
 function nagasa(k, add) {
   const B = k.build, Q = k.kiso, Y = k.koya, over = (nm, L, s) => add(AMI, "shiraseru", "D16|" + nm, `4m を超える材：${nm} ${f0(L)}（${s}）`, "D16|" + nm);
   if (B && B.ok) {
-    (B.lines || []).forEach(L => (L.pcs || []).forEach(p => { const len = (p.len != null ? p.len : p.b - p.a) + (p.j ? 150 : 0); if (len > 4000 + 1) over(p.role === "dosa" ? "胴差" : "2階床梁", len, lineNm(...ax2(L.ax, L.c, p.a, p.b))); }));
-    dLines(B).forEach(L => L.pcs.forEach(p => { const len = (p.len != null ? p.len : p.b - p.a) + (p.j ? 150 : 0); if (len > 4000 + 1) over("胴差", len, lineNm(L.at(p.a), L.at(p.b))); }));   /* CAD-1211：斜めの胴差 */
-    (B.joists || []).forEach(j => { if (j.len > 4000 + 1) over("2階の小梁", j.len, lineNm(...ax2(j.ax, j.c, j.a, j.b))); });
+    /* CAD-1220（翔伍 12/04・12/26）：2階の床梁・小梁も、小屋梁と同じ例外＝下に柱も壁も無い1スパン（途中で継げない）は、「1本物（6m材）」の注意が出ていれば 4m を超えてよい。
+       6m も超える時は「6m材でも届きません」の注意（柱か壁を足す）が要る。途中に支えがある材（切れる材）が 4m を超えるのは、今まで通りだめ */
+    const wB = (B.warn || []).map(w => w.t), has6 = wB.some(t => /2階の床の梁/.test(t) && /1本物（6m材）/.test(t)), hasOv = wB.some(t => /2階の床の梁/.test(t) && /6m材でも届きません/.test(t));
+    /* 材の長さ＝芯々の長さ＋継ぐ側の継ぎしろ 150＋端を斜めに切る分（sk）。mm に丸めて、4000 まで＝4m材・6000 まで＝6m材（見積と同じ境目）。網は、アプリの印（long）を使わずに自分で数える */
+    const long = (nm, len0, one, s) => { const len = Math.round(len0); if (len <= 4000) return; if (!one) { over(nm, len, s); return; }
+      if (len > 6000) { if (!hasOv) add(AMI, "shiraseru", "D16|" + nm, `6m を超える${nm} ${f0(len)}（${s}）なのに、「6m材でも届きません」の注意が出ていない`, "D16|" + nm); }
+      else if (!has6) add(AMI, "shiraseru", "D16|" + nm, `4m材に入らない${nm} ${f0(len)}（${s}）なのに、「1本物（6m材）で見ています」の注意が出ていない`, "D16|" + nm); };
+    const needOf = p => (p.len != null ? p.len : p.b - p.a) + (p.j ? 150 : 0) + (p.sk || 0), oneOf = (L, p) => (L.spans || []).filter(g => g.a >= p.a - 1 && g.b <= p.b + 1).length <= 1;
+    (B.lines || []).forEach(L => (L.pcs || []).forEach(p => long(p.role === "dosa" ? "胴差" : "2階床梁", needOf(p), oneOf(L, p), lineNm(...ax2(L.ax, L.c, p.a, p.b)))));
+    dLines(B).forEach(L => L.pcs.forEach(p => long("胴差", needOf(p), oneOf(L, p), lineNm(L.at(p.a), L.at(p.b)))));   /* CAD-1211：斜めの胴差 */
+    (B.joists || []).forEach(j => long("2階の小梁", j.len + (j.sk || 0), true, lineNm(...ax2(j.ax, j.c, j.a, j.b))));
   }
   if (Q && Q.ok) (Q.dodai || []).forEach(d => { const ts = [d.a].concat((d.js || []).slice().sort((x, y) => x - y), [d.b]); for (let i = 0; i + 1 < ts.length; i++) { const len = ts[i + 1] - ts[i] + (i > 0 ? 150 : 0); if (len > 4000 + 1) over("土台", len, lineNm(ptOn(d.ax, d.c, ts[i]), ptOn(d.ax, d.c, ts[i + 1]))); } });
   /* 桁・母屋：継ぎ目で分けた長さ */
@@ -382,7 +424,9 @@ function nagasa(k, add) {
   if (top && top.ketaJ) (top.runs || []).forEach((r, i) => { if (r.kind !== "e") return; const js = (top.ketaJ[i] || top.ketaJ[String(i)] || []).slice().sort((x, y) => x - y), ts = [-52.5].concat(js, [r.L + 52.5]); for (let j = 0; j + 1 < ts.length; j++) { const len = ts[j + 1] - ts[j] + (j > 0 ? 150 : 0); if (len > 4000 + 1) over("桁", len, lineNm(r.a, r.b)); } });
   const C = k.koya985; if (C && C.ok && C.mj) (C.mem || []).forEach((m, i) => { const L = Math.hypot(m.b[0] - m.a[0], m.b[1] - m.a[1]), ts = [0].concat((C.mj[i] || []).slice().sort((x, y) => x - y), [L]); for (let j = 0; j + 1 < ts.length; j++) { const len = ts[j + 1] - ts[j] + (j > 0 ? 150 : 0); if (len > 4000 + 1) over(m.top ? "棟木" : "母屋", len, lineNm(m.a, m.b)); } });
   /* 小屋梁：1スパンが 3,700 を超えたら「1本物（6m材）」の注意が出ているか */
-  if (Y && Y.ok) { const long = []; (Y.beams || []).forEach(b => (b.spans || []).forEach(s => { if (s.L > 3700 + 1) long.push(s.L); })); if (long.length && !(Y.warn || []).some(w => /1本物|6m/.test(w.t))) add(AMI, "shiraseru", "D16|小屋梁", `小屋梁の1スパンが ${f0(Math.max(...long))}（4m材に入らない）のに、1本物（6m材）の注意が出ていない`, "D16|小屋梁"); }
+  if (Y && Y.ok) { const long = []; (Y.beams || []).forEach(b => (b.spans || []).forEach(s => { if (s.L > 3700 + 1) long.push(s.L); })); if (long.length && !(Y.warn || []).some(w => /1本物|6m|足りません/.test(w.t))) add(AMI, "shiraseru", "D16|小屋梁",   /* CAD-1220：「105×450でも足りません（壁か柱を足す）」が出ている時は、1本物の注意は出ない（空振りだった） */ `小屋梁の1スパンが ${f0(Math.max(...long))}（4m材に入らない）のに、1本物（6m材）の注意が出ていない`, "D16|小屋梁");
+    /* CAD-1220：6m材にも入らない（5,700 を超える）のに「6m材で見ています」と出していないか */
+    const mx = long.length ? Math.max(...long) : 0; if (mx > 5700 + 1 && !(Y.warn || []).some(w => w.lv >= 2 && /足りません|届きません/.test(w.t))) add(AMI, "shiraseru", "D16|小屋梁6", `小屋梁の1スパンが ${f0(mx)}（6m材にも入らない）のに、「届きません／足りません」の注意（柱か壁を足す）が出ていない`, "D16|小屋梁6"); }
 }
 
 /* ===== D19　見積の字の決まり（翔伍の標準） ===== */
@@ -507,7 +551,9 @@ function tsunagari(k, hn, add) {
       const chui = (k.checks || []).map(x => x.t).join("\n");
       if (low.length && !/天井の上に納まりません/.test(chui)) { const w = low.reduce((x, y) => y.z0 < x.z0 ? y : x); add(AMI2, "shiraseru", "H8", `屋根の梁が天井（${f0(chT)}）より下に出ているのに、注意が出ていない：${lineNm(w.a, w.b)}・梁の下 ${f0(w.z0)}・梁せい ${f0(w.z1 - w.z0)}（${low.length}本）`, "H8"); } } }
   /* 梁が天井より下に出ていないか（歩く立体：上の階の梁の下端が、天井高より下） */
-  hn.fl.forEach((F, i) => { if (!F || !F.up) return; const low = (F.mem || []).filter(m => m.t === "beam" && m.g === "ten" && /^(keta|hari)$/.test(m.p) && m.z0 < ch - 1);
+  /* CAD-1220：「いちばん大きい梁が、1階の天井の上に納まりません」の注意が出ている家は、せいの大きい梁が天井より下へ出るのは わざと（屋根の梁の H8 と同じ見方。前は注意が出ていても知らせていた） */
+  const chui1 = (k.checks || []).map(x => x.t).join("\n"), mFit = /1階の天井の上に納まりません：今の高さで入るのは せい ([\d,]+) まで/.exec(chui1), fit1 = mFit ? +mFit[1].replace(/,/g, "") : Infinity;   /* 注意が出ていれば、納まらない せい の梁だけ見逃す（納まるはずの梁が下に出ていたら、今まで通り知らせる） */
+  hn.fl.forEach((F, i) => { if (!F || !F.up) return; const low = (F.mem || []).filter(m => m.t === "beam" && m.g === "ten" && /^(keta|hari)$/.test(m.p) && m.z0 < ch - 1 && !(m.z1 - m.z0 > fit1 + 0.5));
     if (low.length) { const w = low.reduce((x, y) => y.z0 < x.z0 ? y : x); add(AMI2, "shiraseru", "H1c", `上の階の梁が、天井（${f0(ch)}）より下に出ている（歩く立体）：${i + 1}階 ${lineNm(w.a, w.b)}・梁の下 ${f0(w.z0)}・梁せい ${f0(w.z1 - w.z0)}（${low.length}本）`, "H1c"); } });
   /* ---- H2 柱の足：土台・大引・梁の天に乗っているか ---- */
   hashira.forEach(c => { if (c.z0 > 300) return; const p = [c.x, c.y];

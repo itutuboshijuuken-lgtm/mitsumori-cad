@@ -400,7 +400,11 @@
       var RK = {dosa: 3, uke2: 2, uke: 1, maji: 0}, JP = 400 * 240;
       linesAll().forEach(function(L){ L.pcs = []; var seq = [];
         var flush = function(){ if (!seq.length) return; var n = seq.length, pos = [seq[0].a].concat(seq.map(function(sp){ return sp.b; })), best = [0], prev = [-1];
-          for (var j = 1; j <= n; j++){ best[j] = Infinity; for (var i = j - 1; i >= 0; i--){ var len = pos[j] - pos[i]; if (len > 4000 + 1 && j - i > 1) break; var mh = 0; for (var k = i; k < j; k++) mh = Math.max(mh, seq[k].h); var c = best[i] + len * mh + (i > 0 ? JP : 0); if (c < best[j] - 1e-6){ best[j] = c; prev[j] = i; } } }
+          for (var j = 1; j <= n; j++){ best[j] = Infinity; for (var i = j - 1; i >= 0; i--){ var len = pos[j] - pos[i]; if (len > 4000 + 1 && j - i > 1) break;
+              /* CAD-1220：継ぐ所の継ぎしろ（150）と、端を斜めに切る分（sk）も入れて、4m材に入る長さで切る（前は長さだけ見ていて、3,851〜4,000 の材に継ぎしろを足すと 4m を超えた）。
+                 1スパン（j - i === 1）は、途中で切れないので そのまま通す（下で「1本物」の注意を出す） */
+              if (j - i > 1 && Math.round(len + (i > 0 ? 150 : 0) + (DL.length && L.ax !== "d" ? skOf(L.ax, L.c, pos[i], pos[j]) : 0)) > 4000) continue;
+              var mh = 0; for (var k = i; k < j; k++) mh = Math.max(mh, seq[k].h); var c = best[i] + len * mh + (i > 0 ? JP : 0); if (c < best[j] - 1e-6){ best[j] = c; prev[j] = i; } } }
           var cuts = []; for (var j2 = n; j2 > 0; j2 = prev[j2]) cuts.unshift([prev[j2], j2]);
           cuts.forEach(function(cu){ var mh = 0, role = "maji", hung = false; for (var k = cu[0]; k < cu[1]; k++){ mh = Math.max(mh, seq[k].h); if (RK[seq[k].role] > RK[role]) role = seq[k].role; }
             L.pcs.push({a: pos[cu[0]], b: pos[cu[1]], len: pos[cu[1]] - pos[cu[0]], h: mh, role: role, jointA: cu[0] > 0, hA: cu[0] === 0 && !seq[0].na.col, hB: cu[1] === n && !seq[n - 1].nb.col}); });
@@ -412,6 +416,15 @@
         spans: L.spans.map(function(sp){ return {a: sp.a, b: sp.b, len: sp.len, h: sp.h, role: sp.role, hung: sp.hung, hA: !sp.na.col, hB: !sp.nb.col, open1: sp.open1, w2: sp.w2, rb: sp.need.rb, rs: sp.need.rs, rd: sp.need.rd, over: !!sp.need.over, M: sp.cal.M / 1e6, V: sp.cal.V / 1000, nk: sp.kids.length, mk: sp.minH}; })}; });
       if (DL.length) lines().forEach(function(L){ (L.pcs || []).forEach(function(pc){ var s = skOf(L.ax, L.c, pc.a, pc.b); if (s) pc.sk = s; }); });
       out.joists = J.map(function(q){ var o = {ax: q.ax, c: q.c, a: q.a, b: q.b, len: q.len, h: q.h}, s = DL.length ? skOf(q.ax, q.c, q.a, q.b) : 0; if (s) o.sk = s; return o; }); out.holes = STH.slice();   /* CAD-993：階段の穴（2階床伏図に×で描く） */
+      /* CAD-1220（翔伍 12/26「なおして」）：4m材に入らない2階の床梁・小梁（下に柱も壁も無い1スパン。途中で継げない）。
+         前は、注意も出さずに見積で「4m以下の材を継ぐ」にしていた＝支えの無い所で継ぐ事になっていた（小屋梁は CAD-897 から 1本物＝6m材の注意が出る）。
+         ・継ぎしろを入れて 4m を超え 6m 以内 → 1本物（6m材）で見積もり、知らせる（lv1）　・6m を超える → 6m材でも届かない。下に柱か壁が要る（lv2） */
+      (function(){ var lg = null, ov = null, see = function(need, len, h, p){ if (need <= 4000) return; if (need > 6000){ if (!ov || len > ov.len) ov = {len: len, h: h, p: p}; } else if (!lg || len > lg.len) lg = {len: len, h: h, p: p}; };   /* need は mm に丸めた数（見積の lum と同じ境目：4000 まで＝4m材、6000 まで＝6m材） */
+        linesAll().forEach(function(L){ (L.pcs || []).forEach(function(pc){ pc.need = Math.round(pc.len + (pc.sk || 0) + (pc.jointA ? 150 : 0)); if (pc.need > 4000) pc.long = true; see(pc.need, pc.len, pc.h, midL(L, (pc.a + pc.b) / 2)); }); });
+        out.joists.forEach(function(q){ var need = Math.round(q.len + (q.sk || 0)); if (need > 4000) q.long = true; see(need, q.len, q.h, q.ax === "x" ? [(q.a + q.b) / 2, q.c] : [q.c, (q.a + q.b) / 2]); });
+        var mmOf = function(v){ return Math.round(v).toLocaleString("ja-JP"); };
+        if (ov) out.warn.push({lv: 2, t: "2階の床の梁が " + mmOf(ov.len) + "mm 飛んでいて、6m材でも届きません：その下（1階）に、柱か壁を足してください", p: ov.p});
+        if (lg) out.warn.push({lv: 1, t: "2階の床の梁が いちばん長い所で " + mmOf(lg.len) + "mm 飛んでいます（105×" + lg.h + (lg.len <= 4000 ? "。継ぎしろを入れると4m材に入りません" : "") + "）：途中で継げないので、4mを超える1本物（6m材）で見ています。その下（1階）に柱か壁を足すと、4m材で掛けられます", p: lg.p}); })();
       /* CAD-992（翔伍 12/08「2階床の小繋は？剛床どうやって止めるつもりなん？」）：2階の剛床（合板24・28）の長い辺を受ける小つなぎ。
          1階の田の字と同じく、小梁と直交に910ごと、梁・小梁と小梁の間（a・b＝梁の面から面）。同じ向きの梁がある所と、階段の穴（1階の階段の上）には入れない。天は梁とそろえる */
       out.ko = (function(){ var kd = dir === "x" ? "y" : "x", res = [];
@@ -556,15 +569,17 @@
   var RN = {dosa: ["keta", "胴差"], maji: ["yukabari", "2階床梁"], uke2: ["yukabari", "2階床梁"], uke: ["yukabari", "2階床梁"]};
   function lumber(){
     var K = build(); if (!K || !K.ok) return null; var G = {}, out = [];
-    var add = function(key, name, h, len, joint, tag){ var k = name + "|" + h, g = G[k] || (G[k] = {key: key, name: name, h: h, lens: [], lensJ: [], tag: {}}); g.lens.push(Math.round(len)); g.lensJ.push(Math.round(len + (joint ? 150 : 0))); if (tag) g.tag[tag] = (g.tag[tag] || 0) + 1; };
-    K.lines.forEach(function(L){ (L.pcs || []).forEach(function(p){ var rn = RN[p.role] || RN.uke; add(rn[0], rn[1], p.h, p.len + (p.sk || 0), p.jointA, p.role); }); });
-    (K.linesD || []).forEach(function(L){ (L.pcs || []).forEach(function(p){ add("keta", "胴差", p.h, p.len, p.jointA, "dosa"); }); });   /* CAD-1211：斜めの外壁の上の胴差。sk＝端が斜めの胴差に当たる梁・小梁の、斜めに切る分 */
-    K.joists.forEach(function(q){ add("yukabari", "2階床梁（小梁）", q.h, q.len + (q.sk || 0), false, "ko"); });
+    /* CAD-1220：long＝4m材に入らない1スパン（途中で継げない）。別の行（1本物）で見積もる。long＝継ぎしろ込み・longP＝長さ通り（プレカット）。all＝全部の長さ（本数・いちばん長い所の字に使う） */
+    var add = function(key, name, h, len, joint, tag, long){ var k = name + "|" + h, g = G[k] || (G[k] = {key: key, name: name, h: h, lens: [], lensJ: [], long: [], longP: [], all: [], tag: {}}); g.all.push(Math.round(len));
+      if (long){ g.longP.push(Math.round(len)); g.long.push(Math.round(len + (joint ? 150 : 0))); } else { g.lens.push(Math.round(len)); g.lensJ.push(Math.round(len + (joint ? 150 : 0))); } if (tag) g.tag[tag] = (g.tag[tag] || 0) + 1; };
+    K.lines.forEach(function(L){ (L.pcs || []).forEach(function(p){ var rn = RN[p.role] || RN.uke; add(rn[0], rn[1], p.h, p.len + (p.sk || 0), p.jointA, p.role, !!p.long); }); });
+    (K.linesD || []).forEach(function(L){ (L.pcs || []).forEach(function(p){ add("keta", "胴差", p.h, p.len, p.jointA, "dosa", !!p.long); }); });   /* CAD-1211：斜めの外壁の上の胴差。sk＝端が斜めの胴差に当たる梁・小梁の、斜めに切る分 */
+    K.joists.forEach(function(q){ add("yukabari", "2階床梁（小梁）", q.h, q.len + (q.sk || 0), false, "ko", !!q.long); });
     (K.obeam || []).forEach(function(q){ add("yukabari", "2階 戸袋の上の梁", q.h, q.len, false, "ob"); });   /* CAD-994：戸袋の中の柱を抜いた所。柱から柱まで飛ばす */
     /* CAD-992：2階床の小つなぎ（剛床の合板の長い辺を受ける）。太さは1階と同じ設定 S.koSec */
     var KS992 = String(S.koSec || "105"), kA992 = KS992 === "90" ? 90 : KS992 === "45x60" ? 45 : 105, kB992 = KS992 === "90" ? 90 : KS992 === "45x60" ? 60 : 105;
-    if (K.ko && K.ko.length){ var gk = {key: "obiki", name: "2階床 小つなぎ", a: kA992, h: kB992, lens: [], lensJ: [], tag: {}}; K.ko.forEach(function(q){ gk.lens.push(Math.round(q.len)); gk.lensJ.push(Math.round(q.len)); }); G["2階床 小つなぎ|" + kB992] = gk; }
-    Object.keys(G).forEach(function(k){ var g = G[k], n = g.lens.length, mx = Math.max.apply(null, g.lens); if (g.name === "2階床 小つなぎ"){ g.spec = (g.a === 45 ? "45×60（60の面を上）" : g.a + "×" + g.h) + "・小梁と直交・910ピッチ・梁と梁の間・" + n + "本（天は梁とそろえる）"; out.push(g); return; } var nm = g.name === "2階 戸袋の上の梁" ? "2階の壁の上・引き戸の戸袋と扉の上を柱から柱まで（中の柱を抜いた所）" : g.name === "胴差" ? "外まわりの壁の上" : g.name === "2階床梁" ? ((g.tag.uke2 || g.tag.uke) ? "2階の壁の下・1階の壁の上" : "1階の間仕切りの上") : "910間隔";
+    if (K.ko && K.ko.length){ var gk = {key: "obiki", name: "2階床 小つなぎ", a: kA992, h: kB992, lens: [], lensJ: [], long: [], longP: [], all: [], tag: {}}; K.ko.forEach(function(q){ gk.lens.push(Math.round(q.len)); gk.lensJ.push(Math.round(q.len)); }); G["2階床 小つなぎ|" + kB992] = gk; }
+    Object.keys(G).forEach(function(k){ var g = G[k], n = g.lens.length + g.long.length, mx = Math.max.apply(null, g.all.length ? g.all : g.lens); if (g.name === "2階床 小つなぎ"){ g.spec = (g.a === 45 ? "45×60（60の面を上）" : g.a + "×" + g.h) + "・小梁と直交・910ピッチ・梁と梁の間・" + n + "本（天は梁とそろえる）"; out.push(g); return; } var nm = g.name === "2階 戸袋の上の梁" ? "2階の壁の上・引き戸の戸袋と扉の上を柱から柱まで（中の柱を抜いた所）" : g.name === "胴差" ? "外まわりの壁の上" : g.name === "2階床梁" ? ((g.tag.uke2 || g.tag.uke) ? "2階の壁の下・1階の壁の上" : "1階の間仕切りの上") : "910間隔";
       g.spec = "105×" + g.h + "・" + nm + "・" + n + "本（いちばん長い所 " + mx.toLocaleString("ja-JP") + "）・乗る重さから計算"; out.push(g); });
     var ord = {"胴差": 0, "2階床梁": 1, "2階床梁（小梁）": 2, "2階床 小つなぎ": 3, "2階 戸袋の上の梁": 4}; out.sort(function(a, b){ return (ord[a.name] - ord[b.name]) || (b.h - a.h); });
     var jn = 0; K.lines.concat(K.linesD || []).forEach(function(L){ (L.pcs || []).forEach(function(p){ if (p.jointA) jn++; }); });
@@ -585,7 +600,7 @@
        2階建て（1階と2階が同じ形）：2階の棟と平行な壁をぜんぶ使う（KOZO の荷重の決まりと同じ）。壁の無い所に線は足さない。
              屋根の重さは「2階の壁の柱 → 2階の床の梁 → 1階の柱」と KOZO が運ぶので、古い「内部の柱（1階と2階の真上）」は出さない。
      ・決められない家（斜めの壁・斜めの辺・1階と2階の形が違う・階ごとに計算する家・新しい基礎の計算を切った家）は、前の決まりのまま。 */
-  var KYC = null, SMAX = 3640, LONG1 = 3700;   /* LONG1：これを超える1スパンは、継ぎしろ（両端150）を入れると4m材に入らない */
+  var KYC = null, SMAX = 3640, LONG1 = 3700, LONG6 = 5700;   /* LONG1：これを超える1スパンは、継ぎしろ（両端150）を入れると4m材に入らない。LONG6：6m材にも入らない（CAD-1220） */
   function samePoly(A, B){ if (!A || !B || A.length !== B.length) return false; return A.every(function(p){ return B.some(function(q){ return Math.abs(p[0] - q[0]) <= 2 && Math.abs(p[1] - q[1]) <= 2; }); }); }
   function mergeIv(segs){ var s = segs.slice().sort(function(a, b){ return a[0] - b[0]; }), iv = []; s.forEach(function(g){ var last = iv[iv.length - 1]; if (last && g[0] <= last[1] + 1) last[1] = Math.max(last[1], g[1]); else iv.push([g[0], g[1]]); }); return iv; }
   function koya(){
@@ -651,6 +666,7 @@
         out.beams.push({c: cB, a: iv[0], b: iv[1], spans: spans}); }); }
     out.maxL = maxL; out.maxH = maxH; var mm = Math.round(maxL).toLocaleString("ja-JP");
     if (anyOver) out.warn.push({lv: 2, t: f2 + "屋根の梁（小屋梁）が " + mm + "mm 飛んでいて、105×450でも足りません：" + f2 + "途中に、棟と平行な壁か柱を足してください", p: null});
+    else if (maxL > LONG6) out.warn.push({lv: 2, t: f2 + "屋根の梁（小屋梁）が " + mm + "mm 飛んでいて、6m材でも届きません：" + f2 + "途中に、棟と平行な壁か柱を足してください", p: null});   /* CAD-1220：前は 6m を超えても「6m材で見ています」と出していた */
     else if (maxL > LONG1) out.warn.push({lv: 1, t: f2 + "屋根の梁（小屋梁）が いちばん長い所で " + mm + "mm 飛んでいます（105×" + maxH + "）：途中で継げないので、4mを超える1本物（6m材）で見ています。" + f2 + "途中に棟と平行な壁があると、4m材で小さく掛けられます", p: null});
     /* CAD-1004（翔伍 12/08「やって下さい」）：2階建ての「小屋梁の受け」の桁（2階の壁の上）を1本ずつ計算。
        柱と柱の間を1スパンにして、乗る小屋梁の重さ（その小屋梁の両側のスパンの半分ずつ）と桁の自重から、小屋梁と同じ計算（曲げ・せん断・たわみ1/250）で大きさを決める。
