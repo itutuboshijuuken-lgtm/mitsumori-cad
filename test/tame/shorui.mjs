@@ -1,0 +1,85 @@
+// 書類の試し：見積帳（mitsumoricho.html）の領収書が、決まり通りに動くかを見る（CAD-1219）。
+// 使い方：node test/tame/shorui.mjs　（約20秒。きれいなら1行「書類の試し：○ N／N」。だめな所だけ「×」で出る）
+// いつ回す：mitsumoricho.html（見積帳）を直した時。直したら python3 tools/shorui.py → python3 tools/build.py も忘れない。
+// 見る事：①CADの中の書類（027）が見積帳と同じ　②新しい領収書（金額を1つ・内税・何も入れずに戻ったら残らない）
+//         ③屋号・登録番号・印鑑が1回入れたら紙に自動で出る　④前の形（明細つき）の領収書・請求書の金額が変わらない　⑤請求書から領収書
+// ここの名前・住所は試し用の作り物（本物のお客さん・屋号を、試験に書かない）。
+import fs from "node:fs";
+import path from "node:path";
+import http from "node:http";
+import { execFileSync } from "node:child_process";
+import { ROOT, loadPlaywright, chromePath, FONT_ENV } from "../lib/kiso.mjs";
+
+const out = []; let n = 0;
+const ok = (c, m) => { n++; if (!c) out.push("× " + m); };
+try { execFileSync("python3", [path.join(ROOT, "tools", "shorui.py"), "--check"], { stdio: "pipe" }); ok(true, ""); }
+catch (e) { ok(false, "CADの中の書類（027_shoruiSrc.txt）が、見積帳と合っていない → python3 tools/shorui.py → python3 tools/build.py"); }
+
+const srv = http.createServer((q, r) => { const f = path.join(ROOT, decodeURIComponent(new URL(q.url, "http://x").pathname)); fs.readFile(f, (e, b) => { if (e || !f.startsWith(ROOT)) { r.writeHead(404); return r.end(); } r.writeHead(200, { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-store" }); r.end(b); }); });
+await new Promise(z => srv.listen(0, "127.0.0.1", z));
+const BASE = `http://127.0.0.1:${srv.address().port}/mitsumoricho.html`;
+const pw = loadPlaywright();
+const browser = await pw.chromium.launch({ executablePath: chromePath(), env: FONT_ENV, headless: true, args: ["--no-sandbox", "--disable-dev-shm-usage"] });
+async function open(ls) {
+  const ctx = await browser.newContext({ viewport: { width: 430, height: 932 }, isMobile: true, hasTouch: true, locale: "ja-JP" });
+  await ctx.route(/cdnjs|fonts\.g/, r => r.abort());
+  const page = await ctx.newPage(); const errs = [];
+  page.on("pageerror", e => errs.push(e.message));
+  if (ls) await page.addInitScript(o => { for (const k in o) if (localStorage.getItem(k) === null) localStorage.setItem(k, o[k]); }, ls);
+  await page.goto(BASE, { waitUntil: "load" }); await page.waitForTimeout(500);
+  return { ctx, page, errs, ev: f => page.evaluate(f), w: ms => page.waitForTimeout(ms) };
+}
+try {
+  /* ---- 初めての人 ---- */
+  let h = await open();
+  await h.page.click('#tabbar [data-go="new"]'); await h.w(200); await h.page.click('#newSheet [data-make="receipt"]'); await h.w(400);
+  ok(await h.page.isVisible("#rcPanel") && await h.page.isVisible("#rcIssAdd") && !(await h.page.isVisible("#tabbar")), "つくる → 領収書で、新しい画面と［＋ 屋号・印鑑を入れる］が出る");
+  const b0 = await h.ev(() => ({ n: docs.length, last: profile.lastNo }));
+  await h.page.fill("#rcClient", "山田 太郎"); await h.page.fill("#rcAmt", "1100000"); await h.w(150);
+  ok(await h.ev(() => { const k = calc(doc); return doc.amt === "1100000" && doc.lines.length === 0 && k.total === 1100000 && k.sub === 1000000 && k.tax === 100000; }), "金額 1,100,000（税込）→ 税抜 1,000,000・消費税 100,000");
+  await h.page.fill("#rcAmt", "1000"); await h.w(100);
+  ok(await h.ev(() => { const k = calc(doc); return k.total === 1000 && k.sub === 910 && k.tax === 90; }), "1,000円 → 税抜 910・消費税 90（入れた額と合計がずれない）");
+  await h.page.fill("#rcAmt", "1100000");
+  await h.page.click("#rcIssAdd"); await h.w(200);
+  await h.page.fill("#riName", "試し建築"); await h.page.fill("#riReg", "1234567890123"); await h.page.click("#riOk"); await h.w(500);
+  ok(await h.ev(() => profile.name === "試し建築" && profile.regno === "T1234567890123" && !!profile.seal && profile.sealKind === "square" && !!sealImg) && !(await h.page.isVisible("#rcIssAdd")), "屋号を入れると、角印が自動でできて、登録番号に T が付く");
+  await h.page.click("#rcBack"); await h.w(300);
+  ok(await h.ev(() => $("rcPanel").hidden && $("homePanel").classList.contains("open") && !$("tabbar").hidden && docs.filter(d => d.type === "receipt").length === 1 && customers.some(c => c.name === "山田 太郎")), "戻る → ホーム。領収書は1枚残って、宛名が顧客に入る");
+  const b1 = await h.ev(() => ({ n: docs.length, last: profile.lastNo }));
+  await h.page.click('#tabbar [data-go="new"]'); await h.w(200); await h.page.click('#newSheet [data-make="receipt"]'); await h.w(300);
+  await h.page.click("#rcBack"); await h.w(300);
+  const b2 = await h.ev(() => ({ n: docs.length, last: profile.lastNo }));
+  ok(b1.n === b0.n && b2.n === b1.n && b2.last === b1.last, "何も入れずに戻った領収書は残らない（番号も使わない）");
+  await h.page.reload(); await h.w(500);
+  ok(await h.ev(() => { const d = docs.find(x => x.type === "receipt"); return !!d && calc(d).total === 1100000 && profile.name === "試し建築"; }), "開き直しても、金額と屋号が残っている");
+  ok(!h.errs.length, "エラーが出ない（初めての人）：" + h.errs.join(" / ").slice(0, 200));
+  await h.ctx.close();
+
+  /* ---- 前のデータ（明細つきの領収書・請求書） ---- */
+  const now = Date.now();
+  const D = o => Object.assign({ date: "2026-12-20", due: "", title: "", client: "", honor: "様", clientAddr: "", lines: [], note: "", memo: "", draft: false, showName: true, tadashi: "", method: "振込", stamp: false, updated: now }, o);
+  const docs0 = [
+    D({ id: "inv1", type: "invoice", no: "2026-010", title: "試しの家 大工工事", client: "試し商店", honor: "御中", lines: [{ name: "大工工事一式", spec: "", qty: "1", unit: "式", price: "1000000", tax: "10" }], updated: now - 1 }),
+    D({ id: "rc_old", type: "receipt", no: "2026-008", client: "試し一郎", tadashi: "大工手間代として", method: "現金", done: true, lines: [{ name: "大工手間代", qty: "1", unit: "式", price: "20000", tax: "10" }], updated: now - 2 }),
+    D({ id: "rc_mix", type: "receipt", no: "2026-007", client: "試し二郎", tadashi: "お品代として", method: "現金", done: true, lines: [{ name: "材料", qty: "1", unit: "式", price: "10000", tax: "10" }, { name: "お茶", qty: "10", unit: "本", price: "100", tax: "8" }], updated: now - 3 }),
+  ];
+  h = await open({ "shorui-docs-v1": JSON.stringify(docs0), "shorui-current-v1": JSON.stringify("inv1"), "shorui-profile-v1": JSON.stringify({ name: "試し建築", lastNo: "2026-010" }) });
+  ok(await h.ev(() => calc(docs.find(d => d.id === "rc_old")).total === 22000 && calc(docs.find(d => d.id === "rc_mix")).total === 12080 && calc(docs.find(d => d.id === "inv1")).total === 1100000), "前の書類の金額は変わらない（22,000／12,080／1,100,000）");
+  ok(await h.ev(() => !!profile.seal && profile.sealKind === "square"), "屋号だけ入っていた人：開いた時に角印が自動でできる");
+  await h.page.click('#tabbar [data-go="jobs"]'); await h.w(200); await h.page.click('#lsTabs [data-tab="done"]'); await h.w(200);
+  await h.page.click('#docList .card[data-id="rc_old"]'); await h.w(400);
+  ok(await h.page.isVisible("#rcPanel") && await h.page.inputValue("#rcAmt") === "22,000" && await h.ev(() => $("rcAmt").readOnly && !$("rcLinesNote").hidden), "前の形の領収書は、新しい画面で金額が明細から出る（22,000）");
+  await h.page.click("#rcToSimple"); await h.w(200);
+  ok(await h.ev(() => doc.amt === "22000" && doc.lines.length === 0 && calc(doc).total === 22000 && !$("rcAmt").readOnly), "［金額を自分で入れる］→ 同じ金額のまま、直せる形になる");
+  await h.page.click("#rcBack"); await h.w(300);
+  ok(await h.ev(() => $("listPanel").classList.contains("open") && $("rcPanel").hidden), "一覧から開いた時は、戻ると一覧に戻る");
+  await h.page.click('#lsTabs [data-tab="open"]'); await h.w(200); await h.page.click('#docList .card[data-id="inv1"]'); await h.w(400);
+  ok(await h.ev(() => $("rcPanel").hidden && doc.id === "inv1"), "請求書は、今まで通りの入力画面で開く");
+  await h.ev(() => $("toReceipt").click()); await h.w(400);
+  ok(await h.ev(() => doc.type === "receipt" && doc.amt === "1100000" && calc(doc).total === 1100000 && doc.tadashi === "試しの家 大工工事代として" && doc.client === "試し商店" && doc.honor === "御中" && !$("rcPanel").hidden && docs.find(d => d.id === "inv1").done === true), "請求書から領収書：金額・宛名・但し書きが入って、新しい画面になる");
+  ok(!h.errs.length, "エラーが出ない（前のデータ）：" + h.errs.join(" / ").slice(0, 200));
+  await h.ctx.close();
+} catch (e) { ok(false, "試しの途中で止まった：" + String(e.message).split("\n")[0].slice(0, 200)); }
+finally { await browser.close(); srv.close(); }
+console.log(out.length ? out.join("\n") + `\n書類の試し：× ${out.length}／${n}` : `書類の試し：○ ${n}／${n}`);
+process.exit(out.length ? 1 : 0);

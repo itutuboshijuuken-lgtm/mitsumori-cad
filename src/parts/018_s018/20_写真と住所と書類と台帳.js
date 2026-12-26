@@ -203,7 +203,7 @@ function openShorui(then){
     const bin = atob($("shoruiSrc").textContent.trim()), u8 = new Uint8Array(bin.length);
     for (let i = 0; i < bin.length; i++) u8[i] = bin.charCodeAt(i);
     shoruiFrame = document.createElement("iframe");
-    shoruiFrame.title = "見積書・請求書・領収書"; shoruiFrame.setAttribute("allow", "clipboard-write");
+    shoruiFrame.title = "見積書・請求書・領収書"; shoruiFrame.setAttribute("allow", "clipboard-read; clipboard-write");   /* CAD-1219：領収書の［引っ越しの文字を貼り付けて入れる］が、コピーした文字を読めるように */
     shoruiFrame.addEventListener("load", () => { shoruiFrame.ready = true; goseiSyncLedger(shoruiFrame.contentWindow); if (shoruiFrame.then){ const f = shoruiFrame.then; shoruiFrame.then = null; f(shoruiFrame.contentWindow); } }, {once: true});
     shoruiFrame.then = then || null;
     const editorStyle = $("cadDocuments35").textContent;
