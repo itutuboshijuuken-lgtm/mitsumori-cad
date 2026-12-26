@@ -3,6 +3,7 @@
 // いつ回す：mitsumoricho.html（見積帳）を直した時。直したら python3 tools/shorui.py → python3 tools/build.py も忘れない。
 // 見る事：①CADの中の書類（027）が見積帳と同じ　②新しい領収書（金額を1つ・内税・何も入れずに戻ったら残らない）
 //         ③屋号・登録番号・印鑑が1回入れたら紙に自動で出る　④前の形（明細つき）の領収書・請求書の金額が変わらない　⑤請求書から領収書
+//         ⑥伍星住建のロゴ・印鑑は、屋号が伍星住建の時だけ自動
 // ここの名前・住所は試し用の作り物（本物のお客さん・屋号を、試験に書かない）。
 import fs from "node:fs";
 import path from "node:path";
@@ -78,6 +79,16 @@ try {
   await h.ev(() => $("toReceipt").click()); await h.w(400);
   ok(await h.ev(() => doc.type === "receipt" && doc.amt === "1100000" && calc(doc).total === 1100000 && doc.tadashi === "試しの家 大工工事代として" && doc.client === "試し商店" && doc.honor === "御中" && !$("rcPanel").hidden && docs.find(d => d.id === "inv1").done === true), "請求書から領収書：金額・宛名・但し書きが入って、新しい画面になる");
   ok(!h.errs.length, "エラーが出ない（前のデータ）：" + h.errs.join(" / ").slice(0, 200));
+  await h.ctx.close();
+
+  /* ---- 伍星住建（アプリを作った屋号）のロゴ・印鑑は、屋号が伍星住建の時だけ自動で入る（CAD-1221） ---- */
+  h = await open({ "shorui-profile-v1": JSON.stringify({ name: "伍星住建" }) });
+  ok(await h.ev(() => profile.logo === LOGO && profile.seal === SEAL && profile.sealKind === "own" && profile.showLogo && profile.showSeal), "屋号が伍星住建：開いただけで、アプリに入っているロゴ・印鑑が入る");
+  await h.ctx.close();
+  h = await open({ "shorui-profile-v1": JSON.stringify({ name: "試し建築" }) });
+  ok(await h.ev(() => !profile.logo && profile.seal !== SEAL && profile.sealKind === "square"), "ほかの屋号：伍星住建のロゴ・印鑑は入らない（屋号から作った角印だけ）");
+  await h.page.click('#tabbar [data-go="new"]'); await h.w(200); await h.page.click('#newSheet [data-make="receipt"]'); await h.w(300);
+  ok(await h.page.isVisible("#rcIssEdit"), "屋号が入っている時は、紙の右下に［屋号・印鑑を直す］が出る");
   await h.ctx.close();
 } catch (e) { ok(false, "試しの途中で止まった：" + String(e.message).split("\n")[0].slice(0, 200)); }
 finally { await browser.close(); srv.close(); }

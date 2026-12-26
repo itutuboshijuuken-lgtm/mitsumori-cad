@@ -2799,6 +2799,8 @@ body.theme-ink .planCancel{color:#F08A80 !important;border-color:#E0705F !import
 #rcPanel .rcIssAdd{position:absolute;right:3.2%;bottom:5.5%;width:43%;height:27%;border:1.5px dashed #2563B0;border-radius:8px;background:rgba(255,255,255,.95);
   color:#2563B0;font:inherit;font-size:13px;font-weight:800;cursor:pointer;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;line-height:1.3;padding:2px 4px;margin:0}
 #rcPanel .rcIssAdd small{font-size:10.5px;font-weight:600;color:#6B7280}
+#rcPanel .rcIssEdit{position:absolute;right:6px;bottom:6px;min-height:26px;padding:0 9px;border:1px solid #C3CCD6;border-radius:13px;background:rgba(255,255,255,.94);color:#2563B0;font:inherit;font-size:11px;font-weight:800;cursor:pointer;margin:0;line-height:1}
+#rcPanel .rcBlue{color:#2563B0;border-color:#B9CCE6}
 /* 入れる所 */
 #rcPanel .rcForm{background:#fff;border:1px solid #D5D9DF;border-radius:10px;padding:2px 12px 8px}
 #rcPanel .rcRow{display:flex;align-items:center;gap:8px;padding:7px 0;border-top:1px solid #EEF0F3}
@@ -2971,6 +2973,7 @@ body.rc-on .toast{background:#2A313D;color:#fff;border-radius:20px;font-weight:7
     <div class="rcSheetWrap"><div class="rcSheet">
       <canvas id="rcCv" width="1240" height="877" role="img" aria-label="領収書の見本"></canvas>
       <button type="button" class="rcIssAdd" id="rcIssAdd" hidden>＋ 屋号・印鑑を入れる<small>1回入れると、次から自動で入ります</small></button>
+      <button type="button" class="rcIssEdit" id="rcIssEdit" hidden>屋号・印鑑を直す</button>
     </div></div>
     <div class="rcForm">
       <div class="rcRow">
@@ -6058,6 +6061,16 @@ $("kdExport").addEventListener("click", async () => {
   const TADS = ["大工手間代", "工事代", "材料代", "お品代"];
   const sealTxt = (k, n) => { n = String(n || "").trim(); if (/^[\x20-\x7E]+$/.test(n)) return n; return k === "round" ? n.split(/[\s　]+/)[0].slice(0, 4) : n.replace(/[\s　]+/g, "").slice(0, 9); };
   const hasName = () => !!String(profile.name || "").trim();
+  /* 伍星住建（このアプリを作った屋号）のロゴと印鑑は、アプリに入っている。屋号が伍星住建の時は、自分で選ばなくても自動で使う
+     （翔伍 12/26「領収書 印鑑とロゴいれて。はいってないよ」）。1回だけ：あとで自分で変えたら、そのまま。ほかの屋号の人には出ない */
+  const isOwner = n => String(n || "").replace(/[\s　]/g, "").indexOf("伍星住建") === 0;
+  function ownerAssets(){
+    if (!isOwner(profile.name) || profile.own1221) return false;
+    if (!profile.logo) profile.logo = LOGO;
+    if (!profile.seal || profile.sealKind === "square" || profile.sealKind === "round"){ profile.seal = SEAL; profile.sealKind = "own"; }
+    profile.showLogo = true; profile.showSeal = true; profile.own1221 = 1;
+    saveProfile(); return true;
+  }
 
   /* ---- 開く・閉じる ---- */
   function norm(d){
@@ -6132,7 +6145,7 @@ $("kdExport").addEventListener("click", async () => {
       if (v.width !== c.width || v.height !== c.height){ v.width = c.width; v.height = c.height; }
       v.getContext("2d").drawImage(c, 0, 0);
     } catch(e){}
-    q("#rcIssAdd").hidden = hasName();
+    q("#rcIssAdd").hidden = hasName(); q("#rcIssEdit").hidden = !hasName();
   }
   let pt = 0;
   function edited(){ fresh = null; changed(); clearTimeout(pt); pt = setTimeout(paint, 50); }
@@ -6275,7 +6288,7 @@ $("kdExport").addEventListener("click", async () => {
   function issuer(opt){
     const pr = profile, BLANK = "data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw==";
     const own = !!pr.seal && (!pr.sealKind || pr.sealKind === "own");
-    let pick = pr.showSeal === false ? "none" : own ? "own" : (pr.sealKind === "round" ? "round" : "square");
+    let pick = pr.showSeal === false ? "none" : own ? "own" : (pr.sealKind === "round" ? "round" : "square"), picked = false;
     let logoNew;   /* undefined＝変えない／null＝外す／文字＝新しい絵 */
     const ov = sheet(`<h3>屋号・印鑑</h3><p>1回入れると、次からどの書類にも自動で入ります。</p>
       <label for="riName">屋号・お名前</label><input id="riName" placeholder="例：山田工務店" autocomplete="organization" enterkeyhint="next">
@@ -6284,25 +6297,27 @@ $("kdExport").addEventListener("click", async () => {
       <label for="riAddr">住所</label><input id="riAddr" placeholder="例：山口県宇部市…" autocomplete="street-address">
       <label for="riReg">インボイスの登録番号 <small>（無い人は、空のままで大丈夫）</small></label><input id="riReg" placeholder="T1234567890123" autocapitalize="characters" autocomplete="off">
       <label>印鑑</label>
-      <div class="rcSeals" id="riSeals"><button type="button" data-k="own"${own ? "" : " hidden"}><img alt="" id="riOwn"><span>今の印鑑</span></button><button type="button" data-k="square"><img alt="" id="riSq"><span>角印</span></button><button type="button" data-k="round"><img alt="" id="riRd"><span>丸印</span></button><button type="button" data-k="none"><i></i><span>押さない</span></button></div>
+      <div class="rcSeals" id="riSeals"><button type="button" data-k="own" hidden><img alt="" id="riOwn"><span>今の印鑑</span></button><button type="button" data-k="square"><img alt="" id="riSq"><span>角印</span></button><button type="button" data-k="round"><img alt="" id="riRd"><span>丸印</span></button><button type="button" data-k="none"><i></i><span>押さない</span></button></div>
       <label>ロゴ <small>（無くても大丈夫）</small></label>
       <div class="rcLogo"><img id="riLogoPv" alt=""><label class="rcB">写真から選ぶ<input type="file" id="riLogoIn" accept="image/*" hidden></label><button type="button" class="rcB" id="riLogoOff">外す</button></div>
       <button type="button" class="rcB rcMain rcWide" id="riOk">これで決める</button>
+      <button type="button" class="rcB rcWide rcBlue" id="riPaste">貼り付けて入れる（引っ越しの文字）</button>
       ${opt.canSkip ? `<button type="button" class="rcB rcWide" id="riSkip">今は入れずに、このまま送る</button>` : ""}
-      <button type="button" class="rcB rcWide" id="riNo">やめる</button>
-      <button type="button" class="rcLink" id="riPaste">引っ越しの文字を、貼り付けて入れる</button>`);
+      <button type="button" class="rcB rcWide" id="riNo">やめる</button>`);
     const f = id => ov.querySelector("#" + id);
-    f("riOwn").src = own ? pr.seal : BLANK;
+    const ownSrc = n => own ? pr.seal : (isOwner(n) && !pr.own1221 ? SEAL : "");   /* 「今の印鑑」：自分で入れた印鑑。伍星住建なら、アプリに入っている本物の印鑑 */
     f("riName").value = pr.name || ""; f("riZip").value = pr.zip || ""; f("riTel").value = pr.tel || ""; f("riAddr").value = pr.addr || ""; f("riReg").value = pr.regno || "";
     const paintS = () => {
-      const n = f("riName").value;
+      const n = f("riName").value, os = ownSrc(n), ob = ov.querySelector('#riSeals [data-k="own"]');
+      ob.hidden = !os; f("riOwn").src = os || BLANK;
+      if (os && !own && !picked) pick = "own"; if (!os && pick === "own") pick = "square";
       f("riSq").src = sealCanvas("square", sealTxt("square", n)) || BLANK; f("riRd").src = sealCanvas("round", sealTxt("round", n)) || BLANK;
       ov.querySelectorAll("#riSeals button").forEach(b => b.setAttribute("aria-pressed", String(b.dataset.k === pick)));
-      const lg = logoNew === undefined ? pr.logo : logoNew;
+      const lg = logoNew === undefined ? (pr.logo || (isOwner(n) && !pr.own1221 ? LOGO : "")) : logoNew;
       f("riLogoPv").hidden = !lg; if (lg) f("riLogoPv").src = lg; f("riLogoOff").hidden = !lg;
     };
     f("riName").addEventListener("input", paintS);
-    f("riSeals").addEventListener("click", e => { const b = e.target.closest("button[data-k]"); if (b){ pick = b.dataset.k; paintS(); } });
+    f("riSeals").addEventListener("click", e => { const b = e.target.closest("button[data-k]"); if (b){ pick = b.dataset.k; picked = true; paintS(); } });
     f("riLogoIn").addEventListener("change", async e => { const fl = e.target.files[0]; e.target.value = ""; if (!fl) return; try { logoNew = await shrink(fl, 600); paintS(); } catch(err){ toast("この画像は読み込めませんでした"); } });
     f("riLogoOff").addEventListener("click", () => { logoNew = null; paintS(); });
     f("riNo").onclick = () => ov.remove();
@@ -6315,9 +6330,11 @@ $("kdExport").addEventListener("click", async () => {
       if (/^\d{13}$/.test(reg)) reg = "T" + reg;
       pr.name = name; pr.zip = f("riZip").value.trim().replace(/^〒\s*/, ""); pr.tel = f("riTel").value.trim(); pr.addr = f("riAddr").value.trim(); pr.regno = reg;
       if (pick === "none"){ pr.showSeal = false; pr.sealKind = "none"; }
-      else if (pick === "own"){ pr.showSeal = true; pr.sealKind = "own"; }
+      else if (pick === "own"){ if (!own) pr.seal = ownSrc(name); pr.showSeal = true; pr.sealKind = "own"; }
       else { const u = sealCanvas(pick, sealTxt(pick, name)); if (u){ pr.seal = u; pr.showSeal = true; pr.sealKind = pick; } }
       if (logoNew !== undefined){ pr.logo = logoNew; if (logoNew) pr.showLogo = true; }
+      else if (!pr.logo && isOwner(name) && !pr.own1221){ pr.logo = LOGO; pr.showLogo = true; }
+      if (isOwner(name)) pr.own1221 = 1;
       saveProfile(); ov.remove();
       try { await refreshImgs(); } catch(e){}
       fillSettings(); paint(); toast("入れました。次から自動で入ります");
@@ -6326,6 +6343,7 @@ $("kdExport").addEventListener("click", async () => {
     paintS();
   }
   q("#rcIssAdd").addEventListener("click", () => issuer({}));
+  q("#rcIssEdit").addEventListener("click", () => issuer({}));
 
   /* ---- 引っ越しの文字を貼り付けて入れる（自分の情報・顧客をまとめて入れる） ---- */
   const isMove = t => /"gosei"\s*:\s*"shorui-move"/.test(String(t || ""));
@@ -6335,6 +6353,7 @@ $("kdExport").addEventListener("click", async () => {
     window.__goseiDoMove(t, true);
     /* 引っ越しの読み込みは、いまの書類が空だとほかの書類に切り替える。領収書を書いている途中なので、元の領収書に戻す */
     if (keep && doc !== keep && docs.includes(keep)){ doc = keep; fill(); fresh = keepFresh; }
+    ownerAssets();
     try { await refreshImgs(); } catch(e){}
     if (!P.hidden){ paintForm(); paint(); }
     if (opt && opt.then && hasName()) opt.then();
@@ -6351,6 +6370,7 @@ $("kdExport").addEventListener("click", async () => {
   }
 
   /* 屋号は入っているのに印鑑がまだ無い人：屋号から角印を作って、自動で入るようにする（「印鑑を書類に入れる」を切っている人は、そのまま） */
+  try { if (ownerAssets()) refreshImgs(); } catch(e){}
   try {
     if (hasName() && !profile.seal && profile.showSeal !== false && !profile.sealKind){
       const u = sealCanvas("square", sealTxt("square", profile.name));
