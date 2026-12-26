@@ -3,7 +3,7 @@
 // いつ回す：mitsumoricho.html（見積帳）を直した時。直したら python3 tools/shorui.py → python3 tools/build.py も忘れない。
 // 見る事：①CADの中の書類（027）が見積帳と同じ　②新しい領収書（金額を1つ・内税・何も入れずに戻ったら残らない）
 //         ③屋号・登録番号・印鑑が1回入れたら紙に自動で出る　④前の形（明細つき）の領収書・請求書の金額が変わらない　⑤請求書から領収書
-//         ⑥伍星住建のロゴ・印鑑は、屋号が伍星住建の時だけ自動
+//         ⑥伍星住建のロゴ・印鑑は、屋号が伍星住建の時だけ自動　⑦白いシンプル（色は1つ・空の書類は残さない・設定のタブ）
 // ここの名前・住所は試し用の作り物（本物のお客さん・屋号を、試験に書かない）。
 import fs from "node:fs";
 import path from "node:path";
@@ -79,6 +79,24 @@ try {
   await h.ev(() => $("toReceipt").click()); await h.w(400);
   ok(await h.ev(() => doc.type === "receipt" && doc.amt === "1100000" && calc(doc).total === 1100000 && doc.tadashi === "試しの家 大工工事代として" && doc.client === "試し商店" && doc.honor === "御中" && !$("rcPanel").hidden && docs.find(d => d.id === "inv1").done === true), "請求書から領収書：金額・宛名・但し書きが入って、新しい画面になる");
   ok(!h.errs.length, "エラーが出ない（前のデータ）：" + h.errs.join(" / ").slice(0, 200));
+  await h.ctx.close();
+
+  /* ---- 白いシンプル（CAD-1222）：色は1つ・中身の無い書類は残さない・設定は4つのタブ ---- */
+  h = await open({ "shorui-profile-v1": JSON.stringify({ theme: "ink" }) });
+  ok(await h.ev(() => !document.body.classList.contains("theme-ink") && getComputedStyle(document.body).backgroundColor === "rgb(245, 246, 248)" && getComputedStyle(document.querySelector("#homePanel .top")).backgroundColor === "rgb(255, 255, 255)"), "前に黒×金を選んでいた人も、白いシンプルで開く");
+  ok(await h.ev(() => document.querySelectorAll("#homeMain .hmBig").length === 3 && !document.querySelector("#homeMain .card")), "初めての人のホーム：つくる3つ（空の書類の札は出ない）");
+  const n0 = await h.ev(() => doc.no);
+  await h.page.click('#homeMain .hmBig[data-make="estimate"]'); await h.w(300);
+  ok(await h.ev(() => docs.length === 1 && doc.type === "estimate") && await h.ev(() => doc.no) === n0, "最初の書類を作ると、開いた時の空の書類は片づく（番号は 001 から）");
+  await h.page.fill("#client", "試し太郎"); await h.page.click("#listBtn"); await h.w(300);
+  ok(await h.ev(() => document.querySelectorAll("#docList .card").length === 1 && $("lsTitle").textContent === "書類"), "書類の一覧に、中身のある書類だけ出る");
+  await h.page.click('#tabbar [data-go="set"]'); await h.w(300);
+  const vis = () => h.ev(() => [...document.querySelectorAll("#setPanel main > section")].filter(s => s.offsetParent !== null).map(s => (s.querySelector("h2").firstChild.nodeValue || "").trim()).join("・"));
+  ok(await vis() === "自分の情報・ロゴと印鑑・振込先・書類番号", "設定［自分］：" + await vis());
+  await h.page.click('#stTabs [data-st="data"]'); ok(await vis() === "クラウド保存（自動）・バックアップ（書き出し）・前のアプリから引っ越し", "設定［データ］：" + await vis());
+  await h.page.click('#tabbar [data-go="tanka"]'); await h.w(300);
+  ok(await h.ev(() => $("teibanEd").offsetParent !== null), "単価のタブに、単価の表が出る");
+  ok(!h.errs.length, "エラーが出ない（白いシンプル）：" + h.errs.join(" / ").slice(0, 200));
   await h.ctx.close();
 
   /* ---- 伍星住建（アプリを作った屋号）のロゴ・印鑑は、屋号が伍星住建の時だけ自動で入る（CAD-1221） ---- */
