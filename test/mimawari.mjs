@@ -73,7 +73,7 @@ const map = scriptMap(html);
 const S = await startServer(ROOT);
 const pw = loadPlaywright();
 const browser = await pw.chromium.launch({ executablePath: chromePath(), env: FONT_ENV, headless: true, args: ["--no-sandbox", "--disable-dev-shm-usage", "--use-angle=swiftshader", "--enable-unsafe-swiftshader"] });
-const allKak = new Map(), kijunBun = [], jikan = [], rittaiMemo = [], botan = new Set();
+const allKak = new Map(), kijunBun = [], jikan = [], rittaiMemo = [], botan = new Set(), NOKOSHITA = [];
 const PREV = readJ(path.join(OUT, "kekka.json"), {}), PM = PREV.meta || {}, ENV = { kasanari: Object.assign({}, PM.kasanari || {}), zumen: Object.assign({}, PM.zumen || {}), ryo: Object.assign({}, PM.ryo || {}) };
 const ROBOT = val("--robot-ie") ? val("--robot-ie").split(",") : ALL ? ["kakunin", "mihon-rf", "rf-2heya"] : ["kakunin"];
 
@@ -144,13 +144,16 @@ if (!only && !has("--kata-nashi")) {
     jobs.push(() => A5.hitotsu(browser, S.base, map, K, allKak, A5.KIMATTA[2], [], { daiku: true }));
     jobs.push(() => A5.hitotsu(browser, S.base, map, K, allKak, A5.KIMATTA[3], [A5.MUKI[2]], { daiku: true })); }   /* CAD-1217：斜めの外壁の新築も、鏡に映して同じ見積か・大工の決まり */   /* CAD-1208：箱の新築にも大工の決まりの網（向きの試しは無し＝開くのは1回） */   /* CAD-1198：新築も、鏡に映して同じ見積かを毎回見る（L字の新築） */
   jobs.push(() => A10.hitotsu(browser, S.base, K));   /* 網2(d)：図面の写真から作る（CAD-1215） */
-  A5.nokoshita().forEach(it => jobs.push(() => A5.hitotsu(browser, S.base, map, K, allKak, it, it.muki.length ? it.muki : [A5.MUKI[2]], {})));
+  if (CI) { const md = A5.modosu(git); if (md.length) kataMemo.push(`前の回から持ち越した「だめな台本」${md.length}つを見張る（${md.join("・")}）`); }   /* CAD-1224 */
+  NOKOSHITA.push(...A5.nokoshita());
+  NOKOSHITA.forEach(it => jobs.push(async () => { it.r = await A5.hitotsu(browser, S.base, map, K, allKak, it, it.muki.length ? it.muki : [A5.MUKI[2]], {}); }));
   const q2 = jobs.slice(); await Promise.all([0, 1].map(async () => { while (q2.length) await q2.shift()(); }));
   if (ALL) { const seed0 = Math.floor(Date.now() / 86400000) * 1000, made = Date.now() + (+(val("--kuji-fun") || 8)) * 60000;
     const kz = [0, 1].map(w => A5.kuji(browser, S.base, map, K, allKak, { kazu: 200, seed0: seed0 + w * 500, made }));
     const rr = await Promise.all(kz); kataMemo.push(`くじの家 ${rr.reduce((a2, r) => a2 + r.n, 0)}軒（種 ${seed0}〜）・だめ ${rr.reduce((a2, r) => a2 + r.dame, 0)}`); }
   jikan.push(`台本の家 ${Math.round((Date.now() - tk) / 1000)}秒`);
   kataMemo.forEach(t => K.note(t));
+  if (CI) { try { A5.mochikosu(git, OUT, NOKOSHITA, K); } catch (e) { K.note("だめな台本を持ち越せなかった（" + String(e.message).slice(0, 80) + "）"); } }   /* CAD-1224 */
 }
 /* 毎晩：前後の絵のアルバム（確認の家の紙と立体。変わった絵だけ「前｜後」） */
 if ((ALL || has("--e")) && !KIJUN && !only) {

@@ -100,10 +100,36 @@ async function chiisaku(br, base, map, item, muki, K) {
   }
   const f = path.join(TEST, "ie", "daihon", `kuji-${item.d.seed}.json`);
   fs.mkdirSync(path.dirname(f), { recursive: true }); fs.writeFileSync(f, JSON.stringify({ name: item.name + "（小さくした）", d, muki: muki.map(m => m.n) }, null, 1));
-  K.note(`${item.name} でだめが出たので、小さくして test/ie/daihon/kuji-${item.d.seed}.json に残した（次からずっと見張る）`);
+  K.note(`${item.name} でだめが出たので、小さくして test/ie/daihon/kuji-${item.d.seed}.json に残した（GitHub の回の分は、枝 mimawari の daihon/ に持ち越して、直るまで毎回見張る。直す時は、その台本を test/ie/daihon/ に入れてコミットする）`);
 }
 export function nokoshita() {
   const dir = path.join(TEST, "ie", "daihon"); if (!fs.existsSync(dir)) return [];
-  return fs.readdirSync(dir).filter(f => f.endsWith(".json")).map(f => { const j = JSON.parse(fs.readFileSync(path.join(dir, f), "utf8")); return { name: j.name, d: j.d, muki: MUKI.filter(m => (j.muki || []).includes(m.n)) }; });
+  return fs.readdirSync(dir).filter(f => f.endsWith(".json")).map(f => { try { const j = JSON.parse(fs.readFileSync(path.join(dir, f), "utf8")); return { file: f, name: j.name, d: j.d, muki: MUKI.filter(m => (j.muki || []).includes(m.n)) }; } catch (e) { return null; } }).filter(Boolean);
+}
+/* CAD-1224：GitHub の回（毎晩・公開の後）で見つけた「だめな台本」は、その回の作業場に書かれるだけで、置き場（main）には残らなかった
+   ＝「次からずっと見張る」になっておらず、次の晩には くじの種が変わって、知らせが消えていた（12/27 のくじの家 #20813028。12/28 の結果には出ていない）。
+   ・modosu：前の回が枝 mimawari の daihon/ に持ち越した台本を、test/ie/daihon/ に戻す（置き場にある物は上書きしない）
+   ・mochikosu：置き場に無い台本のうち、今回も だめ だった物（と、今回 新しく見つけた物）を out/daihon/ に置く → 枝 mimawari に乗って、次の回へ。
+     直っていた物は持ち越さない（直した人が台本をコミットしていれば、置き場の物としてずっと見張る） */
+export function modosu(git) {
+  const dir = path.join(TEST, "ie", "daihon"), got = [];
+  const ls = git("ls-tree", "--name-only", "origin/mimawari", "daihon/"); if (!ls) return got;
+  ls.split("\n").map(s => s.trim()).filter(s => /^daihon\/[\w.-]+\.json$/.test(s)).forEach(f => {
+    const to = path.join(dir, path.basename(f)); if (fs.existsSync(to)) return;
+    const body = git("show", "origin/mimawari:" + f); try { JSON.parse(body); } catch (e) { return; }
+    fs.mkdirSync(dir, { recursive: true }); fs.writeFileSync(to, body + "\n"); got.push(path.basename(f));
+  });
+  return got;
+}
+export function mochikosu(git, OUT, items, K) {
+  const dir = path.join(TEST, "ie", "daihon"); if (!fs.existsSync(dir)) return [];
+  const aru = new Set(git("ls-files", "test/ie/daihon").split("\n").map(s => path.basename(s.trim())).filter(Boolean)), out = [];
+  fs.readdirSync(dir).filter(f => f.endsWith(".json") && !aru.has(f)).forEach(f => {
+    const it = (items || []).find(x => x.file === f);
+    if (it && it.r && !it.r.bad) { K.note(`${it.name}：直っていたので、持ち越しをやめた（ずっと見張るなら、枝 mimawari の前の回の daihon/${f} を test/ie/daihon/ に入れてコミットする）`); return; }
+    fs.mkdirSync(path.join(OUT, "daihon"), { recursive: true }); fs.copyFileSync(path.join(dir, f), path.join(OUT, "daihon", f)); out.push(f);
+  });
+  if (out.length) K.note(`置き場に無い「だめな台本」${out.length}つを、枝 mimawari の daihon/ に持ち越した（${out.join("・")}）：直るまで毎回見張る`);
+  return out;
 }
 export { MUKI };
