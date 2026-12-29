@@ -63741,7 +63741,7 @@ window.WHY724 = function(why){
   /* ====================== ③ 基礎・土台・大引 ======================
      立ち上がり：外まわり＋1階の間仕切りのうち「耐力壁がある・柱に約1トン（10kN）を超える重さが乗る・浴室や土間のふち」の下。
      端は近くの立ち上がりまで延ばして閉じる。1ますが大きすぎる時（短い辺3,640・長い辺5,460・20㎡を超える）は、ますを割る線を足す。
-     人通口：内部の立ち上がりで、ますとますの境になっている所に1つずつ。ドアの下を優先。耐力壁と重い柱の下は避ける。
+     人通口：内部の立ち上がりで、ますとますの境になっている所に1つずつ。ドアの下を優先。耐力壁と重い柱の下は避ける。土台の端（T字・角の仕口）のアンカーを塞がない所を先に（CAD-1226）。
      土台：立ち上がりの上すべて。大引：ますごとに土台から土台まで（4m材で継がない向き。両方入る時は長い方）・910ごと。浴室と土間には入れない。 */
   var KC = null, JHEAVY = 10, CSHORT = 3640, CLONG = 5460, CAREA = 20e6, JW = 600;   /* JHEAVY＝人通口を300離す「重い柱」の目安（約1トン）。立ち上がりを通すかどうかには使わない（CAD-897） */
   function pureS1(){ try { return pure(1) || S; } catch(e){ return S; } }
@@ -63897,6 +63897,7 @@ window.WHY724 = function(why){
     /* 人通口：床下点検口（ふつうは洗面所）のますを起点に、床下のます全部へ、いちばん少ない数でつなぐ（木の形）。
        ・土間のますは埋めるので開けない。浴室のますは行き止まり（浴室の下は通り抜けない）。床が土間・置き床の家は開けない。
        ・耐力壁の下には開けない。重い柱からは300以上離す（そこしか無い時だけ、柱の際をよけて開ける＝near）。ドアの下を優先。
+       ・土台の端（立ち上がりの線の端）から 600 より近い所は、端のアンカーが入らなくなるので後回し（CAD-1226。posOf の endBlk）。
        ・遠回りより、起点に近い方から入る（洗面所のとなりの浴室・トイレは、洗面所の側から）。 */
     var heavy = function(x, y){ return NC(x, y) >= JHEAVY; };
     var SUBS = [];
@@ -63906,11 +63907,16 @@ window.WHY724 = function(why){
     var posOf = function(sb, strict){ var r = sb.r, a = sb.a, b = sb.b, m = sb.m;
       var okAt = function(t){ if (t - JW / 2 < a + 150 || t + JW / 2 > b - 150) return false; if (TW.some(function(w){ return w.ax === r.ax && Math.abs(w.c - r.c) <= 2 && w.b > t - JW / 2 - 1 && w.a < t + JW / 2 + 1; })) return false;
         return !P1.some(function(p){ var c = r.ax === "x" ? p.y : p.x, u = r.ax === "x" ? p.x : p.y; return Math.abs(c - r.c) <= 2 && Math.abs(u - t) < ((strict && heavy(p.x, p.y)) ? JW / 2 + 300 : JW / 2 + 60); }); };
-      var cand = []; W1.forEach(function(w){ if (w.ax !== r.ax || Math.abs(w.c - r.c) > 2) return; w.ops.forEach(function(o){ var t = (o[0] + o[1]) / 2; if (t > a && t < b) cand.push([0, t]); }); });
-      Z.forEach(function(z){ if (z.door && z.door.ax === r.ax && Math.abs(z.door.c - r.c) <= 2 && z.door.t > a && z.door.t < b) cand.push([0, z.door.t]); });   /* 浴室の入口の下 */
+      /* CAD-1226：土台の端（立ち上がりの線の端＝T字・角の仕口）のすぐ横に人通口を開けると、端のアンカー（仕口の上木の端・端から200）が入らなくなる
+         （アンカーは人通口の端から100以内に置けない。確認の家・くじの家で「端から 950〜1,110」。見回りの記録 D13e）。
+         端から 600 より近い所（＝端から200のアンカーの所まで塞ぐ）は後回し（endBlk）。ドアが壁の端にある時は、ドアの下のまま、端から 610 の所へずらした所（0.5）を先に当たる（ずらすのは 300 まで）。
+         ほかに開けられる所が無い時（910 のますなど）だけ、今まで通り端のすぐ横に開ける */
+      var endBlk = function(t){ return t < r.a + 600 - 0.5 || t > r.b - 600 + 0.5; }, doorC = function(t){ cand.push([0, t]); if (!endBlk(t) || r.b - r.a < 1200) return; var sh = (S.modul === "1000") ? 600 : 610, ts = Math.min(Math.max(t, r.a + sh), r.b - sh); if (Math.abs(ts - t) <= 300 && ts > a && ts < b) cand.push([0.5, ts]); };   /* 610＝人通口（幅600）の端が、端から 910 の通り芯にそろう（図面の数字が半端にならない） */
+      var cand = []; W1.forEach(function(w){ if (w.ax !== r.ax || Math.abs(w.c - r.c) > 2) return; w.ops.forEach(function(o){ var t = (o[0] + o[1]) / 2; if (t > a && t < b) doorC(t); }); });
+      Z.forEach(function(z){ if (z.door && z.door.ax === r.ax && Math.abs(z.door.c - r.c) <= 2 && z.door.t > a && z.door.t < b) doorC(z.door.t); });   /* 浴室の入口の下 */
       for (var t2 = a + 455; t2 < b; t2 += 227.5) cand.push([1, t2]);
       var fj1198 = fOf(r.ax); cand.sort(function(u, v){ if (u[0] !== v[0]) return u[0] - v[0]; var du = Math.abs(u[1] - m), dv = Math.abs(v[1] - m); return Math.abs(du - dv) > 0.5 ? du - dv : fj1198 * u[1] - fj1198 * v[1]; });
-      for (var k = 0; k < cand.length; k++) if (okAt(cand[k][1])) return {t: cand[k][1], door: cand[k][0] === 0};
+      for (var ps1226 = 0; ps1226 < 2; ps1226++) for (var k = 0; k < cand.length; k++){ var t1226 = cand[k][1]; if ((ps1226 || !endBlk(t1226)) && okAt(t1226)) return {t: t1226, door: cand[k][0] < 1}; }
       return null; };
     var crawlOK = S.floor !== "doma" && S.floor !== "oki", crawl = function(i){ return i >= 0 && (CG.regs[i].kind === "floor" || CG.regs[i].kind === "ub"); };
     var hatch = null, TK = (sn1.tenken || []).filter(function(o){ return o && isFinite(o.x) && isFinite(o.y); }), RN = (sn1.roomNames || []).filter(function(q){ return q && q.p && q.name; });
@@ -70154,7 +70160,7 @@ window.AREA816 = { get: function(){
 <script id="upd855">
 /* CAD-855：新しい版へ自動で切り替える。公開のたびに、この番号と version.json の番号をそろえる */
 (function(){
-  var V = "CAD-1225", K = "cadUpd855";
+  var V = "CAD-1226", K = "cadUpd855";
   window.APP_VER = V;
   function num(v){ var m = String(v || "").match(/(\d+)/); return m ? +m[1] : 0; }
   function go(v){ try { if (typeof save === "function") save(); } catch(e){} try { sessionStorage.setItem(K, v); } catch(e){} var c = ""; try { c = new URLSearchParams(location.search).get("cat") || ""; } catch(e){} location.replace(location.pathname + "?v=" + encodeURIComponent(v) + (c ? "&cat=" + encodeURIComponent(c) : "") + location.hash); }

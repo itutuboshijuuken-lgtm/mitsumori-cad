@@ -351,12 +351,33 @@ function kiso(k, add, a) {
     /* D13 アンカー：土台の端から 300 以内に1本、間は 2,700 以内 */
     const L = d.b - d.a; if (L < 600) return;
     if (!at.length) { add(AMI, "shiraseru", "D13n", `土台にアンカーが1本も無い：${lineNm(...ax2(d.ax, d.c, d.a, d.b, d))}`, "D13n"); return; }
-    if (at[0] - d.a > 300 + 5 || d.b - at[at.length - 1] > 300 + 5) add(AMI, "kiroku", "D13e", `土台の端から 300 以内にアンカーが無い：${lineNm(...ax2(d.ax, d.c, d.a, d.b, d))}（端から ${f0(Math.max(at[0] - d.a, d.b - at[at.length - 1]))}）`, "D13e");
+    /* D13e（CAD-1226 で作り直し）：端から 300 以内に無い時は、「端と、いちばん端のアンカーの間に、置ける所が残っていないか」を見る。
+       前は 300 を超えたら全部 記録していて、置けない所（角の柱のすぐ横・人通口が端のますにある）まで毎回出ていた（確認の家の3か所）。
+       置けない所＝柱・直交の土台の芯から 150 未満／人通口の端から 100 未満／土台の端から 100 未満（アプリの決まりの数字。間柱は見ない）。
+       置ける所が 150 以上続いていて、今のアンカーより 100 以上 端に近い（端から 1,500 まで）なら「もっと端に置けた」＝知らせる */
+    { const cr = d.ax === "d" ? [] : DD.filter(q => q !== d && q.ax !== "d" && q.ax !== d.ax && q.c >= d.a - 2 && q.c <= d.b + 2 && d.c >= q.a - 2 && d.c <= q.b + 2).map(q => q.c);
+      const jn = d.ax === "d" ? [] : (Q.jin || []).filter(j => j.ax === d.ax && Math.abs(j.c - d.c) <= 2).map(j => [j.t - (j.w || 600) / 2 - 100, j.t + (j.w || 600) / 2 + 100]);
+      const ban = x => x < d.a + 100 || x > d.b - 100 || ct.some(c => Math.abs(c - x) < 150) || cr.some(c => Math.abs(c - x) < 150) || jn.some(v => x > v[0] && x < v[1]);
+      [[d.a, 1, at[0]], [d.b, -1, at[at.length - 1]]].forEach(([e, sg, a1]) => { const gap = sg * (a1 - e); if (gap <= 300 + 5) return;
+        const far = Math.min(gap - 100, 1500); let run = 0, hit = null;
+        for (let u = 0; u <= far && hit === null; u += 5) { if (!ban(e + sg * u)) { run += 5; if (run >= 150) hit = u - run + 5; } else run = 0; }
+        if (hit !== null) add(AMI, "shiraseru", "D13e", `土台の端のアンカーを、もっと端に置ける：${lineNm(...ax2(d.ax, d.c, d.a, d.b, d))}（今は端から ${f0(gap)}。端から ${f0(hit)} の所から置ける）`, "D13e"); }); }
     for (let i = 0; i + 1 < at.length; i++) if (at[i + 1] - at[i] > 2700 + 5) add(AMI, "shiraseru", "D13", `アンカーの間が 2.7m を超える：${lineNm(ptOn(d.ax, d.c, at[i], d), ptOn(d.ax, d.c, at[i + 1], d))}＝${f0(at[i + 1] - at[i])}`, "D13");
   });
   /* D14 人通口：耐力壁の下に開けない */
   (Q.jin || []).forEach(j => { const w = (j.w || 600) / 2;
     (Q.tw || []).forEach(t => { if (t.ax !== j.ax || Math.abs(t.c - j.c) > 3 || !t.kind || t.kind === "none") return; if (Math.min(t.b, j.t + w) - Math.max(t.a, j.t - w) > 5) add(AMI, "shiraseru", "D14", `耐力壁の下に人通口がある：${where(ptOn(j.ax, j.c, j.t))}`, "D14"); }); });
+  /* D14e 人通口は、土台の端（立ち上がりの線の端＝T字・角の仕口）のアンカーを塞がない（CAD-1226）：
+     端から 600 より近い人通口（＝端から200のアンカーの所まで塞ぐ）は、ほかに開けられる所が無い時だけ。
+     「ほかに開けられる所」＝同じ区間（直交の土台と土台の間）の中で、両端から 600 以上・区間の端から 450 以上・どの柱からも 600 以上・耐力壁に掛からない所（アプリの決まりより きびしめに見る＝空振りしない） */
+  (Q.jin || []).forEach(j => { const r = (Q.rises || []).find(q => q.ax === j.ax && Math.abs(q.c - j.c) <= 2 && j.t > q.a && j.t < q.b); if (!r) return;
+    if (!(j.t < r.a + 600 - 1 || j.t > r.b - 600 + 1)) return;
+    const cuts = [r.a, r.b].concat((Q.dodai || []).filter(q => q.ax !== r.ax && q.c > r.a + 1 && q.c < r.b - 1 && r.c >= q.a - 2 && r.c <= q.b + 2).map(q => q.c)).sort((x, y) => x - y);
+    let sa = r.a, sb = r.b; cuts.forEach(c => { if (c <= j.t && c > sa) sa = c; if (c >= j.t && c < sb) sb = c; });
+    const ps = (Q.p1 || []).filter(c => j.ax === "x" ? Math.abs(c.y - j.c) <= 2 : Math.abs(c.x - j.c) <= 2).map(c => j.ax === "x" ? c.x : c.y);
+    const tw = (Q.tw || []).filter(t => t.ax === j.ax && Math.abs(t.c - j.c) <= 3 && t.kind && t.kind !== "none");
+    let alt = null; for (let t = Math.max(sa + 450, r.a + 600); t <= Math.min(sb - 450, r.b - 600) && alt === null; t += 25) if (!ps.some(c => Math.abs(c - t) < 600) && !tw.some(w => w.b > t - 301 && w.a < t + 301)) alt = t;
+    if (alt !== null) add(AMI, "shiraseru", "D14e", `人通口が土台の端のすぐ横にあって、端のアンカーを塞いでいる（ほかに開けられる所がある）：${where(ptOn(j.ax, j.c, j.t))}（例：${where(ptOn(j.ax, j.c, alt))}）`, "D14e"); });
   /* D14g 床下：点検口のあるますから、人通口で全部のますへ行けるか（行けないますは、アプリが注意を出しているか） */
   const cells = (Q.cells || []).filter(c => c.kind === "floor"), id = c => c.id;
   if (cells.length && Q.hatch && Q.hatch.cell != null) {
