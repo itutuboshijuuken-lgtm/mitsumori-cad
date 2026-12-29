@@ -16,6 +16,8 @@
     "body #kakuRow>.sep1092a{order:6!important}", "body #kakuRow>#k2Era{order:7!important}", "body #kakuRow>#k2Grab{order:8!important}",
     "body #kakuRow>.sep1092b{order:9!important}", "body #kakuRow>#in798{order:20!important;margin-left:auto!important}",
     ".sep1092{flex:0 0 1px;width:1px;height:46px;align-self:center;background:#D5D9DF;margin:0 3px}",
+    /* CAD-1229：部屋を選んでいる時に［入室］の絵が消えて白くなっていた（無くなった布の地を呼んでいた） */
+    "body #kakuRow>#in798[data-room798]{background:var(--tool-art) center 15px/auto 30px no-repeat #fff!important}", "body #kakuRow>#in798[data-room798]::before{background:#E5E7EB!important;color:#1F2937!important}",
     "body #k2Wall::after{content:\"壁\"!important}",
     /* ［窓・ドア］と［床］も、ほかの札と同じ形（絵＋下に名前） */
     "body #win1092,body #fl888Btn{position:relative!important;flex:1 1 52px!important;min-width:38px!important;max-width:60px!important;height:64px!important;min-height:64px!important;margin:0!important;padding:0!important;font-size:0!important;overflow:hidden!important;border-radius:8px!important;border:1px solid #D5D9DF!important;background:#fff!important;box-shadow:none!important;color:#374151!important}",
@@ -44,7 +46,9 @@
     "#flstrip1100 .t{font:700 11px/14px system-ui,-apple-system,sans-serif;color:#4B5563;margin:0 2px 3px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}",
     "#flstrip1100 .r{display:flex;gap:5px}",
     "#flstrip1100 button{flex:1 1 0;min-width:0;display:flex;flex-direction:column;align-items:center;gap:2px;padding:3px 2px;border-radius:8px;border:1px solid #D5D9DF;background:#fff;color:#1F2937;font:inherit}",
-    "#flstrip1100 button.on{border:2px solid #1F2937;background:#F3F4F6}",
+    /* CAD-1229：持っている床の印が、ほかの決まりに負けて出ていなかった。下の札と同じく、名前を紺の塗りに */
+    "#flstrip1100 button.on .sw{outline:2px solid #1F2937}", "body #flstrip1100 button.on .n{align-self:stretch;background:#1F2937;color:#fff;border-radius:4px}",
+    "#flstrip1100.yobu1229 .sw{outline:3px solid #1F9D63}", "#flstrip1100.yobu1229 .t{color:#177A4C}",
     "#flstrip1100 .sw{display:block;width:100%;max-width:56px;height:30px;border-radius:4px;overflow:hidden;border:1px solid #9CA3AF}",
     "#flstrip1100 .sw svg{display:block;width:100%;height:100%}",
     "#flstrip1100 .sw.more{border-style:dashed;font:800 20px/28px system-ui,sans-serif;text-align:center;color:#4B5563}",
@@ -104,7 +108,9 @@
   function setFl(on){
     FLON = !!on; try { localStorage.setItem("flOn1100", FLON ? "1" : "0"); } catch(e){}
     if (!FLON){ try { var F = K3(); if (F && F.armed && F.armed()) F.arm(null); } catch(e){} }
-    else { try { if (window.KAKU2 && KAKU2.state && KAKU2.state().tool) KAKU2.off(); } catch(e){} }   /* CAD-1101：選べるのは1つだけ（床をオン＝持っている道具は離す） */
+    else { try { if (window.KAKU2 && KAKU2.state && KAKU2.state().tool) KAKU2.off(); } catch(e){}   /* CAD-1101：選べるのは1つだけ（床をオン＝持っている道具は離す） */
+      /* CAD-1229：開いていた帯（部屋・壁・窓・置いた物）も閉じて、床だけにする */
+      try { var K = window.KAKU3; if (K){ K.thingClose(); K.sashClose(); K.partClose(); K.roomClose(); } } catch(e){} try { if (window.ZUMEN && ZUMEN.select) ZUMEN.select(null); } catch(e){} }
     paint1100();
   }
   window.FLON1100 = function(){ return FLON; };
@@ -114,7 +120,7 @@
     var st = document.getElementById("flstrip1100");
     if (!st){
       st = document.createElement("div"); st.id = "flstrip1100";
-      var h = "<div class='t'>床を押して、部屋をトン（部屋ぜんぶ）／なぞる（その所だけ）</div><div class='r'>";
+      var h = "<div class='t'></div><div class='r'>";
       COMMON1100.forEach(function(k){ var sw = ""; try { sw = window.FLPAT789 && FLPAT789.svg ? FLPAT789.svg(k, 56, 30) : ""; } catch(e){} h += "<button type='button' data-fk1100='" + k + "'><span class='sw'>" + sw + "</span><span class='n'>" + nm1100(k) + "</span></button>"; });
       h += "<button type='button' data-fk1100='more'><span class='sw more'>＋</span><span class='n'>ほかの床</span></button></div>";
       st.innerHTML = h;
@@ -129,8 +135,14 @@
     if (st.parentNode !== row.parentNode || st.nextSibling !== row) row.parentNode.insertBefore(st, row);
     return st;
   }
+  /* CAD-1229：床を持たずに図面を押した時、下の並びを緑の枠で知らせる（1.6秒） */
+  var yobuT = 0;
+  function yobu1229(){ var st = document.getElementById("flstrip1100"); if (!st) return; st.classList.add("yobu1229"); clearTimeout(yobuT); yobuT = setTimeout(function(){ st.classList.remove("yobu1229"); }, 1600); }
+  /* 床と関係ない帯が図面の上に開いているか（チェックの一覧の［見る］などから開いた時） */
+  function hoka1229(){ return Array.prototype.some.call(document.querySelectorAll("#zumenRoot #k3ThingBar,#zumenRoot #k3SashBar,#zumenRoot #k3PartBar,#zumenRoot #k3RoomBar"), function(b){ return b.id !== "k3RoomBar" || b.dataset.fl1229 !== "1"; }); }
   function paint1100(){
     try {
+      if (FLON && hoka1229()){ setFl(false); return; }
       /* CAD-1101（翔伍 12/14「消しゴムとゆか両方光ってるし、どれか一つしかえらべれないようにして」）：道具（壁・窓・ドア・置く・消しゴム・つかむ）を持ったら床はオフ */
       try { if (FLON && window.KAKU2 && KAKU2.state && KAKU2.state().tool){ setFl(false); return; } } catch(e){}
       var b = document.getElementById("fl888Btn");
@@ -138,6 +150,9 @@
       if (b) b.setAttribute("aria-pressed", FLON ? "true" : "false");
       var st = strip1100(); if (st) st.style.display = FLON ? "" : "none";
       var on = armed1100();
+      /* CAD-1229：説明の1行は、今する事を言う（床を持つ前＝まず選ぶ／持った後＝その床の置き方） */
+      var tx = st && st.querySelector(".t"), tw = on ? nm1100(on) + "：部屋をトン（部屋ぜんぶ）／なぞる（その所だけ）" : "まず床を選ぶ → 部屋をトン（部屋ぜんぶ）／なぞる（その所だけ）";
+      if (tx && tx.textContent !== tw) tx.textContent = tw;
       if (st) Array.prototype.forEach.call(st.querySelectorAll("[data-fk1100]"), function(x){ x.classList.toggle("on", x.getAttribute("data-fk1100") === on); });
       /* 床を持っている時の帯（k3RectBar）は、並びと同じ事を言うので、並びが出ている間は図面に被せない */
       var kb = document.getElementById("k3RectBar"); if (kb && FLON && on && /ほかの床/.test(kb.textContent || "") && !/OK/.test(kb.textContent || "")) kb.style.display = "none";   /* 持っている帯だけ隠す（なぞった後の［OK］の帯は隠さない＝CAD-1101） */
@@ -147,5 +162,5 @@
   setInterval(paint1100, 250);
   setInterval(function(){ try { tick(); } catch(e){} }, 400);
   try { tick(); } catch(e){}
-  window.UR1092 = { tick: tick };
+  window.UR1092 = { tick: tick, yobu: yobu1229 };
 })();

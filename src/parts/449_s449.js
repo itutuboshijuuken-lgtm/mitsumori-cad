@@ -431,7 +431,7 @@
       pen(S("path", { d: "M" + ncx + " " + (ncy - nr) + "L" + (ncx + nr * .38) + " " + (ncy + nr * .55) + "L" + ncx + " " + (ncy + nr * .25) + "Z", fill: INK, stroke: INK }, gN), .6);
       pen(S("path", { d: "M" + ncx + " " + (ncy - nr) + "L" + (ncx - nr * .38) + " " + (ncy + nr * .55) + "L" + ncx + " " + (ncy + nr * .25) + "Z", fill: "#fff", stroke: INK }, gN), .6);
       var nt = S("text", { x: ncx, y: ncy - nr * 1.18, "text-anchor": "middle", "font-size": (nr * .62).toFixed(0), "font-weight": "700", fill: INK, transform: "rotate(" + nd + " " + ncx + " " + (ncy - nr * 1.18 - nr * .2) + ")" }, gN); nt.textContent = "N";
-      gN.addEventListener("click", function(e){ e.stopPropagation(); if (typeof window.turnNorth799 === "function") window.turnNorth799(); });
+      gN.addEventListener("click", function(e){ e.stopPropagation(); if (window.FLON1100 && FLON1100()) return;   /* CAD-1229：［床］がオンの間は、床だけ */ if (typeof window.turnNorth799 === "function") window.turnNorth799(); });
     } catch(e){ warn("北の印", e); }
     arr(L.legend).forEach(function(q){ pen(S("rect", { x: q.x, y: q.y - 90 * L.f, width: 420 * L.f, height: 180 * L.f, fill: q.k === "new" ? NEWF : q.k === "rm" ? "none" : "#fff", stroke: q.k === "rm" ? RED : INK }, g), q.k === "rm" ? 1 : 1.1, q.k === "rm" ? [6, 4] : null); });
     try { var FP3 = window.FLPAT789; if (FP3 && L.flLeg && L.flLeg.length){ var dL = "", gLT = null, gFL = S("g", { "data-flleg1097": "1" }, g);   /* CAD-1097：床の凡例は［床］を選んでいる時だけ画面に出す */ L.flLeg.forEach(function(q, n){ pen(S("rect", { x: q.x, y: q.y, width: q.w, height: q.h, fill: "#fff", stroke: INK }, gFL), .8);

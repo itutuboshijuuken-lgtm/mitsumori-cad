@@ -137,6 +137,7 @@
     var p = toPlan(e.clientX, e.clientY); if (!p) return;
     window.__dot780 = null;   /* CAD-780：前の緑の点は忘れる（帯が開けば、そこに新しい点） */
     if (multi){ var mi = sashAt(p); if (mi >= 0) multiTap(mi); return; }   /* CAD-713：まとめて変える物を選んでいる間は、窓・ドアのタップは選ぶだけ */
+    if (flo1229()){ flTap1229(p, d); return; }   /* CAD-1229：［床］がオンの間は、窓・壁・照明・寸法・部屋の帯を開かない（床だけ） */
     var bs = belowAt747(p); if (bs){ closePart(); closeRoom(); closeSash(); closeThing(); setTimeout(function(){ try { var z = zumen(); if (z) z.select(d.sel); } catch(x){} }, 0); openBelow747(bs); return; }   /* CAD-747：2階で、下の階の階段（下り） */
     var li = ltAt(p), ki = li < 0 ? tkAt(p) : -1;
     var fi = (li < 0 && ki < 0 && window.KAKU2 && window.KAKU2.fxAt) ? window.KAKU2.fxAt(p[0], p[1]) : -1;   /* CAD-700：置いた壁の物（コンセントなど）をタップ→その物の帯 */
@@ -158,6 +159,19 @@
     closePart();
     setTimeout(function(){ try { var z = zumen(); if (z) z.select(d.sel); } catch(x){} }, 0);   /* 図面の「部屋を選ぶ」タップは打ち消す */
     tapT = Date.now(); open(i);
+  }
+  /* ---------- CAD-1229（翔伍 12/29「床の時は床だけ触れるようにって言ってるのに、他のことができるから紛らわしい」）----------
+     ［床］がオンの間に図面を押して出るのは、床の事だけ：
+     ・囲って作った床（畳・土間・キッチンのCF など）を押す → その床の帯（種類・大きさ・角の形・消す）
+     ・ほかの所を押す（床を持っていない時）→「先に、下から床を選んでください」＋下の並びを緑の枠で知らせる
+     逆に、［床］がオフの間は、囲って作った床を押しても床の帯を出さない（部屋の帯。CAD-1100「オフの時はゆかはいじれない」にそろえる） */
+  function flo1229(){ try { return !!(window.FLON1100 && FLON1100()); } catch(e){ return false; } }
+  function flTap1229(p, d){
+    closePart(); closeSash(); closeThing(); lastP = p;
+    var r = roomAtPt(p), pf = r && r.cid != null ? partAt818(p, r) : null;
+    if (pf){ roomCid = r.cid; openPart818(pf, r); setTimeout(function(){ try { var z = zumen(); if (z) z.select("r" + r.cid); } catch(x){} }, 0); return; }   /* 選んだ印が消えると、名前の見張りが帯を閉じる */
+    closeRoom(); setTimeout(function(){ try { var z = zumen(); if (z) z.select(null); } catch(x){} }, 0);
+    if (r && r.cid != null){ say("先に、下から床を選んでください"); try { if (window.UR1092 && UR1092.yobu) UR1092.yobu(); } catch(x){} }
   }
   /* 外側の寸法の数字 → 外形の辺（その数字とちょうど同じ長さで、向きが同じ、一番近い辺） */
   /* CAD-703：寸法の数字の区間（dimEdgeAt と同じ見つけ方）。外形の辺と同じ区間でも返す（呼ぶ側が先に dimEdgeAt を見る） */
@@ -679,15 +693,15 @@
   function roomNm(r){ try { return (typeof roomDispNm366 === "function" ? roomDispNm366(r) : "") || (typeof roomLbl === "function" ? roomLbl(r) : "") || r.label || "部屋"; } catch(e){ return (r && r.label) || "部屋"; } }
   function roomObj(cid){ try { var R = roomsCalc(); return (R && R.byCid) ? R.byCid[cid] || null : null; } catch(e){ return null; } }
   function openRoom(cid){
+    if (flo1229()) return { ok: false, floor: true };   /* CAD-1229：［床］がオンの間は、部屋の帯（付ける・壁・天井）を開かない */
     if (arm810) return { ok: false, armed: true };   /* CAD-810：床を持っている間は、部屋の帯を開かない（トンで床が変わる） */
     if (!A || busy() || editing) return { ok: false };
     var r = roomObj(cid); if (!r){ closeRoom(); return { ok: false }; }
-    if (!skipPart818 && lastP){ var pf = partAt818(lastP, r); if (pf){ roomCid = cid; openPart818(pf, r); return { ok: true, part: true }; } }   /* CAD-818（翔伍「囲って作った床の判定がない。畳の所押しても今フローリングとなる」） */
-    skipPart818 = false;
+    /* CAD-818 の「囲って作った床の帯」は、［床］がオンの時だけ（CAD-1229：flTap1229 から開く） */
     roomCid = cid;
     if (!roomBar){ roomBar = document.createElement("div"); roomBar.id = "k3RoomBar"; roomBar.style.cssText = "position:absolute;left:8px;right:8px;bottom:8px;z-index:4;display:flex;gap:6px;align-items:center;padding:8px;border-radius:12px;background:var(--panel,#fff);border:1px solid var(--line,#DCE3EB);box-shadow:0 4px 14px rgba(0,0,0,.12)"; }
     if (!A.mid.contains(roomBar)) A.mid.appendChild(roomBar);
-    var nm = roomNm(r); roomBar.dataset.nm = nm;
+    var nm = roomNm(r); roomBar.dataset.nm = nm; delete roomBar.dataset.fl1229;
     var B = "flex:0 0 auto;min-height:44px;padding:0 14px;border-radius:10px;border:1px solid var(--line,#DCE3EB);background:#fff;font:inherit;font-size:14px;font-weight:800;color:var(--ink,#18202A)";
     roomBar.style.flexWrap = "";
     roomBar.innerHTML = '<div style="flex:1 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:14px;font-weight:800">' + String(nm).replace(/[<&]/g, "") + '<span style="font-weight:600;font-size:12px;color:var(--sub,#5B6673)">　' + areaOf(cid, r).toFixed(1) + "㎡</span></div>";
@@ -696,7 +710,7 @@
        ［名前］［仕上げ］のボタンはなくす。名前は帯の上の部屋名を押して変える（room1104）。床は［床］だけで変える */
     mk("壁", function(){ finRoom("w"); });   /* CAD-1104（翔伍「名前の欄が減るから、壁と天井別々で作ろう」） */
     mk("天井", function(){ finRoom("c"); });
-    if (partRecs782(r).length) mk("角の形", function(){ cornerSheet781(r); });   /* CAD-782：土間・床の一部分の角を 斜め／R に（781 の［框の角］を広げた） */   /* CAD-744：床ぜんぶ（今の［床］／リフォームは部屋の仕上げ）と床の一部分を1つの［仕上げ］に */
+    /* CAD-1229：［角の形］（床の一部分の角）は床の事なので、部屋の帯には出さない（［床］をオンにして、その床を押した帯にある） */   /* CAD-782：土間・床の一部分の角を 斜め／R に（781 の［框の角］を広げた） */   /* CAD-744：床ぜんぶ（今の［床］／リフォームは部屋の仕上げ）と床の一部分を1つの［仕上げ］に */
     /* CAD-698：部屋の横幅・奥行を数字で（今の CAD-139 の仕組み）。動かせる間仕切りがある向きだけ出す */
     var dz = roomDims(r), seen = {};
     dz.forEach(function(en){ if (seen[en.dim]) return; seen[en.dim] = 1; var b = mk("", function(){ dimPad(en); });
@@ -884,7 +898,6 @@
     } });
   }
   /* ---------- CAD-818：なぞって作った床（床の一部分・土間）を押すと、その床の帯。種類・大きさ（数字）・角の形・消す・部屋ぜんぶ ---------- */
-  var skipPart818 = false;
   function fkN818(k){ k = String(k || "tatami"); return k.indexOf("tatami") >= 0 ? "tatami" : k; }
   function fkName818(k){ var FP = window.FLPAT789, n = fkN818(k); return (FP && FP.names && FP.names[n]) || (n === "tatami" ? "畳" : n === "flDoma" ? "土間" : "床"); }
   function partAt818(p, r){ var hit = null; partRecs782(r).forEach(function(o){ var x0 = Math.min(o.x0, o.x1), x1 = Math.max(o.x0, o.x1), y0 = Math.min(o.y0, o.y1), y1 = Math.max(o.y0, o.y1); if (p[0] >= x0 && p[0] <= x1 && p[1] >= y0 && p[1] <= y1 && (!hit || (x1 - x0) * (y1 - y0) < hit._a)){ hit = o; hit._a = (x1 - x0) * (y1 - y0); } }); return hit; }
@@ -893,14 +906,13 @@
     if (!A.mid.contains(roomBar)) A.mid.appendChild(roomBar);
     var w = Math.abs(o.x1 - o.x0), d = Math.abs(o.y1 - o.y0), nm = fkName818(o.fk), F = function(v){ return Math.round(v).toLocaleString("ja-JP"); };
     var B = "flex:0 0 auto;min-height:44px;padding:0 12px;border-radius:10px;border:1px solid var(--line,#DCE3EB);background:#fff;font:inherit;font-size:14px;font-weight:800;color:var(--ink,#18202A)";
-    roomBar.dataset.nm = roomNm(r); roomBar.style.flexWrap = "wrap";   /* 部屋の名前のまま（名前の見張り CAD-…が帯を開き直さないように） */
+    roomBar.dataset.fl1229 = "1"; roomBar.dataset.nm = roomNm(r); roomBar.style.flexWrap = "wrap";   /* 部屋の名前のまま（名前の見張り CAD-…が帯を開き直さないように） */
     roomBar.innerHTML = '<div style="flex:1 1 100%;min-width:0;font-size:14px;font-weight:800">' + nm + '<span style="font-weight:600;font-size:12px;color:var(--sub,#5B6673)">（床の一部分）' + F(w) + "×" + F(d) + "</span></div>";
     var mk = function(t, fn, css){ var b = document.createElement("button"); b.type = "button"; b.textContent = t; b.style.cssText = B + (css || ""); b.onclick = fn; roomBar.appendChild(b); return b; };
     mk("床の種類", function(){ kind818(o, r); });
     mk("大きさ", function(){ closeRoom(); adjRect744({ x0: Math.min(o.x0, o.x1), y0: Math.min(o.y0, o.y1), x1: Math.max(o.x0, o.x1), y1: Math.max(o.y0, o.y1) }, o.fk, nm, o); });
     if (typeof cornerSheet781 === "function") mk("角の形", function(){ cornerSheet781(r); });
     mk("消す", function(){ try { pushUndo(); } catch(e){} var i = (S.tatami || []).indexOf(o); if (i >= 0) S.tatami.splice(i, 1); try { if (typeof fixAssign === "function") fixAssign(); } catch(e){} closeRoom(); redraw744(); say(nm + "を消しました（戻すで戻せます）"); }, ";color:#B42318");
-    mk("部屋ぜんぶ", function(){ skipPart818 = true; openRoom(roomCid); });
     var x = mk("×", function(){ closeRoom(); try { var z = zumen(); if (z) z.select(null); } catch(e){} }); x.style.padding = "0"; x.style.width = "44px";
     say(nm + "（床の一部分）を選びました");
   }
