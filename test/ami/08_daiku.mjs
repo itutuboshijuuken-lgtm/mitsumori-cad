@@ -388,6 +388,13 @@ function kiso(k, add, a) {
     const chui = ((a && a.C) || []).map(x => x.t).join("\n") + "\n" + (k.checks || []).map(x => x.t).join("\n");
     if (ng.length && !/人通口でつながらない/.test(chui)) add(AMI, "shiraseru", "D14g", `床下で、点検口から行けないますが ${ng.length} つあるのに、注意が出ていない`, "D14g");
   }
+  /* D15r 床下点検口・床下収納庫が、基礎の立ち上がり（幅150・上に土台）の上に掛かっている時は、アプリが注意を出している（CAD-1227）。
+     立ち上がりは壁の下だけでなく、アプリが足した線（ますを割る・柱の下・つなぎ）にもある＝平面図では見えないので、置けてしまう。
+     掛かっているかは、口の四角（hatchTk）と立ち上がり・外まわりの線から、こちらで数える。逆（掛かっていないのに注意）も見る */
+  { const chuiR = ((a && a.C) || []).map(x => x.t).join("\n") + "\n" + (k.checks || []).map(x => x.t).join("\n"), deta = /立ち上がり（土台）の上に掛かっています/.test(chuiR); let kakaru = null;
+    (Q.hatchTk || []).forEach(o => { (Q.rises || []).concat(Q.perim || []).forEach(r => { const cc = r.ax === "x" ? o.y : o.x, tt = r.ax === "x" ? o.x : o.y, hc = r.ax === "x" ? o.hy : o.hx, ht = r.ax === "x" ? o.hx : o.hy; if (Math.abs(cc - r.c) < hc + 75 - 0.5 && tt + ht > r.a - 75 + 0.5 && tt - ht < r.b + 75 - 0.5) kakaru = kakaru || o; }); });
+    if (kakaru && !deta) add(AMI, "shiraseru", "D15r", `床下点検口が基礎の立ち上がりの上に掛かっているのに、注意が出ていない：${where([kakaru.x, kakaru.y])}`, "D15r");
+    if (!kakaru && deta && !(Q.perimD || []).length) add(AMI, "shiraseru", "D15r", "床下点検口が立ち上がりに掛かっていないのに、「掛かっています」の注意が出ている", "D15r"); }
   /* D15h 床下点検口は洗面所（あれば）。翔伍 11/28「大体洗面所」＝記録だけ */
   const senmen = (k.fl[0].heya || []).filter(r => /洗面|脱衣/.test(r.name) && r.poly);
   if (senmen.length && Q.hatch && Q.hatch.x != null && !senmen.some(r => inPoly(r.poly, Q.hatch.x, Q.hatch.y))) {
