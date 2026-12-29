@@ -146,7 +146,7 @@ if (!only && !has("--kata-nashi")) {
   jobs.push(() => A10.hitotsu(browser, S.base, K));   /* 網2(d)：図面の写真から作る（CAD-1215） */
   if (CI) { const md = A5.modosu(git); if (md.length) kataMemo.push(`前の回から持ち越した「だめな台本」${md.length}つを見張る（${md.join("・")}）`); }   /* CAD-1224 */
   NOKOSHITA.push(...A5.nokoshita());
-  NOKOSHITA.forEach(it => jobs.push(async () => { it.r = await A5.hitotsu(browser, S.base, map, K, allKak, it, it.muki.length ? it.muki : [A5.MUKI[2]], {}); }));
+  NOKOSHITA.forEach(it => jobs.push(async () => { it.r = await A5.hitotsu(browser, S.base, map, K, allKak, it, it.muki.length ? it.muki : [A5.MUKI[2]], it.daiku ? { daiku: true } : {}); }));   /* CAD-1225：台本に "daiku": true があれば、大工の決まりの網（網6）も掛ける */
   const q2 = jobs.slice(); await Promise.all([0, 1].map(async () => { while (q2.length) await q2.shift()(); }));
   if (ALL) { const seed0 = Math.floor(Date.now() / 86400000) * 1000, made = Date.now() + (+(val("--kuji-fun") || 8)) * 60000;
     const kz = [0, 1].map(w => A5.kuji(browser, S.base, map, K, allKak, { kazu: 200, seed0: seed0 + w * 500, made }));

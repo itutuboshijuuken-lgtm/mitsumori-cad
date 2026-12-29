@@ -303,10 +303,17 @@ function yuka(k, add) {
     const ts = tsuka.filter(p => segD(p, s[0], s[1]) <= 40).map(p => o.ax === "x" ? p[0] : p[1]).concat([o.a, o.b]).sort((x, y) => x - y);
     for (let i = 0; i + 1 < ts.length; i++) if (ts[i + 1] - ts[i] > 910 + 5) add(AMI, "shiraseru", "D11t", `大引の束の間が 910 を超える：${lineNm(ptOn(o.ax, o.c, ts[i]), ptOn(o.ax, o.c, ts[i + 1]))}＝${f0(ts[i + 1] - ts[i])}`, "D11t");
   });
+  /* D8u・D8v・D8w 柱の下の受け（CAD-1225。大引と大引の間に立つ間仕切りの柱の下に入れる、大引と同じ材）：
+     両端が大引か土台に乗っている・上に柱が立っている・同じ所に小つなぎを重ねていない */
+  { const noru = (Q.obiki || []).filter(o => !o.uke).map(o => ax2(o.ax, o.c, o.a, o.b)).concat((Q.dodai || []).map(r => ax2(r.ax, r.c, r.a, r.b)), (Q.dodaiD || []).map(d => [d.A, d.B]));
+    (Q.obiki || []).filter(o => o.uke).forEach(o => { const s = ax2(o.ax, o.c, o.a, o.b);
+      s.forEach(e => { if (!noru.some(m => segD(e, m[0], m[1]) <= 40)) add(AMI, "shiraseru", "D8u", `柱の下の受け（大引）の端が、大引にも土台にも乗っていない：${where(e)}`, "D8u"); });
+      if (!(Q.p1 || []).some(c => segD([c.x, c.y], s[0], s[1]) <= 40 && Math.hypot(c.x - s[0][0], c.y - s[0][1]) > 60 && Math.hypot(c.x - s[1][0], c.y - s[1][1]) > 60)) add(AMI, "shiraseru", "D8v",   /* 端（大引と交わる所）の柱は、大引の上＝この受けの柱ではない */ `柱の下の受け（大引）の上に、柱が無い：${lineNm(s[0], s[1])}`, "D8v");
+      if ((Q.ko || []).some(q => q.ax === o.ax && Math.abs(q.c - o.c) < 60 && q.a < o.b - 1 && q.b > o.a + 1)) add(AMI, "shiraseru", "D8w", `柱の下の受け（大引）と小つなぎが、同じ所に重なっている：${lineNm(s[0], s[1])}`, "D8w"); }); }
   /* 大引の間隔：床のますごと（大引と直交の向きに、ますの縁と大引を並べて 910 以内） */
   (Q.cells || []).forEach(c => {
     if (c.kind !== "floor" || !c.rect || c.cut) return;   /* 斜めの辺で切れたます（cut）は下の D11q で見る */
-    const ins = (Q.obiki || []).filter(o => { const m = ptOn(o.ax, o.c, (o.a + o.b) / 2); return m[0] > c.x0 - 2 && m[0] < c.x1 + 2 && m[1] > c.y0 - 2 && m[1] < c.y1 + 2; });
+    const ins = (Q.obiki || []).filter(o => { if (o.uke) return false;   /* CAD-1225：柱の下の受け（大引と直角の短い材）は、大引の間隔に数えない */ const m = ptOn(o.ax, o.c, (o.a + o.b) / 2); return m[0] > c.x0 - 2 && m[0] < c.x1 + 2 && m[1] > c.y0 - 2 && m[1] < c.y1 + 2; });
     if (!ins.length) { if (Math.min(c.w, c.h) > 910 + 5) add(AMI, "shiraseru", "D11n", `床のますに大引が無い：${f0(c.w)}×${f0(c.h)}（x${f0(c.x0)}・y${f0(c.y0)} から）`, "D11n"); return; }
     const ax = ins[0].ax, lo = ax === "x" ? c.y0 : c.x0, hi = ax === "x" ? c.y1 : c.x1, cs = ins.filter(o => o.ax === ax).map(o => o.c).concat([lo, hi]).sort((x, y) => x - y);
     for (let i = 0; i + 1 < cs.length; i++) if (cs[i + 1] - cs[i] > 910 + 5) add(AMI, "shiraseru", "D11p", `大引の間隔が 910 を超える：${f0(cs[i + 1] - cs[i])}（ます x${f0(c.x0)}・y${f0(c.y0)}）`, "D11p");

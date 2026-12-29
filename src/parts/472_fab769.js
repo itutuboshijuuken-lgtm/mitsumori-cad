@@ -1167,6 +1167,9 @@
     /* 大引・束・小つなぎ：床のますごと */
     var wood = S.floor !== "doma" && S.floor !== "oki", goushou = S.floorKoho !== "neda", o910 = function(lo, hi, org){ var a = [], k0 = Math.ceil((lo - org) / PIT - 1e-6); for (var k = k0; org + k * PIT < hi - 1; k++){ var v = org + k * PIT; if (v > lo + 1) a.push(v); } return a; };
     var riseAt = function(ax, c, t){ return out.rises.some(function(r){ return r.ax === ax && Math.abs(r.c - c) <= 2 && t > r.a + 1 && t < r.b - 1; }); };
+    /* 立ち上がり（外まわり・内部）の上か。重さを受けない間仕切りの柱か（2階建て＝KOZO が「受けない壁」とした壁の柱。平屋＝外まわり・立ち上がりの上に無い柱）。CAD-1225：大引を組む前に決める（柱の下の受けに使う） */
+    var under = function(x, y){ return onPerim(x, y) || out.rises.some(function(r){ var c = r.ax === "x" ? y : x, t = r.ax === "x" ? x : y; return Math.abs(c - r.c) <= 2 && t >= r.a - 2 && t <= r.b + 2; }); };
+    var twoK = !!(K && K.two), isLt1225 = function(p){ return (twoK ? (K.ok && p.bear === false) : true) && !under(p.x, p.y) && !inZone(p.x, p.y); };
     if (wood) CG.regs.forEach(function(r){ if (r.kind !== "floor") return; var wf = r.w - 105 + 30, hf = r.h - 105 + 30, alongX = wf >= hf; if (S.obikiDir === "short") alongX = !alongX; var al = alongX ? wf : hf, ac = alongX ? hf : wf; if (al > 4000 && ac <= 4000) alongX = !alongX;   /* 切る長さ（土台の内面間＋大入れ両端30）が4mを超え、短い方が4m以内なら短い方へ */
       var dax = alongX ? "x" : "y", cs = alongX ? o910(r.y0, r.y1, bb.y0) : o910(r.x0, r.x1, bb.x0), lo = alongX ? r.x0 : r.y0, hi = alongX ? r.x1 : r.y1, org = alongX ? bb.x0 : bb.y0, mine = [];
       /* ますが四角でない時（立ち上がりが途中で止まっている所）は、その線がますの中を通る区間だけ */
@@ -1184,6 +1187,18 @@
       var oldHere = OLDP.filter(function(p){ return CG.at(p.x + 1, p.y + 1) === r.id && !onPerim(p.x, p.y) && !out.rises.some(function(q){ var c = q.ax === "x" ? p.y : p.x, t = q.ax === "x" ? p.x : p.y; return Math.abs(c - q.c) <= 2 && t >= q.a - 2 && t <= q.b + 2; }); });
       oldHere.forEach(function(p){ var cc = alongX ? p.y : p.x, t = alongX ? p.x : p.y; if (mine.some(function(q){ return Math.abs(q.c - cc) < 60 && t >= q.a - 1 && t <= q.b + 1; })) return;
         inner2(dax, cc).forEach(function(v){ if (t >= v[0] - 1 && t <= v[1] + 1) mine.push({ax: dax, c: cc, a: v[0], b: v[1], len: v[1] - v[0], reg: r.id, post: true}); }); });
+      /* CAD-1225：重さを受けない間仕切りの柱で、下に土台も大引も無い物の下に、受けの大引を1本（見回りの くじの家 12/28・8軒「1階の柱の下に、土台も大引も無い」）。
+         大引と直角の間仕切りは、910 の線（大引と交わる所）に立つ柱は大引の上だが、455 ずれた所（ドアの脇など）に立つ柱は、大引と大引の間に浮いていた
+         （剛床で壁が 910 の線なら小つなぎの上・それ以外は何も無いのに、図面の凡例は「柱（大引の上）」）。
+         受けは、間仕切りの線に沿って、両どなりの大引（無ければ土台）から大引まで。材は大引と同じ（uke: true）。同じ所の小つなぎは、この受けに替える（二重にしない） */
+      var uke = [], pax0 = alongX ? "y" : "x", orgP = alongX ? bb.y0 : bb.x0;
+      P1.forEach(function(p){ if (p.dgp || !isLt1225(p)) return; if (![[1, 1], [-1, 1], [1, -1], [-1, -1]].some(function(dd){ return CG.at(p.x + dd[0], p.y + dd[1]) === r.id; })) return;
+        var cc = alongX ? p.y : p.x, t = alongX ? p.x : p.y;
+        if (mine.some(function(q){ return Math.abs(q.c - cc) <= 40 && t >= q.a - 40 && t <= q.b + 40; })) return;
+        if (uke.some(function(u){ return Math.abs(u.c - t) <= 40 && cc >= u.a - 40 && cc <= u.b + 40; })) return;
+        inner2(pax0, t).forEach(function(v){ if (!(cc > v[0] + 1 && cc < v[1] - 1)) return; var lo2 = v[0], hi2 = v[1];
+          mine.forEach(function(q){ if (t < q.a - 1 || t > q.b + 1) return; if (q.c < cc && q.c > lo2) lo2 = q.c; if (q.c > cc && q.c < hi2) hi2 = q.c; });
+          uke.push({ax: pax0, c: t, a: lo2, b: hi2, len: hi2 - lo2, reg: r.id, uke: true}); }); });
       /* CAD-1211：端が斜めの土台に当たる大引は、斜めに切る分（sk）を長さに足す。
          束は、斜めの立ち上がりの芯から 150（立ち上がりの半分 75＋束の台の半分 75）より近い所には立てない（大引に沿った長さでは 150÷sin）。
          それで束の間（土台〜束）が 910 を超えた所は、等分で足す（翔伍の決まり：束は 910 以内） */
@@ -1193,23 +1208,23 @@
           var al = [q.a].concat(ts, [q.b]), ad = []; for (var gi = 0; gi + 1 < al.length; gi++){ var gp = al[gi + 1] - al[gi]; if (gp <= 915) continue; var gn = Math.ceil(gp / 910 - 1e-6); for (var gk = 1; gk < gn; gk++){ var gt = al[gi] + gp * gk / gn; if (!(dz.a && gt - q.a < cA) && !(dz.b && q.b - gt < cB)) ad.push(gt); } }
           ts = ts.concat(ad).sort(function(a, b){ return a - b; }); }
         ts.forEach(function(t){ out.tsuka.push(dax === "x" ? {x: t, y: q.c} : {x: q.c, y: t}); }); });
+      uke.forEach(function(q){ var dz = PD.length ? dEnds(q) : null; if (dz){ q.sk = dz.sk; q.dA = !!dz.a; q.dB = !!dz.b; } out.obiki.push(q);   /* CAD-1225：受けが 910 より長い時（となりに大引が無い所）は、束も 910 ごと */
+        o910(q.a, q.b, orgP).forEach(function(t){ var pt1225 = pax0 === "x" ? {x: t, y: q.c} : {x: q.c, y: t}; if (!out.tsuka.some(function(k2){ return Math.hypot(k2.x - pt1225.x, k2.y - pt1225.y) < 60; })) out.tsuka.push(pt1225); }); });
       oldHere.forEach(function(p){ if (!out.tsuka.some(function(t){ return Math.hypot(t.x - p.x, t.y - p.y) < 60; })) out.tsuka.push({x: p.x, y: p.y, col: true}); });
       if (!goushou){ var nax = alongX ? "y" : "x", np = S.joistP === 455 ? 455 : 303, n0 = alongX ? r.x0 : r.y0, n1 = alongX ? r.x1 : r.y1; for (var nc = n0 + np; nc < n1 - 1; nc += np) inner2(nax, nc).forEach(function(v){ out.neda.push({ax: nax, c: nc, a: v[0], b: v[1], len: v[1] - v[0]}); }); }
       /* 剛床：小つなぎ（大引と直交・910ごと・大引と大引の間） */
       if (goushou){ var pax = alongX ? "y" : "x", ps = alongX ? o910(r.x0, r.x1, bb.x0) : o910(r.y0, r.y1, bb.y0);
         ps.forEach(function(pc){ inner(pax, pc).forEach(function(v){ var cut = [v[0], v[1]]; mine.forEach(function(q){ if (q.c > v[0] + 1 && q.c < v[1] - 1 && pc > q.a - 1 && pc < q.b + 1) cut.push(q.c); }); cut.sort(function(a, b){ return a - b; });
-            for (var i = 0; i + 1 < cut.length; i++) if (cut[i + 1] - cut[i] - 105 > 100) out.ko.push({ax: pax, c: pc, a: cut[i], b: cut[i + 1], len: cut[i + 1] - cut[i]}); }); }); }
+            for (var i = 0; i + 1 < cut.length; i++) if (cut[i + 1] - cut[i] - 105 > 100 && !uke.some(function(u){ return Math.abs(u.c - pc) < 60 && u.a < cut[i + 1] - 1 && u.b > cut[i] + 1; })) out.ko.push({ax: pax, c: pc, a: cut[i], b: cut[i + 1], len: cut[i + 1] - cut[i]}); }); }); }   /* CAD-1225：柱の下の受け（大引）がある所は、小つなぎを入れない */
     });
     if (PD.length) out.ko.concat(out.neda).forEach(function(q){ var dz = dEnds(q); if (dz){ q.sk = dz.sk; q.dA = !!dz.a; q.dB = !!dz.b; } });   /* CAD-1211：小つなぎ・根太も、斜めに切る分 */
     /* CAD-897：重さを受ける柱は、もう立ち上がりの上にしか無い（前は「5kN以上の柱の下に束」を足していた）。受けない間仕切りの柱は壁の重さだけなので、大引（束910ごと）のままでよい */
     /* 点検：耐力壁の下・重さを受ける柱（重さの大小に関係なく）の下に、立ち上がりがあるか */
-    var under = function(x, y){ return onPerim(x, y) || out.rises.some(function(r){ var c = r.ax === "x" ? y : x, t = r.ax === "x" ? x : y; return Math.abs(c - r.c) <= 2 && t >= r.a - 2 && t <= r.b + 2; }); };
     out.twNo = TW.filter(function(w){ var m = w.ax === "x" ? [(w.a + w.b) / 2, w.c] : [w.c, (w.a + w.b) / 2]; return !under(m[0], m[1]); }).length;
     out.colNo = P1.filter(function(p){ return NC(p.x, p.y) > 0.05 && !under(p.x, p.y); }).map(function(p){ return {x: p.x, y: p.y, N: NC(p.x, p.y)}; });
     out.colNo.forEach(function(q){ out.warn.push({lv: 2, t: "重さを受ける柱（約" + (Math.round(q.N * 10) / 10) + "kN）の下に基礎がありません：この柱の下に立ち上がりと土台が要ります", p: [q.x, q.y]}); });
     /* 重さを受けない間仕切りの柱で、大引の上に立つ物。2階建て＝KOZO が「受けない壁」とした壁の柱。平屋＝屋根を受ける通り・外まわり・立ち上がりの上に無い柱（小屋梁は通りと通りの間を飛ぶ） */
-    var twoK = !!(K && K.two);
-    out.lightCols = P1.filter(function(p){ return (twoK ? (K.ok && p.bear === false) : true) && !under(p.x, p.y) && !inZone(p.x, p.y); }).map(function(p){ return p.dgp ? {x: p.x, y: p.y, dgp: true} : {x: p.x, y: p.y}; });
+    out.lightCols = P1.filter(isLt1225).map(function(p){ return p.dgp ? {x: p.x, y: p.y, dgp: true} : {x: p.x, y: p.y}; });
     out.light = (K && K.ok && K.light) || [];
     out.w1 = W1.map(function(w){ return {ax: w.ax, c: w.c, a: w.a, b: w.b, ext: w.ext, ops: w.ops}; }); out.diag = PD.length; out.oldp = OLDP; out.p1 = P1; out.nuno = S.kisoType === "nuno"; out.wood = wood; out.goushou = goushou; out.ok = true;
     return out;
@@ -1227,6 +1242,7 @@
     var parts = []; if (why["耐力壁"]) parts.push("耐力壁の下"); if (why["2階の壁の下"]) parts.push("2階の壁の下"); if (why["梁を受ける柱"]) parts.push("梁を受ける柱の下"); if (why["屋根の梁"]) parts.push("屋根の梁を受ける通り"); if (why["浴室のふち"] || why["土間のふち"]) parts.push("浴室・土間のふち"); if (why["ますを割る"] || why["ますを割る（間仕切りの下）"]) parts.push("1ますを割る線");
     return {riseM: Q.riseM, riseN: Q.rises.length, riseSpec: parts.join("・") + " 計" + Q.riseM.toFixed(1) + "m（人通口 " + Q.jin.length + "か所・1ますは短い辺3.64m・長い辺5.46m・20㎡まで）",
       dodaiInt: Q.rises.map(function(r){ return Math.round(r.b - r.a); }), dodaiPcs987: (window.TSUGI987 ? (function(){ var o = [], nj = 0; Q.dodai.concat(Q.dodaiD || []).forEach(function(d){ nj += (d.js || []).length; TSUGI987.pcs(d.a, d.b, d.js, "dodai", !!S.precut).forEach(function(v){ o.push(v); }); }); o.nj = nj; return o; })() : null), obiki: Q.obiki.map(function(q){ return Math.round(q.len - 105 + 30 + (q.sk || 0)); }), ko: Q.ko.map(function(q){ return Math.round(q.len - 105 + (q.sk || 0)); }), neda: Q.neda.map(function(q){ return Math.round(q.len + 105 + (q.sk || 0)); }),   /* CAD-1211：sk＝端が斜めの土台に当たる材の、斜めに切る分 */
+      obikiUke: Q.obiki.filter(function(q){ return q.uke; }).length,   /* CAD-1225：間仕切りの柱の下の受け（大引と同じ材・obiki の中に入っている） */
       tsuka: Q.tsuka.length, jin: Q.jin.length, anchors: Q.anchors.length + (Q.anchorsD || []).length, slab: Q.slab, wood: Q.wood, goushou: Q.goushou,
       zoneA: Q.cells.reduce(function(m, c){ return m + (c.kind !== "floor" ? c.area : 0); }, 0) / 1e6};   /* CAD-897：床組の無い所（浴室・土間）の広さ㎡＝床合板を張らない */
   }
@@ -1587,7 +1603,8 @@
   }
   function yukaLegend(){
     var Q = kiso(); if (!Q || !Q.ok) return null; var rows = [{sw: "bandG", nm: "土台（基礎の上）", sz: "105×105"}];
-    if (Q.wood){ rows.push({sw: "band", nm: "大引 @910", sz: "105×105・" + Q.obiki.length + "本"});
+    if (Q.wood){ var nU1225 = Q.obiki.filter(function(q){ return q.uke; }).length; rows.push({sw: "band", nm: "大引 @910", sz: "105×105・" + (Q.obiki.length - nU1225) + "本"});
+      if (nU1225) rows.push({sw: "band", nm: "大引（柱の下の受け）", sz: "105×105・" + nU1225 + "本"});   /* CAD-1225 */
       if (Q.goushou){ if (Q.ko.length) rows.push({sw: "line", nm: "小つなぎ @910", sz: "105×105"}); } else rows.push({sw: "line", nm: "根太", sz: "45×" + (jsB840()) + " @" + (S.joistP === 455 ? 455 : 303)});
       rows.push({sw: "cir", nm: "鋼製束", sz: Q.tsuka.length + "本"}); }
     rows.push({sw: "sq", nm: (Q.lightCols && Q.lightCols.length) ? "柱（土台の上）" : "柱", sz: "105×105"});
@@ -1623,7 +1640,7 @@
     (Q.lightCols || []).forEach(function(p){ var c = fr.P([p.x, p.y]), h = Math.max(2.4, 105 * fr.s / 2); g += "<rect class=\"fsPostLight\" x=\"" + H.r2(c[0] - h) + "\" y=\"" + H.r2(c[1] - h) + "\" width=\"" + H.r2(h * 2) + "\" height=\"" + H.r2(h * 2) + "\" fill=\"#fff\" stroke=\"#111\" stroke-width=\"0.8\"/><line class=\"fsPostLight\" x1=\"" + H.r2(c[0] - h) + "\" y1=\"" + H.r2(c[1] + h) + "\" x2=\"" + H.r2(c[0] + h) + "\" y2=\"" + H.r2(c[1] - h) + "\" stroke=\"#111\" stroke-width=\"0.6\"/>"; });   /* CAD-897：☒の上に「斜め1本の四角」を重ねる（重さを受けない柱） */
     var tx = function(x, y, t, dy, fs){ var c = fr.P([x, y]); return "<text class=\"fsNote775\" x=\"" + H.r2(c[0]) + "\" y=\"" + H.r2(c[1] + dy) + "\" text-anchor=\"middle\" dominant-baseline=\"central\" style=\"font-size:" + fs + "px;fill:#111;paint-order:stroke;stroke:#fff;stroke-width:2px\">" + t + "</text>"; };
     Q.cells.forEach(function(c){ if (c.kind !== "floor") g += tx((c.x0 + c.x1) / 2, (c.y0 + c.y1) / 2, c.kind === "ub" ? "浴室" : "土間", -4.5, 7.5) + tx((c.x0 + c.x1) / 2, (c.y0 + c.y1) / 2, "床組なし", 4.5, 6); });
-    return {g: g, legend: "1階床伏図：土台は外まわりと内部の基礎の上。大引は、基礎で囲まれた1ますごとに土台から土台まで（4m以内・継がない向き）910間隔で、浴室と土間には入れていません。" + (Q.goushou ? "小つなぎ・鋼製束" : "根太・鋼製束") + "・柱は見積と同じ本数です。" + ((Q.lightCols && Q.lightCols.length) ? "梁や屋根・2階を受ける柱（☒）は、すべて土台（基礎の上）に立てています。□は重さを受けない間仕切りの柱で、大引の上です（梁はこの柱なしで持つ大きさ）。" : "")};
+    return {g: g, legend: "1階床伏図：土台は外まわりと内部の基礎の上。大引は、基礎で囲まれた1ますごとに土台から土台まで（4m以内・継がない向き）910間隔で、浴室と土間には入れていません。" + (Q.goushou ? "小つなぎ・鋼製束" : "根太・鋼製束") + "・柱は見積と同じ本数です。" + ((Q.lightCols && Q.lightCols.length) ? "梁や屋根・2階を受ける柱（☒）は、すべて土台（基礎の上）に立てています。□は重さを受けない間仕切りの柱で、大引の上です（梁はこの柱なしで持つ大きさ）。" + (Q.obiki.some(function(q){ return q.uke; }) ? "大引と大引の間に立つ柱の下には、受けの大引を入れています。" : "") : "")};
   }
   watch(); install897();
   

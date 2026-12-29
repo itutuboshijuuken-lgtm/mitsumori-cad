@@ -17,7 +17,9 @@ const IE = { kakunin: ieRecord(ieList().find(x => x.key === "kakunin")), "dh-hak
   /* CAD-1217：斜めの外壁の家（基準の家 naname-2f）。斜めの土台・胴差・壁量の網の目を試す */
   naname: ieRecord(ieList().find(x => x.key === "naname-2f")),
   /* CAD-1220：広間のある2階建て（基準の家 hiroma-2f）。下に柱も壁も無い 4,550 の床梁・小屋梁（1本物＝6m材）の網の目を試す */
-  hiroma: ieRecord(ieList().find(x => x.key === "hiroma-2f")) };
+  hiroma: ieRecord(ieList().find(x => x.key === "hiroma-2f")),
+  /* CAD-1225：大引と大引の間に立つ間仕切りの柱（下に受けの大引を1本入れる家）。台本 test/ie/daihon/kuji-20814001.json */
+  "dh-uke": D.kiroku(A5.nokoshita().find(x => x.file === "kuji-20814001.json").d, {}) };
 const SRC = {};
 try {
   for (const key of Object.keys(IE)) {
@@ -67,6 +69,11 @@ const T = [
   ["D7 重い柱の下の立ち上がりを消す", "kakunin", "D7", d => { const Q = d.k.kiso; const on = (p, r) => r.ax === "x" ? near(p.y, r.c, 40) && p.x >= r.a - 40 && p.x <= r.b + 40 : near(p.x, r.c, 40) && p.y >= r.a - 40 && p.y <= r.b + 40; const c = Q.p1.find(p => p.bear && !Q.perim.some(r => on(p, r)) && Q.rises.some(r => on(p, r))); if (!c) throw new Error("内の重い柱なし"); Q.rises = Q.rises.filter(r => !on(c, r)); }],
   ["D7j 重い柱の真下に人通口", "kakunin", "D7j", d => { const Q = d.k.kiso; const j = Q.jin[0]; const p = Q.p1.find(p => p.bear && (j.ax === "x" ? near(p.y, j.c) : near(p.x, j.c))); if (!p) throw new Error("同じ通りの重い柱なし"); j.t = j.ax === "x" ? p.x : p.y; }],
   ["D8 軽い柱の下の大引を消す", "kakunin", "D8", d => { const Q = d.k.kiso; const c = Q.lightCols[0]; Q.obiki = Q.obiki.filter(o => !(o.ax === "y" ? near(o.c, c.x, 40) && c.y >= o.a - 40 && c.y <= o.b + 40 : near(o.c, c.y, 40) && c.x >= o.a - 40 && c.x <= o.b + 40)); }],
+  ["D8 柱の下の受け（大引）を消す", "dh-uke", "D8", d => { const Q = d.k.kiso, n = Q.obiki.length; Q.obiki = Q.obiki.filter(o => !o.uke); if (Q.obiki.length === n) throw new Error("受けなし"); }],
+  ["H2n 柱の下の受けを、立体から消す", "dh-uke", "H2n", d => { const u = d.k.kiso.obiki.find(o => o.uke); if (!u) throw new Error("受けなし"); const F = d.h.fl[0], n = F.mem.length, on = p => (u.ax === "y" ? near(p[0], u.c, 40) && p[1] >= u.a - 40 && p[1] <= u.b + 40 : near(p[1], u.c, 40) && p[0] >= u.a - 40 && p[0] <= u.b + 40); F.mem = F.mem.filter(m => !(m.t === "beam" && m.p === "obiki" && on(m.a) && on(m.b))); if (F.mem.length === n) throw new Error("立体に受けなし"); }],
+  ["D8u 柱の下の受けの端を、大引から 300 離す", "dh-uke", "D8u", d => { const u = d.k.kiso.obiki.find(o => o.uke); if (!u) throw new Error("受けなし"); u.a += 300; u.len -= 300; }],
+  ["D8v 受けの上の柱を消す", "dh-uke", "D8v", d => { const Q = d.k.kiso, u = Q.obiki.find(o => o.uke); if (!u) throw new Error("受けなし"); const on = c => (u.ax === "y" ? near(c.x, u.c, 40) && c.y > u.a + 60 && c.y < u.b - 60 : near(c.y, u.c, 40) && c.x > u.a + 60 && c.x < u.b - 60); const n = Q.p1.length; Q.p1 = Q.p1.filter(c => !on(c)); Q.lightCols = Q.lightCols.filter(c => !on(c)); if (Q.p1.length === n) throw new Error("上の柱なし"); }],
+  ["D8w 受けと同じ所に小つなぎを重ねる", "dh-uke", "D8w", d => { const Q = d.k.kiso, u = Q.obiki.find(o => o.uke); if (!u) throw new Error("受けなし"); Q.ko.push({ ax: u.ax, c: u.c, a: u.a, b: u.b, len: u.len }); }],
   ["D9 2階の柱を何も無い所へ", "kakunin", "D9", d => { const B = d.k.build; const c = B.p2.find(c => c.N > 0.5 && c.x > 500 && c.y > 500); c.x += 300; c.y += 300; }],
   ["D10 2階の壁の下の梁を消す", "kakunin", "D10", d => { const B = d.k.build; const w = B.w2.find(w => !w.ext && w.b - w.a > 1500); if (!w) throw new Error("内の壁なし"); B.lines = B.lines.filter(l => !(l.ax === w.ax && near(l.c, w.c))); }],
   ["D11L 大引を 4.5m に", "kakunin", "D11L", d => { const o = d.k.kiso.obiki[0]; o.b = o.a + 4550; o.len = 4550; }],

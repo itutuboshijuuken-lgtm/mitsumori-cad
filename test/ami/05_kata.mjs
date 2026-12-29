@@ -104,7 +104,7 @@ async function chiisaku(br, base, map, item, muki, K) {
 }
 export function nokoshita() {
   const dir = path.join(TEST, "ie", "daihon"); if (!fs.existsSync(dir)) return [];
-  return fs.readdirSync(dir).filter(f => f.endsWith(".json")).map(f => { try { const j = JSON.parse(fs.readFileSync(path.join(dir, f), "utf8")); return { file: f, name: j.name, d: j.d, muki: MUKI.filter(m => (j.muki || []).includes(m.n)) }; } catch (e) { return null; } }).filter(Boolean);
+  return fs.readdirSync(dir).filter(f => f.endsWith(".json")).map(f => { try { const j = JSON.parse(fs.readFileSync(path.join(dir, f), "utf8")); return { file: f, name: j.name, d: j.d, muki: MUKI.filter(m => (j.muki || []).includes(m.n)), daiku: !!j.daiku }; } catch (e) { return null; } }).filter(Boolean);
 }
 /* CAD-1224：GitHub の回（毎晩・公開の後）で見つけた「だめな台本」は、その回の作業場に書かれるだけで、置き場（main）には残らなかった
    ＝「次からずっと見張る」になっておらず、次の晩には くじの種が変わって、知らせが消えていた（12/27 のくじの家 #20813028。12/28 の結果には出ていない）。

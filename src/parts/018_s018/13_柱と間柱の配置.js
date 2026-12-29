@@ -1543,7 +1543,7 @@ if (cut198 > 0){ const fo198 = Math.min(clOld, cut198); clOld -= fo198; clNew = 
   grp("木材");
   { const dp987 = KF775 && KF775.dodaiPcs987 && KF775.dodaiPcs987.length ? KF775.dodaiPcs987 : null;   /* CAD-987：土台の長さは基礎伏図・立体と同じ継ぎ目（柱の真下を避ける）から */
     lum("dodai", "土台", 105, 105, dp987 || jtA(KF775 ? lensD.concat(KF775.dodaiInt) : lensD, 150), ((KF775 && KF775.dodaiInt.length) ? "105角・外まわりと内部の基礎の上" : "105角") + (dp987 && dp987.nj ? `・継手${dp987.nj}か所（柱の真下を避け、柱の芯から350）` : ""), true); }
-  if (wood) lum("obiki", "大引", 105, 105, KF775 ? KF775.obiki : JR2.raw.map(L => L - DODAI390 + 30), KF775 ? "105角・910間隔・土台から土台まで（継がない）" : "105角・910間隔", true);   /* CAD-390：土台の内面間＋大入れ両端30。従来の芯々＋100では土台の内側に入らなかった */
+  if (wood) lum("obiki", "大引", 105, 105, KF775 ? KF775.obiki : JR2.raw.map(L => L - DODAI390 + 30), KF775 ? "105角・910間隔・土台から土台まで（継がない）" + (KF775.obikiUke ? `・間仕切りの柱の下の受け${KF775.obikiUke}本（大引と大引の間）` : "") : "105角・910間隔", true);   /* CAD-390：土台の内面間＋大入れ両端30。従来の芯々＋100では土台の内側に入らなかった */
   if (wood && FKO264 === "goushou" && koNeeds264.length) lum("obiki", "小つなぎ", KOA985, KOB985, koNeeds264, KOT985 + "・大引と大引の間・910ピッチ", false);
   if (wood && FKO264 === "neda" && nedaNeeds264.length) lum("taruki", "床根太", 45, jsB840(), nedaNeeds264, `45×${jsB840()}・@${S.joistP === 455 ? 455 : 303}・土台の外面まで`, false);
   if (two){
