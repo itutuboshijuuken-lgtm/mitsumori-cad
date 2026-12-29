@@ -51,9 +51,15 @@ function zumenKasanari() {
     const P = [pt(M, bb.x + bb.width * .02, bb.y + bb.height * .15), pt(M, bb.x + bb.width * .98, bb.y + bb.height * .15), pt(M, bb.x + bb.width * .98, bb.y + bb.height * .85), pt(M, bb.x + bb.width * .02, bb.y + bb.height * .85)];
     const halo = /255, 255, 255/.test(cs.stroke || "") && (parseFloat(cs.strokeWidth) || 0) > 0;
     T.push({ s, P, halo, c: { x: (P[0].x + P[2].x) / 2, y: (P[0].y + P[2].y) / 2 }, minx: Math.min(...P.map(p => p.x)), maxx: Math.max(...P.map(p => p.x)), miny: Math.min(...P.map(p => p.y)), maxy: Math.max(...P.map(p => p.y)) }); });
+  /* CAD-1230（G3b）：平面図の svg の中の字どうし。上の数え方は「まわりを白く抜いた字」を外している（わざと線の上に書く字）ので、
+     「アクセント」「CL」「天井点検口」などの小さい字が重なっていても見えなかった（翔伍が見つけた 12/29）。ここは白抜きの字も全部数える。いつも 0 */
+  const sv = root.querySelector('svg[aria-label="平面図"]'), H = []; let k = 0; const krei = [];
+  if (sv) sv.querySelectorAll("text").forEach(el => { const s = (el.textContent || "").trim(); if (!s) return; for (let p = el; p && p !== sv; p = p.parentNode) { const c = getComputedStyle(p); if (c.display === "none" || c.visibility === "hidden" || +c.opacity < 0.05) return; }
+    const b = el.getBBox(), M = el.getScreenCTM(); if (!M) return; const Q = [[b.x, b.y + b.height * .17], [b.x + b.width, b.y + b.height * .17], [b.x + b.width, b.y + b.height * .83], [b.x, b.y + b.height * .83]].map(([x, y]) => pt(M, x, y)); H.push({ s, P: Q }); });
+  for (let i = 0; i < H.length; i++) for (let j = i + 1; j < H.length; j++) if (kas(H[i].P, H[j].P)) { k++; if (krei.length < 4) krei.push(H[i].s.slice(0, 12) + "｜" + H[j].s.slice(0, 12)); }
   T.sort((a, b) => a.minx - b.minx); let n = 0; const rei = [];
   for (let i = 0; i < T.length; i++) { const a = T[i]; if (a.halo) continue; for (let j = i + 1; j < T.length && T[j].minx < a.maxx; j++) { const b = T[j]; if (b.halo || b.miny >= a.maxy || a.miny >= b.maxy) continue; if (a.s === b.s && Math.hypot(a.c.x - b.c.x, a.c.y - b.c.y) < 2) continue; if (kas(a.P, b.P)) { n++; if (rei.length < 3) rei.push(a.s.slice(0, 12) + "｜" + b.s.slice(0, 12)); } } }
-  return { n, rei, ji: T.length };
+  return { n, rei, ji: T.length, k, krei };
 }
 const kansatsuS = kansatsu.toString(), zumenS = zumenKasanari.toString();
 const look = p => p.evaluate(fn => (0, eval)("(" + fn + ")")(), kansatsuS);
@@ -115,6 +121,7 @@ export async function robot(h, it, K, opt = {}) {
 }
 export function kijunKaku(it, z) { KJ.kaku(it.key, "gamen", ["zumen｜" + z.n + "｜" + z.ji], it.name + "：最初の画面の図面の字の重なり（借金：増やさない）"); }
 export function zumenMikata(it, z, K, opt = {}) {
+  if (z.k > 0) K.add(AMI, "shiraseru", "G3b|" + it.key, `図面の小さい字（白抜きの字も）が重なっている（${z.k}か所。例：${z.krei.join("／")}）`, it.name);
   if (opt.ci && opt.prev != null && !String(opt.prev).endsWith("｜" + ZUMEN_SHIRUSHI)) return;   /* 前の晩の数が、そろえる前の数え方（ぶれる）なら比べない */
   const old = opt.ci ? (opt.prev != null ? ["zumen｜" + opt.prev] : null) : KJ.yomu(it.key, "gamen"); if (!old) return;
   const p = (old.find(s => s.startsWith("zumen｜")) || "zumen｜0").split("｜");

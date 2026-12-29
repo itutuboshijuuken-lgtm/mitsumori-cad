@@ -220,6 +220,8 @@
     var top = side(xs, true), left = side(ys, false);
 
     /* 部屋名と面積：部屋のいちばん広い所に置く。建具の記号（開く軌跡など）にかかる所は避ける */
+    var naka = null, naka1230 = function(){ if (!naka){ try { naka = window.ZSYM && ZSYM.naka ? ZSYM.naka(rd, f) : []; } catch(eN){ naka = []; } } return naka; };
+    L.avoidOp = avoid.slice();   /* CAD-1230：戸の開く所など（記号の字は、できれば避ける） */
     try { if (window.ZSYM && window.ZSYM.boxes) window.ZSYM.boxes(rd, f).forEach(function(b){ avoid.push(b); }); } catch(eZ){ warn("記号の範囲", eZ); }   /* CAD-669：部屋名は設備・照明・コンセントの記号も避ける */
     arr(rd.rooms).forEach(function(r){
       if (!Array.isArray(r.poly) || r.poly.length < 3) return;
@@ -239,6 +241,21 @@
       }
       if (!best) return;
       if (best.hit && /階段|吹抜|吹き抜け/.test(name)) return;   /* CAD-748：階段の絵で埋まった階段の部屋は、部屋名を出さない（絵の「上り／下り」で分かる。重ねると字が読めない） */
+      /* CAD-1230：いちばん広い所でも記号・壁に掛かる時は、細かく探し直す（2段の四角が、記号にも壁にも掛からない所。無ければ字を 0.85・0.7 に小さく）。見つからなければ今まで通り */
+      if (name){
+        var bN = [best.x - Math.min(nameW, Math.max(2 * Math.min(best.hw, 4000) - 240, 260)) / 2, best.y - nh, best.x + Math.min(nameW, Math.max(2 * Math.min(best.hw, 4000) - 240, 260)) / 2, best.y + nh];
+        var onW = function(b){ return rings.some(function(Q){ return Q.some(function(p, k){ var q = Q[(k + 1) % Q.length], m = 105, vx = q[0] - p[0], vy = q[1] - p[1], t0 = 0, t1 = 1, ok = [[-vx, p[0] - (b[0] - m)], [vx, b[2] + m - p[0]], [-vy, p[1] - (b[1] - m)], [vy, b[3] + m - p[1]]].every(function(e){ if (Math.abs(e[0]) < 1e-9) return e[1] > 0; var r = e[1] / e[0]; if (e[0] < 0) t0 = Math.max(t0, r); else t1 = Math.min(t1, r); return t0 < t1; }); return ok; }); }); };
+        if (best.hit || onW(bN)){
+          var AV = L.avoidOp.concat(naka1230()), fd = null, vs = [[1, at + jo], [1, at], [.85, at], [.7, at]]; if (/帖|畳/.test(name)) vs.shift();
+          vs.some(function(v){ var w2 = Math.max(tw(name, ts.room * v[0], true), tw(v[1], ts.area * v[0])) / 2, h2 = (ts.room + ts.area) * .62 * v[0];
+            for (var i3 = 1; i3 < 36; i3++) for (var j3 = 1; j3 < 36; j3++){ var x3 = x0 + (x1 - x0) * i3 / 36, y3 = y0 + (y1 - y0) * j3 / 36; if (!inPoly(x3, y3, P2) || holes.some(function(Q){ return inPoly(x3, y3, Q); })) continue;
+              var b3 = [x3 - w2, y3 - h2, x3 + w2, y3 + h2]; if (AV.some(function(q){ return hit(q, b3, 1); }) || onW(b3)) continue;
+              var d3 = 1e9; rings.forEach(function(Q){ for (var k4 = 0; k4 < Q.length; k4++) d3 = Math.min(d3, segD(x3, y3, Q[k4], Q[(k4 + 1) % Q.length])); }); if (!fd || d3 > fd.d) fd = { x: x3, y: y3, d: d3, k: v[0], t: v[1] }; }
+            return !!fd; });
+          if (fd){ var a1 = ts.room * fd.k, a2 = ts.area * fd.k; label("room", name, fd.x, fd.y - a2 * .62, a1, 0, { room: r.id }); label("area", fd.t, fd.x, fd.y + a1 * .62, a2, 0, { room: r.id });
+            L.rooms.push({ id: r.id, name: name, poly: P2, holes: holes, area: Math.round(m2 * 100) / 100, at: [fd.x, fd.y] }); return; }
+        }
+      }
       var avail = Math.max(2 * Math.min(best.hw, 4000) - 240, 260);
       var s1 = name ? ts.room * clamp(avail / tw(name, ts.room, true), .5, 1) : 0, t2 = /帖|畳/.test(name) ? at : at + jo;
       if (tw(t2, ts.area) > avail) t2 = at;
