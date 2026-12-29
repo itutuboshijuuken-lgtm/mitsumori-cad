@@ -18,8 +18,11 @@ const IE = { kakunin: ieRecord(ieList().find(x => x.key === "kakunin")), "dh-hak
   naname: ieRecord(ieList().find(x => x.key === "naname-2f")),
   /* CAD-1220：広間のある2階建て（基準の家 hiroma-2f）。下に柱も壁も無い 4,550 の床梁・小屋梁（1本物＝6m材）の網の目を試す */
   hiroma: ieRecord(ieList().find(x => x.key === "hiroma-2f")),
-  /* CAD-1225：大引と大引の間に立つ間仕切りの柱（下に受けの大引を1本入れる家）。台本 test/ie/daihon/kuji-20814001.json */
-  "dh-uke": D.kiroku(A5.nokoshita().find(x => x.file === "kuji-20814001.json").d, {}) };
+  /* CAD-1225：大引と大引の間に立つ間仕切りの柱（下に受けの大引を1本入れる家）。
+     CAD-1231 から、ドアのある間仕切りの柱は 910 の通り＝大引の上に立つので、受けが出るのは「通りから外れた壁の端・取り合いの柱」だけ。台本 test/ie/daihon/hashira-uke.json（長さ 1,365 の袖壁の端の柱） */
+  "dh-uke": D.kiroku(A5.nokoshita().find(x => x.file === "hashira-uke.json").d, {}),
+  /* CAD-1231：ドアのある間仕切り（ドア 100〜878）。柱は 0・910・1,820・2,730・3,640。台本 test/ie/daihon/kuji-20814001.json */
+  "dh-doa": D.kiroku(A5.nokoshita().find(x => x.file === "kuji-20814001.json").d, {}) };
 const SRC = {};
 try {
   for (const key of Object.keys(IE)) {
@@ -74,6 +77,10 @@ const T = [
   ["D8u 柱の下の受けの端を、大引から 300 離す", "dh-uke", "D8u", d => { const u = d.k.kiso.obiki.find(o => o.uke); if (!u) throw new Error("受けなし"); u.a += 300; u.len -= 300; }],
   ["D8v 受けの上の柱を消す", "dh-uke", "D8v", d => { const Q = d.k.kiso, u = Q.obiki.find(o => o.uke); if (!u) throw new Error("受けなし"); const on = c => (u.ax === "y" ? near(c.x, u.c, 40) && c.y > u.a + 60 && c.y < u.b - 60 : near(c.y, u.c, 40) && c.x > u.a + 60 && c.x < u.b - 60); const n = Q.p1.length; Q.p1 = Q.p1.filter(c => !on(c)); Q.lightCols = Q.lightCols.filter(c => !on(c)); if (Q.p1.length === n) throw new Error("上の柱なし"); }],
   ["D8w 受けと同じ所に小つなぎを重ねる", "dh-uke", "D8w", d => { const Q = d.k.kiso, u = Q.obiki.find(o => o.uke); if (!u) throw new Error("受けなし"); Q.ko.push({ ax: u.ax, c: u.c, a: u.a, b: u.b, len: u.len }); }],
+  ["D21 ドアの先の柱を、910 の通りから 455 ずらす（前のアプリの立て方）", "dh-doa", "D21", d => { const r = d.k.fl[0].runs.find(r => r.kind === "p" && (r.ops || []).length); if (!r) throw new Error("ドアのある間仕切りなし"); const i = r.postT.findIndex(t => near(t, 910)); if (i < 0) throw new Error("910 の柱なし"); r.postT[i] = 1365; }],
+  ["D21 ドアの手前の柱を、455 手前へずらす", "dh-doa", "D21", d => { const r = d.k.fl[0].runs.find(r => r.kind === "p" && (r.ops || []).length); if (!r) throw new Error("ドアのある間仕切りなし"); const i = r.postT.findIndex(t => near(t, 2730)); if (i < 0) throw new Error("2,730 の柱なし"); r.postT[i] = 2275; }],
+  ["D22 見積の間仕切りの柱を、6本 少なくする（2階を1階にまとめた図で数えた時の本数）", "kakunin", "D22", d => { const r = d.a.M1.rows.find(r => /^新設間仕切り 柱/.test(r.name)); if (!r) throw new Error("新設間仕切り 柱 の行なし"); r.qty = (parseInt(r.qty, 10) - 6) + "本"; }],
+  ["D22s 見積の間仕切りの間柱を、6本 少なくする", "kakunin", "D22s", d => { const r = d.a.M1.rows.find(r => /^新設間仕切り 間柱/.test(r.name)); if (!r) throw new Error("新設間仕切り 間柱 の行なし"); r.qty = (parseInt(r.qty, 10) - 6) + "本"; }],
   ["D9 2階の柱を何も無い所へ", "kakunin", "D9", d => { const B = d.k.build; const c = B.p2.find(c => c.N > 0.5 && c.x > 500 && c.y > 500); c.x += 300; c.y += 300; }],
   ["D10 2階の壁の下の梁を消す", "kakunin", "D10", d => { const B = d.k.build; const w = B.w2.find(w => !w.ext && w.b - w.a > 1500); if (!w) throw new Error("内の壁なし"); B.lines = B.lines.filter(l => !(l.ax === w.ax && near(l.c, w.c))); }],
   ["D11L 大引を 4.5m に", "kakunin", "D11L", d => { const o = d.k.kiso.obiki[0]; o.b = o.a + 4550; o.len = 4550; }],

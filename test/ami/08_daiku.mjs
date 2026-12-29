@@ -83,7 +83,7 @@ export function mikata(d, a, it, K, opt) {
   const add = (ami, kyu, id, t, grp) => out.push({ ami, kyu, id, t, grp });
   try { doors(k, add); } catch (e) { add(AMI, "kiroku", "Dx|doors", "ドアの向きの網が動かない：" + String(e.message).slice(0, 80)); }
   if (k.zo) {
-    for (const [nm, fn] of [["takasa", takasa], ["koya", koya], ["hashira", hashira], ["yuka", yuka], ["yukaNaname", yukaNaname], ["kiso", kiso], ["nagasa", nagasa], ["kizami", kizami], ["mitsu", mitsu], ["kamiZu", kamiZu], ["taiheki", taiheki]]) {
+    for (const [nm, fn] of [["takasa", takasa], ["koya", koya], ["hashira", hashira], ["doaHashira", doaHashira], ["yuka", yuka], ["yukaNaname", yukaNaname], ["kiso", kiso], ["nagasa", nagasa], ["kizami", kizami], ["mitsu", mitsu], ["kamiZu", kamiZu], ["taiheki", taiheki]]) {
       try { fn(k, add, a); } catch (e) { add(AMI, "kiroku", "Dx|" + nm, `網の目（${nm}）が動かない：` + String(e.message).slice(0, 100)); }
     }
     if (d.hn && !d.hn.err) { try { tsunagari(k, d.hn, add); } catch (e) { add(AMI2, "kiroku", "Hx", "骨組みのつながりの網が動かない：" + String(e.message).slice(0, 100)); } }
@@ -293,6 +293,31 @@ function hashira(k, add) {
 }
 
 /* ===== 1階の床組（翔伍：大引@910・束@910・大引は4m以内） ===== */
+/* D21 ドアのせいで、間仕切りの柱が 910 の通りから外れていない（CAD-1231。翔伍 12/29「ドアの横は間柱でやるって言ってる」「ドアは別に気にしないよ」）。
+   柱は、ドアが無い時と同じに 910 の通りへ立てる（ドアの中に来る通りだけ抜ける）。ドアの脇は間柱（柱が 105 以内にあれば柱が兼ねる）。
+   見方：間仕切り（たて・よこの壁。腰壁・垂れ壁・開放は見ない）の途中の柱で、通りから外れている物のうち、
+   「すぐ横の通り（455 以内）が空いている」＝そこは開口の中でもなく、ほかの柱から 455 以上離れている、なら おかしい（そこへ立てられたのに、ずらして立てている）。
+   壁の端・ほかの壁との取り合い・窓の脇（窓から 455 以内）・上の階の柱の真下（KOZO が足す柱）は見ない。アプリの埋め方（framePos）はなぞらない。
+   見るのは、新築・増築（間仕切りの柱を 910 ごとに立てる家＝mode "zo"）の新しい間仕切り（nw）だけ：
+   リフォームの新しい間仕切りは柱が 1,820 ごと（空いた 910 の通りが普通にある）、前からある壁はドアの脇が柱（455 の割り付け）＝どちらも決まりが違う */
+function doaHashira(k, add) {
+  if (k.mode && k.mode !== "zo") return;
+  (k.fl || []).forEach((F, fi) => { if (!F || !(F.soto || []).length) return; const P = (k.set && k.set.modul === "1000") ? 1000 : 910, H = P / 2;
+    const ox = Math.min(...F.soto.map(p => p[0])), oy = Math.min(...F.soto.map(p => p[1])), up = ((k.fl[fi + 1] || {}).posts || []), kai = (k.fl || []).length > 1 ? (F.f || fi + 1) + "階の" : "";
+    (F.runs || []).forEach(r => { if (r.kind !== "p" || r.nw === 0 || r.op || /^(koshi|tare|open)$/.test(r.wf || "")) return;   /* ふかし壁（fuka）は、アプリが 910 ごとに柱を立てるので見る */ const hx = Math.abs(r.a[1] - r.b[1]) < 1, hy = Math.abs(r.a[0] - r.b[0]) < 1; if (!hx && !hy) return;
+      const s0 = hx ? r.a[0] : r.a[1], sg = Math.sign(hx ? r.b[0] - r.a[0] : r.b[1] - r.a[1]) || 1, o0 = hx ? ox : oy, abs = t => s0 + sg * t, pt = t => (hx ? [abs(t), r.a[1]] : [r.a[0], abs(t)]);
+      const offG = t => { const m = (((abs(t) - o0) % P) + P) % P; return Math.min(m, P - m); };
+      const junc = []; (F.runs || []).forEach(q => { if (q === r) return; [q.a, q.b].forEach(e => { if (segD(e, r.a, r.b) <= 2) junc.push(sg * ((hx ? e[0] : e[1]) - s0)); });
+        const qv = Math.abs(q.a[0] - q.b[0]) < 1, qh = Math.abs(q.a[1] - q.b[1]) < 1; if (!((hx && qv) || (hy && qh))) return;
+        const c = hx ? q.a[0] : q.a[1], lo = Math.min(hx ? q.a[1] : q.a[0], hx ? q.b[1] : q.b[0]), hi = Math.max(hx ? q.a[1] : q.a[0], hx ? q.b[1] : q.b[0]), rc = hx ? r.a[1] : r.a[0]; if (rc >= lo - 2 && rc <= hi + 2) junc.push(sg * (c - s0)); });
+      const win = (r.ops || []).filter((o, i) => /窓|掃|FIX/.test((r.cats || [])[i] || "")), inOp = t => (r.ops || []).some(o => t > o[0] + 1 && t < o[1] - 1), T = r.postT || [];
+      T.forEach(t => { if (t < 2 || t > r.L - 2 || offG(t) <= 2) return; if (junc.some(j => Math.abs(j - t) <= 2)) return; if (win.some(o => t > o[0] - H - 5 && t < o[1] + H + 5)) return;
+        const p = pt(t); if (up.some(u => Math.hypot(u.x - p[0], u.y - p[1]) <= 3)) return;
+        const base = abs(t) - o0, gs = [Math.floor(base / P) * P, Math.ceil(base / P) * P].map(g => sg * (g + o0 - s0)).filter(g => g > 2 && g < r.L - 2 && Math.abs(g - t) <= H + 1);
+        const aki = gs.find(g => !inOp(g) && !T.some(u => u !== t && Math.abs(u - g) < H - 1));
+        if (aki !== undefined) add(AMI, "shiraseru", "D21", `${kai}間仕切りの柱が 910 の通りから外れている（すぐ横の通りが空いているのに、ずらして立てている）：${where(p)}`, "D21"); }); }); });
+}
+
 function yuka(k, add) {
   const Q = k.kiso; if (!Q || !Q.ok) return;
   const tsuka = (Q.tsuka || []).map(t => [t.x, t.y]);
@@ -475,6 +500,15 @@ function mitsu(k, add, a) {
   rows(/振れ止め|桁行筋交い/).forEach(r => { if (!/15×90/.test(r.spec)) add(AMI, "shiraseru", "D19n", `${r.name}：15×90 の貫になっていない（${r.spec.slice(0, 30)}）`, "D19n"); });
   /* 土台・大引は 105角が基本（翔伍 12/16） */
   rows(/^(土台|大引)[ 　]/).forEach(r => { if (!/105角|105×105/.test(r.spec)) add(AMI, "kiroku", "D19d", `${r.name}：105角でない（${r.spec.slice(0, 30)}）`, "D19d"); });
+  /* D22・D22s 新築・増築の見積の「新設間仕切り 柱・間柱」の本数＝図面の間仕切りの柱・間柱（階ごと）の合計（CAD-1231）。
+     2階建ては、2階を1階にまとめた図（2階の間仕切りをドアなしで重ねた図）で数えていて、少なく出ていた（確認の家：柱 33本・本当は 39本／間柱 42本・本当は 48本）。
+     腰壁・垂れ壁のある家は見ない（短い材は1本の定尺から2つ取るので、買う本数が立てる本数より少ない）。リフォームは、前からある壁の柱が混ざるので見ない */
+  if (k.mode === "zo" && !(k.fl || []).some(F => ((F && F.runs) || []).some(r => r.kind === "p" && /^(koshi|tare)$/.test(r.wf || "")))) {
+    /* 見積の本数＝買う本数（qty）＋ほかの材の余りでまかなう分（仕様の字の「余り材を◯か所に使用」）。壁の高さいっぱいの柱・間柱（2,500）は、定尺1本から1つ */
+    const num = re => rows(re).reduce((n, r) => n + (parseInt(String(r.qty).replace(/,/g, ""), 10) || 0) + (+((String(r.spec || "").match(/余り材を(\d+)か所に使用/) || [])[1] || 0)), 0), cnt = key => (k.fl || []).reduce((n, F) => n + ((F && F[key]) || []).filter(p => p.k === "p").length, 0);
+    const nP = cnt("posts"), nS = cnt("studs"), mP = num(/^新設間仕切り 柱/), mS = num(/^新設間仕切り 間柱/);
+    if ((nP || mP) && nP !== mP) add(AMI, "shiraseru", "D22", `見積の「新設間仕切り 柱」${mP}本が、図面の間仕切りの柱（階ごとの合計）${nP}本と合わない`, "D22");
+    if ((nS || mS) && nS !== mS) add(AMI, "shiraseru", "D22s", `見積の「新設間仕切り 間柱」${mS}本が、図面の間仕切りの間柱（階ごとの合計）${nS}本と合わない`, "D22s"); }
   /* 通し柱の長さ＝1階の柱＋胴差＋2階の柱 */
   if (k.takasa && k.takasa.toshi) rows(/^通し柱/).forEach(r => { const m = r.spec.match(/長さ([\d,]+)/); if (m && Math.abs(+m[1].replace(/,/g, "") - k.takasa.toshi) > 1.5) add(AMI, "shiraseru", "D19c", `通し柱の長さが高さの決まりと合わない：見積 ${m[1]}・決まり ${f0(k.takasa.toshi)}`, "D19c"); });
   /* 小屋束の本数：立体・小屋伏図（KOYA985）の束のうち、長さのある物と同じか（片流れ・切妻は見積が別の数え方なので見張る） */

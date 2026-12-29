@@ -8823,7 +8823,15 @@ function framePos(){
            ドア・玄関・勝手口・開口の枠の脇は従来通り */
         if (!win487 && gT !== null && Math.abs(gT - f) > 50) (r.jambs454 = r.jambs454 || []).push(f); }); });
       [...ts].forEach(t => { if (t > 0 && t < r.L && inOp(r, t)) ts.delete(t); });
-      const arr = [...new Set([...ts, ...r.jambs])].sort((a, b) => a - b);   // CAD-199: 埋め処理は jamb の位置も区切りにする（長い間仕切りで開口の遠端に柱が戻らないように）
+      /* CAD-1231（翔伍 12/29「ドアの横は間柱でやるって言ってる」「ドアは別に気にしないよ」）：ドアがあっても、柱は 910 の通りのまま。
+         前（CAD-199）は、ドアの脇の間柱（jamb）も「柱と柱の間」の区切りにしていた。そのせいで、ドアの間柱のすぐ先の 910 の通りは
+         「柱から 455 より近い」と見られて、柱を 455 先（か手前）へずらして立て直していた（ドアが無ければ 910・1,820・2,730 なのに、ドアを付けると 1,365・1,820・2,730）。
+         ずれた柱は、大引と大引の間に落ちる・ボードの継ぎ目（910）から外れる。
+         直し：柱は、ドアが無い時と同じに 910 の通りへ立てる（区切りは柱だけ）。ドアの中に来る通りには立てない（ドアの先へ立て直さない＝脇は間柱）。
+         立てた柱から 105 以内のドアの脇の間柱は、柱が兼ねる（壁の端・取り合いの柱と同じ決まり。下の jambs の片づけ）。斜めの壁は今まで通り */
+      const jmbOp1231 = r.ops.filter((o, oi) => { const dc = r.opsD[oi] ? r.opsD[oi].cat : ""; return r.kind === "p" && r.isNew && (dc === "室内ドア" || dc === "開口" || dc === "クローゼット"); });
+      const inJ1231 = t => jmbOp1231.some(o => t > o[0] + 1 && t < o[1] - 1);
+      const arr = (dg1211(r) ? [...new Set([...ts, ...r.jambs])] : [...ts]).sort((a, b) => a - b);   // CAD-199: 斜めの壁だけ、今まで通り jamb の位置も区切り
       for (let i = 0; i + 1 < arr.length; i++){
         if (r.kind === "p" && r.q && typeof partForm292 === "function" && /^(koshi|tare)$/.test(partForm292(r.q))) break;   /* CAD-1017（翔伍 12/08「柱が3本続いてるし」）：腰壁・垂れ壁は重さを受けないので、910ごとの柱で埋めない（両端・取り合いの柱と455の間柱だけ） */
         let a = arr[i]; const b = arr[i + 1]; let guard = 0;
@@ -8833,6 +8841,7 @@ function framePos(){
           const ph4 = ph454(r, M4); let cand = ph4 + Math.floor((a + cp - ph4) / M4 + 1e-9) * M4;   /* CAD-1010：通り芯の910の上 */
           if (cand <= a + 0.5) cand = a + cp;
           if (cand >= b - 0.5) break;
+          if (inJ1231(cand)){ a = cand; continue; }   /* CAD-1231：ドア（脇が間柱の開口）の中に来る通り＝柱は立てない。通りの数え方だけ先へ進める */
           { const ok985 = c => c - a >= M2 - 0.5 && b - c >= M2 - 0.5 && c - a <= cp + 0.5 && !inOp(r, c); if (!ok985(cand)){ const alt = [cand - M2, cand + M2, cand - M1, cand + M1].find(ok985); if (alt !== undefined) cand = alt; else if (b - a <= cp + M1 + 0.5) break; else if (cand - a < M2 - 0.5) cand += M4; else if (b - cand < M2 - 0.5) break; } }   /* CAD-1010：910を少し超えるだけの間（窓の柱が半端に立った所）は、通り芯の柱を窓の柱の10mm横に立てない   /* CAD-985：窓の柱が半端（227.5）に立った時も、455より狭い柱の間を作らない（筋交いが入らない） */
           if (inOp(r, cand)){
             const op = r.ops.find(o => cand > o[0] + 1 && cand < o[1] - 1);
@@ -8843,6 +8852,7 @@ function framePos(){
           ts.add(cand); a = cand;
         }
       }
+      if (r.jambs.length && !dg1211(r)) r.jambs = r.jambs.filter(j => ![...ts].some(t => Math.abs(t - j) <= 105));   /* CAD-1231：立てた柱から 105 以内のドアの脇は、柱が兼ねる（間柱を重ねない） */
       r.postT = ts;
       /* CAD-987（翔伍 12/07）：ボードの継ぎ目は窓の近くから910で数える＝窓の先の柱を、間柱の割り付けの起点にする */
       r.anc987 = []; r.ops.forEach((o, oi) => { const dc = r.opsD[oi] ? r.opsD[oi].cat : ""; if (!(/窓|掃|FIX/.test(dc) && !/玄関|勝手口|ドア/.test(dc))) return; let f = null; ts.forEach(t => { if (t >= o[1] - 1 && t < r.L - 1 && (f === null || t < f)) f = t; }); if (f !== null && f > 1) r.anc987.push(f); });
@@ -9094,7 +9104,7 @@ function framePos(){
       if (c.f){ Z.studN++; if (S0.thick) Z.thick++; else Z.thin++; }
       else if (c.p){ Z.partStudN++; if (S0.thick){ Z.partThick++; Z.partThickLens.push(c.hq + 100); } else { Z.partThin++; Z.partThinLens.push(c.hq + 100); } }
     });
-    Z.runs = runs.map(r => ({ax: r.ax, ay: r.ay, bx: r.bx, by: r.by, L: r.L, ux: r.ux, uy: r.uy, kind: r.kind, ops: r.ops, opsD: r.opsD, postT: [...(r.postT || [])], op: (r.kind === "p" && r.q && typeof partForm292 === "function" && partForm292(r.q) === "open") ? 1 : 0, wf: (r.kind === "p" && r.q && typeof partForm292 === "function") ? partForm292(r.q) : "full", hq: (r.kind === "p" && r.q && typeof partHq292 === "function") ? partHq292(r.q, +S.ch || 2400) : 0}));   /* CAD-999：壁の形（full・koshi・tare・open・fuka）と高さ（骨組みの重さの流れで使う） */  /* CAD-344：開口区間と開放形の印も控える（内部の柱の交点判定に使う） */
+    Z.runs = runs.map(r => ({ax: r.ax, ay: r.ay, bx: r.bx, by: r.by, L: r.L, ux: r.ux, uy: r.uy, kind: r.kind, isNew: r.isNew ? 1 : 0, ops: r.ops, opsD: r.opsD, postT: [...(r.postT || [])], op: (r.kind === "p" && r.q && typeof partForm292 === "function" && partForm292(r.q) === "open") ? 1 : 0, wf: (r.kind === "p" && r.q && typeof partForm292 === "function") ? partForm292(r.q) : "full", hq: (r.kind === "p" && r.q && typeof partHq292 === "function") ? partHq292(r.q, +S.ch || 2400) : 0}));   /* CAD-999：壁の形（full・koshi・tare・open・fuka）と高さ（骨組みの重さの流れで使う） */  /* CAD-344：開口区間と開放形の印も控える（内部の柱の交点判定に使う） */
     return Z;
   } catch(e){ Z.err = true; try { HB.__frameErr154 = true; } catch(_){} return Z; }
 }
@@ -9558,7 +9568,14 @@ function calc00(){
     }
     if (!(pi.newLen > 0) && !(pi.lenFuka > 0)) return;   /* CAD-385: ふかしだけの時も下地を拾う */
     const L = pi.newLen;
-    { const F6 = framePos(), nP = F6.partPostN, nTh = F6.partThick, nTn = F6.partThin, nAll = nTh + nTn; const [ta, tb] = mabaSecP(), [na, nb] = mabaThinP();
+    /* CAD-1231：2階建ての新築（2階を1階にまとめて数えている間＝__pure765）は、間仕切りの柱・間柱を、階ごとに数えて足す。
+       前は「まとめた図」（1階の間仕切りの上に、2階の間仕切りをドアなしで重ねた図）で数えていた＝1階と2階で同じ場所の柱・間柱は1本になる・2階のドアの所にも柱と間柱が立つ、で本数が合わなかった
+       （確認の家：柱 33本→39本・間柱 42本→48本。広間のある2階建て：柱 7本→10本・間柱 13本→22本。少ない方へ外れていた）。壁の長さ（pi.newLen）は前から2階分が入っている */
+    { const F6 = (() => { const F1 = framePos(); if (!window.__pure765) return F1;
+        try { const A = withFloor416(1, framePos), B = withFloor416(2, framePos); if (!A || !B || !isFinite(A.partPostN) || !isFinite(B.partPostN)) return F1;
+          const sum = k => (+A[k] || 0) + (+B[k] || 0), cat = k => (A[k] || []).concat(B[k] || []);
+          return {partPostN: sum("partPostN"), partThick: sum("partThick"), partThin: sum("partThin"), jambN: sum("jambN"), partPostLens: cat("partPostLens"), partThickLens: cat("partThickLens"), partThinLens: cat("partThinLens")}; } catch(e){ return F1; } })(),
+        nP = F6.partPostN, nTh = F6.partThick, nTn = F6.partThin, nAll = nTh + nTn; const [ta, tb] = mabaSecP(), [na, nb] = mabaThinP();
       const lens292 = (arr, n) => (arr && arr.length === n) ? arr : Array(n).fill(ch + 100);   /* CAD-292: 柱・間柱の長さは形（壁のある高さ）に合わせる */
       if (nP > 0) lum("hashira", "新設間仕切り 柱", 105, 105, lens292(F6.partPostLens, nP), `105角・壁の端と交点・壁 ${fmt(L / 1000, 2)}m`, false);
       if (S.mabaKata === "mix" && nTn > 0 && nTh > 0){ lum("mabashira", "新設間仕切り 間柱", ta, tb, lens292(F6.partThickLens, nTh), `${ta}×${tb}・910の位置（継目）${F6.jambN ? "と開口の両脇" : ""}・壁 ${fmt(L / 1000, 2)}m`, false); lum("mabashira", "新設間仕切り 間柱", na, nb, lens292(F6.partThinLens, nTn), `${na}×${nb}・455の位置・壁 ${fmt(L / 1000, 2)}m`, false); }
@@ -70315,7 +70332,7 @@ window.AREA816 = { get: function(){
 <script id="upd855">
 /* CAD-855：新しい版へ自動で切り替える。公開のたびに、この番号と version.json の番号をそろえる */
 (function(){
-  var V = "CAD-1230", K = "cadUpd855";
+  var V = "CAD-1231", K = "cadUpd855";
   window.APP_VER = V;
   function num(v){ var m = String(v || "").match(/(\d+)/); return m ? +m[1] : 0; }
   function go(v){ try { if (typeof save === "function") save(); } catch(e){} try { sessionStorage.setItem(K, v); } catch(e){} var c = ""; try { c = new URLSearchParams(location.search).get("cat") || ""; } catch(e){} location.replace(location.pathname + "?v=" + encodeURIComponent(v) + (c ? "&cat=" + encodeURIComponent(c) : "") + location.hash); }
@@ -80823,7 +80840,7 @@ window.FP1162 = { open: open, state: function(){ if (!ST) return null; var r = r
       var F = q(function(){ return framePos(); }, {}) || {}, md = q(function(){ return MADO.read(); }, null), cur = n === 1 || (f - 1) === (S.fi || 0);
       return cp({f: f, cur: cur, ch: S.ch,
         soto: q(function(){ return pts(); }, []),
-        runs: (F.runs || []).map(function(r){ return {a: [r.ax, r.ay], b: [r.bx, r.by], L: r.L, kind: r.kind, wf: r.wf || "full", op: r.op ? 1 : 0, ops: r.ops || [], cats: (r.opsD || []).map(function(d){ return (d && d.cat) || ""; }), postT: r.postT || []}; }),
+        runs: (F.runs || []).map(function(r){ return {a: [r.ax, r.ay], b: [r.bx, r.by], L: r.L, kind: r.kind, nw: r.isNew ? 1 : 0, wf: r.wf || "full", op: r.op ? 1 : 0, ops: r.ops || [], cats: (r.opsD || []).map(function(d){ return (d && d.cat) || ""; }), postT: r.postT || []}; }),
         posts: (F.posts || []).filter(function(p){ return p.k; }).map(function(p){ return {x: p.x, y: p.y, k: p.k}; }),
         studs: (F.studs || []).filter(function(p){ return p.k; }).map(function(p){ return {x: p.x, y: p.y, k: p.k, th: p.thick ? 1 : 0}; }),
         hang: F.hang994 || [],

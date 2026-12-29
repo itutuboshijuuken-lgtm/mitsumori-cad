@@ -92,7 +92,7 @@
       var F = q(function(){ return framePos(); }, {}) || {}, md = q(function(){ return MADO.read(); }, null), cur = n === 1 || (f - 1) === (S.fi || 0);
       return cp({f: f, cur: cur, ch: S.ch,
         soto: q(function(){ return pts(); }, []),
-        runs: (F.runs || []).map(function(r){ return {a: [r.ax, r.ay], b: [r.bx, r.by], L: r.L, kind: r.kind, wf: r.wf || "full", op: r.op ? 1 : 0, ops: r.ops || [], cats: (r.opsD || []).map(function(d){ return (d && d.cat) || ""; }), postT: r.postT || []}; }),
+        runs: (F.runs || []).map(function(r){ return {a: [r.ax, r.ay], b: [r.bx, r.by], L: r.L, kind: r.kind, nw: r.isNew ? 1 : 0, wf: r.wf || "full", op: r.op ? 1 : 0, ops: r.ops || [], cats: (r.opsD || []).map(function(d){ return (d && d.cat) || ""; }), postT: r.postT || []}; }),
         posts: (F.posts || []).filter(function(p){ return p.k; }).map(function(p){ return {x: p.x, y: p.y, k: p.k}; }),
         studs: (F.studs || []).filter(function(p){ return p.k; }).map(function(p){ return {x: p.x, y: p.y, k: p.k, th: p.thick ? 1 : 0}; }),
         hang: F.hang994 || [],
