@@ -42,7 +42,11 @@ function zumenKasanari() {
   const proj = (P, a) => { let lo = Infinity, hi = -Infinity; P.forEach(p => { const v = p.x * a.x + p.y * a.y; lo = Math.min(lo, v); hi = Math.max(hi, v); }); return [lo, hi]; };
   const kas = (A, B) => { for (const a of axes(A).concat(axes(B))) { const [a0, a1] = proj(A, a), [b0, b1] = proj(B, a); if (a1 <= b0 || b1 <= a0) return false; } return true; };
   const T = [];
-  document.querySelectorAll("svg text").forEach(el => { const s = (el.textContent || "").trim(); if (!s) return; const cs = getComputedStyle(el); if (cs.display === "none" || cs.visibility === "hidden" || +cs.opacity < 0.05) return; const r0 = el.getBoundingClientRect(); if (r0.width < 1 || r0.bottom < 0 || r0.top > innerHeight) return;
+  /* CAD-1228：図面の画面（#zumenRoot）が開いている時は、その中の字だけ数える。前は、下に隠れている前の平面図（#plan・#planCmp）の字も一緒に数えていて、
+     見えていない寸法の字と、上の画面の表の字が「重なった」事になっていた（例：容積率｜3,640）。隠れた層の位置は読み込みの速さで変わるので、
+     同じ家・同じアプリでも、機械が遅いと数が変わった（GitHub の回で 1→2。CPU を 6倍おそくすると手元でも同じ。12/29） */
+  const root = (window.ZUMEN && ZUMEN.isOpen && ZUMEN.isOpen() && document.getElementById("zumenRoot")) || document;
+  root.querySelectorAll("svg text").forEach(el => { const s = (el.textContent || "").trim(); if (!s) return; const cs = getComputedStyle(el); if (cs.display === "none" || cs.visibility === "hidden" || +cs.opacity < 0.05) return; const r0 = el.getBoundingClientRect(); if (r0.width < 1 || r0.bottom < 0 || r0.top > innerHeight) return;
     let bb; try { bb = el.getBBox(); } catch (e) { return; } const M = el.getScreenCTM(); if (!M) return;
     const P = [pt(M, bb.x + bb.width * .02, bb.y + bb.height * .15), pt(M, bb.x + bb.width * .98, bb.y + bb.height * .15), pt(M, bb.x + bb.width * .98, bb.y + bb.height * .85), pt(M, bb.x + bb.width * .02, bb.y + bb.height * .85)];
     const halo = /255, 255, 255/.test(cs.stroke || "") && (parseFloat(cs.strokeWidth) || 0) > 0;
@@ -57,7 +61,7 @@ async function shizuka(p) { await sleep(250); await p.evaluate(() => new Promise
 
 /* CAD-1209：開いた直後の図面の大きさは、読み込みの速さで少し変わる（図面を置く場所の高さが決まる前に「全体を入れる」を計算する事がある＝同じ家でも重なりが 1 になったり 2 になったりした）。
    数える前に［全体を見る］の形にそろえて描き直す＝何回数えても同じ数になる（5軒×3回で確かめた）。前の晩の数と比べる時は、そろえて数えた数（印「全体」）どうしだけ比べる */
-export const ZUMEN_SHIRUSHI = "全体";
+export const ZUMEN_SHIRUSHI = "全体・表の画面";   /* CAD-1228：数え方を変えたら印も変える（前の晩の、前の数え方の数とは比べない） */
 export async function zumen(h) {
   await h.page.evaluate(() => { try { if (window.ZUMEN && ZUMEN.isOpen && ZUMEN.isOpen()) { ZUMEN.home(); ZUMEN.redraw(); } } catch (e) {} }).catch(() => {});
   await shizuka(h.page);
